@@ -49,14 +49,42 @@ export default function TopBar() {
 /**
  * Local wall clock, like an old radio station ident. Rendered only after mount
  * so the server HTML and the first client paint agree.
+ *
+ * A plain interval is not enough: browsers throttle timers in background tabs
+ * (and stop them entirely while the machine sleeps), so a tab left open for
+ * hours comes back showing a stale time. Instead each tick is scheduled to land
+ * on the next minute boundary, and returning to the tab re-reads the clock
+ * immediately — no refresh needed.
  */
 function Clock() {
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
-    setNow(new Date());
-    const id = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(id);
+    let timer = 0;
+
+    const tick = () => {
+      setNow(new Date());
+      // +40ms of slack so we land just after the boundary, never just before.
+      timer = window.setTimeout(tick, 60_000 - (Date.now() % 60_000) + 40);
+    };
+    tick();
+
+    const resync = () => {
+      if (document.hidden) return;
+      window.clearTimeout(timer);
+      tick();
+    };
+
+    document.addEventListener('visibilitychange', resync);
+    window.addEventListener('focus', resync);
+    window.addEventListener('pageshow', resync); // back/forward cache restore
+
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', resync);
+      window.removeEventListener('focus', resync);
+      window.removeEventListener('pageshow', resync);
+    };
   }, []);
 
   const zone =

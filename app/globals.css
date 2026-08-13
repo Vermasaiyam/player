@@ -26,6 +26,14 @@
   :focus-visible {
     @apply outline-none ring-2 ring-gold-400/70 ring-offset-2 ring-offset-ink-900;
   }
+
+  /* Text fields sit inside their own framed shell, which carries the focus
+     treatment via focus-within. A second square ring inside a rounded pill
+     reads as a rendering bug, so fields opt out of the global one. */
+  input:focus-visible,
+  textarea:focus-visible {
+    @apply ring-0 ring-offset-0;
+  }
 }
 
 @layer components {
