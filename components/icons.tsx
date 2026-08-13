@@ -126,6 +126,27 @@ export const Heart = (p: Props) => (
   </Svg>
 );
 
+export const Gauge = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4.2 17a8.5 8.5 0 1 1 15.6 0" />
+    <path d="M12 13.5l3.6-3.3" />
+    <circle cx="12" cy="14.4" r="1.5" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const Lyrics = (p: Props) => (
+  <Svg {...p}>
+    <path d="M5 4.5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1Z" />
+    <path d="M7.5 9h9M7.5 12.5h9M7.5 16h5" />
+  </Svg>
+);
+
+export const Swap = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4 8h13l-3-3M20 16H7l3 3" />
+  </Svg>
+);
+
 export const Screen = (p: Props) => (
   <Svg {...p}>
     <rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2" />

@@ -1,10 +1,18 @@
 'use client';
 
 import { usePlayer } from '@/store/player';
-import { saveCurrentList } from '@/lib/actions';
+import { clearList, saveCurrentList } from '@/lib/actions';
 import { caps } from '@/lib/device';
 import { thumbUrl } from '@/lib/format';
-import { External, Heart, Screen, Spinner } from '@/components/icons';
+import {
+  External,
+  Heart,
+  Lyrics as LyricsIcon,
+  Screen,
+  Spinner,
+  Swap,
+} from '@/components/icons';
+import Settings from '@/components/Settings';
 import {
   BufferingBadge,
   ProgressRow,
@@ -20,6 +28,7 @@ export default function NowPlaying() {
   const buffering = usePlayer((s) => s.buffering);
   const saved = usePlayer((s) => Boolean(listId && s.library.some((l) => l.list === listId)));
   const toggleVideoMode = usePlayer((s) => s.toggleVideoMode);
+  const set = usePlayer((s) => s.set);
 
   const track = tracks[index];
   if (!track) return null;
@@ -52,6 +61,7 @@ export default function NowPlaying() {
         <button
           type="button"
           onClick={toggleVideoMode}
+          aria-label="Watch video"
           className="pill absolute -bottom-3 left-1/2 -translate-x-1/2 !py-1.5 !text-[11.5px] shadow-lift"
         >
           <Screen className="text-[13px] text-gold-400" />
@@ -79,17 +89,34 @@ export default function NowPlaying() {
         <TransportRow />
       </div>
 
-      {/* ── footer row ──────────────────────────────────────────────────── */}
-      <div className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+      {/* ── footer rows ─────────────────────────────────────────────────── */}
+      <div className="mt-7 flex flex-wrap items-center justify-center gap-x-3 gap-y-2.5">
         <VolumeControl />
+        <Settings align="center" />
+        <button
+          type="button"
+          onClick={() => set({ lyricsOpen: true })}
+          className="pill !py-1.5 !text-[11.5px]"
+        >
+          <LyricsIcon className="text-[14px] text-gold-400" />
+          Lyrics
+        </button>
+      </div>
 
-        <span className="hidden h-4 w-px bg-white/10 sm:block" />
-
+      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
         <p className="max-w-[190px] truncate text-[11.5px] text-cream-600">
           {listTitle || (listId ? 'Playlist' : 'Single track')} · {index + 1}/{tracks.length}
         </p>
 
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={clearList}
+            aria-label="Change playlist"
+            className="icon-btn h-9 w-9 text-[16px]"
+          >
+            <Swap />
+          </button>
           {listId && (
             <button
               type="button"

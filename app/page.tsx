@@ -9,6 +9,7 @@ import NowPlaying from '@/components/NowPlaying';
 import Queue from '@/components/Queue';
 import LibrarySheet from '@/components/LibrarySheet';
 import NetworkNote from '@/components/NetworkNote';
+import Lyrics from '@/components/Lyrics';
 
 export default function Page() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
@@ -31,8 +32,11 @@ export default function Page() {
         </p>
       </footer>
 
+      {/* Panels come after the player in DOM order so they layer above theater
+          mode at the same z-index. */}
       <Queue />
       <LibrarySheet />
+      <Lyrics />
     </main>
   );
 }
