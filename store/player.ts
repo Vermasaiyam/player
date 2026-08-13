@@ -44,11 +44,25 @@ type State = {
   /** Theater mode: the embed is shown full-size instead of kept off-screen. */
   videoMode: boolean;
 
+  /**
+   * Playback rate. Audio and video come from the same element, so they can
+   * never drift apart. `rates` is what the player will actually accept — read
+   * from it rather than assumed, so the UI can't offer a rate that gets
+   * silently ignored.
+   */
+  rate: number;
+  rates: number[];
+
+  /** '' means "let YouTube decide". Populated once a video is loaded. */
+  quality: string;
+  qualities: string[];
+
   library: SavedList[];
   stations: Station[];
 
   queueOpen: boolean;
   libraryOpen: boolean;
+  lyricsOpen: boolean;
 };
 
 type Actions = {
@@ -64,6 +78,8 @@ type Actions = {
   toggleShuffle: () => void;
   toggleRepeat: () => void;
   toggleVideoMode: () => void;
+  setRate: (rate: number) => void;
+  setQuality: (quality: string) => void;
 
   saveToLibrary: (entry: SavedList) => void;
   removeFromLibrary: (list: string) => void;
@@ -98,11 +114,17 @@ export const usePlayer = create<State & Actions>()(
       repeat: 'all',
       videoMode: false,
 
+      rate: 1,
+      rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
+      quality: '',
+      qualities: [],
+
       library: [],
       stations: [],
 
       queueOpen: false,
       libraryOpen: false,
+      lyricsOpen: false,
 
       set: (patch) => set(patch),
 
@@ -191,6 +213,41 @@ export const usePlayer = create<State & Actions>()(
         track('toggle_video_mode', { on: next });
       },
 
+      /**
+       * Applies a playback rate, snapped to something the player will honour.
+       *
+       * The IFrame API ignores any rate outside `getAvailablePlaybackRates()`,
+       * so an un-snapped value would look like it worked and change nothing.
+       * Input is sanitised first: finite, positive, two decimals, clamped to the
+       * supported range.
+       */
+      setRate: (input) => {
+        const { player, rates } = get();
+        if (!Number.isFinite(input) || input <= 0) return;
+
+        const rounded = Math.round(input * 100) / 100;
+        const min = Math.min(...rates);
+        const max = Math.max(...rates);
+        const clamped = Math.min(max, Math.max(min, rounded));
+        // Nearest supported rate, so the UI never shows a lie.
+        const rate = rates.reduce((best, r) =>
+          Math.abs(r - clamped) < Math.abs(best - clamped) ? r : best,
+        );
+
+        player?.setPlaybackRate(rate);
+        set({ rate });
+        track('set_rate', { rate });
+      },
+
+      setQuality: (quality) => {
+        const { player } = get();
+        // Changing quality makes the player re-request the stream, so this is
+        // only ever done on an explicit user choice.
+        if (quality) player?.setPlaybackQuality(quality as YT.SuggestedVideoQuality);
+        set({ quality });
+        track('set_quality', { quality: quality || 'auto' });
+      },
+
       saveToLibrary: (entry) =>
         set({
           library: [entry, ...get().library.filter((l) => l.list !== entry.list)].slice(0, 40),
@@ -210,6 +267,7 @@ export const usePlayer = create<State & Actions>()(
         shuffle: s.shuffle,
         repeat: s.repeat,
         videoMode: s.videoMode,
+        rate: s.rate,
         listId: s.listId,
         listTitle: s.listTitle,
       }),

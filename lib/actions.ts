@@ -171,12 +171,48 @@ async function createPlayer(initial: Initial): Promise<void> {
   }
 }
 
+/**
+ * Re-asserts the chosen rate on each new track. Unlike quality, changing the
+ * rate does not re-request the stream, so this is free — and because audio and
+ * video are the same element, they stay in lockstep by construction.
+ */
+function applyRate(player: YT.Player): void {
+  const { rate } = usePlayer.getState();
+  try {
+    if (Math.abs((player.getPlaybackRate?.() ?? 1) - rate) > 0.001) {
+      player.setPlaybackRate(rate);
+    }
+  } catch {
+    /* not fatal */
+  }
+}
+
+/** Reads back what this video actually supports, so the UI offers only that. */
+function captureCapabilities(player: YT.Player): void {
+  const state = usePlayer.getState();
+  try {
+    const rates = player.getAvailablePlaybackRates?.() ?? [];
+    if (rates.length && rates.join() !== state.rates.join()) state.set({ rates });
+
+    // The player lists 'auto' among the levels; we render that as its own
+    // option, so keeping it here would duplicate it.
+    const qualities = (player.getAvailableQualityLevels?.() ?? []).filter((q) => q !== 'auto');
+    if (qualities.length && qualities.join() !== state.qualities.join()) {
+      state.set({ qualities });
+    }
+  } catch {
+    /* not fatal */
+  }
+}
+
 function onStateChange(player: YT.Player, state: number): void {
   const s = usePlayer.getState();
 
   if (state === PLAYER_STATE.PLAYING) {
     errorStreak = 0;
     pinQuality(player);
+    applyRate(player);
+    captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
   } else if (state === PLAYER_STATE.PAUSED) {
     s.set({ playing: false, buffering: false });
@@ -290,6 +326,44 @@ export function restoreSession(): void {
   const params = new URLSearchParams(window.location.search);
   const wanted = params.get('list') ?? params.get('v') ?? usePlayer.getState().listId;
   if (wanted) loadList(wanted, false); // cued, never audible without a gesture
+}
+
+/**
+ * Clears the room back to the empty state, ready for a different playlist. The
+ * player is stopped but kept alive — rebuilding the embed costs a round trip we
+ * do not need to pay to load the next list.
+ */
+export function clearList(): void {
+  const state = usePlayer.getState();
+  metaAbort?.abort();
+  try {
+    state.player?.stopVideo();
+  } catch {
+    /* already gone */
+  }
+  state.set({
+    status: 'idle',
+    error: null,
+    listId: null,
+    listTitle: '',
+    tracks: [],
+    index: 0,
+    position: 0,
+    duration: 0,
+    truncated: false,
+    playing: false,
+    buffering: false,
+    stalled: false,
+    intent: 'pause',
+    videoMode: false,
+    queueOpen: false,
+    libraryOpen: false,
+    lyricsOpen: false,
+    qualities: [],
+    quality: '',
+  });
+  window.history.replaceState(null, '', window.location.pathname);
+  logEvent('playlist_cleared');
 }
 
 /** Saves the currently loaded list so it survives a reload. */

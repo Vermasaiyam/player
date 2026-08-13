@@ -7,7 +7,7 @@ import { applyCaps } from '@/lib/device';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
-import Theater from '@/components/Theater';
+import { TheaterControls, TheaterHeader } from '@/components/Theater';
 
 /**
  * Mount point plus every side effect around playback: progress ticks, load
@@ -349,36 +349,49 @@ export default function PlayerHost() {
   }, []);
 
   /**
-   * The embed lives in exactly one place in the tree and only its wrapper's
-   * classes change between listening and theater mode — re-parenting an iframe
-   * reloads it, which would restart the track on every switch. In listening
-   * mode it is parked off-screen rather than `display:none`, because a hidden
-   * iframe gets its playback suspended by the browser.
+   * The embed lives in exactly ONE place in the tree, and only the classes
+   * around it change between listening and theater mode — re-parenting an
+   * iframe reloads it, which would restart the track on every switch. In
+   * listening mode the shell is parked off-screen rather than `display:none`,
+   * because a hidden iframe gets its playback suspended by the browser.
+   *
+   * Theater mode is a three-row grid (header / video / controls), so each part
+   * owns its own track and nothing can overlap at any viewport size. The header
+   * and controls slots render `null` in listening mode rather than being
+   * removed, which keeps the middle child — and therefore the iframe — in the
+   * same reconciliation slot.
    */
   return (
-    <>
-      <div
-        data-video={videoMode ? '' : undefined}
-        aria-hidden={!videoMode}
-        className={
-          videoMode
-            ? 'fixed inset-0 z-40 flex items-center justify-center bg-ink-900/96 px-3 py-20 sm:px-8'
-            : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'
-        }
-      >
+    <div
+      data-video={videoMode ? '' : undefined}
+      aria-hidden={!videoMode}
+      className={
+        videoMode
+          ? // Fully opaque on purpose. A translucent backdrop let the listening
+            // screen bleed through and read as overlapping chrome — and
+            // `bg-ink-900/97` compiled to nothing at all, since 97 is not on
+            // Tailwind's opacity scale.
+            'fixed inset-0 z-40 grid grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden bg-ink-900 p-3 sm:gap-4 sm:p-5'
+          : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'
+      }
+    >
+      {videoMode ? <TheaterHeader /> : null}
+
+      <div className={videoMode ? 'flex min-h-0 items-center justify-center' : ''}>
         <div
           className={
             videoMode
-              ? 'relative aspect-video w-full max-w-5xl overflow-hidden rounded-[20px] bg-black shadow-art ring-1 ring-white/10'
+              ? 'aspect-video max-h-full w-auto max-w-full overflow-hidden rounded-2xl bg-black shadow-art ring-1 ring-white/10'
               : ''
           }
+          style={videoMode ? { height: '100%' } : undefined}
         >
           <div id={MOUNT_ID} />
         </div>
       </div>
 
-      {videoMode && <Theater />}
-    </>
+      {videoMode ? <TheaterControls /> : null}
+    </div>
   );
 }
 
