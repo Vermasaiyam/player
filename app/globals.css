@@ -154,6 +154,18 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
   transform: scale(1.25);
 }
 
+/* ── Theater mode ────────────────────────────────────────────────────────
+   The IFrame API replaces our mount div with an iframe carrying the same id,
+   so this selector is the player itself. In listening mode it keeps its 320x180
+   attributes (a 1x1 player is liable to be throttled); in theater mode it
+   fills the stage. */
+[data-video] #mehfil-player-mount {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+}
+
 /* ── Now-playing equaliser (3 bars, pure CSS) ───────────────────────────── */
 .eq span {
   display: block;

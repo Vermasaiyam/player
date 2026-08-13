@@ -1,45 +1,27 @@
 'use client';
 
-import { useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { saveCurrentList } from '@/lib/actions';
 import { caps } from '@/lib/device';
-import { fmtTime, thumbUrl } from '@/lib/format';
+import { thumbUrl } from '@/lib/format';
+import { External, Heart, Screen, Spinner } from '@/components/icons';
 import {
-  External,
-  Heart,
-  Muted,
-  Next,
-  Pause,
-  Play,
-  Prev,
-  Repeat,
-  Shuffle,
-  Spinner,
-  Volume,
-} from '@/components/icons';
+  BufferingBadge,
+  ProgressRow,
+  TransportRow,
+  VolumeControl,
+} from '@/components/Transport';
 
 export default function NowPlaying() {
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
   const listId = usePlayer((s) => s.listId);
   const listTitle = usePlayer((s) => s.listTitle);
-  const playing = usePlayer((s) => s.playing);
   const buffering = usePlayer((s) => s.buffering);
-  const position = usePlayer((s) => s.position);
-  const duration = usePlayer((s) => s.duration);
   const saved = usePlayer((s) => Boolean(listId && s.library.some((l) => l.list === listId)));
+  const toggleVideoMode = usePlayer((s) => s.toggleVideoMode);
 
-  const toggle = usePlayer((s) => s.toggle);
-  const next = usePlayer((s) => s.next);
-  const prev = usePlayer((s) => s.prev);
-  const seek = usePlayer((s) => s.seek);
-
-  const [scrub, setScrub] = useState<number | null>(null);
   const track = tracks[index];
-  const shown = scrub ?? position;
-  const pct = duration > 0 ? Math.min(100, (shown / duration) * 100) : 0;
-
   if (!track) return null;
 
   const query = encodeURIComponent(`${track.title ?? ''} ${track.artist ?? ''}`.trim());
@@ -60,15 +42,25 @@ export default function NowPlaying() {
           decoding="async"
           className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
         />
+
         {buffering && (
           <span className="absolute inset-0 grid place-items-center rounded-[26px] bg-ink-900/45 text-cream-50">
             <Spinner className="text-[28px]" />
           </span>
         )}
+
+        <button
+          type="button"
+          onClick={toggleVideoMode}
+          className="pill absolute -bottom-3 left-1/2 -translate-x-1/2 !py-1.5 !text-[11.5px] shadow-lift"
+        >
+          <Screen className="text-[13px] text-gold-400" />
+          Watch video
+        </button>
       </div>
 
       {/* ── titles ──────────────────────────────────────────────────────── */}
-      <div className="mt-8">
+      <div className="mt-10">
         <h2 className="text-balance font-display text-[30px] leading-[1.12] tracking-tight text-cream-50 sm:text-[38px]">
           {track.title ?? 'Loading title…'}
         </h2>
@@ -79,57 +71,12 @@ export default function NowPlaying() {
         )}
       </div>
 
-      {/* ── progress ────────────────────────────────────────────────────── */}
-      <div className="mt-7 flex items-center gap-3">
-        <span className="w-11 shrink-0 text-right text-[11px] tabular-nums text-cream-400">
-          {fmtTime(shown)}
-        </span>
-        <input
-          type="range"
-          className="slider min-w-0 flex-1"
-          style={{ '--fill': `${pct}%` } as React.CSSProperties}
-          min={0}
-          max={Math.max(duration, 1)}
-          step={1}
-          value={shown}
-          aria-label="Seek"
-          aria-valuetext={`${fmtTime(shown)} of ${fmtTime(duration)}`}
-          onChange={(e) => setScrub(Number(e.target.value))}
-          onPointerUp={() => {
-            if (scrub !== null) seek(scrub);
-            setScrub(null);
-          }}
-          onKeyUp={() => {
-            if (scrub !== null) seek(scrub);
-            setScrub(null);
-          }}
-          onBlur={() => setScrub(null)}
-        />
-        <span className="w-11 shrink-0 text-[11px] tabular-nums text-cream-400">
-          {fmtTime(duration)}
-        </span>
+      <div className="mt-7">
+        <ProgressRow />
       </div>
 
-      {/* ── transport ───────────────────────────────────────────────────── */}
-      <div className="mt-6 flex items-center justify-center gap-2 sm:gap-3.5">
-        <ShuffleButton />
-        <button type="button" onClick={prev} className="icon-btn h-11 w-11 text-[19px]" aria-label="Previous track">
-          <Prev />
-        </button>
-
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={playing ? 'Pause' : 'Play'}
-          className="grid h-[62px] w-[62px] place-items-center rounded-full bg-cream-50 text-[22px] text-ink-900 shadow-lift transition duration-200 hover:scale-[1.04] hover:bg-white active:scale-95"
-        >
-          {playing ? <Pause /> : <Play className="ml-0.5" />}
-        </button>
-
-        <button type="button" onClick={next} className="icon-btn h-11 w-11 text-[19px]" aria-label="Next track">
-          <Next />
-        </button>
-        <RepeatButton />
+      <div className="mt-6">
+        <TransportRow />
       </div>
 
       {/* ── footer row ──────────────────────────────────────────────────── */}
@@ -172,70 +119,10 @@ export default function NowPlaying() {
           </a>
         </div>
       </div>
+
+      <div className="mt-5 flex justify-center">
+        <BufferingBadge />
+      </div>
     </article>
-  );
-}
-
-function ShuffleButton() {
-  const shuffle = usePlayer((s) => s.shuffle);
-  const toggleShuffle = usePlayer((s) => s.toggleShuffle);
-  return (
-    <button
-      type="button"
-      onClick={toggleShuffle}
-      aria-pressed={shuffle}
-      aria-label="Shuffle"
-      className={`icon-btn h-10 w-10 text-[17px] ${shuffle ? 'text-gold-400' : ''}`}
-    >
-      <Shuffle />
-    </button>
-  );
-}
-
-function RepeatButton() {
-  const repeat = usePlayer((s) => s.repeat);
-  const toggleRepeat = usePlayer((s) => s.toggleRepeat);
-  return (
-    <button
-      type="button"
-      onClick={toggleRepeat}
-      aria-pressed={repeat === 'all'}
-      aria-label="Repeat playlist"
-      className={`icon-btn h-10 w-10 text-[17px] ${repeat === 'all' ? 'text-gold-400' : ''}`}
-    >
-      <Repeat />
-    </button>
-  );
-}
-
-function VolumeControl() {
-  const volume = usePlayer((s) => s.volume);
-  const muted = usePlayer((s) => s.muted);
-  const setVolume = usePlayer((s) => s.setVolume);
-  const toggleMute = usePlayer((s) => s.toggleMute);
-  const level = muted ? 0 : volume;
-
-  return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={toggleMute}
-        aria-label={muted ? 'Unmute' : 'Mute'}
-        className="icon-btn h-9 w-9 text-[16px]"
-      >
-        {muted ? <Muted /> : <Volume />}
-      </button>
-      <input
-        type="range"
-        className="slider w-[84px] sm:w-[104px]"
-        style={{ '--fill': `${level}%` } as React.CSSProperties}
-        min={0}
-        max={100}
-        step={1}
-        value={level}
-        aria-label="Volume"
-        onChange={(e) => setVolume(Number(e.target.value))}
-      />
-    </div>
   );
 }

@@ -17,6 +17,7 @@ const SHORTCUTS: [string, string][] = [
   ['0–9', 'Jump to %'],
   ['S · R', 'Shuffle / repeat'],
   ['M', 'Mute'],
+  ['V', 'Watch the video'],
   ['Q · B', 'Queue / library'],
   ['/', 'Paste a link'],
 ];

@@ -6,14 +6,19 @@ import { destroyPlayer, restoreSession, syncPlaylist } from '@/lib/actions';
 import { applyCaps } from '@/lib/device';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
-import { MOUNT_ID } from '@/lib/yt';
+import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
+import Theater from '@/components/Theater';
 
 /**
  * Mount point plus every side effect around playback: progress ticks, load
  * watchdog, OS media controls, keyboard shortcuts. Renders nothing visible —
  * the UI reads the store. The embed itself is built lazily in lib/actions.
  */
+const TICK_MS = 500;
+
 export default function PlayerHost() {
+  const videoMode = usePlayer((s) => s.videoMode);
+
   // ── boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
     const c = applyCaps();
@@ -25,17 +30,111 @@ export default function PlayerHost() {
     return destroyPlayer;
   }, []);
 
-  // ── progress ticks ────────────────────────────────────────────────────────
+  // ── progress ticks + state reconciliation ─────────────────────────────────
   useEffect(() => {
-    const id = window.setInterval(() => {
-      const { player, playing, duration, set } = usePlayer.getState();
-      if (!player?.getCurrentTime || !playing) return;
-      const position = player.getCurrentTime() || 0;
-      const live = player.getDuration() || duration;
-      set({ position, duration: live });
-      publishPosition(position, live);
-    }, 500);
-    return () => window.clearInterval(id);
+    let stalledMs = 0;
+    let nudges = 0;
+
+    /**
+     * Reads the truth back from the player instead of trusting our own flags.
+     * A backgrounded tab gets its timers throttled, and playback can be paused,
+     * resumed or advanced without us (lockscreen controls, the browser itself,
+     * a stalled network), so the UI has to re-derive rather than assume. This
+     * is also what makes returning to an idle tab correct without a refresh.
+     */
+    const reconcile = () => {
+      const { player, playing, position, duration, intent, stalled, set } = usePlayer.getState();
+      if (!player?.getPlayerState) return;
+
+      let state: number;
+      try {
+        state = player.getPlayerState();
+      } catch {
+        return; // player torn down mid-tick
+      }
+
+      const patch: {
+        playing?: boolean;
+        position?: number;
+        duration?: number;
+        stalled?: boolean;
+      } = {};
+
+      if (state === PLAYER_STATE.PLAYING && !playing) patch.playing = true;
+      if (playing && (state === PLAYER_STATE.PAUSED || state === PLAYER_STATE.ENDED)) {
+        patch.playing = false;
+      }
+
+      // Buffering and cued carry no meaningful position — leave those alone.
+      if (state === PLAYER_STATE.PLAYING || state === PLAYER_STATE.PAUSED) {
+        const live = player.getDuration() || duration;
+        const at = player.getCurrentTime() || 0;
+        if (Math.abs(at - position) > 0.25) patch.position = at;
+        if (live !== duration) patch.duration = live;
+        publishPosition(at, live);
+      }
+
+      /**
+       * Recovery. The listener asked for playback and the player is not
+       * delivering it — a dropped stream, a network hiccup, a tab the OS threw
+       * out of memory. Nudge it back, and if it came back rewound, put it where
+       * the listener actually was instead of restarting the track.
+       *
+       * ENDED is excluded: YouTube advances a playlist by itself there, and a
+       * nudge would skip a track.
+       */
+      const idle = state === PLAYER_STATE.PAUSED || state === PLAYER_STATE.UNSTARTED;
+      const buffering = state === PLAYER_STATE.BUFFERING;
+
+      if (intent === 'play' && (idle || buffering)) {
+        stalledMs += TICK_MS;
+        if (!stalled && stalledMs >= 2500) patch.stalled = true;
+
+        // A pause we did not ask for is worth fixing fast; a buffer deserves
+        // patience before we interrupt it.
+        if (stalledMs >= (idle ? 1500 : 9000)) {
+          stalledMs = 0;
+          nudges += 1;
+          if (nudges > 4) {
+            // Four failed resumes on one track: it is not coming back.
+            nudges = 0;
+            logEvent('playback_skipped_after_stall', { state });
+            usePlayer.getState().next();
+          } else {
+            const at = player.getCurrentTime() || 0;
+            if (position > 3 && at < 1) player.seekTo(position, true);
+            player.playVideo();
+            logEvent('playback_recovered', { state, at: Math.round(position) });
+          }
+        }
+      } else {
+        stalledMs = 0;
+        if (state === PLAYER_STATE.PLAYING) nudges = 0;
+        if (stalled) patch.stalled = false;
+      }
+
+      if (Object.keys(patch).length) set(patch);
+    };
+
+    const id = window.setInterval(reconcile, TICK_MS);
+
+    // Coming back to the tab: re-read everything at once rather than waiting
+    // out a throttled tick.
+    const onResume = () => {
+      if (document.hidden) return;
+      reconcile();
+      syncPlaylist();
+    };
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('focus', onResume);
+    window.addEventListener('pageshow', onResume);
+
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('focus', onResume);
+      window.removeEventListener('pageshow', onResume);
+    };
   }, []);
 
   // ── a list that never reports back is a dead list ─────────────────────────
@@ -138,7 +237,13 @@ export default function PlayerHost() {
       // Panel keys work even on the empty screen.
       if (!mod && !event.altKey) {
         if (key === 'escape') {
-          s.set({ queueOpen: false, libraryOpen: false });
+          // Panels first, then theater mode — closest layer wins.
+          if (s.queueOpen || s.libraryOpen) s.set({ queueOpen: false, libraryOpen: false });
+          else if (s.videoMode) s.toggleVideoMode();
+          return;
+        }
+        if (key === 'v' && s.tracks.length) {
+          s.toggleVideoMode();
           return;
         }
         if (key === '/') {
@@ -243,15 +348,37 @@ export default function PlayerHost() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Off-screen rather than display:none — a hidden iframe gets its playback
-  // suspended by the browser.
+  /**
+   * The embed lives in exactly one place in the tree and only its wrapper's
+   * classes change between listening and theater mode — re-parenting an iframe
+   * reloads it, which would restart the track on every switch. In listening
+   * mode it is parked off-screen rather than `display:none`, because a hidden
+   * iframe gets its playback suspended by the browser.
+   */
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0"
-    >
-      <div id={MOUNT_ID} />
-    </div>
+    <>
+      <div
+        data-video={videoMode ? '' : undefined}
+        aria-hidden={!videoMode}
+        className={
+          videoMode
+            ? 'fixed inset-0 z-40 flex items-center justify-center bg-ink-900/96 px-3 py-20 sm:px-8'
+            : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'
+        }
+      >
+        <div
+          className={
+            videoMode
+              ? 'relative aspect-video w-full max-w-5xl overflow-hidden rounded-[20px] bg-black shadow-art ring-1 ring-white/10'
+              : ''
+          }
+        >
+          <div id={MOUNT_ID} />
+        </div>
+      </div>
+
+      {videoMode && <Theater />}
+    </>
   );
 }
 

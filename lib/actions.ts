@@ -23,6 +23,31 @@ import {
 let creating: Promise<void> | null = null;
 let metaAbort: AbortController | null = null;
 let errorStreak = 0;
+let qualityPinnedFor: string | null = null;
+
+/**
+ * Pins the stream to 144p — at most ONCE per video, and only when we are
+ * audio-only on a slow connection.
+ *
+ * Calling `setPlaybackQuality` mid-playback makes the player re-request the
+ * stream, so doing it on every PLAYING event (which is what an earlier version
+ * did) drives a refetch/stall loop: the track stops a couple of seconds in and
+ * the network log fills with repeated `videoplayback` requests. In audio-only
+ * mode the embed is 320x180 anyway, so YouTube already picks a small rendition
+ * on its own and this is only a nudge for genuinely bad connections.
+ */
+function pinQuality(player: YT.Player): void {
+  if (usePlayer.getState().videoMode || !caps().slowNetwork) return;
+  const id = player.getVideoData?.()?.video_id ?? null;
+  if (!id || id === qualityPinnedFor) return;
+  qualityPinnedFor = id;
+  try {
+    // 'tiny' (144p) is a real level the published typings omit.
+    player.setPlaybackQuality('tiny' as YT.SuggestedVideoQuality);
+  } catch {
+    /* quality hints are advisory */
+  }
+}
 
 // ── playlist sync ───────────────────────────────────────────────────────────
 
@@ -70,15 +95,18 @@ function hydrateTitles(ids: string[], listId: string | null): void {
 function adoptVideoData(player: YT.Player): void {
   const data = player.getVideoData?.();
   if (!data?.video_id || !data.title) return;
+
   const state = usePlayer.getState();
   const existing = state.tracks.find((t) => t.id === data.video_id);
-  if (existing?.title) return;
 
-  const patch = { title: data.title, artist: data.author ?? '' };
+  // Not one of ours means an ad or a mid-roll is on screen: reporting it would
+  // rewrite the queue with something the user never queued.
+  if (!existing || existing.title) return;
+
   state.set({
-    tracks: existing
-      ? state.tracks.map((t) => (t.id === data.video_id ? { ...t, ...patch } : t))
-      : [{ id: data.video_id, ...patch }],
+    tracks: state.tracks.map((t) =>
+      t.id === data.video_id ? { ...t, title: data.title, artist: data.author ?? '' } : t,
+    ),
   });
 }
 
@@ -148,13 +176,7 @@ function onStateChange(player: YT.Player, state: number): void {
 
   if (state === PLAYER_STATE.PLAYING) {
     errorStreak = 0;
-    // YouTube resets quality per track and we only need the audio.
-    // 'tiny' (144p) is a real level the published typings omit.
-    try {
-      player.setPlaybackQuality((caps().slowNetwork ? 'tiny' : 'small') as YT.SuggestedVideoQuality);
-    } catch {
-      /* quality hints are advisory */
-    }
+    pinQuality(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
   } else if (state === PLAYER_STATE.PAUSED) {
     s.set({ playing: false, buffering: false });

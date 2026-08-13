@@ -26,6 +26,14 @@ type State = {
 
   playing: boolean;
   buffering: boolean;
+  /** Long buffer / stalled stream — drives the "slow connection" hint. */
+  stalled: boolean;
+  /**
+   * What the listener asked for, as opposed to what the player is doing. The
+   * two drift apart constantly (a stalled stream, a mid-roll, a backgrounded
+   * tab), and recovery needs to know the difference.
+   */
+  intent: 'play' | 'pause';
   position: number;
   duration: number;
 
@@ -33,6 +41,8 @@ type State = {
   muted: boolean;
   shuffle: boolean;
   repeat: Repeat;
+  /** Theater mode: the embed is shown full-size instead of kept off-screen. */
+  videoMode: boolean;
 
   library: SavedList[];
   stations: Station[];
@@ -53,6 +63,7 @@ type Actions = {
   toggleMute: () => void;
   toggleShuffle: () => void;
   toggleRepeat: () => void;
+  toggleVideoMode: () => void;
 
   saveToLibrary: (entry: SavedList) => void;
   removeFromLibrary: (list: string) => void;
@@ -76,6 +87,8 @@ export const usePlayer = create<State & Actions>()(
 
       playing: false,
       buffering: false,
+      stalled: false,
+      intent: 'pause',
       position: 0,
       duration: 0,
 
@@ -83,6 +96,7 @@ export const usePlayer = create<State & Actions>()(
       muted: false,
       shuffle: false,
       repeat: 'all',
+      videoMode: false,
 
       library: [],
       stations: [],
@@ -93,18 +107,27 @@ export const usePlayer = create<State & Actions>()(
       set: (patch) => set(patch),
 
       toggle: () => {
-        const { player, playing } = get();
+        const { player, playing, position } = get();
         if (!player) return;
-        if (playing) player.pauseVideo();
-        else player.playVideo();
-        // Optimistic: the state-change event confirms it a beat later.
-        set({ playing: !playing, unlocked: true });
+
+        if (playing) {
+          player.pauseVideo();
+          set({ playing: false, intent: 'pause' });
+        } else {
+          // A stalled stream can come back rewound to 0. Resuming must not
+          // throw away where the listener actually was.
+          const at = player.getCurrentTime?.() ?? 0;
+          if (position > 3 && at < 1) player.seekTo(position, true);
+          player.playVideo();
+          // Optimistic: the state-change event confirms it a beat later.
+          set({ playing: true, intent: 'play', unlocked: true });
+        }
         track(playing ? 'pause' : 'play', { index: get().index });
       },
 
       next: () => {
         get().player?.nextVideo();
-        set({ unlocked: true, position: 0 });
+        set({ unlocked: true, intent: 'play', position: 0, stalled: false });
         track('skip_next');
       },
 
@@ -114,7 +137,7 @@ export const usePlayer = create<State & Actions>()(
         // Restart the track first, like every real player does.
         if (position > 4) player.seekTo(0, true);
         else player.previousVideo();
-        set({ unlocked: true, position: 0 });
+        set({ unlocked: true, intent: 'play', position: 0, stalled: false });
         track('skip_prev');
       },
 
@@ -122,7 +145,7 @@ export const usePlayer = create<State & Actions>()(
         const { player, tracks } = get();
         if (!player || index < 0 || index >= tracks.length) return;
         player.playVideoAt(index);
-        set({ index, position: 0, unlocked: true, playing: true });
+        set({ index, position: 0, unlocked: true, playing: true, intent: 'play', stalled: false });
         track('select_track', { index });
       },
 
@@ -160,6 +183,14 @@ export const usePlayer = create<State & Actions>()(
         track('toggle_repeat', { mode: next });
       },
 
+      toggleVideoMode: () => {
+        const next = !get().videoMode;
+        // Only the wrapper's CSS changes — the iframe is never re-parented, so
+        // playback continues straight through the switch.
+        set({ videoMode: next, queueOpen: false, libraryOpen: false });
+        track('toggle_video_mode', { on: next });
+      },
+
       saveToLibrary: (entry) =>
         set({
           library: [entry, ...get().library.filter((l) => l.list !== entry.list)].slice(0, 40),
@@ -178,6 +209,7 @@ export const usePlayer = create<State & Actions>()(
         muted: s.muted,
         shuffle: s.shuffle,
         repeat: s.repeat,
+        videoMode: s.videoMode,
         listId: s.listId,
         listTitle: s.listTitle,
       }),

@@ -126,6 +126,21 @@ export const Heart = (p: Props) => (
   </Svg>
 );
 
+export const Screen = (p: Props) => (
+  <Svg {...p}>
+    <rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2" />
+    <path d="M9 20.5h6M12 17v3.5" />
+  </Svg>
+);
+
+export const Headphones = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4 13v-1a8 8 0 0 1 16 0v1" />
+    <rect x="2.5" y="13" width="4.5" height="7" rx="2.2" />
+    <rect x="17" y="13" width="4.5" height="7" rx="2.2" />
+  </Svg>
+);
+
 export const Spinner = ({ className }: Props) => (
   <svg viewBox="0 0 24 24" aria-hidden className={`${base} animate-spin ${className ?? ''}`}>
     <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" fill="none" />
