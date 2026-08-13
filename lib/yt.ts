@@ -36,20 +36,35 @@ export function loadIframeApi(): Promise<typeof YT> {
   return apiPromise;
 }
 
-/** A playlist id, from a full URL, a share link, or a bare id. */
+/**
+ * YouTube Music browse ids are the playlist id with a `VL` prefix
+ * (`music.youtube.com/playlist?list=VLPLxxxx`). The embed only understands the
+ * bare id, so strip it.
+ */
+function normalizeListId(id: string): string {
+  return /^VL[A-Za-z0-9_-]{12,}$/.test(id) ? id.slice(2) : id;
+}
+
+/**
+ * A playlist id, from a full URL, a share link, or a bare id. Handles
+ * youtube.com, youtu.be, music.youtube.com (including `VL`-prefixed browse ids
+ * and `OLAK5uy_` auto-generated album playlists) and m.youtube.com.
+ */
 export function parsePlaylistId(input: string): string | null {
   const raw = input.trim();
   if (!raw) return null;
 
-  if (/^[A-Za-z0-9_-]{12,64}$/.test(raw) && !/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+  if (/^[A-Za-z0-9_-]{12,64}$/.test(raw) && !/^[A-Za-z0-9_-]{11}$/.test(raw)) {
+    return normalizeListId(raw);
+  }
 
   try {
     const url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
     const list = url.searchParams.get('list');
-    if (list) return list;
-    // youtube.com/playlist/PLxxx style paths
+    if (list) return normalizeListId(list);
+    // youtube.com/playlist/PLxxx and music.youtube.com/browse/VLPLxxx paths
     const tail = url.pathname.split('/').filter(Boolean).pop();
-    if (tail && /^[A-Za-z0-9_-]{12,64}$/.test(tail)) return tail;
+    if (tail && /^[A-Za-z0-9_-]{12,64}$/.test(tail)) return normalizeListId(tail);
   } catch {
     /* not a URL */
   }
@@ -57,8 +72,13 @@ export function parsePlaylistId(input: string): string | null {
 }
 
 /**
- * Mixes and radio lists (`RD…`) are generated per-session and the embed refuses
- * most of them — worth telling the user before they stare at a dead player.
+ * Mixes and radio lists (`RD…`, YouTube Music's `RDAMPL…`/`RDCLAK…`) are
+ * generated per-session and the embed refuses most of them; `WL`/`LM` are the
+ * private Watch Later / Liked Videos lists. Worth telling the user before they
+ * stare at a dead player.
+ *
+ * Note `OLAK5uy_…` album playlists are NOT in here — those embed fine and are
+ * what a YouTube Music album share link resolves to.
  */
 export function isRadioList(listId: string): boolean {
   return /^(RD|UL|LM|WL)/.test(listId);

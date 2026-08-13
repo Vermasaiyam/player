@@ -23,6 +23,18 @@ test('parsePlaylistId rejects non-playlists', () => {
   assert.equal(parsePlaylistId('hello world'), null);
 });
 
+test('YouTube Music links resolve to a plain embeddable list id', () => {
+  const id = 'PLbpi6ZahtOH6Blmm5DDpk2XCoZRRJUXCG';
+  // Music prefixes its playlist ids with VL; the embed only takes the bare id.
+  assert.equal(parsePlaylistId(`https://music.youtube.com/playlist?list=VL${id}`), id);
+  assert.equal(parsePlaylistId(`https://music.youtube.com/browse/VL${id}`), id);
+  assert.equal(parsePlaylistId(`VL${id}`), id);
+  // Auto-generated album playlists embed as-is.
+  const album = 'OLAK5uy_kmPRjHDECIcuVwnKsx2NgQrJmVvBv1lXo';
+  assert.equal(parsePlaylistId(`https://music.youtube.com/playlist?list=${album}`), album);
+  assert.equal(isRadioList(album), false, 'albums are playable, unlike mixes');
+});
+
 test('radio and private lists are flagged before we try to embed them', () => {
   assert.equal(isRadioList('RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng'), true);
   assert.equal(isRadioList('WL'), true);

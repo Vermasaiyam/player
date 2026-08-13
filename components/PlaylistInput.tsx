@@ -51,7 +51,7 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
           spellCheck={false}
           aria-label="YouTube playlist link"
           aria-invalid={Boolean(error)}
-          placeholder="Paste a YouTube playlist link"
+          placeholder="Paste a YouTube, YT Music or Spotify link"
           className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] text-cream-50 placeholder:text-cream-600 focus:outline-none"
         />
         <button
