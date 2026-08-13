@@ -46,7 +46,7 @@ export default function Queue() {
                 aria-current={active ? 'true' : undefined}
                 className={`flex w-full items-center gap-3 rounded-2xl p-2 text-left transition ${
                   active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
-                }`}
+                } ${t.missing ? 'opacity-45' : ''}`}
               >
                 <span className="grid w-6 shrink-0 place-items-center">
                   {active && playing ? (
@@ -64,16 +64,21 @@ export default function Queue() {
                   )}
                 </span>
 
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={thumbUrl(t.id, caps().slowNetwork)}
-                  alt=""
-                  width={56}
-                  height={38}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-[38px] w-[56px] shrink-0 rounded-lg object-cover ring-1 ring-white/10"
-                />
+                {t.id ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={thumbUrl(t.id, caps().slowNetwork)}
+                    alt=""
+                    width={56}
+                    height={38}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-[38px] w-[56px] shrink-0 rounded-lg object-cover ring-1 ring-white/10"
+                  />
+                ) : (
+                  // Imported from Spotify and not matched to a video yet.
+                  <span className="h-[38px] w-[56px] shrink-0 rounded-lg bg-white/[0.05] ring-1 ring-white/10" />
+                )}
 
                 <span className="min-w-0 flex-1">
                   <span
@@ -81,10 +86,10 @@ export default function Queue() {
                       active ? 'text-cream-50' : 'text-cream-200'
                     }`}
                   >
-                    {t.title ?? t.id}
+                    {t.title ?? t.id ?? 'Unknown track'}
                   </span>
                   <span className="mt-0.5 block truncate text-[11.5px] text-cream-600">
-                    {t.artist ?? '—'}
+                    {t.missing ? 'No match on YouTube' : (t.artist ?? '—')}
                   </span>
                 </span>
               </button>

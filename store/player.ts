@@ -2,11 +2,38 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
+import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
 
-export type Track = { id: string; title?: string; artist?: string };
-export type SavedList = { list: string; title: string; count: number; savedAt: number };
+/**
+ * A queue entry. `id` is absent for a Spotify import until that track has been
+ * matched to a YouTube video (which happens on demand, as the queue advances);
+ * `query` is what to search for, and `missing` marks a track nothing matched.
+ */
+export type Track = {
+  id?: string;
+  title?: string;
+  artist?: string;
+  query?: string;
+  missing?: boolean;
+};
+
+export type SavedList = {
+  list: string;
+  title: string;
+  count: number;
+  savedAt: number;
+  /** A Spotify import is replayed from its URL, not a YouTube list id. */
+  source?: 'youtube' | 'spotify';
+};
 
 export type Repeat = 'off' | 'all';
+
+/**
+ * 'yt' — the embed owns the queue (a real YouTube playlist drives itself).
+ * 'virtual' — we own it: a Spotify import is a list of songs we load one at a
+ * time, so advancing, shuffling and repeating are all ours to do.
+ */
+export type QueueMode = 'yt' | 'virtual';
 
 type State = {
   /** The live IFrame player, created on first load. Never persisted. */
@@ -23,6 +50,9 @@ type State = {
   tracks: Track[];
   index: number;
   truncated: boolean;
+  mode: QueueMode;
+  /** Where a virtual queue came from, so it can be shared and re-opened. */
+  sourceUrl: string | null;
 
   playing: boolean;
   buffering: boolean;
@@ -72,6 +102,8 @@ type Actions = {
   next: () => void;
   prev: () => void;
   playAt: (index: number) => void;
+  /** Virtual-queue only: resolve (if needed) and play the entry at `index`. */
+  playVirtual: (index: number) => Promise<void>;
   seek: (seconds: number) => void;
   setVolume: (volume: number) => void;
   toggleMute: () => void;
@@ -100,6 +132,8 @@ export const usePlayer = create<State & Actions>()(
       tracks: [],
       index: 0,
       truncated: false,
+      mode: 'yt',
+      sourceUrl: null,
 
       playing: false,
       buffering: false,
@@ -148,27 +182,105 @@ export const usePlayer = create<State & Actions>()(
       },
 
       next: () => {
-        get().player?.nextVideo();
+        const { mode, index, tracks, shuffle, repeat, playVirtual, player } = get();
         set({ unlocked: true, intent: 'play', position: 0, stalled: false });
         track('skip_next');
+
+        if (mode === 'yt') {
+          player?.nextVideo();
+          return;
+        }
+        // A virtual queue has no player-side playlist to advance, so we do it.
+        if (shuffle && tracks.length > 1) {
+          let pick = index;
+          while (pick === index) pick = Math.floor(Math.random() * tracks.length);
+          return void playVirtual(pick);
+        }
+        const at = index + 1;
+        if (at < tracks.length) return void playVirtual(at);
+        if (repeat === 'all' && tracks.length) return void playVirtual(0);
+        set({ playing: false, intent: 'pause' }); // end of the queue
       },
 
       prev: () => {
-        const { player, position } = get();
-        if (!player) return;
-        // Restart the track first, like every real player does.
-        if (position > 4) player.seekTo(0, true);
-        else player.previousVideo();
+        const { mode, player, position, index, playVirtual } = get();
         set({ unlocked: true, intent: 'play', position: 0, stalled: false });
         track('skip_prev');
+
+        // Restart the track first, like every real player does.
+        if (position > 4) {
+          player?.seekTo(0, true);
+          return;
+        }
+        if (mode === 'yt') {
+          player?.previousVideo();
+          return;
+        }
+        if (index > 0) return void playVirtual(index - 1);
+        player?.seekTo(0, true);
       },
 
       playAt: (index) => {
-        const { player, tracks } = get();
-        if (!player || index < 0 || index >= tracks.length) return;
+        const { mode, player, tracks, playVirtual } = get();
+        if (index < 0 || index >= tracks.length) return;
+        track('select_track', { index });
+
+        if (mode === 'virtual') return void playVirtual(index);
+        if (!player) return;
         player.playVideoAt(index);
         set({ index, position: 0, unlocked: true, playing: true, intent: 'play', stalled: false });
-        track('select_track', { index });
+      },
+
+      /**
+       * Plays one entry of a virtual queue, matching it to a YouTube video first
+       * if that has not happened yet. Unmatched tracks are marked and skipped
+       * rather than stalling the queue.
+       */
+      playVirtual: async (index) => {
+        const { tracks, player } = get();
+        const entry = tracks[index];
+        if (!entry || !player) return;
+
+        set({
+          index,
+          position: 0,
+          duration: 0,
+          unlocked: true,
+          intent: 'play',
+          buffering: true,
+          stalled: false,
+        });
+
+        let id = entry.id ?? null;
+        if (!id) {
+          const query = entry.query ?? trackQuery(entry.title ?? '', entry.artist);
+          id = await resolveQuery(query);
+
+          // The listener may have moved on while we were searching.
+          if (get().index !== index) return;
+
+          if (!id) {
+            set({
+              tracks: get().tracks.map((t, i) => (i === index ? { ...t, missing: true } : t)),
+              buffering: false,
+            });
+            const remaining = get().tracks.filter((t) => !t.missing).length;
+            if (remaining > 0) get().next();
+            else set({ playing: false, intent: 'pause', error: 'None of these tracks could be matched on YouTube.' });
+            return;
+          }
+          set({ tracks: get().tracks.map((t, i) => (i === index ? { ...t, id: id! } : t)) });
+        }
+
+        player.loadVideoById(id);
+        set({ playing: true });
+
+        // Warm the next couple so the transition is instant.
+        const upcoming = get()
+          .tracks.slice(index + 1, index + 3)
+          .filter((t) => !t.id && !t.missing)
+          .map((t) => t.query ?? trackQuery(t.title ?? '', t.artist));
+        if (upcoming.length) prefetchQueries(upcoming);
       },
 
       seek: (seconds) => {

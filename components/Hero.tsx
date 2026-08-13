@@ -33,7 +33,7 @@ export default function Hero() {
       </div>
 
       <p className="mt-4 text-[12px] leading-relaxed text-cream-600">
-        Any public or unlisted playlist works. A single video link is fine too.
+        YouTube, YouTube Music or Spotify. Playlists, albums, or a single track.
       </p>
 
       {error && (

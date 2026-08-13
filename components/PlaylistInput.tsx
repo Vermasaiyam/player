@@ -1,7 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { loadList } from '@/lib/actions';
+import { loadList, loadSpotify } from '@/lib/actions';
+import { parseSpotify } from '@/lib/spotify';
 import { usePlayer } from '@/store/player';
 import { Play, Spinner } from '@/components/icons';
 
@@ -17,11 +18,17 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
   const loading = usePlayer((s) => s.status === 'loading');
   const set = usePlayer((s) => s.set);
 
-  function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!value.trim()) return;
     set({ unlocked: true });
-    const result = loadList(value, true);
+
+    // Spotify links take the import path: read the song list, then match each
+    // song to YouTube (Spotify's own audio is DRM'd and unplayable here).
+    const result = parseSpotify(value)
+      ? await loadSpotify(value, true)
+      : loadList(value, true);
+
     if (!result.ok) {
       setError(result.error ?? 'Could not read that link.');
       input.current?.focus();
@@ -32,7 +39,7 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
   }
 
   return (
-    <form onSubmit={submit} className="w-full" noValidate>
+    <form onSubmit={(e) => void submit(e)} className="w-full" noValidate>
       <div
         className="glass flex items-center gap-2 rounded-full p-1.5 pl-4 shadow-halo transition
           duration-300 focus-within:border-gold-400/30

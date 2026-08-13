@@ -183,16 +183,19 @@ export default function PlayerHost() {
         if (unchanged) return;
 
         navigator.mediaSession.playbackState = state.playing ? 'playing' : 'paused';
-        if (!now) return;
+        // No id yet means a Spotify import still being matched — there is no
+        // artwork to publish until then.
+        if (!now?.id) return;
+        const videoId = now.id;
         navigator.mediaSession.metadata = new MediaMetadata({
           title: now.title ?? 'Loading…',
           artist: now.artist ?? state.listTitle,
           album: state.listTitle || 'Mehfil',
           artwork: [
-            { src: thumbUrl(now.id, true), sizes: '120x90', type: 'image/jpeg' },
-            { src: thumbUrl(now.id), sizes: '320x180', type: 'image/jpeg' },
+            { src: thumbUrl(videoId, true), sizes: '120x90', type: 'image/jpeg' },
+            { src: thumbUrl(videoId), sizes: '320x180', type: 'image/jpeg' },
             {
-              src: `https://i.ytimg.com/vi/${now.id}/hqdefault.jpg`,
+              src: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
               sizes: '480x360',
               type: 'image/jpeg',
             },

@@ -2,6 +2,9 @@ import { usePlayer, type Track } from '@/store/player';
 import { fetchMeta } from '@/lib/meta';
 import { caps } from '@/lib/device';
 import { track as logEvent } from '@/lib/firebase';
+import { apiFetch } from '@/lib/responseCipher';
+import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
+import { parseSpotify } from '@/lib/spotify';
 import {
   EMBED_TRACK_LIMIT,
   MOUNT_ID,
@@ -53,8 +56,10 @@ function pinQuality(player: YT.Player): void {
 
 /** Pulls the loaded playlist out of the player and fills in titles. */
 export function syncPlaylist(): void {
-  const { player, tracks: current, listId, set } = usePlayer.getState();
-  if (!player?.getPlaylist) return;
+  const { player, tracks: current, listId, mode, set } = usePlayer.getState();
+  // A virtual queue is ours, not the player's — reading its (empty) playlist
+  // back would wipe the imported track list.
+  if (mode === 'virtual' || !player?.getPlaylist) return;
 
   const ids = player.getPlaylist() ?? [];
   const index = player.getPlaylistIndex?.() ?? 0;
@@ -82,7 +87,7 @@ function hydrateTitles(ids: string[], listId: string | null): void {
     (metas, listTitle) => {
       const state = usePlayer.getState();
       const patch: Partial<{ tracks: Track[]; listTitle: string }> = {
-        tracks: state.tracks.map((t) => (metas[t.id] ? { ...t, ...metas[t.id] } : t)),
+        tracks: state.tracks.map((t) => (t.id && metas[t.id] ? { ...t, ...metas[t.id] } : t)),
       };
       if (listTitle && !state.listTitle) patch.listTitle = listTitle;
       state.set(patch);
@@ -223,6 +228,11 @@ function onStateChange(player: YT.Player, state: number): void {
     s.set({ buffering: true });
   } else if (state === PLAYER_STATE.ENDED) {
     s.set({ buffering: false });
+    // Nothing advances a virtual queue but us.
+    if (s.mode === 'virtual') {
+      s.next();
+      return;
+    }
   } else if (state === PLAYER_STATE.CUED) {
     s.set({ buffering: false, status: 'ready', duration: player.getDuration() || 0 });
   }
@@ -285,6 +295,8 @@ export function loadList(input: string, autoplay = true): { ok: boolean; error?:
   state.set({
     status: 'loading',
     error: null,
+    mode: 'yt',
+    sourceUrl: null,
     listId: list,
     listTitle: '',
     tracks: videoId ? [{ id: videoId }] : [],
@@ -327,8 +339,106 @@ export function loadList(input: string, autoplay = true): { ok: boolean; error?:
 /** Restores the room from a shared link, falling back to the last list used. */
 export function restoreSession(): void {
   const params = new URLSearchParams(window.location.search);
+
+  // A shared Spotify import: /?sp=playlist/<id>
+  const spotify = params.get('sp');
+  if (spotify) {
+    void loadSpotify(`https://open.spotify.com/${spotify}`, false);
+    return;
+  }
+
   const wanted = params.get('list') ?? params.get('v') ?? usePlayer.getState().listId;
   if (wanted) loadList(wanted, false); // cued, never audible without a gesture
+}
+
+/**
+ * Imports a Spotify playlist, album or track.
+ *
+ * Spotify audio is DRM-protected and only their own SDK can play it, so what
+ * gets imported is the SONG LIST — titles, artists, durations, read from their
+ * public embed payload. Each song is then matched to its YouTube video and
+ * played through the same embed as everything else, which is why this ends up as
+ * a "virtual" queue that we advance ourselves.
+ */
+export async function loadSpotify(input: string, autoplay = true): Promise<{ ok: boolean; error?: string }> {
+  const parsed = parseSpotify(input);
+  if (!parsed) return { ok: false, error: 'That does not look like a Spotify link.' };
+
+  const state = usePlayer.getState();
+  state.set({
+    status: 'loading',
+    error: null,
+    mode: 'virtual',
+    sourceUrl: input.trim(),
+    listId: null,
+    listTitle: '',
+    tracks: [],
+    index: 0,
+    position: 0,
+    duration: 0,
+    truncated: false,
+    playing: false,
+    queueOpen: false,
+    libraryOpen: false,
+  });
+
+  const data = await apiFetch<{
+    kind: string;
+    title: string;
+    tracks: { title: string; artist: string; durationMs: number }[];
+    error?: string;
+  }>(`/api/spotify?url=${encodeURIComponent(input.trim())}`);
+
+  if (!data?.tracks?.length) {
+    const error =
+      data?.error ??
+      'Could not read that Spotify link. It has to be a public playlist, album or track.';
+    usePlayer.getState().set({ status: 'error', error, mode: 'yt', sourceUrl: null });
+    return { ok: false, error };
+  }
+
+  const tracks: Track[] = data.tracks.map((t) => ({
+    title: t.title,
+    artist: t.artist,
+    query: trackQuery(t.title, t.artist),
+  }));
+
+  usePlayer.getState().set({
+    status: 'ready',
+    listTitle: data.title,
+    tracks,
+    truncated: tracks.length >= 100,
+  });
+
+  logEvent('spotify_import', { kind: data.kind, count: tracks.length });
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}?sp=${parsed.kind}/${parsed.id}`,
+  );
+
+  // Warm tracks 2-4 only. Batching track 1 in here would make the first play
+  // wait on every search in the batch, since each one is a ~1MB page fetch
+  // resolved sequentially server-side.
+  prefetchQueries(tracks.slice(1, 4).map((t) => t.query!));
+
+  const shouldPlay = autoplay && usePlayer.getState().unlocked;
+  if (shouldPlay) {
+    if (!usePlayer.getState().player) {
+      // No embed yet: build one around the first resolved match.
+      const first = await resolveQuery(tracks[0].query!);
+      if (first) {
+        usePlayer.getState().set({
+          tracks: usePlayer.getState().tracks.map((t, i) => (i === 0 ? { ...t, id: first } : t)),
+        });
+        await createPlayer({ list: null, videoId: first, autoplay: true }).catch(() => {});
+      }
+    } else {
+      await usePlayer.getState().playVirtual(0);
+    }
+  }
+
+  return { ok: true };
 }
 
 /**
@@ -347,6 +457,8 @@ export function clearList(): void {
   state.set({
     status: 'idle',
     error: null,
+    mode: 'yt',
+    sourceUrl: null,
     listId: null,
     listTitle: '',
     tracks: [],

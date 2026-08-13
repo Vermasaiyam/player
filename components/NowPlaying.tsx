@@ -40,17 +40,23 @@ export default function NowPlaying() {
       {/* ── artwork ─────────────────────────────────────────────────────── */}
       <div className="relative mx-auto aspect-square w-[min(66vw,272px)] sm:w-[300px]">
         <div className="ambient absolute -inset-6 rounded-[36px] bg-gold-500/10 blur-3xl" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          key={track.id}
-          src={thumbUrl(track.id, caps().slowNetwork)}
-          alt=""
-          width={320}
-          height={320}
-          loading="eager"
-          decoding="async"
-          className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
-        />
+        {track.id ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={track.id}
+            src={thumbUrl(track.id, caps().slowNetwork)}
+            alt=""
+            width={320}
+            height={320}
+            loading="eager"
+            decoding="async"
+            className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
+          />
+        ) : (
+          <div className="relative grid h-full w-full place-items-center rounded-[26px] bg-white/[0.04] ring-1 ring-white/10">
+            <Spinner className="text-[26px] text-cream-400" />
+          </div>
+        )}
 
         {buffering && (
           <span className="absolute inset-0 grid place-items-center rounded-[26px] bg-ink-900/45 text-cream-50">
@@ -127,15 +133,17 @@ export default function NowPlaying() {
               <Heart className={saved ? 'fill-current' : ''} />
             </button>
           )}
-          <a
-            href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="icon-btn h-9 w-9 text-[16px]"
-            aria-label="Open on YouTube"
-          >
-            <External />
-          </a>
+          {track.id && (
+            <a
+              href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="icon-btn h-9 w-9 text-[16px]"
+              aria-label="Open on YouTube"
+            >
+              <External />
+            </a>
+          )}
           <a
             href={`https://open.spotify.com/search/${query}`}
             target="_blank"
