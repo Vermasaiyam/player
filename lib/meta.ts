@@ -1,4 +1,5 @@
 import { trace } from '@/lib/firebase';
+import { apiFetch } from '@/lib/responseCipher';
 
 export type TrackMeta = { title: string; artist: string };
 
@@ -40,12 +41,12 @@ export async function fetchMeta(
       if (batch.length) qs.set('ids', batch.join(','));
       if (i === 0 && listId) qs.set('list', listId);
       try {
-        const res = await fetch(`/api/meta?${qs}`, { signal });
-        if (!res.ok) return;
-        const data = (await res.json()) as {
+        // apiFetch attaches X-Enc-Key and decrypts the response envelope.
+        const data = await apiFetch<{
           tracks: Record<string, TrackMeta>;
           list: { title: string } | null;
-        };
+        }>(`/api/meta?${qs}`, { signal });
+        if (!data?.tracks) return;
         for (const [id, meta] of Object.entries(data.tracks)) cache.set(id, meta);
         onBatch(data.tracks, data.list?.title);
       } catch {

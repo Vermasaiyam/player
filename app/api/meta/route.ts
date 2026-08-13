@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cleanTitle, splitArtist } from '@/lib/format';
+import { withEncryptedResponse } from '@/lib/responseEncryption';
 
 /**
  * Track/playlist titles via YouTube's public oEmbed endpoint — no API key, no
@@ -61,7 +62,7 @@ async function pool<T, R>(items: T[], worker: (item: T) => Promise<R>): Promise<
   return out;
 }
 
-export async function GET(request: Request) {
+export const GET = withEncryptedResponse(async (request) => {
   const params = new URL(request.url).searchParams;
 
   const ids = (params.get('ids') ?? '')
@@ -84,8 +85,12 @@ export async function GET(request: Request) {
     if (m) tracks[id] = m;
   });
 
+  // An encrypted response is per-tab, so `withEncryptedResponse` replaces this
+  // with `private, no-store`. The header still applies on the fail-open path,
+  // and the expensive part (the upstream oEmbed calls) stays cached either way
+  // by the in-process Map plus Next's fetch cache.
   return NextResponse.json(
     { tracks, list: listData ? { title: cleanTitle(listData.title) } : null },
     { headers: { 'Cache-Control': `public, s-maxage=${DAY}, stale-while-revalidate=604800` } },
   );
-}
+});
