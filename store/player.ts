@@ -266,8 +266,10 @@ export const usePlayer = create<State & Actions>()(
         muted: s.muted,
         shuffle: s.shuffle,
         repeat: s.repeat,
-        videoMode: s.videoMode,
         rate: s.rate,
+        // videoMode is deliberately NOT persisted: a revisit would open in
+        // theater mode on a cued video, which is YouTube's own play button and
+        // branding rather than this player's front door.
         listId: s.listId,
         listTitle: s.listTitle,
       }),

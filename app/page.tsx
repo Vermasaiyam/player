@@ -10,6 +10,7 @@ import Queue from '@/components/Queue';
 import LibrarySheet from '@/components/LibrarySheet';
 import NetworkNote from '@/components/NetworkNote';
 import Lyrics from '@/components/Lyrics';
+import About from '@/components/About';
 
 export default function Page() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
@@ -20,17 +21,18 @@ export default function Page() {
       <PlayerHost />
       <TopBar />
 
-      <div className="relative z-10 flex flex-1 items-center justify-center py-8 sm:py-12">
+      {/* First screen: exactly one viewport tall, so the player is always
+          centred and the section below is a deliberate scroll away. */}
+      <div className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 sm:py-12">
         {hasTracks ? <NowPlaying /> : <Hero />}
       </div>
 
-      <footer className="relative z-10 flex flex-col items-center gap-2 px-5 pb-5 text-center sm:pb-7">
+      <div className="relative z-10 flex flex-col items-center gap-2 px-5 pb-10 text-center">
         <NetworkNote />
-        <p className="text-[10.5px] leading-relaxed text-cream-600/80">
-          Plays through YouTube&apos;s privacy-enhanced embedded player · nothing is downloaded or
-          re-hosted
-        </p>
-      </footer>
+        <ScrollCue />
+      </div>
+
+      <About />
 
       {/* Panels come after the player in DOM order so they layer above theater
           mode at the same z-index. */}
@@ -38,5 +40,23 @@ export default function Page() {
       <LibrarySheet />
       <Lyrics />
     </main>
+  );
+}
+
+/** A quiet hint that there is depth below, and a keyboard-reachable way down. */
+function ScrollCue() {
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        window.scrollTo({ top: window.innerHeight * 0.92, behavior: 'smooth' })
+      }
+      className="group flex flex-col items-center gap-1.5 text-[10px] uppercase tracking-[0.3em] text-cream-600 transition hover:text-cream-400"
+    >
+      more
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" aria-hidden>
+        <path d="M12 5v14M6 13l6 6 6-6" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    </button>
   );
 }

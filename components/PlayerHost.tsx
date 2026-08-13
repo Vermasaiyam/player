@@ -30,6 +30,17 @@ export default function PlayerHost() {
     return destroyPlayer;
   }, []);
 
+  // Theater covers the viewport; letting the page scroll underneath it means
+  // leaving it lands you somewhere you never scrolled to.
+  useEffect(() => {
+    if (!videoMode) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [videoMode]);
+
   // ── progress ticks + state reconciliation ─────────────────────────────────
   useEffect(() => {
     let stalledMs = 0;

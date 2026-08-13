@@ -1,38 +1,80 @@
 'use client';
 
+import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
+import { caps } from '@/lib/device';
 
 /**
- * Ambient background: two slow gold/indigo washes plus a grain layer. Both are
- * dropped in lite mode (see globals.css) — the vignette alone still reads.
- * The current artwork bleeds through at low opacity so the room takes on the
- * colour of whatever is playing.
+ * The room the player sits in: a real 3D scene rather than a flat gradient.
+ *
+ * Layers are placed at different `translateZ` depths inside one `perspective`
+ * container, so scrolling moves them by different amounts and the space reads as
+ * having depth. Everything is driven by a single CSS variable (`--sy`, the
+ * scroll progress) written at most once per animation frame — no per-layer JS,
+ * no layout reads in the scroll handler, so it stays smooth on a cheap phone.
+ *
+ * Lite mode (slow network, few cores, little RAM, or reduce-motion) drops the
+ * whole scene to a static vignette via `.ambient` in globals.css.
  */
 export default function Backdrop() {
   const artId = usePlayer((s) => s.tracks[s.index]?.id);
 
+  useEffect(() => {
+    if (caps().lite) return; // nothing to drive
+
+    let frame = 0;
+    const write = () => {
+      frame = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? Math.min(1, window.scrollY / max) : 0;
+      document.documentElement.style.setProperty('--sy', progress.toFixed(4));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(write);
+    };
+
+    write();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-ink-900">
-      {artId && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={artId}
-          src={`https://i.ytimg.com/vi/${artId}/mqdefault.jpg`}
-          alt=""
-          className="ambient absolute inset-0 h-full w-full scale-125 object-cover opacity-[0.13] blur-[90px] saturate-[0.7] transition-opacity duration-1000"
+      <div className="scene absolute inset-0">
+        {/* Deepest: a receding grid floor. Reads as a horizon rather than a
+            texture, and costs one gradient. */}
+        <div className="ambient depth-far absolute inset-x-[-40%] bottom-[-30%] h-[85vh] origin-bottom" />
+
+        {/* Two colour washes at different depths — they separate as you scroll,
+            which is what actually sells the parallax. */}
+        <div
+          className="ambient depth-mid absolute -left-1/4 top-[-18%] h-[70vh] w-[70vh] rounded-full blur-[110px]"
+          style={{ background: 'radial-gradient(circle, rgba(200,162,74,0.30), transparent 65%)' }}
         />
-      )}
+        <div
+          className="ambient depth-near absolute -right-1/4 bottom-[-22%] h-[65vh] w-[65vh] rounded-full blur-[120px]"
+          style={{ background: 'radial-gradient(circle, rgba(86,102,178,0.32), transparent 65%)' }}
+        />
 
-      <div
-        className="ambient absolute -left-1/4 top-[-20%] h-[70vh] w-[70vh] animate-drift rounded-full opacity-60 blur-[110px]"
-        style={{ background: 'radial-gradient(circle, rgba(200,162,74,0.28), transparent 65%)' }}
-      />
-      <div
-        className="ambient absolute -right-1/4 bottom-[-25%] h-[65vh] w-[65vh] animate-drift-slow rounded-full opacity-50 blur-[120px]"
-        style={{ background: 'radial-gradient(circle, rgba(86,102,178,0.30), transparent 65%)' }}
-      />
+        {/* The artwork tints the whole room, closest to the camera so it drifts
+            the most. */}
+        {artId && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={artId}
+            src={`https://i.ytimg.com/vi/${artId}/mqdefault.jpg`}
+            alt=""
+            className="ambient depth-art absolute inset-0 h-full w-full object-cover opacity-[0.13] blur-[90px] saturate-[0.7] transition-opacity duration-1000"
+          />
+        )}
+      </div>
 
-      {/* Vignette keeps the centre readable no matter what the artwork is. */}
+      {/* Vignette and grain are flat, above the scene — they frame it. */}
       <div
         className="absolute inset-0"
         style={{
@@ -40,7 +82,6 @@ export default function Backdrop() {
             'radial-gradient(125% 95% at 50% 32%, transparent 28%, rgba(7,7,10,0.34) 62%, rgba(7,7,10,0.92) 100%)',
         }}
       />
-
       <div
         className="grain absolute inset-0 opacity-[0.20] mix-blend-overlay"
         style={{
