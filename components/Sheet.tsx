@@ -1,0 +1,77 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { Close } from '@/components/icons';
+
+/**
+ * One panel shape for both side panes: a bottom sheet on phones, a right rail
+ * from `sm` up. Escape is handled globally in <PlayerHost/>.
+ */
+export default function Sheet({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  const closeBtn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (open) closeBtn.current?.focus();
+  }, [open]);
+
+  return (
+    <div
+      className={`fixed inset-0 z-40 transition-opacity duration-300 ${
+        open ? 'opacity-100' : 'pointer-events-none opacity-0'
+      }`}
+    >
+      <button
+        type="button"
+        aria-label="Close panel"
+        tabIndex={open ? 0 : -1}
+        onClick={onClose}
+        className="absolute inset-0 h-full w-full cursor-default bg-ink-900/55"
+      />
+
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`glass-strong absolute bottom-0 left-0 right-0 flex max-h-[80dvh] flex-col
+          rounded-t-[28px] shadow-lift transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+          sm:bottom-3 sm:left-auto sm:right-3 sm:top-3 sm:max-h-none sm:w-[382px] sm:rounded-[24px]
+          ${open ? 'translate-y-0 sm:translate-x-0' : 'translate-y-full sm:translate-y-0 sm:translate-x-[110%]'}`}
+      >
+        <header className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
+          <div className="min-w-0">
+            <h2 className="font-display text-[22px] leading-tight text-cream-50">{title}</h2>
+            {subtitle && <p className="mt-1 truncate text-[11.5px] text-cream-600">{subtitle}</p>}
+          </div>
+          <button
+            ref={closeBtn}
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            tabIndex={open ? 0 : -1}
+            className="icon-btn h-9 w-9 shrink-0 text-[17px]"
+          >
+            <Close />
+          </button>
+        </header>
+
+        <div className="h-px shrink-0 hairline" />
+
+        <div className="mask-fade-b min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 pt-3">
+          {children}
+        </div>
+      </section>
+    </div>
+  );
+}

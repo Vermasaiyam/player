@@ -1,0 +1,38 @@
+/** Pure display helpers. Kept dependency-free so both server route and client use them. */
+
+export function fmtTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+    : `${m}:${String(s).padStart(2, '0')}`;
+}
+
+const NOISE = [
+  /\((?:official\s*)?(?:music\s*)?(?:video|audio|lyric[s]?|visualizer|hd|4k)[^)]*\)/gi,
+  /\[(?:official\s*)?(?:music\s*)?(?:video|audio|lyric[s]?|visualizer|hd|4k)[^\]]*\]/gi,
+  /\((?:full\s*(?:song|video|audio)|with\s*lyrics|remaster(?:ed)?[^)]*)\)/gi,
+  /\|\s*(?:full\s*(?:song|video)|official\s*(?:video|audio)|hd|4k)\s*$/gi,
+  /\s*[-–|]\s*topic$/gi,
+];
+
+/** Strips the "(Official Video) [HD] | Full Song" tax off YouTube titles. */
+export function cleanTitle(raw: string): string {
+  let t = raw;
+  for (const re of NOISE) t = t.replace(re, ' ');
+  return t.replace(/\s{2,}/g, ' ').replace(/\s*[-–|]\s*$/, '').trim() || raw;
+}
+
+/** "Kumar Sanu - Jab Koi Baat" -> { artist, title }; falls back to the channel name. */
+export function splitArtist(title: string, channel?: string): { title: string; artist: string } {
+  const m = title.match(/^(.{2,40}?)\s+[-–—]\s+(.{2,})$/);
+  if (m) return { artist: m[1].trim(), title: m[2].trim() };
+  return { artist: (channel || '').replace(/\s*[-–]\s*Topic$/i, '').trim(), title };
+}
+
+export function thumbUrl(videoId: string, lite = false): string {
+  return `https://i.ytimg.com/vi/${videoId}/${lite ? 'default' : 'mqdefault'}.jpg`;
+}

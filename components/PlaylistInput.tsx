@@ -1,0 +1,70 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { loadList } from '@/lib/actions';
+import { usePlayer } from '@/store/player';
+import { Play, Spinner } from '@/components/icons';
+
+/**
+ * The one input in the app. Accepts a playlist URL, a bare playlist id, or a
+ * single video link. Submitting counts as the user gesture that unlocks
+ * audible autoplay, so playback starts on the same tick.
+ */
+export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boolean }) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const loading = usePlayer((s) => s.status === 'loading');
+  const set = usePlayer((s) => s.set);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!value.trim()) return;
+    set({ unlocked: true });
+    const result = loadList(value, true);
+    if (!result.ok) {
+      setError(result.error ?? 'Could not read that link.');
+      input.current?.focus();
+      return;
+    }
+    setError(null);
+    setValue('');
+  }
+
+  return (
+    <form onSubmit={submit} className="w-full" noValidate>
+      <div className="glass flex items-center gap-2 rounded-full p-1.5 pl-4 shadow-halo transition focus-within:border-gold-400/40">
+        <input
+          ref={input}
+          value={value}
+          autoFocus={autoFocus}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setError(null);
+          }}
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="YouTube playlist link"
+          aria-invalid={Boolean(error)}
+          placeholder="Paste a YouTube playlist link"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] text-cream-50 placeholder:text-cream-600 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!value.trim() || loading}
+          className="flex shrink-0 items-center gap-2 rounded-full bg-cream-50 px-4 py-2.5 text-[13px] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.97] disabled:opacity-40"
+        >
+          {loading ? <Spinner className="text-[15px]" /> : <Play className="text-[13px]" />}
+          <span>{loading ? 'Loading' : 'Play'}</span>
+        </button>
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-2.5 px-4 text-[12.5px] leading-relaxed text-red-300/90">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

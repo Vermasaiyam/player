@@ -1,0 +1,215 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --edge: rgba(255, 255, 255, 0.07);
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-ink-900 text-cream-50 antialiased;
+    /* iOS: keep the player above the home indicator. */
+    padding-bottom: env(safe-area-inset-bottom);
+    overscroll-behavior-y: none;
+  }
+
+  ::selection {
+    @apply bg-gold-500/30 text-cream-50;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-gold-400/70 ring-offset-2 ring-offset-ink-900;
+  }
+}
+
+@layer components {
+  /* Frosted surface. Blur is the single most expensive effect on cheap phones,
+     so lite mode swaps it for a flat tint that looks near-identical. */
+  .glass {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+  }
+
+  .glass-strong {
+    background: rgba(11, 12, 16, 0.72);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(32px) saturate(160%);
+    -webkit-backdrop-filter: blur(32px) saturate(160%);
+  }
+
+  .pill {
+    @apply inline-flex select-none items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium
+      text-cream-200 transition duration-200 hover:text-cream-50 active:scale-[0.97];
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--edge);
+  }
+
+  .pill:hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+
+  .icon-btn {
+    @apply grid place-items-center rounded-full text-cream-200 transition duration-200
+      hover:bg-white/10 hover:text-cream-50 active:scale-95 disabled:opacity-30
+      disabled:hover:bg-transparent;
+  }
+
+  .hairline {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.14) 20%,
+      rgba(255, 255, 255, 0.14) 80%,
+      transparent
+    );
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Fade a scroll list into the surface instead of cutting it off. */
+  .mask-fade-b {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+/* ── Seek + volume sliders: native input, custom skin ───────────────────── */
+input[type='range'].slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #d4af61 var(--fill, 0%),
+    rgba(255, 255, 255, 0.16) var(--fill, 0%)
+  );
+}
+
+input[type='range'].slider::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #d4af61 var(--fill, 0%),
+    rgba(255, 255, 255, 0.16) var(--fill, 0%)
+  );
+}
+
+input[type='range'].slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 999px;
+  background: #f7f3ea;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  transition: transform 0.15s ease;
+}
+
+input[type='range'].slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #f7f3ea;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+input[type='range'].slider:hover::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+
+/* ── Now-playing equaliser (3 bars, pure CSS) ───────────────────────────── */
+.eq span {
+  display: block;
+  width: 2px;
+  border-radius: 2px;
+  background: #d4af61;
+  animation: eq 900ms ease-in-out infinite alternate;
+}
+.eq span:nth-child(2) {
+  animation-duration: 640ms;
+}
+.eq span:nth-child(3) {
+  animation-duration: 1120ms;
+}
+
+@keyframes eq {
+  from {
+    height: 3px;
+  }
+  to {
+    height: 13px;
+  }
+}
+
+/* ── Degraded modes ─────────────────────────────────────────────────────── */
+[data-lite] .glass,
+[data-lite] .glass-strong {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(14, 16, 21, 0.94);
+}
+
+[data-lite] .ambient,
+[data-lite] .grain {
+  display: none;
+}
+
+[data-lite] *,
+[data-lite] *::before,
+[data-lite] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* The equaliser is the one animation worth keeping — it is the "is it alive"
+   signal. Re-enabled after the blanket kill above. */
+[data-lite] .eq span {
+  animation-duration: 900ms !important;
+  animation-iteration-count: infinite !important;
+}
+[data-lite] .eq span:nth-child(2) {
+  animation-duration: 640ms !important;
+}
+[data-lite] .eq span:nth-child(3) {
+  animation-duration: 1120ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
