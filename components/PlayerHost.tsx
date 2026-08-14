@@ -17,8 +17,24 @@ import { TheaterControls, TheaterHeader } from '@/components/Theater';
  */
 const TICK_MS = 500;
 
+/**
+ * Stage widths. The stage is height-driven with a 16:9 ratio, so capping the
+ * WIDTH is what actually shrinks the box. `max-w-full` is "fill".
+ *
+ * This doubles as the only picture-quality control the embed responds to: a
+ * smaller player is sent a smaller rendition, whereas asking for a quality
+ * level outright is ignored.
+ */
+const VIDEO_SIZE_CLASS: Record<string, string> = {
+  small: 'max-w-[46%]',
+  medium: 'max-w-[68%]',
+  large: 'max-w-[86%]',
+  fill: 'max-w-full',
+};
+
 export default function PlayerHost() {
   const videoMode = usePlayer((s) => s.videoMode);
+  const videoSize = usePlayer((s) => s.videoSize);
 
   // ── boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -172,8 +188,37 @@ export default function PlayerHost() {
           });
         }
 
+        /**
+         * WHILE THE PAGE IS HIDDEN, NEVER GIVE UP ON A TRACK.
+         *
+         * Switching to another app pauses the video — that is the browser's
+         * decision, not a fault. Recovery then saw "the listener wants play and
+         * the player is paused", nudged four times against a browser that was
+         * never going to resume a hidden tab, and skipped the track. Coming back
+         * to the next song playing was this, every time.
+         *
+         * Hidden pauses are also not stalls in any useful sense, so nudges are
+         * held at zero: without that they simply bank up and the skip fires the
+         * instant the tab becomes visible again.
+         */
+        const hidden = typeof document !== 'undefined' && document.hidden;
+
         if (stalledMs >= (idle ? 1500 : 9000)) {
           stalledMs = 0;
+          if (hidden) {
+            nudges = 0;
+            // Still ask it to resume — some platforms honour this and keep
+            // playing — but the queue is never advanced behind the listener.
+            try {
+              player.playVideo();
+            } catch {
+              /* nothing to do */
+            }
+            recordOurs('nudge:hidden', { state: PLAYER_STATE_NAME(state) });
+            if (Object.keys(patch).length) set(patch);
+            return;
+          }
+
           nudges += 1;
           if (nudges > 4) {
             // Four failed resumes on one track: it is not coming back.
@@ -484,7 +529,7 @@ export default function PlayerHost() {
         <div
           className={
             videoMode
-              ? 'aspect-video max-h-full w-auto max-w-full overflow-hidden rounded-2xl bg-black shadow-art ring-1 ring-white/10'
+              ? `aspect-video max-h-full w-auto overflow-hidden rounded-2xl bg-black shadow-art ring-1 ring-white/10 ${VIDEO_SIZE_CLASS[videoSize] ?? VIDEO_SIZE_CLASS.large}`
               : ''
           }
           style={videoMode ? { height: '100%' } : undefined}

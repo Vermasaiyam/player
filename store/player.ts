@@ -10,6 +10,18 @@ import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
  * matched to a YouTube video (which happens on demand, as the queue advances);
  * `query` is what to search for, and `missing` marks a track nothing matched.
  */
+/**
+ * Video stage sizes, smallest first.
+ *
+ * Size is the ONE thing that genuinely influences the resolution YouTube sends:
+ * its player picks a rendition to suit the box it is drawn in.
+ * `setPlaybackQuality` is ignored by the embedded player — YouTube deprecated it
+ * in 2019, and it is verified here: selecting 144p left the reported quality at
+ * 'large'. So this is the real control, and the quality list is a request the
+ * player is free to disregard.
+ */
+export type VideoSize = 'small' | 'medium' | 'large' | 'fill';
+
 export type Track = {
   id?: string;
   title?: string;
@@ -86,6 +98,8 @@ type State = {
 
   /** '' means "let YouTube decide". Populated once a video is loaded. */
   quality: string;
+  /** How large the video stage is drawn in theater mode. */
+  videoSize: VideoSize;
   qualities: string[];
 
   library: SavedList[];
@@ -113,6 +127,7 @@ type Actions = {
   toggleVideoMode: () => void;
   setRate: (rate: number) => void;
   setQuality: (quality: string) => void;
+  setVideoSize: (size: VideoSize) => void;
 
   saveToLibrary: (entry: SavedList) => void;
   removeFromLibrary: (list: string) => void;
@@ -152,6 +167,7 @@ export const usePlayer = create<State & Actions>()(
       rate: 1,
       rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
       quality: '',
+      videoSize: 'large',
       qualities: [],
 
       library: [],
@@ -368,6 +384,11 @@ export const usePlayer = create<State & Actions>()(
         track('set_rate', { rate });
       },
 
+      setVideoSize: (videoSize) => {
+        set({ videoSize });
+        track('set_video_size', { size: videoSize });
+      },
+
       setQuality: (quality) => {
         const { player } = get();
         // Changing quality makes the player re-request the stream, so this is
@@ -396,6 +417,7 @@ export const usePlayer = create<State & Actions>()(
         shuffle: s.shuffle,
         repeat: s.repeat,
         rate: s.rate,
+        videoSize: s.videoSize,
         // videoMode is deliberately NOT persisted: a revisit would open in
         // theater mode on a cued video, which is YouTube's own play button and
         // branding rather than this player's front door.

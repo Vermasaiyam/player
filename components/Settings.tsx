@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { usePlayer } from '@/store/player';
+import { usePlayer, type VideoSize } from '@/store/player';
 import { Close, Gauge } from '@/components/icons';
 
 /**
@@ -78,6 +78,7 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
           </div>
 
           <SpeedSection />
+          <SizeSection />
           <QualitySection />
         </div>
       )}
@@ -170,6 +171,53 @@ function SpeedSection() {
   );
 }
 
+const VIDEO_SIZES: { value: VideoSize; label: string }[] = [
+  { value: 'small', label: 'Small' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'large', label: 'Large' },
+  { value: 'fill', label: 'Fill screen' },
+];
+
+/**
+ * Video size — and in practice the picture-quality control that works.
+ *
+ * The player chooses a resolution to suit the box it is drawn in, so a smaller
+ * stage genuinely gets a lighter stream. Asking for a quality level outright is
+ * only a request (see QualitySection), which is why this sits above it.
+ */
+function SizeSection() {
+  const videoMode = usePlayer((s) => s.videoMode);
+  const videoSize = usePlayer((s) => s.videoSize);
+  const setVideoSize = usePlayer((s) => s.setVideoSize);
+  if (!videoMode) return null; // nothing to size while only listening
+
+  return (
+    <section className="mt-4 border-t border-white/[0.07] pt-3">
+      <p className="text-[11.5px] text-cream-400">Video size</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {VIDEO_SIZES.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setVideoSize(value)}
+            aria-pressed={value === videoSize}
+            className={`rounded-lg px-2 py-1 text-[11.5px] transition ${
+              value === videoSize
+                ? 'bg-gold-400 font-semibold text-ink-900'
+                : 'bg-white/[0.06] text-cream-200 hover:bg-white/[0.12]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[10.5px] leading-relaxed text-cream-600">
+        A smaller picture uses less data.
+      </p>
+    </section>
+  );
+}
+
 function QualitySection() {
   const quality = usePlayer((s) => s.quality);
   const qualities = usePlayer((s) => s.qualities);
@@ -178,7 +226,7 @@ function QualitySection() {
 
   return (
     <section className="mt-4 border-t border-white/[0.07] pt-3">
-      <p className="text-[11.5px] text-cream-400">Video quality</p>
+      <p className="text-[11.5px] text-cream-400">Preferred quality</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {['', ...qualities].map((level) => (
           <button
@@ -196,6 +244,13 @@ function QualitySection() {
           </button>
         ))}
       </div>
+      {/* Honest, because it is verifiably true: selecting 144p leaves the
+          reported quality unchanged. YouTube's player picks its own resolution
+          and treats this as a hint at best, so promising otherwise would be a
+          control that quietly does nothing. Video size above does work. */}
+      <p className="mt-1.5 text-[10.5px] leading-relaxed text-cream-600">
+        YouTube picks the final quality — it may not follow this.
+      </p>
     </section>
   );
 }
