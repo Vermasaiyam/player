@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { recordOurs } from '@/lib/diagnostics';
 import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
@@ -169,6 +170,9 @@ export const usePlayer = create<State & Actions>()(
         if (playing) {
           player.pauseVideo();
           set({ playing: false, intent: 'pause' });
+          // Attributed, so the report can tell a pause the listener asked for
+          // from one that simply happened — the whole question being chased.
+          recordOurs('pause:user', { at: Math.round(position) });
         } else {
           // A stalled stream can come back rewound to 0. Resuming must not
           // throw away where the listener actually was.
@@ -177,6 +181,7 @@ export const usePlayer = create<State & Actions>()(
           player.playVideo();
           // Optimistic: the state-change event confirms it a beat later.
           set({ playing: true, intent: 'play', unlocked: true });
+          recordOurs('play:user', { at: Math.round(at) });
         }
         track(playing ? 'pause' : 'play', { index: get().index });
       },

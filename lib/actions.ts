@@ -1,6 +1,7 @@
 import { usePlayer, type Track } from '@/store/player';
 import { fetchMeta } from '@/lib/meta';
 import { caps } from '@/lib/device';
+import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
@@ -128,6 +129,9 @@ export function degradeQuality(): string | null {
 
   degradeSteps += 1;
   lastDegradeAt = now;
+  // Marked as ours: a degrade re-requests the stream, so the rebuffer that
+  // follows is expected and must not read as a fresh fault in the trace.
+  recordOurs('quality:degrade', { from: current, to: target, step: degradeSteps });
   return target;
 }
 
@@ -335,6 +339,24 @@ function captureCapabilities(player: YT.Player): void {
 
 function onStateChange(player: YT.Player, state: number): void {
   const s = usePlayer.getState();
+
+  /**
+   * Every transition, with the numbers that tell a slow network apart from a
+   * stall that has nothing to do with bandwidth: if `buffered * duration` is
+   * already well past `at`, the data was there and something else stopped it.
+   */
+  try {
+    record(`state:${stateName(state)}`, {
+      at: Number((player.getCurrentTime?.() ?? 0).toFixed(2)),
+      duration: Number((player.getDuration?.() ?? 0).toFixed(2)),
+      buffered: Number((player.getVideoLoadedFraction?.() ?? 0).toFixed(3)),
+      quality: player.getPlaybackQuality?.() ?? null,
+      intent: s.intent,
+      video: player.getVideoData?.()?.video_id ?? null,
+    });
+  } catch {
+    /* diagnostics must never affect playback */
+  }
 
   if (state === PLAYER_STATE.PLAYING) {
     errorStreak = 0;

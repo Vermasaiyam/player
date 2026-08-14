@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
 import { degradeQuality, destroyPlayer, restoreSession, syncPlaylist } from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
+import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
@@ -29,9 +30,12 @@ export default function PlayerHost() {
     void Promise.resolve(usePlayer.persist.rehydrate()).then(restoreSession);
     registerServiceWorker();
 
+    installDiagnostics();
+
     // Keep following the connection instead of trusting this one reading.
     const unwatch = watchConnection((next) => {
       logEvent('connection_changed', { slow_network: next.slowNetwork, lite: next.lite });
+      record('connection:change', { slowNetwork: next.slowNetwork, lite: next.lite });
     });
 
     return () => {
@@ -156,6 +160,18 @@ export default function PlayerHost() {
           if (applied) logEvent('quality_degraded', { to: applied, state });
         }
 
+        // One entry per stall episode, not per tick, carrying the buffer
+        // reading that decides whether bandwidth is even involved.
+        if (stalledMs === 2500) {
+          record('stall', {
+            state: PLAYER_STATE_NAME(state),
+            at: Number((player.getCurrentTime?.() ?? 0).toFixed(2)),
+            duration: Number((player.getDuration?.() ?? 0).toFixed(2)),
+            buffered: Number((player.getVideoLoadedFraction?.() ?? 0).toFixed(3)),
+            quality: player.getPlaybackQuality?.() ?? null,
+          });
+        }
+
         if (stalledMs >= (idle ? 1500 : 9000)) {
           stalledMs = 0;
           nudges += 1;
@@ -163,12 +179,22 @@ export default function PlayerHost() {
             // Four failed resumes on one track: it is not coming back.
             nudges = 0;
             logEvent('playback_skipped_after_stall', { state });
+            recordOurs('skip:after-stall', { state: PLAYER_STATE_NAME(state) });
             usePlayer.getState().next();
           } else {
             const at = player.getCurrentTime() || 0;
-            if (position > 3 && at < 1) player.seekTo(position, true);
+            const rewound = position > 3 && at < 1;
+            if (rewound) player.seekTo(position, true);
             player.playVideo();
             logEvent('playback_recovered', { state, at: Math.round(position) });
+            // Ours, so the PLAYING that follows is not misread as spontaneous
+            // recovery — and `rewound` records that the stream came back at 0.
+            recordOurs('nudge:playVideo', {
+              state: PLAYER_STATE_NAME(state),
+              at: Number(at.toFixed(2)),
+              seekedBackTo: rewound ? Math.round(position) : null,
+              attempt: nudges,
+            });
           }
         }
       } else {
