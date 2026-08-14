@@ -27,6 +27,7 @@ export default function PlayerHost() {
 
     // Saved prefs first, then whatever the link (or last session) asked for.
     void Promise.resolve(usePlayer.persist.rehydrate()).then(restoreSession);
+    registerServiceWorker();
     return destroyPlayer;
   }, []);
 
@@ -407,6 +408,23 @@ export default function PlayerHost() {
       {videoMode ? <TheaterControls /> : null}
     </div>
   );
+}
+
+/**
+ * Registers the offline shell worker. Production only — in dev it would serve
+ * a cached copy of a chunk the dev server has already rebuilt, which shows up
+ * as a ChunkLoadError that survives a refresh.
+ *
+ * Deliberately after first paint: registration competes with the fonts and the
+ * player for the same connection, and it has nothing to do with this load.
+ */
+function registerServiceWorker() {
+  if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      /* unsupported, or blocked by the user's settings — the app is unaffected */
+    });
+  });
 }
 
 function publishPosition(position: number, duration: number) {
