@@ -154,12 +154,27 @@ test('SSRF-flavoured targets are not playlists', () => {
   }
 });
 
-test('a rejected link says which mistake was made', () => {
+test('a rejected link says which mistake was made, in plain words', () => {
   assert.match(explainBadLink(''), /Paste a playlist link/);
-  assert.match(explainBadLink('just some words'), /plain text/i);
+  assert.match(explainBadLink('just some words'), /does not look like a link/i);
   assert.match(explainBadLink('https://open.spotify.com/artist/1234'), /Spotify/);
   assert.match(explainBadLink('https://www.youtube.com/@somechannel'), /YouTube link/);
-  assert.match(explainBadLink('https://soundcloud.com/artist/track'), /not supported/);
+  assert.match(explainBadLink('https://soundcloud.com/artist/track'), /cannot open links from/i);
   assert.match(explainBadLink('https://example.com/song'), /example\.com/);
   assert.match(explainBadLink('A'.repeat(5000)), /too long/);
+
+  // No jargon reaches the listener. These are the words that were there before
+  // and that a non-technical person has no reason to know.
+  const messages = [
+    explainBadLink('just some words'),
+    explainBadLink('https://open.spotify.com/artist/1234'),
+    explainBadLink('https://www.youtube.com/@somechannel'),
+    explainBadLink('https://soundcloud.com/artist/track'),
+    explainBadLink('https://example.com/song'),
+  ];
+  for (const message of messages) {
+    for (const jargon of ['URL', 'embed', 'address bar', 'API', 'playable']) {
+      assert.ok(!message.includes(jargon), `"${jargon}" should not be shown to a listener: ${message}`);
+    }
+  }
 });

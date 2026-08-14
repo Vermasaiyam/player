@@ -58,11 +58,11 @@ export const metadata: Metadata = {
    */
   keywords: [
     'youtube playlist player',
-    'ad free music player',
+    'distraction free music player',
     'spotify playlist to youtube',
     'youtube music playlist player',
-    'listen to playlist without ads',
-    'distraction free music player',
+    'play playlist without the feed',
+    'continuous playlist player',
     'synced lyrics player',
     'background youtube playback',
   ],
@@ -139,11 +139,11 @@ const structuredData = {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
       featureList: [
         'Play any public YouTube or YouTube Music playlist',
-        'Import a Spotify playlist, album or track',
-        'Time-synced lyrics',
-        'Video (theater) mode with quality and speed control',
-        'Background and lockscreen playback',
-        'Works on slow connections and low-end devices',
+        'Bring across a Spotify playlist, album or song',
+        'Lyrics that follow along with the music',
+        'Watch the video, and change the speed or picture quality',
+        'Keeps playing on your lock screen and in the background',
+        'Works on a weak connection and on older phones',
       ],
       author: {
         '@type': 'Person',

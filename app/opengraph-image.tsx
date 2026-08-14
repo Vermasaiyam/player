@@ -14,7 +14,7 @@ import { SITE_TAGLINE } from '@/lib/site';
  * card that says "Mehfil".
  */
 
-export const alt = 'Mehfil — play any YouTube or Spotify playlist, ad-free';
+export const alt = 'Mehfil — play any YouTube or Spotify playlist, distraction-free';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 

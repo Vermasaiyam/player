@@ -392,7 +392,7 @@ function onError(code: number): void {
   if (!tracks.length) {
     set({
       status: 'error',
-      error: 'That link cannot be embedded. It may be private, deleted or region-locked.',
+      error: 'That one will not play here. It may be private, taken down, or unavailable in your country.',
     });
     return;
   }
@@ -432,7 +432,7 @@ export function loadList(
   if (list && isRadioList(list)) {
     return {
       ok: false,
-      error: 'Mixes, Watch Later and Liked Videos cannot be embedded. Use a normal playlist.',
+      error: 'Mixes, Watch Later and Liked Videos cannot be opened here. Try one of your own playlists.',
     };
   }
 
@@ -535,7 +535,7 @@ export function restoreSession(): void {
  */
 export async function loadSpotify(input: string, autoplay = true): Promise<{ ok: boolean; error?: string }> {
   const parsed = parseSpotify(input);
-  if (!parsed) return { ok: false, error: 'That does not look like a Spotify link.' };
+  if (!parsed) return { ok: false, error: 'That does not look like a Spotify link. In Spotify, tap Share and then Copy link.' };
 
   const state = usePlayer.getState();
   state.set({

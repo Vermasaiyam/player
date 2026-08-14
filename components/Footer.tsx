@@ -96,8 +96,8 @@ export default function Footer() {
       </div>
 
       <p className="mt-10 text-center text-[11px] leading-relaxed text-cream-600/80">
-        Mehfil plays your own playlists through YouTube&rsquo;s embedded player. Not affiliated
-        with YouTube or Spotify.{' '}
+        Mehfil plays playlists you already have. It is not connected to, or endorsed by,
+        YouTube or Spotify.{' '}
         <a
           href="https://github.com/Vermasaiyam/player"
           target="_blank"

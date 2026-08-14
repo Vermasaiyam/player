@@ -155,7 +155,7 @@ export function explainBadLink(input: string): string {
   const raw = input.trim();
 
   if (!raw) return 'Paste a playlist link to start.';
-  if (raw.length > MAX_INPUT) return 'That is far too long to be a link.';
+  if (raw.length > MAX_INPUT) return 'That is too long to be a link.';
 
   let url: URL | null = null;
   try {
@@ -166,25 +166,25 @@ export function explainBadLink(input: string): string {
 
   // Not a URL at all, and not a bare id either.
   if (!url || !url.hostname.includes('.')) {
-    return 'That looks like plain text, not a link. Paste a playlist URL from YouTube, YouTube Music or Spotify.';
+    return 'That does not look like a link. Copy your playlist link from YouTube, YouTube Music or Spotify, then paste it here.';
   }
 
   const host = url.hostname.replace(/^www\./, '');
 
   if (/(^|\.)spotify\.com$/.test(host)) {
-    return 'That is a Spotify link, but not to a playlist, album or track. Open the item in Spotify and use Share → Copy link.';
+    return 'That is a Spotify link, but not to a playlist, album or song. In Spotify, tap Share and then Copy link.';
   }
 
   if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host)) {
     // Right site, wrong page: a channel, a Shorts feed, search results, /feed/…
-    return 'That is a YouTube link, but there is no playlist or video in it. Open the playlist itself and copy the link from the address bar.';
+    return 'That is a YouTube link, but there is no playlist or video in it. Open the playlist itself, then copy the link.';
   }
 
   if (/(^|\.)(music\.apple\.com|soundcloud\.com|jiosaavn\.com|gaana\.com|wynk\.in)$/.test(host)) {
-    return `Links from ${host} are not supported. YouTube, YouTube Music and Spotify links work.`;
+    return `Mehfil cannot open links from ${host} yet. Try a YouTube, YouTube Music or Spotify link.`;
   }
 
-  return `Nothing playable at ${host}. Paste a link from YouTube, YouTube Music or Spotify.`;
+  return `There is nothing to play at ${host}. Try a link from YouTube, YouTube Music or Spotify.`;
 }
 
 export const PLAYER_STATE = {

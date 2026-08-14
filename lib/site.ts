@@ -39,7 +39,7 @@ export const SITE_NAME = 'Mehfil';
  * which is also what ranks. It leads with what the thing does, in the words
  * someone would actually type.
  */
-export const SITE_TAGLINE = 'Play any YouTube or Spotify playlist, ad-free';
+export const SITE_TAGLINE = 'Play any YouTube or Spotify playlist, distraction-free';
 
 export const SITE_DESCRIPTION =
-  'Paste a YouTube, YouTube Music or Spotify playlist link and it plays start to finish in a calm, distraction-free player — no feed, no thumbnail grid, no next-video roulette. Synced lyrics, background playback, and built for slow connections.';
+  'Paste a playlist link from YouTube, YouTube Music or Spotify and it plays from the first song to the last on one quiet screen — no suggestions, no thumbnails, nothing pulling you away. Lyrics that follow along, and it keeps playing when you lock your phone.';

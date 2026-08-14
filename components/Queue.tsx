@@ -106,8 +106,8 @@ export default function Queue() {
 
       {truncated && (
         <p className="mt-4 rounded-2xl bg-white/[0.04] px-4 py-3 text-[11.5px] leading-relaxed text-cream-400">
-          YouTube&apos;s embedded player caps a list at {EMBED_TRACK_LIMIT} tracks, so that is
-          everything it will hand over for this playlist.
+          Long playlists are limited to the first {EMBED_TRACK_LIMIT} songs, so this is everything
+          Mehfil can show for this one.
         </p>
       )}
     </Sheet>

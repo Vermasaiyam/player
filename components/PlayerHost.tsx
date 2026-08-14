@@ -242,7 +242,7 @@ export default function PlayerHost() {
             window.clearInterval(id);
             s.set({
               status: 'error',
-              error: 'No response from YouTube for that list. Check the link or your connection.',
+              error: 'That playlist is not responding. Check the link, or your internet connection.',
             });
           }
         }, 700);

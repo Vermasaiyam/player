@@ -8,19 +8,19 @@
 const CARDS: { title: string; body: string }[] = [
   {
     title: 'Your playlist, start to finish',
-    body: 'Paste a link from YouTube, YouTube Music or Spotify. It plays through in order — no feed, no suggested-next roulette, no thumbnail grid waiting to derail you.',
+    body: 'Paste a link from YouTube, YouTube Music or Spotify. It plays in order, all the way through — no suggestions, no thumbnails begging to be clicked, nothing pulling you off course.',
   },
   {
-    title: "YouTube's own player, hidden",
-    body: 'Playback runs through the privacy-enhanced embedded player. Nothing is downloaded, re-hosted or proxied — which also means ads are YouTube’s call, not something this app strips.',
+    title: 'One screen, and that is all',
+    body: 'No sign-up, no account, nothing to pay, and no feed to fall into. Just the song that is playing, the words if you want them, and the controls you actually reach for.',
   },
   {
-    title: 'Built for a bad connection',
-    body: 'Audio-only playback is pinned to the lowest rendition, thumbnails shrink, effects switch off on slow networks and modest hardware, and a dropped stream resumes where you were.',
+    title: 'Made for a patchy signal',
+    body: 'When the connection dips, the picture quality steps down so the music keeps going. If a song does stop, it carries on from where you were instead of starting the track again.',
   },
   {
     title: 'Keeps playing when you look away',
-    body: 'Full media-session support: lockscreen art, headset buttons and notification controls. Install it to the home screen for the steadiest background playback.',
+    body: 'The song and its artwork show on your lock screen, and your headphone buttons work. Add Mehfil to your home screen and it keeps going while you use something else.',
   },
 ];
 

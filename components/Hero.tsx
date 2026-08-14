@@ -27,7 +27,7 @@ export default function Hero() {
           महफ़िल
         </span>
         <span className="sr-only">
-          Mehfil — play any YouTube, YouTube Music or Spotify playlist, ad-free
+          Mehfil — play any YouTube, YouTube Music or Spotify playlist without distractions
         </span>
       </h1>
       <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.48em] text-cream-400">

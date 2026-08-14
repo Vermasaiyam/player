@@ -271,7 +271,7 @@ export const usePlayer = create<State & Actions>()(
             });
             const remaining = get().tracks.filter((t) => !t.missing).length;
             if (remaining > 0) get().next();
-            else set({ playing: false, intent: 'pause', error: 'None of these tracks could be matched on YouTube.' });
+            else set({ playing: false, intent: 'pause', error: 'None of these songs could be found to play.' });
             return;
           }
           set({ tracks: get().tracks.map((t, i) => (i === index ? { ...t, id: id! } : t)) });

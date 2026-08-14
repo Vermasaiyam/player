@@ -28,7 +28,7 @@ export default function NetworkNote() {
     return (
       <p className="pill !border-red-400/25 !bg-red-500/10 !text-[11.5px] !text-red-200">
         <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-        Offline — playback resumes when the connection is back
+        No internet — the music will carry on once you are back online
       </p>
     );
   }
@@ -36,7 +36,7 @@ export default function NetworkNote() {
   if (lite) {
     return (
       <p className="text-[10.5px] text-cream-600/80">
-        Light mode: effects off, lowest stream quality
+        Saving data — keeping things light so the music does not stop
       </p>
     );
   }

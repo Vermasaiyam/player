@@ -16,7 +16,7 @@ export const GET = withEncryptedResponse(async (request) => {
   const parsed = parseSpotify(url);
 
   if (!parsed) {
-    return NextResponse.json({ error: 'Not a Spotify playlist, album or track link.' }, { status: 400 });
+    return NextResponse.json({ error: 'That does not look like a Spotify playlist, album or song link.' }, { status: 400 });
   }
 
   const list = await fetchSpotifyList(parsed.kind, parsed.id, MAX_TRACKS);
@@ -24,7 +24,7 @@ export const GET = withEncryptedResponse(async (request) => {
     return NextResponse.json(
       {
         error:
-          'Could not read that Spotify link. Private and collaborative playlists are not readable — the list has to be public.',
+          'Mehfil could not open that Spotify playlist. It needs to be public — private and collaborative playlists cannot be read.',
       },
       { status: 404 },
     );

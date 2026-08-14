@@ -1,47 +1,58 @@
 /**
- * The questions people actually type before they find something like this —
- * and the honest answers, including where the answer is a limitation.
+ * The questions people actually ask, answered the way you would answer them out
+ * loud — no jargon, and nothing about how any of it is built.
  *
- * ONE source for both the visible FAQ section and the FAQPage JSON-LD. Google
- * requires structured-data Q&A to be present on the page for a human to read;
- * schema describing answers that are not there is a guidelines violation, and
- * the usual outcome is the markup being ignored entirely. Keeping both from the
- * same array is what guarantees they can never drift apart.
+ * Plain does not mean vague. Where the honest answer is a limitation (ads,
+ * playlist size, Spotify, iPhones locking the screen) it is still said plainly,
+ * because someone finding that out for themselves after ten minutes is worse
+ * than reading it here.
+ *
+ * ONE source for both the visible FAQ section and the FAQPage data search
+ * engines read. Google requires those answers to be on the page for a person to
+ * read, so keeping both from the same array is what stops them drifting apart.
  */
 
 export type Faq = { q: string; a: string };
 
 export const FAQS: Faq[] = [
   {
-    q: 'How do I play a YouTube playlist without the feed and suggestions?',
-    a: 'Paste the playlist link into Mehfil. It plays the list start to finish in a single screen — no recommendations, no thumbnail grid, no autoplay into unrelated videos.',
+    q: 'How do I listen to a playlist without all the distractions?',
+    a: 'Paste your playlist link and press play. It runs from the first song to the last on one quiet screen — no suggestions, no wall of thumbnails, nothing nudging you somewhere else.',
   },
   {
-    q: 'Does Mehfil remove YouTube ads?',
-    a: 'No. Playback runs through YouTube’s own privacy-enhanced embedded player, so whether an ad appears is YouTube’s decision. Nothing here blocks or strips ads. Embedded music playback is often uninterrupted, but that is not a guarantee.',
+    q: 'Does it remove ads?',
+    a: 'No, and we would rather say so than let you find out. Ads are YouTube’s decision, and Mehfil does not block them. Music playlists often play through without interruption, but that is not something we can promise.',
   },
   {
-    q: 'Can I play a Spotify playlist for free?',
-    a: 'You can import one. Spotify audio is DRM-protected and only Spotify’s own player can decode it, so nothing is streamed from Spotify. Mehfil reads the public track list — titles, artists, durations — matches each song to its YouTube video, and plays it from there. No Spotify account is needed.',
+    q: 'Can I listen to my Spotify playlists?',
+    a: 'Yes — though the music does not come from Spotify. Spotify only lets its own app play its songs, so Mehfil reads your playlist instead: the song names and the artists. Then it finds each song and plays it. You do not need a Spotify account and you do not have to sign in anywhere.',
   },
   {
-    q: 'Does it keep playing in the background or with the screen off?',
-    a: 'Yes. Mehfil supports the Media Session API, so lockscreen artwork, headset buttons and notification controls all work. Installing it to the home screen gives the steadiest background playback. iOS Safari suspends non-native audio when the screen locks, which no web player can work around.',
+    q: 'Will it keep playing when I lock my phone?',
+    a: 'Yes. The song, the artwork and the play controls appear on your lock screen, and your headphone buttons work the way you would expect. Adding Mehfil to your home screen makes this the most reliable. On iPhones, Safari stops music when the screen locks — that is an Apple rule that no website can get around.',
   },
   {
-    q: 'Is there a limit on playlist size?',
-    a: 'YouTube’s embedded player hands over at most 200 tracks per playlist, and a Spotify import reads up to 100. When a list is longer than that, the interface says so rather than quietly truncating it.',
+    q: 'Is there a limit to how many songs it will play?',
+    a: 'Up to 200 songs from a YouTube playlist, and 100 from a Spotify one. If your playlist is longer, Mehfil tells you rather than quietly leaving songs out.',
   },
   {
-    q: 'Are lyrics available, and do they scroll with the song?',
-    a: 'Yes, where they exist. Lyrics come from LRCLIB, a free and open database that also provides time-synced lyrics, so lines highlight in time with playback and tapping a line seeks to it.',
+    q: 'Do the lyrics follow along with the song?',
+    a: 'When lyrics are available, yes — each line lights up as it is sung, and you can tap any line to jump to that moment. Some songs have no lyrics to show, and a few have words that are not timed, so those simply appear as text.',
   },
   {
-    q: 'Which links can I paste?',
-    a: 'YouTube playlists and videos, YouTube Music playlists and albums, and Spotify playlists, albums and single tracks. Mixes and radio lists, Watch Later and Liked Videos cannot be embedded by YouTube, and Mehfil says so instead of failing silently.',
+    q: 'What kind of links can I paste?',
+    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and Spotify playlists, albums or single songs. Your personal lists — Watch Later, Liked Videos — and the mixes made for you cannot be opened here, and Mehfil will say so if you paste one.',
   },
   {
-    q: 'Do I need an account, and does it cost anything?',
-    a: 'Neither. There is no sign-up, no account and no payment. Saved playlists live in your own browser’s storage, not on a server.',
+    q: 'Do I need an account? Does it cost anything?',
+    a: 'No to both. There is nothing to sign up for and nothing to pay. The playlists you save stay on your own device.',
+  },
+  {
+    q: 'Why did a song get skipped?',
+    a: 'Usually because it is unavailable — taken down, private, or blocked in your country — or because the owner does not allow it to be played outside their own page. Rather than sit on a song that will not start, Mehfil moves on to the next one.',
+  },
+  {
+    q: 'It sounds fine but the picture looks soft. Why?',
+    a: 'On a weak connection Mehfil lowers the picture quality on purpose, because a song that keeps playing is better than one that stops every few seconds. You can pick a quality yourself at any time, and it will respect your choice.',
   },
 ];

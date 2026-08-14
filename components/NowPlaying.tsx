@@ -61,7 +61,7 @@ export default function NowPlaying() {
           <div className="relative grid h-full w-full place-items-center gap-2 rounded-[26px] bg-white/[0.04] px-6 text-center ring-1 ring-white/10">
             {track.missing ? (
               <p className="text-[12px] leading-relaxed text-cream-500">
-                No match for this song on YouTube — skipping to the next one.
+                Could not find this song — moving on to the next one.
               </p>
             ) : (
               <>

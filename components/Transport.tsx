@@ -177,7 +177,7 @@ export function BufferingBadge() {
         <span />
         <span />
       </span>
-      {stalled ? 'Slow connection — holding the stream' : 'Buffering'}
+      {stalled ? 'Slow connection — hang on' : 'Loading…'}
     </p>
   );
 }
