@@ -396,6 +396,11 @@ export const usePlayer = create<State & Actions>()(
         // branding rather than this player's front door.
         listId: s.listId,
         listTitle: s.listTitle,
+        // Where you were. Without these, reopening restored the playlist but
+        // always from track 1 at 0:00 — the one thing every real player gets
+        // right. Only meaningful for a YouTube list, which is all listId is.
+        index: s.index,
+        position: s.position,
       }),
     },
   ),

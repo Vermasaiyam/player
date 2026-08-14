@@ -196,7 +196,15 @@ function adoptVideoData(player: YT.Player): void {
 
 // ── player lifecycle ────────────────────────────────────────────────────────
 
-type Initial = { list: string | null; videoId: string | null; autoplay: boolean };
+type Initial = {
+  list: string | null;
+  videoId: string | null;
+  autoplay: boolean;
+  /** Track to open at, 0-based. Only set when resuming a previous session. */
+  index?: number;
+  /** Seconds into that track to open at. Same. */
+  startAt?: number;
+};
 
 /**
  * Builds the hidden nocookie embed around its first piece of content. Resolves
@@ -230,6 +238,19 @@ async function createPlayer(initial: Initial): Promise<void> {
         rel: 0,
         origin: window.location.origin,
         ...(initial.list ? { listType: 'playlist' as const, list: initial.list } : {}),
+        /**
+         * `start` IS a real playerVar and applies to the first video played.
+         * Nudged back a second so a track resumes just before where it stopped.
+         *
+         * The track index is NOT set here: `index` is not a supported playerVar
+         * (it only exists on cuePlaylist/loadPlaylist), so passing it was
+         * silently ignored — the embed opened at track 1 and syncPlaylist then
+         * overwrote our stored index with the player's real 0. It is applied in
+         * onReady instead, via cuePlaylist.
+         */
+        ...(initial.startAt && initial.startAt > 5
+          ? { start: Math.max(0, Math.floor(initial.startAt) - 1) }
+          : {}),
       },
       events: {
         onReady: () => {
@@ -238,6 +259,26 @@ async function createPlayer(initial: Initial): Promise<void> {
           if (muted) player.mute();
           player.setShuffle(shuffle);
           player.setLoop(repeat === 'all');
+          /**
+           * Reopening part-way through a playlist. `cuePlaylist` is the only
+           * API that takes an index, and it cues rather than plays — which is
+           * what a restore needs, since nothing may be audible before a user
+           * gesture. Done before syncPlaylist so the index it reads back is
+           * already the resumed one.
+           */
+          if (initial.list && typeof initial.index === 'number' && initial.index > 0) {
+            try {
+              player.cuePlaylist({
+                listType: 'playlist',
+                list: initial.list,
+                index: initial.index,
+                startSeconds: initial.startAt && initial.startAt > 5 ? initial.startAt - 1 : 0,
+              });
+            } catch {
+              /* resuming is a nicety — never let it break opening the list */
+            }
+          }
+
           if (initial.autoplay) player.playVideo();
           syncPlaylist();
         },
@@ -354,7 +395,12 @@ export function destroyPlayer(): void {
  * Loads anything the user pasted: playlist URL, playlist id, video URL, video id.
  * Creates the player on first use, reuses it afterwards.
  */
-export function loadList(input: string, autoplay = true): { ok: boolean; error?: string } {
+export function loadList(
+  input: string,
+  autoplay = true,
+  /** Only passed when reopening the list this browser was last playing. */
+  resume?: { index: number; startAt: number },
+): { ok: boolean; error?: string } {
   const list = parsePlaylistId(input);
   const videoId = list ? null : parseVideoId(input);
 
@@ -379,8 +425,11 @@ export function loadList(input: string, autoplay = true): { ok: boolean; error?:
     listId: list,
     listTitle: '',
     tracks: videoId ? [{ id: videoId }] : [],
-    index: 0,
-    position: 0,
+    // Resuming keeps the place the last session stopped at, so the transport
+    // reads correctly from the first paint rather than showing 0:00 and then
+    // jumping once the embed reports in.
+    index: resume?.index ?? 0,
+    position: resume?.startAt ?? 0,
     duration: 0,
     truncated: false,
     playing: false,
@@ -395,9 +444,13 @@ export function loadList(input: string, autoplay = true): { ok: boolean; error?:
   window.history.replaceState(null, '', `${window.location.pathname}${query}`);
 
   if (!state.player) {
-    void createPlayer({ list, videoId, autoplay: shouldPlay }).catch((error: Error) =>
-      usePlayer.getState().set({ status: 'error', error: error.message }),
-    );
+    void createPlayer({
+      list,
+      videoId,
+      autoplay: shouldPlay,
+      index: resume?.index,
+      startAt: resume?.startAt,
+    }).catch((error: Error) => usePlayer.getState().set({ status: 'error', error: error.message }));
     if (videoId) hydrateTitles([videoId], null);
     return { ok: true };
   }
@@ -426,8 +479,27 @@ export function restoreSession(): void {
     return;
   }
 
-  const wanted = params.get('list') ?? params.get('v') ?? usePlayer.getState().listId;
-  if (wanted) loadList(wanted, false); // cued, never audible without a gesture
+  const saved = usePlayer.getState();
+  const fromUrl = params.get('list') ?? params.get('v');
+  const wanted = fromUrl ?? saved.listId;
+  if (!wanted) return;
+
+  /**
+   * Pick up where this browser left off — the behaviour every real player has,
+   * and the reason reopening Spotify does not start you at track 1.
+   *
+   * Only when the list being opened is the one we saved. A link someone else
+   * shared happens to be the same shape, and dropping a stranger into the
+   * middle of track 9 because that is where THIS browser stopped would be
+   * baffling. So a URL naming a different list resumes nothing.
+   */
+  const sameList = !fromUrl || fromUrl === saved.listId;
+  const resume =
+    sameList && (saved.index > 0 || saved.position > 5)
+      ? { index: saved.index, startAt: saved.position }
+      : undefined;
+
+  loadList(wanted, false, resume); // cued, never audible without a gesture
 }
 
 /**

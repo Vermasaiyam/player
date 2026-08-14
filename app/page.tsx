@@ -11,6 +11,7 @@ import LibrarySheet from '@/components/LibrarySheet';
 import NetworkNote from '@/components/NetworkNote';
 import Lyrics from '@/components/Lyrics';
 import About from '@/components/About';
+import Announcer from '@/components/Announcer';
 import Faq from '@/components/Faq';
 import Footer from '@/components/Footer';
 
@@ -21,6 +22,7 @@ export default function Page() {
     <main className="relative flex min-h-[100dvh] flex-col">
       <Backdrop />
       <PlayerHost />
+      <Announcer />
       <TopBar />
 
       {/* First screen: exactly one viewport tall, so the player is always
