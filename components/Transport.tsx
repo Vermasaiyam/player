@@ -16,8 +16,21 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
   const seek = usePlayer((s) => s.seek);
   const [scrub, setScrub] = useState<number | null>(null);
 
+  /**
+   * A duration of 0 means "not known yet", not "zero seconds long".
+   *
+   * The native thumb is positioned from value/max, while the coloured fill
+   * comes from --fill. When duration was 0 the max fell back to 1 and a value
+   * of, say, 79 was clamped by the browser to the maximum — so the thumb sat at
+   * the far right of an empty track. `known` keeps the two in agreement: no
+   * scale, no thumb travel, and nothing to scrub.
+   */
+  const known = duration > 0;
+  const max = known ? duration : 1;
   const shown = scrub ?? position;
-  const pct = duration > 0 ? Math.min(100, (shown / duration) * 100) : 0;
+  // Clamped, so the thumb can never be asked to sit past the end of the track.
+  const value = known ? Math.min(Math.max(shown, 0), max) : 0;
+  const pct = known ? Math.min(100, (value / max) * 100) : 0;
   const label = compact ? 'text-[10.5px]' : 'text-[11px]';
 
   const commit = () => {
@@ -35,18 +48,20 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
         className="slider min-w-0 flex-1"
         style={{ '--fill': `${pct}%` } as React.CSSProperties}
         min={0}
-        max={Math.max(duration, 1)}
+        max={max}
         step={1}
-        value={shown}
+        value={value}
+        // Nothing to seek within until we know how long the track is.
+        disabled={!known}
         aria-label="Seek"
-        aria-valuetext={`${fmtTime(shown)} of ${fmtTime(duration)}`}
+        aria-valuetext={known ? `${fmtTime(value)} of ${fmtTime(duration)}` : 'Loading track length'}
         onChange={(e) => setScrub(Number(e.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={() => setScrub(null)}
       />
       <span className={`w-11 shrink-0 tabular-nums text-cream-400 ${label}`}>
-        {fmtTime(duration)}
+        {known ? fmtTime(duration) : '--:--'}
       </span>
     </div>
   );

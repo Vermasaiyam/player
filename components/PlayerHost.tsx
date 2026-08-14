@@ -77,13 +77,27 @@ export default function PlayerHost() {
         patch.playing = false;
       }
 
-      // Buffering and cued carry no meaningful position — leave those alone.
+      /**
+       * DURATION IS READ IN EVERY STATE, unlike position.
+       *
+       * getDuration() returns 0 until the player has the video's metadata, and
+       * that can land while the video is merely CUED or BUFFERING — states the
+       * old code skipped entirely. So a track that was cued and seeked (tapping
+       * a lyric line, for instance) but never actually played kept duration 0
+       * for good, and the seek bar had no scale to draw on: the thumb pinned
+       * itself to the far right while the fill correctly showed 0%.
+       */
+      const reportedDuration = player.getDuration?.() ?? 0;
+      if (reportedDuration > 0 && reportedDuration !== duration) {
+        patch.duration = reportedDuration;
+      }
+
+      // Position, though, is only meaningful while playing or paused —
+      // buffering and cued report a time that jumps around.
       if (state === PLAYER_STATE.PLAYING || state === PLAYER_STATE.PAUSED) {
-        const live = player.getDuration() || duration;
         const at = player.getCurrentTime() || 0;
         if (Math.abs(at - position) > 0.25) patch.position = at;
-        if (live !== duration) patch.duration = live;
-        publishPosition(at, live);
+        publishPosition(at, reportedDuration || duration);
       }
 
       /**
@@ -95,7 +109,22 @@ export default function PlayerHost() {
        * ENDED is excluded: YouTube advances a playlist by itself there, and a
        * nudge would skip a track.
        */
-      const idle = state === PLAYER_STATE.PAUSED || state === PLAYER_STATE.UNSTARTED;
+      /**
+       * CUED belongs here, and its absence was a real bug.
+       *
+       * A video sits in CUED after loadVideoById, after a cue, and after
+       * seeking one that has not started yet — all states the player reaches
+       * while the listener has already asked to play. Because CUED was not
+       * counted as idle, no nudge was ever sent: playback simply never began,
+       * and the transport kept showing a Play button next to a stale position.
+       *
+       * Safe to include, because none of this runs unless `intent === 'play'`
+       * — a freshly loaded list that nobody has pressed play on stays put.
+       */
+      const idle =
+        state === PLAYER_STATE.PAUSED ||
+        state === PLAYER_STATE.UNSTARTED ||
+        state === PLAYER_STATE.CUED;
       const buffering = state === PLAYER_STATE.BUFFERING;
 
       if (intent === 'play' && (idle || buffering)) {
@@ -386,7 +415,17 @@ export default function PlayerHost() {
             // screen bleed through and read as overlapping chrome — and
             // `bg-ink-900/97` compiled to nothing at all, since 97 is not on
             // Tailwind's opacity scale.
-            'fixed inset-0 z-40 grid grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden bg-ink-900 p-3 sm:gap-4 sm:p-5'
+            /**
+             * The explicit `grid-cols-[minmax(0,1fr)]` is load-bearing. Without
+             * a declared column, the single implicit one is sized `auto`, which
+             * a grid item can stretch past the container: the header's title
+             * uses `truncate`, and `white-space: nowrap` makes its min-content
+             * width the WHOLE untruncated string. The item then refused to
+             * shrink, widened the column, and pushed itself and the video past
+             * the viewport, where `overflow-hidden` cropped them — the trimmed
+             * controls on narrower screens.
+             */
+            'fixed inset-0 z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden bg-ink-900 p-3 sm:gap-4 sm:p-5'
           : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'
       }
     >

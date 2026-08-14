@@ -284,8 +284,20 @@ export const usePlayer = create<State & Actions>()(
       },
 
       seek: (seconds) => {
-        get().player?.seekTo(seconds, true);
-        set({ position: seconds });
+        const { player, duration } = get();
+
+        /**
+         * Clamped, and never past the end. A lyric line's timestamp comes from
+         * LRCLIB, which is matched by title and can be a slightly different
+         * recording — so it can legitimately point beyond this video's length.
+         * Writing that straight into `position` used to leave the transport
+         * showing a time past the end of the track.
+         */
+        const target = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+        const safe = duration > 0 ? Math.min(target, duration) : target;
+
+        player?.seekTo(safe, true);
+        set({ position: safe });
       },
 
       setVolume: (volume) => {

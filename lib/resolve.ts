@@ -66,7 +66,18 @@ async function search(
     const res = await fetch(
       `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=${VIDEO_ONLY}`,
       {
-        headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' },
+        headers: {
+          'User-Agent': UA,
+          'Accept-Language': 'en-US,en;q=0.9',
+          /**
+           * Pre-accepts the EU cookie notice. Without it, requests from a
+           * datacenter IP (which is what a serverless deployment is) are
+           * frequently answered with the consent interstitial instead of
+           * results — the page parses fine, contains no videoIds, and every
+           * Spotify track silently fails to match.
+           */
+          Cookie: 'CONSENT=YES+cb; SOCS=CAI',
+        },
         next: { revalidate: 604_800 }, // a song's best match does not move
         signal: AbortSignal.timeout(9000),
       },
@@ -97,6 +108,29 @@ async function search(
     }
     candidates.push({ id, title });
     if (candidates.length >= 8) break;
+  }
+
+  /**
+   * Fallback: ids without titles.
+   *
+   * The pattern above pairs each id with its title by relying on the exact
+   * shape of YouTube's response, which they change without notice. When that
+   * pairing breaks, every Spotify track fails to match — no video, so no
+   * artwork and no playback — even though the ids are sitting right there in
+   * the HTML.
+   *
+   * So if the strict pass found nothing, take the ids in result order and trust
+   * that order instead of scoring. A first result that cannot be scored still
+   * plays the right song the large majority of the time, which beats silence.
+   */
+  if (!candidates.length) {
+    for (const match of html.matchAll(/"videoId":"([A-Za-z0-9_-]{11})"/g)) {
+      const id = match[1];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      candidates.push({ id, title: '' });
+      if (candidates.length >= 4) break;
+    }
   }
 
   const best =

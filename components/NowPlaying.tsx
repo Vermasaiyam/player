@@ -53,8 +53,22 @@ export default function NowPlaying() {
             className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
           />
         ) : (
-          <div className="relative grid h-full w-full place-items-center rounded-[26px] bg-white/[0.04] ring-1 ring-white/10">
-            <Spinner className="text-[26px] text-cream-400" />
+          /**
+           * No id yet. Two very different reasons, and showing a spinner for
+           * both meant an unmatchable Spotify track span forever with no
+           * explanation: `missing` is a final answer, not a pending one.
+           */
+          <div className="relative grid h-full w-full place-items-center gap-2 rounded-[26px] bg-white/[0.04] px-6 text-center ring-1 ring-white/10">
+            {track.missing ? (
+              <p className="text-[12px] leading-relaxed text-cream-500">
+                No match for this song on YouTube — skipping to the next one.
+              </p>
+            ) : (
+              <>
+                <Spinner className="text-[26px] text-cream-400" />
+                <p className="text-[11px] text-cream-600">Finding this song…</p>
+              </>
+            )}
           </div>
         )}
 

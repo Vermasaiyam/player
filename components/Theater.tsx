@@ -28,7 +28,10 @@ export function TheaterHeader() {
   const track = tracks[index];
 
   return (
-    <header className="flex items-start justify-between gap-3">
+    // min-w-0 on the grid item itself, not just the text wrapper below: a
+    // grid/flex item defaults to min-width:auto and will not shrink past its
+    // min-content, which for nowrap text is the entire string.
+    <header className="flex min-w-0 items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="truncate font-display text-[18px] leading-tight text-cream-50 sm:text-[22px]">
           {track?.title ?? 'Loading…'}
