@@ -109,14 +109,46 @@ export async function maybeDecryptBody<T>(body: T): Promise<T> {
 /**
  * `fetch` for our own API: attaches `X-Enc-Key` and transparently decrypts the
  * envelope, so callers keep writing `(await apiFetch(url)).json()`-shaped code.
+ *
+ * Never throws. Every caller here is enriching the UI — titles, lyrics, a match
+ * for a Spotify track — so "no answer" has to be an ordinary return value, not
+ * an exception that takes playback down with it. Offline is the common case and
+ * the app keeps playing what it already has.
+ *
+ * Retries once, and only where retrying is the correct response: a rate limit
+ * or a temporarily unavailable upstream. A 4xx is our own bug and repeating it
+ * just doubles the load.
  */
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T | null> {
   const encKey = await getEncKeyHeader();
   const headers = new Headers(init.headers);
   if (encKey) headers.set('X-Enc-Key', encKey);
 
-  const res = await fetch(url, { ...init, headers });
-  if (!res.ok) return null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(url, { ...init, headers });
+    } catch {
+      return null; // offline, aborted, DNS — all the same to the caller
+    }
 
-  return maybeDecryptBody((await res.json()) as T);
+    if (res.ok) {
+      try {
+        return await maybeDecryptBody((await res.json()) as T);
+      } catch {
+        return null; // truncated or non-JSON body
+      }
+    }
+
+    const worthRetrying = res.status === 429 || res.status === 503;
+    if (!worthRetrying || attempt === 1) return null;
+
+    // Honour Retry-After when the server sent one, but never stall the UI on
+    // it — past a few seconds, going without is better than waiting.
+    const after = Number(res.headers.get('Retry-After'));
+    const waitMs = Math.min(4000, Number.isFinite(after) && after > 0 ? after * 1000 : 1200);
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+
+  return null;
 }
