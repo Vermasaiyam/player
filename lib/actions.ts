@@ -9,6 +9,7 @@ import {
   EMBED_TRACK_LIMIT,
   MOUNT_ID,
   PLAYER_STATE,
+  explainBadLink,
   isRadioList,
   loadIframeApi,
   parsePlaylistId,
@@ -280,7 +281,7 @@ export function loadList(input: string, autoplay = true): { ok: boolean; error?:
   const videoId = list ? null : parseVideoId(input);
 
   if (!list && !videoId) {
-    return { ok: false, error: 'That does not look like a YouTube playlist or video link.' };
+    return { ok: false, error: explainBadLink(input) };
   }
   if (list && isRadioList(list)) {
     return {

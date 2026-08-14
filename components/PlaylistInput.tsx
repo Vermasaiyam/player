@@ -56,6 +56,9 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
+          // No real link is anywhere near this long; the parsers cap at the
+          // same figure, so this only saves the user from pasting a novel.
+          maxLength={2048}
           aria-label="YouTube playlist link"
           aria-invalid={Boolean(error)}
           placeholder="Paste a YouTube, YT Music or Spotify link"

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanTitle, fmtTime, splitArtist } from './format.ts';
-import { isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
+import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
 
 /**
  * The parsers are the only branchy logic in the app and every one of them sits
@@ -71,4 +71,95 @@ test('fmtTime survives the values a player really reports', () => {
   assert.equal(fmtTime(3725), '1:02:05');
   assert.equal(fmtTime(Number.NaN), '0:00');
   assert.equal(fmtTime(-5), '0:00');
+});
+
+/**
+ * The paste field is the app's only untrusted input, and whatever comes out of
+ * these parsers is handed to an iframe parameter, written to the address bar
+ * and saved to localStorage. Nothing that is not an id may escape.
+ */
+const CRLF = String.fromCharCode(13, 10);
+const NUL = String.fromCharCode(0);
+
+test('junk, scripts and other schemes all parse to nothing', () => {
+  for (const junk of [
+    'hello how are you',
+    '   ',
+    'javascript:alert(document.cookie)',
+    'data:text/html,<script>alert(1)</script>',
+    'file:///etc/passwd',
+    '<img src=x onerror=alert(1)>',
+    "'; DROP TABLE users;--",
+    '__proto__',
+    'A'.repeat(200_000),
+  ]) {
+    assert.equal(parsePlaylistId(junk), null, `playlist: ${junk.slice(0, 40)}`);
+    assert.equal(parseVideoId(junk), null, `video: ${junk.slice(0, 40)}`);
+  }
+
+  // 'constructor' happens to be 11 characters of the video-id alphabet, so it
+  // IS a well-formed bare id and is accepted as one — YouTube then reports an
+  // unplayable video and the queue skips it. Documented so the next person does
+  // not read this as a hole: the danger of such a name is being used as an
+  // object KEY, which is why the maps it reaches have a null prototype.
+  assert.equal(parseVideoId('constructor'), 'constructor');
+  assert.equal(parsePlaylistId('constructor'), null, 'still too short for a list id');
+});
+
+test('a list id is validated on every path, not just the bare-id one', () => {
+  // REGRESSION: `new URL()` strips CR/LF per the WHATWG spec, so this arrived
+  // looking like one token and was returned verbatim as a "playlist id".
+  assert.equal(
+    parsePlaylistId(`https://www.youtube.com/playlist?list=PL123456789012${CRLF}X-Evil: 1`),
+    null,
+  );
+  assert.equal(parsePlaylistId('https://www.youtube.com/playlist?list=<script>'), null);
+  assert.equal(parsePlaylistId('https://www.youtube.com/playlist?list=../../etc/passwd'), null);
+  assert.equal(parsePlaylistId(`PLbpi6ZahtOH6Blmm5DDpk2XCoZ${NUL}`), null);
+  assert.equal(parsePlaylistId('https://www.youtube.com/playlist?list=short'), null);
+});
+
+test('only YouTube hosts yield a playlist id', () => {
+  // REGRESSION: the path-tail fallback read the last segment of ANY url, so a
+  // Spotify artist link became the "playlist" 1234567890abcdefghijkl and the
+  // app sat loading a list that could never exist.
+  assert.equal(parsePlaylistId('https://open.spotify.com/artist/1234567890abcdefghijkl'), null);
+  assert.equal(parsePlaylistId('https://evil.com/PLbpi6ZahtOH6Blmm5DDpk2XCoZ'), null);
+  assert.equal(parsePlaylistId('https://evil.com/x?list=PLbpi6ZahtOH6Blmm5DDpk2XCoZ'), null);
+
+  // …while every host YouTube actually serves playlists from still works.
+  const id = 'PLbpi6ZahtOH6Blmm5DDpk2XCoZRRJUXCG';
+  for (const host of ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com']) {
+    assert.equal(parsePlaylistId(`https://${host}/playlist?list=${id}`), id, host);
+  }
+  assert.equal(parsePlaylistId(`youtube.com/playlist?list=${id}`), id, 'scheme is optional');
+});
+
+test('a lookalike host cannot pose as youtu.be', () => {
+  // REGRESSION: the check was `hostname.includes('youtu.be')`.
+  assert.equal(parseVideoId('https://youtu.be.evil.com/kJQP7kiw5Fk'), null);
+  assert.equal(parseVideoId('https://evil-youtu.be.co/kJQP7kiw5Fk'), null);
+  assert.equal(parseVideoId('https://youtu.be/kJQP7kiw5Fk'), 'kJQP7kiw5Fk');
+});
+
+test('SSRF-flavoured targets are not playlists', () => {
+  for (const url of [
+    'http://localhost:3000/api/enc/public-key',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://192.168.1.1/admin',
+    'http://[::1]:8080/',
+  ]) {
+    assert.equal(parsePlaylistId(url), null, url);
+    assert.equal(parseVideoId(url), null, url);
+  }
+});
+
+test('a rejected link says which mistake was made', () => {
+  assert.match(explainBadLink(''), /Paste a playlist link/);
+  assert.match(explainBadLink('just some words'), /plain text/i);
+  assert.match(explainBadLink('https://open.spotify.com/artist/1234'), /Spotify/);
+  assert.match(explainBadLink('https://www.youtube.com/@somechannel'), /YouTube link/);
+  assert.match(explainBadLink('https://soundcloud.com/artist/track'), /not supported/);
+  assert.match(explainBadLink('https://example.com/song'), /example\.com/);
+  assert.match(explainBadLink('A'.repeat(5000)), /too long/);
 });

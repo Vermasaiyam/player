@@ -13,13 +13,19 @@ import { resolveOnYouTube } from '@/lib/resolve';
 
 export const runtime = 'nodejs';
 const MAX_QUERIES = 5;
+/**
+ * A song title and artist, generously. Without a cap, `q` is copied straight
+ * into an upstream YouTube search URL — a megabyte of `q` becomes a megabyte of
+ * outbound request, five times per call.
+ */
+const MAX_QUERY_LENGTH = 200;
 
 export const GET = withEncryptedResponse(async (request) => {
   const params = new URL(request.url).searchParams;
   const queries = params
     .getAll('q')
     .flatMap((q) => q.split('\n'))
-    .map((q) => q.trim())
+    .map((q) => q.trim().slice(0, MAX_QUERY_LENGTH))
     .filter(Boolean)
     .slice(0, MAX_QUERIES);
 
@@ -29,7 +35,13 @@ export const GET = withEncryptedResponse(async (request) => {
 
   // Sequential on purpose: each search page is ~1MB, and hammering several at
   // once is both slower in practice and far more likely to get throttled.
-  const results: Record<string, { id: string; title: string } | null> = {};
+  /**
+   * Null-prototype: the keys here are raw user text, and `results['__proto__']
+   * = {…}` on a plain `{}` invokes the prototype setter rather than creating a
+   * property. Nothing downstream is exploitable today, but a map keyed by
+   * untrusted strings should not inherit from Object in the first place.
+   */
+  const results: Record<string, { id: string; title: string } | null> = Object.create(null);
   for (const query of queries) {
     results[query] = await resolveOnYouTube(query);
   }

@@ -37,6 +37,17 @@ export function loadIframeApi(): Promise<typeof YT> {
 }
 
 /**
+ * The only shape a YouTube list id ever takes. Everything this module returns
+ * goes through it — the id ends up in an iframe parameter, in the address bar
+ * and in localStorage, so nothing that is not this may leave here.
+ */
+const LIST_ID = /^[A-Za-z0-9_-]{12,64}$/;
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** Longer than any real link; anything past it is not a link we can use. */
+const MAX_INPUT = 2048;
+
+/**
  * YouTube Music browse ids are the playlist id with a `VL` prefix
  * (`music.youtube.com/playlist?list=VLPLxxxx`). The embed only understands the
  * bare id, so strip it.
@@ -45,26 +56,51 @@ function normalizeListId(id: string): string {
   return /^VL[A-Za-z0-9_-]{12,}$/.test(id) ? id.slice(2) : id;
 }
 
+/** The hosts a YouTube playlist can actually come from. */
+const YOUTUBE_HOST = /^((www|m|music)\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be)$/;
+
+/**
+ * Single exit point, so a new branch cannot forget to validate.
+ *
+ * This matters more than it looks: `new URL()` follows the WHATWG spec and
+ * silently STRIPS tabs and newlines while parsing, so a pasted string carrying
+ * CRLF arrives here as one innocent-looking token. Returning a query parameter
+ * unchecked let `?list=PL123456789012\r\nX-Evil: 1` through as a "playlist id".
+ */
+function asListId(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const id = normalizeListId(value.trim());
+  return LIST_ID.test(id) ? id : null;
+}
+
 /**
  * A playlist id, from a full URL, a share link, or a bare id. Handles
  * youtube.com, youtu.be, music.youtube.com (including `VL`-prefixed browse ids
  * and `OLAK5uy_` auto-generated album playlists) and m.youtube.com.
  */
 export function parsePlaylistId(input: string): string | null {
-  const raw = input.trim();
+  const raw = input.trim().slice(0, MAX_INPUT);
   if (!raw) return null;
 
-  if (/^[A-Za-z0-9_-]{12,64}$/.test(raw) && !/^[A-Za-z0-9_-]{11}$/.test(raw)) {
-    return normalizeListId(raw);
-  }
+  // A bare id, but never an 11-char video id — those are a different thing.
+  if (LIST_ID.test(raw) && !VIDEO_ID.test(raw)) return asListId(raw);
 
   try {
     const url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
-    const list = url.searchParams.get('list');
-    if (list) return normalizeListId(list);
+
+    /**
+     * Only YouTube's own hosts. Without this the fallback below is wildly
+     * greedy: it reads the last path segment of ANY url, so
+     * `open.spotify.com/artist/1234567890abcdefghijkl` was accepted as the
+     * YouTube playlist `1234567890abcdefghijkl` — the app would then sit
+     * loading a list that cannot exist, instead of saying the link is wrong.
+     */
+    if (!YOUTUBE_HOST.test(url.hostname)) return null;
+
+    const fromQuery = asListId(url.searchParams.get('list'));
+    if (fromQuery) return fromQuery;
     // youtube.com/playlist/PLxxx and music.youtube.com/browse/VLPLxxx paths
-    const tail = url.pathname.split('/').filter(Boolean).pop();
-    if (tail && /^[A-Za-z0-9_-]{12,64}$/.test(tail)) return normalizeListId(tail);
+    return asListId(url.pathname.split('/').filter(Boolean).pop());
   } catch {
     /* not a URL */
   }
@@ -86,19 +122,69 @@ export function isRadioList(listId: string): boolean {
 
 /** Video-only URLs are accepted too: we play them as a one-track list. */
 export function parseVideoId(input: string): string | null {
-  const raw = input.trim();
-  if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+  const raw = input.trim().slice(0, MAX_INPUT);
+  if (VIDEO_ID.test(raw)) return raw;
+
   try {
     const url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
-    if (url.hostname.includes('youtu.be')) {
+
+    // Anchored, not `.includes('youtu.be')` — that also matched
+    // `youtu.be.evil.com`. Nothing is fetched from the host either way, but a
+    // host check that accepts an attacker's domain is not a host check.
+    if (/^(www\.)?youtu\.be$/.test(url.hostname)) {
       const id = url.pathname.slice(1);
-      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+      return VIDEO_ID.test(id) ? id : null;
     }
-    const v = url.searchParams.get('v');
-    return v && /^[A-Za-z0-9_-]{11}$/.test(v) ? v : null;
+
+    const v = url.searchParams.get('v')?.trim();
+    return v && VIDEO_ID.test(v) ? v : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Why a link was rejected, in words that say what to do next.
+ *
+ * Only reached once both parsers have returned null, so every branch here is a
+ * failure — the job is to be specific about which one. "That does not look like
+ * a link" for a Spotify URL, or for a video link the user thought was a
+ * playlist, is the kind of message that makes people think the app is broken.
+ */
+export function explainBadLink(input: string): string {
+  const raw = input.trim();
+
+  if (!raw) return 'Paste a playlist link to start.';
+  if (raw.length > MAX_INPUT) return 'That is far too long to be a link.';
+
+  let url: URL | null = null;
+  try {
+    url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+  } catch {
+    /* handled below */
+  }
+
+  // Not a URL at all, and not a bare id either.
+  if (!url || !url.hostname.includes('.')) {
+    return 'That looks like plain text, not a link. Paste a playlist URL from YouTube, YouTube Music or Spotify.';
+  }
+
+  const host = url.hostname.replace(/^www\./, '');
+
+  if (/(^|\.)spotify\.com$/.test(host)) {
+    return 'That is a Spotify link, but not to a playlist, album or track. Open the item in Spotify and use Share → Copy link.';
+  }
+
+  if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host)) {
+    // Right site, wrong page: a channel, a Shorts feed, search results, /feed/…
+    return 'That is a YouTube link, but there is no playlist or video in it. Open the playlist itself and copy the link from the address bar.';
+  }
+
+  if (/(^|\.)(music\.apple\.com|soundcloud\.com|jiosaavn\.com|gaana\.com|wynk\.in)$/.test(host)) {
+    return `Links from ${host} are not supported. YouTube, YouTube Music and Spotify links work.`;
+  }
+
+  return `Nothing playable at ${host}. Paste a link from YouTube, YouTube Music or Spotify.`;
 }
 
 export const PLAYER_STATE = {
