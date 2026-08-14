@@ -18,19 +18,30 @@ import Tour from '@/components/Tour';
 
 export default function Page() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
+  const videoMode = usePlayer((s) => s.videoMode);
 
   return (
     <main className="relative flex min-h-[100dvh] flex-col">
       <Backdrop />
-      <PlayerHost />
       <Announcer />
       <TopBar />
+      {/* After the header, so theater mode reads top to bottom: page header,
+          video, then the rest of the page. In listening mode this sits parked
+          off-screen, where its position in the order does not matter. */}
+      <PlayerHost />
 
       {/* First screen: exactly one viewport tall, so the player is always
-          centred and the section below is a deliberate scroll away. */}
-      <div className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 sm:py-12">
-        {hasTracks ? <NowPlaying /> : <Hero />}
-      </div>
+          centred and the section below is a deliberate scroll away.
+
+          Skipped entirely in theater mode. The theater panel above already
+          carries the title, the seek bar, the transport and the volume, so
+          rendering this too showed every control twice — plus an empty artwork
+          frame, since the picture had moved into the video. */}
+      {!videoMode && (
+        <div className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 sm:py-12">
+          {hasTracks ? <NowPlaying /> : <Hero />}
+        </div>
+      )}
 
       <div className="relative z-10 flex flex-col items-center gap-2 px-5 pb-10 text-center">
         <NetworkNote />

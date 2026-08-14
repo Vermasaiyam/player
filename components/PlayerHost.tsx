@@ -25,11 +25,22 @@ const TICK_MS = 500;
  * smaller player is sent a smaller rendition, whereas asking for a quality
  * level outright is ignored.
  */
+/**
+ * Width-led, not height-led. The chosen width plus `aspect-video` gives the
+ * height, so the picture is always 16:9 — sizing by height and capping the
+ * width instead produced a box wider or shorter than the frame, and the video
+ * sat letterboxed inside it.
+ *
+ * The height budget is spent as a WIDTH ceiling (110dvh ÷ 16:9 ≈ 62dvh tall)
+ * rather than a `max-height`. A max-height would clip the box on a wide window
+ * and break the ratio again; capping the width keeps the frame exact and leaves
+ * room below it for the controls.
+ */
 const VIDEO_SIZE_CLASS: Record<string, string> = {
-  small: 'max-w-[46%]',
-  medium: 'max-w-[68%]',
-  large: 'max-w-[86%]',
-  fill: 'max-w-full',
+  small: 'w-[min(46%,110dvh)]',
+  medium: 'w-[min(68%,110dvh)]',
+  large: 'w-[min(86%,110dvh)]',
+  fill: 'w-[min(100%,110dvh)]',
 };
 
 export default function PlayerHost() {
@@ -508,16 +519,19 @@ export default function PlayerHost() {
              * controls on narrower screens.
              */
             /**
-             * `sticky`, not `fixed`, and deliberately shorter than the viewport.
+             * An ordinary block in normal flow — not `fixed`, not `sticky`.
              *
-             * Fixed took the video out of flow and covered everything, which is
-             * why the page had to be frozen. Sticky keeps it in flow: it pins to
-             * the top while the rest of the page scrolls past underneath, and
-             * 78dvh leaves enough of the viewport for that content to be
-             * visible — at 100dvh the pinned panel would cover the very thing
-             * scrolling is for.
+             * Fixed covered the page and forced the body scroll lock. Sticky
+             * kept the panel pinned to the top forever, so the page scrolled
+             * behind a permanent lid. In flow it behaves like the video at the
+             * top of any article: it fills the first screen, and scrolls away as
+             * you move down to the rest of the page.
+             *
+             * No height of its own: the video sets its own size from its width,
+             * so the panel is as tall as the header, the picture and the
+             * controls need and not a pixel more.
              */
-            'sticky top-0 z-40 grid max-h-[78dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden bg-ink-900 p-3 shadow-lift sm:gap-4 sm:p-5'
+            'relative z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-3 overflow-hidden bg-ink-900 p-3 shadow-lift sm:gap-4 sm:p-5'
           : /**
              * KEPT AT A REAL SIZE, JUST OFF-SCREEN.
              *
@@ -544,10 +558,9 @@ export default function PlayerHost() {
         <div
           className={
             videoMode
-              ? `aspect-video max-h-full w-auto overflow-hidden rounded-2xl bg-black shadow-art ring-1 ring-white/10 ${VIDEO_SIZE_CLASS[videoSize] ?? VIDEO_SIZE_CLASS.large}`
+              ? `aspect-video overflow-hidden rounded-2xl bg-black shadow-art ring-1 ring-white/10 ${VIDEO_SIZE_CLASS[videoSize] ?? VIDEO_SIZE_CLASS.large}`
               : ''
           }
-          style={videoMode ? { height: '100%' } : undefined}
         >
           <div id={MOUNT_ID} />
         </div>
