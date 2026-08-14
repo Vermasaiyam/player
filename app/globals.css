@@ -159,11 +159,11 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
    reacts to --sy (scroll progress, 0..1) by a different amount. Because the
    depths differ, one variable produces true parallax. Transforms only, so it
    never triggers layout. */
-:root {
-  --sy: 0;
-}
-
 .scene {
+  /* Declared HERE, not on :root. A custom property on the root invalidates
+     style for every node in the document on each change, which during a scroll
+     is every frame; scoped to the scene, only its own layers re-resolve. */
+  --sy: 0;
   perspective: 1100px;
   perspective-origin: 50% 42%;
   transform-style: preserve-3d;
