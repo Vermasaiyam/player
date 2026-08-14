@@ -520,8 +520,25 @@ export default function PlayerHost() {
              * controls on narrower screens.
              */
             'fixed inset-0 z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden bg-ink-900 p-3 sm:gap-4 sm:p-5'
-          : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'
+          : /**
+             * KEPT AT A REAL SIZE, JUST OFF-SCREEN.
+             *
+             * This used to be `h-px w-px overflow-hidden opacity-0`, and that is
+             * what stopped background playback: a 1x1, fully transparent iframe
+             * is media Chrome considers invisible, and invisible media in a
+             * hidden tab gets throttled or paused outright. Switching tabs
+             * killed the song.
+             *
+             * So the player keeps its real 320x180 box and its opacity, and is
+             * simply parked outside the viewport. Nothing is collapsed, nothing
+             * is made transparent, and there is no `display: none` anywhere near
+             * it — all three are signals to stop paying attention to it.
+             */
+            'pointer-events-none fixed h-[180px] w-[320px]'
       }
+      // Parked outside the viewport by position only. Inline so nothing in the
+      // stylesheet pipeline can drop it, and so theater mode simply omits it.
+      style={videoMode ? undefined : { left: '-9999px', top: 0 }}
     >
       {videoMode ? <TheaterHeader /> : null}
 

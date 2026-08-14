@@ -22,11 +22,65 @@ export default function Queue() {
   // Index being dragged, and the row it is hovering over.
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const list = useRef<HTMLOListElement>(null);
 
-  const drop = (to: number) => {
-    if (dragging !== null && dragging !== to) moveTrack(dragging, to);
-    setDragging(null);
-    setOver(null);
+  /**
+   * POINTER EVENTS, NOT HTML5 DRAG-AND-DROP.
+   *
+   * `draggable` plus dragstart/dragover simply does not fire on a touchscreen —
+   * it is a mouse-only API. On a phone the rows could not be dragged at all,
+   * which is why this previously needed arrow buttons to be usable.
+   *
+   * Pointer events are one API for mouse, touch and pen, so the same code works
+   * everywhere. The row under the finger is found by hit-testing against each
+   * row's box rather than `elementFromPoint`, because the dragged row is lifted
+   * and would otherwise keep hit-testing itself.
+   */
+  const rowUnderPointer = (clientY: number): number | null => {
+    const rows = list.current?.querySelectorAll<HTMLElement>('[data-row]');
+    if (!rows) return null;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].getBoundingClientRect();
+      if (clientY >= r.top && clientY <= r.bottom) return i;
+    }
+    return null;
+  };
+
+  const startDrag = (index: number) => (e: React.PointerEvent) => {
+    // Ignore right-clicks and any secondary button.
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    setDragging(index);
+    setOver(index);
+
+    const handle = e.currentTarget as HTMLElement;
+    // Capture, so the gesture keeps working even once the pointer leaves the
+    // handle — which it immediately does, because the row moves out from under
+    // it as the list reorders.
+    handle.setPointerCapture(e.pointerId);
+
+    const move = (ev: PointerEvent) => {
+      const target = rowUnderPointer(ev.clientY);
+      if (target !== null) setOver(target);
+    };
+
+    const finish = (ev: PointerEvent) => {
+      handle.releasePointerCapture?.(ev.pointerId);
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', finish);
+      handle.removeEventListener('pointercancel', finish);
+
+      const target = rowUnderPointer(ev.clientY);
+      setDragging((from) => {
+        if (from !== null && target !== null && target !== from) moveTrack(from, target);
+        return null;
+      });
+      setOver(null);
+    };
+
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', finish);
+    handle.addEventListener('pointercancel', finish);
   };
 
   // Keep the playing row in view whenever the pane opens or the track changes.
@@ -46,41 +100,23 @@ export default function Queue() {
           : 'Nothing loaded yet'
       }
     >
-      <ol className="space-y-0.5">
+      <ol ref={list} className="space-y-0.5">
         {tracks.map((t, i) => {
           const active = i === index;
           return (
             <li
               key={`${t.id}-${i}`}
-              draggable
-              onDragStart={(e) => {
-                setDragging(i);
-                // Firefox refuses to start a drag without data set.
-                e.dataTransfer.setData('text/plain', String(i));
-                e.dataTransfer.effectAllowed = 'move';
-              }}
-              onDragOver={(e) => {
-                e.preventDefault(); // required, or the drop never fires
-                if (over !== i) setOver(i);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                drop(i);
-              }}
-              onDragEnd={() => {
-                setDragging(null);
-                setOver(null);
-              }}
+              data-row
               className={`group relative rounded-2xl transition ${
-                over === i && dragging !== i ? 'ring-1 ring-gold-400/60' : ''
-              } ${dragging === i ? 'opacity-40' : ''}`}
+                over === i && dragging !== i ? 'ring-1 ring-gold-400/70' : ''
+              } ${dragging === i ? 'scale-[0.98] opacity-50' : ''}`}
             >
               <button
                 ref={active ? current : undefined}
                 type="button"
                 onClick={() => playAt(i)}
                 aria-current={active ? 'true' : undefined}
-                className={`flex w-full items-center gap-3 rounded-2xl p-2 pr-16 text-left transition ${
+                className={`flex w-full items-center gap-3 rounded-2xl p-2 pr-12 text-left transition ${
                   active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
                 } ${t.missing ? 'opacity-45' : ''}`}
               >
@@ -131,35 +167,39 @@ export default function Queue() {
               </button>
 
               {/*
-                Dragging is impossible with a keyboard and awkward on a
-                touchscreen, so every row also has plain move buttons. They sit
-                on top of the row button rather than inside it, because a button
-                cannot be nested in another button.
+                The drag handle. `touch-none` is required: without it the browser
+                claims the gesture for scrolling and the drag never starts on a
+                phone.
+
+                It stays keyboard-operable — focus it and use the arrow keys.
+                Dragging is a mouse-and-touch gesture with no keyboard
+                equivalent, so removing that would make reordering impossible
+                for anyone using a keyboard or a screen reader.
               */}
-              <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100">
-                <button
-                  type="button"
-                  onClick={() => moveTrack(i, i - 1)}
-                  disabled={i === 0}
-                  aria-label={`Move ${t.title ?? 'track'} up`}
-                  className="icon-btn h-7 w-7 text-[13px]"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
-                    <path d="M12 19V5M6 11l6-6 6 6" strokeWidth="1.6" strokeLinecap="round" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveTrack(i, i + 1)}
-                  disabled={i === tracks.length - 1}
-                  aria-label={`Move ${t.title ?? 'track'} down`}
-                  className="icon-btn h-7 w-7 text-[13px]"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
-                    <path d="M12 5v14M6 13l6 6 6-6" strokeWidth="1.6" strokeLinecap="round" />
-                  </svg>
-                </button>
-              </span>
+              <button
+                type="button"
+                onPointerDown={startDrag(i)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    moveTrack(i, i - 1);
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    moveTrack(i, i + 1);
+                  }
+                }}
+                aria-label={`Reorder ${t.title ?? 'this song'}. Drag, or use the arrow keys.`}
+                className="icon-btn absolute right-1.5 top-1/2 h-9 w-9 -translate-y-1/2 cursor-grab touch-none text-cream-500 opacity-60 transition group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing [@media(pointer:coarse)]:opacity-100"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
+                  <circle cx="9" cy="6" r="1.5" />
+                  <circle cx="15" cy="6" r="1.5" />
+                  <circle cx="9" cy="12" r="1.5" />
+                  <circle cx="15" cy="12" r="1.5" />
+                  <circle cx="9" cy="18" r="1.5" />
+                  <circle cx="15" cy="18" r="1.5" />
+                </svg>
+              </button>
             </li>
           );
         })}
