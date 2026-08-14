@@ -11,6 +11,7 @@ import LibrarySheet from '@/components/LibrarySheet';
 import NetworkNote from '@/components/NetworkNote';
 import Lyrics from '@/components/Lyrics';
 import About from '@/components/About';
+import Footer from '@/components/Footer';
 
 export default function Page() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
@@ -33,6 +34,7 @@ export default function Page() {
       </div>
 
       <About />
+      <Footer />
 
       {/* Panels come after the player in DOM order so they layer above theater
           mode at the same z-index. */}

@@ -43,26 +43,6 @@ export default function About() {
         ))}
       </div>
 
-      <p className="mt-10 text-center text-[11px] leading-relaxed text-cream-600">
-        Built by{' '}
-        <a
-          href="https://github.com/Vermasaiyam"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="text-cream-400 underline decoration-white/20 underline-offset-4 hover:text-cream-200"
-        >
-          Saiyam Verma
-        </a>
-        {' · '}
-        <a
-          href="https://github.com/Vermasaiyam/player"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="text-cream-400 underline decoration-white/20 underline-offset-4 hover:text-cream-200"
-        >
-          source
-        </a>
-      </p>
     </section>
   );
 }
