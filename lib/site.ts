@@ -1,0 +1,45 @@
+/**
+ * The one canonical origin for this deployment.
+ *
+ * Every absolute URL in the SEO surface — canonical tags, `og:url`, the
+ * sitemap, the JSON-LD graph — has to agree, and it has to be the address people
+ * actually visit. A canonical pointing at the wrong host is worse than none at
+ * all: it tells Google the real page is somewhere else.
+ *
+ * Resolution order:
+ *   1. NEXT_PUBLIC_SITE_URL — set this once you have a custom domain. It wins,
+ *      because only you know which host is the real one.
+ *   2. VERCEL_PROJECT_PRODUCTION_URL — Vercel's stable production host. NOT
+ *      VERCEL_URL, which is a different per-deployment hostname every push and
+ *      would make every deploy claim a new canonical.
+ *   3. localhost, for development.
+ */
+
+function resolve(): string {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) return explicit.replace(/\/+$/, '');
+
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercel) return `https://${vercel.replace(/\/+$/, '')}`;
+
+  return 'http://localhost:3000';
+}
+
+export const SITE_URL = resolve();
+
+/** Absolute URL for a path, for metadata that cannot use a relative one. */
+export function absolute(path = '/'): string {
+  return new URL(path, `${SITE_URL}/`).toString();
+}
+
+export const SITE_NAME = 'Mehfil';
+
+/**
+ * Written for a person deciding whether to click, not for a keyword crawler —
+ * which is also what ranks. It leads with what the thing does, in the words
+ * someone would actually type.
+ */
+export const SITE_TAGLINE = 'Play any YouTube or Spotify playlist, ad-free';
+
+export const SITE_DESCRIPTION =
+  'Paste a YouTube, YouTube Music or Spotify playlist link and it plays start to finish in a calm, distraction-free player — no feed, no thumbnail grid, no next-video roulette. Synced lyrics, background playback, and built for slow connections.';

@@ -13,11 +13,22 @@ export default function Hero() {
         A listening room
       </p>
 
-      <h1
-        className="mt-6 text-[64px] leading-[0.92] text-cream-50 sm:text-[86px]"
-        style={{ fontFamily: 'var(--font-devanagari), var(--font-display), serif' }}
-      >
-        महफ़िल
+      {/*
+        The wordmark is the whole visual heading, but on its own it gives a
+        crawler (and a screen reader set to English) nothing but four Devanagari
+        glyphs. The sr-only half names the page in words people search for.
+        Both live inside the single h1 so the document keeps exactly one.
+      */}
+      <h1 className="mt-6 text-[64px] leading-[0.92] text-cream-50 sm:text-[86px]">
+        <span
+          aria-hidden
+          style={{ fontFamily: 'var(--font-devanagari), var(--font-display), serif' }}
+        >
+          महफ़िल
+        </span>
+        <span className="sr-only">
+          Mehfil — play any YouTube, YouTube Music or Spotify playlist, ad-free
+        </span>
       </h1>
       <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.48em] text-cream-400">
         Mehfil
