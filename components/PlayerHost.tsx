@@ -2,8 +2,8 @@
 
 import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
-import { destroyPlayer, restoreSession, syncPlaylist } from '@/lib/actions';
-import { applyCaps } from '@/lib/device';
+import { degradeQuality, destroyPlayer, restoreSession, syncPlaylist } from '@/lib/actions';
+import { applyCaps, watchConnection } from '@/lib/device';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
@@ -28,7 +28,16 @@ export default function PlayerHost() {
     // Saved prefs first, then whatever the link (or last session) asked for.
     void Promise.resolve(usePlayer.persist.rehydrate()).then(restoreSession);
     registerServiceWorker();
-    return destroyPlayer;
+
+    // Keep following the connection instead of trusting this one reading.
+    const unwatch = watchConnection((next) => {
+      logEvent('connection_changed', { slow_network: next.slowNetwork, lite: next.lite });
+    });
+
+    return () => {
+      unwatch();
+      destroyPlayer();
+    };
   }, []);
 
   // Theater covers the viewport; letting the page scroll underneath it means
@@ -133,6 +142,20 @@ export default function PlayerHost() {
 
         // A pause we did not ask for is worth fixing fast; a buffer deserves
         // patience before we interrupt it.
+        /**
+         * Buffering repeatedly is the signal that the stream is too heavy for
+         * this connection, so step the quality down before nudging again.
+         *
+         * Only on buffering, never on a pause: a pause is not a bandwidth
+         * problem. And `degradeQuality` enforces its own limits (twice per
+         * video, 20s apart, never over a manual choice) because the act of
+         * changing quality itself costs a rebuffer.
+         */
+        if (buffering && nudges >= 1) {
+          const applied = degradeQuality();
+          if (applied) logEvent('quality_degraded', { to: applied, state });
+        }
+
         if (stalledMs >= (idle ? 1500 : 9000)) {
           stalledMs = 0;
           nudges += 1;

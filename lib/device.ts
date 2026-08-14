@@ -59,7 +59,46 @@ export function caps(): Caps {
 export function applyCaps(): Caps {
   const c = caps();
   const root = document.documentElement;
+  // Sticky: once the effects are off they stay off. Reinstating blur and the 3D
+  // scene mid-song because the signal improved is a jarring change to make to
+  // someone who is just listening.
   if (c.lite) root.setAttribute('data-lite', '');
-  if (c.slowNetwork) root.setAttribute('data-slow', '');
+  // Not sticky — this one only gates cheap decisions (thumbnail size), so it is
+  // free to follow the connection in both directions.
+  root.toggleAttribute('data-slow', c.slowNetwork);
   return c;
+}
+
+/**
+ * Re-probes when the connection actually changes, instead of trusting the one
+ * reading taken at boot.
+ *
+ * Mobile networks move: a listener walks out of Wi-Fi onto 3G, or a train goes
+ * into a tunnel. With a boot-only snapshot the app kept behaving as though the
+ * good connection were still there — full-size thumbnails, large metadata
+ * batches, no quality floor — which is exactly when playback starts stalling.
+ *
+ * Deliberately one-way for the visual degradations: `lite` turns ON when things
+ * get worse, and is NOT turned back off if the connection recovers. Tearing the
+ * 3D scene and blur back up mid-song is a jarring reward for walking back into
+ * Wi-Fi, and the flat version is not a downgrade anyone notices. `slowNetwork`
+ * itself does track both ways, since batch sizes and quality floors should ease
+ * off once there is bandwidth again.
+ *
+ * Returns an unsubscribe function.
+ */
+export function watchConnection(onChange?: (caps: Caps) => void): () => void {
+  const nav = navigator as NavigatorWithHints;
+  const conn = nav.connection as (EventTarget & { effectiveType?: string }) | undefined;
+  if (!conn?.addEventListener) return () => {};
+
+  const handler = () => {
+    cached = null; // force a fresh reading
+    const next = caps();
+    applyCaps();
+    onChange?.(next);
+  };
+
+  conn.addEventListener('change', handler);
+  return () => conn.removeEventListener('change', handler);
 }

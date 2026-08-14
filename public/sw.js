@@ -18,7 +18,7 @@
  * fetch API the app already uses.
  */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `mehfil-shell-${VERSION}`;
 const STATIC = `mehfil-static-${VERSION}`;
 const IMAGES = `mehfil-img-${VERSION}`;
@@ -61,6 +61,19 @@ async function cacheFirst(request, cacheName, limit) {
     if (limit) void trim(cache, limit);
   }
   return response;
+}
+
+/** A 1x1 transparent GIF, so a missing thumbnail is invisible, not broken. */
+function blankImage() {
+  const gif = Uint8Array.from([
+    0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xff, 0xff, 0xff, 0x21, 0xf9, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3b,
+  ]);
+  return new Response(gif, {
+    status: 200,
+    headers: { 'Content-Type': 'image/gif', 'Cache-Control': 'no-store' },
+  });
 }
 
 /** Oldest-first eviction. Cache order is insertion order, which is good enough. */
@@ -118,7 +131,14 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (/(^|\.)ytimg\.com$/.test(url.hostname)) {
-    event.respondWith(cacheFirst(request, IMAGES, MAX_IMAGES).catch(() => Response.error()));
+    /**
+     * A thumbnail that cannot be fetched is not an error worth surfacing —
+     * offline, or on a connection dropping requests, it is the expected case.
+     * Response.error() made every miss a console ERR_FAILED and a broken-image
+     * icon; a transparent 1x1 keeps the layout intact and stays quiet, and the
+     * artwork simply appears when the network returns.
+     */
+    event.respondWith(cacheFirst(request, IMAGES, MAX_IMAGES).catch(() => blankImage()));
     return;
   }
 

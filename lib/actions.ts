@@ -53,6 +53,84 @@ function pinQuality(player: YT.Player): void {
   }
 }
 
+/**
+ * Worst to best. `setPlaybackQuality` only honours a level the current video
+ * actually offers, so we walk this ladder rather than guessing a number.
+ */
+const QUALITY_LADDER = ['tiny', 'small', 'medium', 'large', 'hd720', 'hd1080'] as const;
+
+/** Degradation state, reset per video by `resetQualityAdaptation`. */
+let degradeSteps = 0;
+let lastDegradeAt = 0;
+let degradeVideoId: string | null = null;
+
+/**
+ * Steps the stream down one rung after repeated stalling.
+ *
+ * THE CONSTRAINT THAT SHAPES ALL OF THIS: calling `setPlaybackQuality` makes the
+ * player re-request the stream. An earlier version of this app called it on
+ * every PLAYING event and produced exactly the bug being solved here — playback
+ * died a couple of seconds in, over and over, with the network log full of
+ * repeated `videoplayback` requests. So a degrade is genuinely expensive: it
+ * costs a rebuffer to (maybe) prevent future ones.
+ *
+ * Hence the limits, none of which are arbitrary:
+ *   - at most 2 steps per video, so it settles instead of walking to the floor
+ *   - at least 20s apart, so one bad patch of network cannot chain them
+ *   - never when the listener has chosen a quality by hand; that is their call
+ *   - only downwards, and never automatically back up, because stepping up on a
+ *     recovering connection is how you build the loop back in by hand
+ *
+ * Returns the level applied, or null if it declined — the caller logs it.
+ */
+export function degradeQuality(): string | null {
+  const state = usePlayer.getState();
+  const player = state.player;
+  if (!player?.setPlaybackQuality) return null;
+
+  // An explicit choice from the Settings panel outranks anything automatic.
+  if (state.quality && state.quality !== 'auto') return null;
+
+  const videoId = player.getVideoData?.()?.video_id ?? null;
+  if (videoId && videoId !== degradeVideoId) {
+    degradeVideoId = videoId;
+    degradeSteps = 0;
+    lastDegradeAt = 0;
+  }
+
+  if (degradeSteps >= 2) return null;
+  const now = Date.now();
+  if (now - lastDegradeAt < 20_000) return null;
+
+  // Only levels this video really offers, ordered worst to best.
+  const offered = QUALITY_LADDER.filter((level) =>
+    (player.getAvailableQualityLevels?.() ?? []).includes(level as YT.SuggestedVideoQuality),
+  );
+  if (offered.length < 2) return null; // nothing below where we already are
+
+  let current: string;
+  try {
+    current = (player.getPlaybackQuality?.() as string) ?? 'auto';
+  } catch {
+    return null;
+  }
+
+  const at = offered.indexOf(current as (typeof QUALITY_LADDER)[number]);
+  // Unknown current level: start one below the top rather than jump to 144p.
+  const target = at > 0 ? offered[at - 1] : offered[Math.max(0, offered.length - 2)];
+  if (!target || target === current) return null;
+
+  try {
+    player.setPlaybackQuality(target as YT.SuggestedVideoQuality);
+  } catch {
+    return null; // quality hints are advisory
+  }
+
+  degradeSteps += 1;
+  lastDegradeAt = now;
+  return target;
+}
+
 // ── playlist sync ───────────────────────────────────────────────────────────
 
 /** Pulls the loaded playlist out of the player and fills in titles. */

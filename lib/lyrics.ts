@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/responseCipher';
+import { cacheGet, cacheSet } from '@/lib/trackCache';
 
 export type LyricLine = { at: number; text: string };
 export type LyricsResult = {
@@ -44,6 +45,17 @@ export async function fetchLyrics(
   const key = `${title}|${artist}`;
   if (cache.has(key)) return cache.get(key) ?? null;
 
+  /**
+   * Kept across visits, both to spare a slow connection the round trip and
+   * because LRCLIB is volunteer-run — asking twice for the same song a listener
+   * plays every day is our cost to avoid, not theirs.
+   */
+  const stored = cacheGet<LyricsResult>('lyrics', key);
+  if (stored?.lines?.length) {
+    cache.set(key, stored);
+    return stored;
+  }
+
   const qs = new URLSearchParams({ title });
   if (artist) qs.set('artist', artist);
   if (duration > 0) qs.set('duration', String(Math.round(duration)));
@@ -72,6 +84,9 @@ export async function fetchLyrics(
   }
 
   cache.set(key, result);
+  // Only real hits: a miss is often just a failed request, and persisting it
+  // would mean this song never gets lyrics again on this device.
+  if (result) cacheSet('lyrics', key, result);
   return result;
 }
 

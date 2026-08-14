@@ -371,7 +371,32 @@ Two honest ceilings:
   on a slow connection. Re-asserting it on every play event makes the player re-request
   the stream, which stalls the track a few seconds in.
 - **Lite mode** (`saveData`, `2g`/`3g`, ≤4 cores, ≤4GB RAM, or reduce-motion): backdrop
-  blur off, 3D scene off, smaller thumbnails.
+  blur off, 3D scene off, smaller thumbnails. Re-probed when the connection actually
+  changes, not just once at boot — a listener walking off Wi-Fi onto 3G used to keep the
+  fast-network behaviour, which is exactly when playback starts stalling. The visual
+  degradations are deliberately one-way: reinstating blur and the 3D scene mid-song is a
+  jarring reward for walking back into Wi-Fi.
+- **Quality steps down by itself when the stream keeps stalling** — one rung at a time,
+  at most twice per video, at least 20s apart, only on buffering (a pause is not a
+  bandwidth problem), and never over a quality you picked by hand. Those limits are the
+  whole design: `setPlaybackQuality` makes the player re-request the stream, so a
+  degrade *costs* a rebuffer to prevent future ones. An earlier version called it on
+  every play event and produced the exact bug this fixes — playback dying two seconds
+  in, over and over. It never steps back up on its own, because that is how the loop
+  gets rebuilt by hand.
+- **What is cached, and what cannot be.** Metadata, Spotify→YouTube matches and lyrics
+  persist across visits, so reopening a playlist on a bad connection renders instantly
+  with no requests: a 183-track list went from 4 metadata calls to 1 (the one track
+  whose lookup genuinely fails), with every title painting from cache. Resolve results
+  matter most — each miss is a ~1MB YouTube search, so a re-imported Spotify playlist
+  used to cost one search *per track*. Only successful lookups are stored: a null is
+  usually "the request failed just now", and persisting it would make one bad afternoon
+  permanent.
+  > **The audio itself cannot be cached.** Playback happens inside YouTube's
+  > cross-origin iframe, so the media stream is not reachable from this origin — it
+  > cannot be intercepted, stored or pre-buffered. Spotify and YouTube cache audio
+  > because they own the stream; this app does not, and a cache that never fills would
+  > be worse than none.
 - **Stall recovery.** Play *intent* is tracked separately from what the player is doing;
   if the stream drops, it resumes — and if it came back rewound, it seeks to where you
   actually were instead of restarting. Buffering is shown, and after 2.5s it says the
