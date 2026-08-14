@@ -90,6 +90,9 @@ Next.js 14 (App Router) · TypeScript · Tailwind · Zustand · Firebase (option
 deploys to Vercel as-is.
 
 ```
+middleware.ts               per-IP rate limit, at the edge, in front of /api/*
+next.config.js              CSP + security headers
+public/sw.js                offline app shell (no Workbox, no build step)
 app/
   layout.tsx                fonts, metadata, PWA manifest
   page.tsx                  the single screen
@@ -106,8 +109,11 @@ components/
   Settings.tsx              speed + quality
   Lyrics.tsx  Queue.tsx  LibrarySheet.tsx  Sheet.tsx
   Backdrop.tsx  Hero.tsx  NowPlaying.tsx  About.tsx  TopBar.tsx  icons.tsx
+  Footer.tsx                contact + social links
 lib/
-  yt.ts                     IFrame API loader + link parsers
+  yt.ts                     IFrame API loader, link parsers, bad-link diagnosis
+  singleflight.ts           collapses concurrent upstream calls into one
+  ratelimit.ts              token buckets for the middleware
   actions.ts                the engine: player lifecycle, sync, load, commands
   spotify.ts  resolve.ts    Spotify import + YouTube matching (server)
   resolveClient.ts          client half of matching, deduped and memoised
@@ -116,7 +122,8 @@ lib/
   responseCipher.ts         client: X-Enc-Key + transparent decrypt (apiFetch)
   serverCrypto.ts           RSA key pair (env, or a dev fallback)
   firebase.ts  device.ts  format.ts
-  parse.test.mts            parser self-checks (`npm test`)
+  parse.test.mts            parser + hostile-input checks (`npm test`)
+  concurrency.test.mts      singleflight + rate-limit checks
 store/player.ts             all playback state; prefs persisted to localStorage
 ```
 
@@ -134,11 +141,9 @@ demand: the current track resolves now, the next three warm in the background.
 ```bash
 npm install
 npm run dev            # http://localhost:3000
-npm test               # parser self-checks
+npm test               # parsers, hostile input, singleflight, rate limits
 npm run build          # production build
 ```
-
-No environment variables are required.
 
 ## Deploy
 
@@ -148,6 +153,80 @@ work too (`npm run build`, `npm start`).
 
 > A static export will not work — `/api/*` are server routes. Without them there are no
 > queue titles, lyrics or Spotify import.
+
+---
+
+## Environment variables
+
+**Every one of them is optional.** With no `.env` at all the app builds, deploys and
+plays every playlist perfectly. Nothing here unlocks a feature you can hear — they
+switch on analytics and arm the API-response encryption.
+
+There is **no YouTube API key and no Spotify client id/secret anywhere in this
+project**, and none is needed: playback uses YouTube's embedded player (no key, no
+quota) and the Spotify importer reads the public embed page.
+
+Locally, put them in `.env.local`. On Vercel: **Settings → Environment Variables**,
+tick Production + Preview + Development, then **redeploy** — they are read at build
+time, so an existing deployment will not pick them up on its own.
+
+### Firebase — analytics and performance monitoring
+
+| Variable | Value comes from |
+|---|---|
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | `firebaseConfig.apiKey` |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | `firebaseConfig.authDomain` — `<project>.firebaseapp.com` |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | `firebaseConfig.projectId` |
+| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | `firebaseConfig.storageBucket` |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | `firebaseConfig.messagingSenderId` |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | `firebaseConfig.appId` |
+| `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` | `firebaseConfig.measurementId` (`G-XXXXXXX`) — **Analytics only** |
+
+**How to get that `firebaseConfig` object**, start to finish:
+
+1. <https://console.firebase.google.com> → **Add project** (or open an existing one).
+2. Inside the project, click the **`</>` (Web)** icon to register a web app.
+3. Firebase prints a `const firebaseConfig = { … }` snippet. Each field above is one
+   line of it, copied across verbatim.
+4. To find it again later: **⚙ Project settings → General → Your apps → SDK setup and
+   configuration → Config**.
+5. `measurementId` only appears once Analytics is switched on:
+   **⚙ Project settings → Integrations → Google Analytics → Enable**. Without it,
+   Performance Monitoring still works and Analytics simply stays off.
+
+> These are **not secrets.** Firebase web config ships in the browser bundle of every
+> Firebase app on the internet — that is how the SDK is designed. Access is controlled
+> by Security Rules, not by hiding these strings. That is also why they are
+> `NEXT_PUBLIC_`.
+
+### API response encryption
+
+| Variable | Value comes from |
+|---|---|
+| `RSA_PRIVATE_KEY` | you generate it (below) — **a real secret** |
+| `RSA_PUBLIC_KEY` | you generate it (below) — public by definition |
+| `RESPONSE_ENCRYPTION_STRICT` | optional; the string `false` disables the gate |
+
+You generate these yourself; they do not come from any service:
+
+```bash
+openssl genrsa -out private.pem 2048
+openssl rsa -in private.pem -pubout -out public.pem
+cat private.pem   # → RSA_PRIVATE_KEY
+cat public.pem    # → RSA_PUBLIC_KEY
+```
+
+Paste the whole PEM, `-----BEGIN`/`-----END` lines included. Vercel accepts real
+newlines in the value box; literal `\n` escapes are understood too.
+
+**Without them** the app mints a throwaway pair per serverless instance. Encryption
+still happens, but strict enforcement stays *disarmed* and the routes fail open to
+plaintext — a key wrapped on instance A cannot be unwrapped on instance B, and locking
+the app out of its own playlist titles would be worse than the exposure. Set a stable
+pair to actually arm the gate.
+
+Never prefix `RSA_PRIVATE_KEY` with `NEXT_PUBLIC_` — that would ship your private key
+to every browser.
 
 ---
 
@@ -184,6 +263,49 @@ browser still renders the plaintext, so it is not a secret *from* the end user.
 
 ---
 
+## Security
+
+No accounts, no database, no user data — so the threat model is not "steal a session".
+It is: don't let the page be framed as clickjacking bait, don't leak the playlist links
+people paste (they say what someone listens to), and constrain where a script could
+send data if a dependency were ever compromised.
+
+**Headers** (`next.config.js`): a CSP allowlisting exactly what playback needs,
+`frame-ancestors 'none'` + `X-Frame-Options: DENY`, `nosniff`,
+`strict-origin-when-cross-origin` (so other sites get the origin, never the path),
+a `Permissions-Policy` denying camera/mic/geolocation/payment/USB, and two-year HSTS.
+
+> `script-src` keeps `'unsafe-inline'`, which is a real weakening rather than an
+> oversight: the App Router inlines its hydration payload, so a strict policy needs a
+> per-request nonce from middleware on *every* HTML request. With no auth behind it,
+> that latency is not worth buying. Worth revisiting the day this app grows a login.
+
+**The paste field is the only untrusted input**, and what leaves the parsers goes into
+an iframe parameter, the address bar and `localStorage`. So:
+
+- every id exits through **one validator** — a lesson from a real bug, where `?list=`
+  was charset-checked only on the bare-id path. `new URL()` follows the spec and
+  silently *strips* tabs and newlines, so a CRLF payload arrived looking like one
+  innocent token and was returned verbatim as a "playlist id"
+- the URL branch **requires a YouTube host**. The path-tail fallback used to read the
+  last segment of *any* URL, so a Spotify artist link was accepted as a YouTube
+  playlist and the app sat loading a list that could not exist
+- host checks are anchored, not substring — `hostname.includes('youtu.be')` also
+  matched `youtu.be.evil.com`
+- input is capped at 2048 chars at the field *and* in the parsers; `/api/resolve` caps
+  each query at 200 before it reaches an upstream URL; maps keyed by raw user text use
+  a null prototype
+- there is no `dangerouslySetInnerHTML`, `innerHTML` or `eval` anywhere in the app
+
+**A rejected link says which mistake was made** — plain text, a Spotify link that isn't
+a playlist, a YouTube channel rather than a playlist, an unsupported service, a host
+with nothing playable on it. "That doesn't look like a link" for a Spotify URL is what
+makes people think an app is broken.
+
+All of the above is covered by regression tests in `lib/parse.test.mts` (script tags,
+`javascript:`/`data:`/`file:` URLs, SSRF targets including `169.254.169.254`, CRLF
+injection, a 200k-char paste).
+
 ## Firebase (optional, off by default)
 
 Copy `.env.example` → `.env.local`. Everything degrades to a no-op without it, and the
@@ -210,6 +332,38 @@ match /stations/{id} { allow read: if true; allow write: if false; }
 
 ---
 
+## Under load
+
+The thing that makes this scale is that **the expensive part is not ours**. Playback,
+bandwidth and CDN are YouTube's; the browser talks to them directly. The server does
+four small read-only lookups and holds no session, no database and no user data — so
+scaling out is just running more stateless instances.
+
+What that leaves is the risk of being a bad neighbour, because every upstream belongs
+to someone else — YouTube's oEmbed and search, LRCLIB's volunteer hosting, Spotify's
+embed page. Three defences, all in front of them:
+
+- **Request coalescing** (`lib/singleflight.ts`). A cold entry that many people want at
+  once — a song trending somewhere, a playlist doing the rounds in a group chat —
+  arrives as N simultaneous cache misses. The first caller does the work and everyone
+  who asks while it is in flight awaits the same promise, so 50,000 concurrent
+  listeners on one song is *one* oEmbed call. The map holds promises, never results,
+  and releases a key on rejection too, so a blip is retried rather than memoised.
+- **Per-IP rate limits** (`middleware.ts`). Token buckets that refill continuously, so
+  a burst is absorbed but a sustained flood is not, and there is no cliff at the top of
+  each minute where every client retries at once. Enforced in middleware, so a flood is
+  refused at the edge before a Node lambda is invoked. Limits are per route family
+  because an oEmbed lookup is a few KB and a YouTube search page is ~1MB.
+- **Caching at every layer**: an in-process `Map`, Next's `fetch` cache, and long
+  `s-maxage` / `stale-while-revalidate` on the CDN.
+
+Two honest ceilings:
+
+| | |
+|---|---|
+| Both the singleflight map and the rate-limit buckets are **per instance**. Coalescing per instance is most of the win, and the limiter's job is protecting upstreams — but with N instances the effective limit is N × capacity, so it is not a control against a determined attacker. Redis (`@upstash/ratelimit` is a drop-in) is the upgrade. |
+| An **encrypted response cannot be CDN-cached** — it is keyed to one tab's session key, so a shared copy is undecryptable for the next reader. Those routes are `private, no-store` and every call reaches an instance. The expensive half, the upstream fetch, is still coalesced and cached. |
+
 ## Slow networks, cheap phones, background playback
 
 - **Nothing loads until you press play.** The embed is built on first load, not at boot.
@@ -229,6 +383,17 @@ match /stations/{id} { allow read: if true; allow write: if false; }
   previous/seek from the lockscreen, notification shade and headset buttons. Install as
   a PWA for the steadiest background playback. *iOS Safari suspends non-native audio
   when the screen locks; no web player can work around that.*
+- **Offline.** A service worker keeps the app shell, so opening Mehfil on a dead
+  connection gives the real interface and your saved library (which lives in
+  `localStorage` and needs no network) instead of the browser's dinosaur. Playback
+  itself cannot work offline — audio streams from YouTube and nothing here downloads
+  or re-hosts it — and the UI says so rather than pretending. `/api/*` is never cached:
+  those bodies are encrypted to one tab, so a shared copy is garbage to anyone else.
+- **Smooth scrolling on a cheap phone.** The parallax is driven by one custom property,
+  written once per animation frame — and set on the *scene*, not on `:root`. A custom
+  property on the root invalidates style for every node in the document, on every
+  frame of every scroll; scoping it cut long tasks from 18 to 2 and the worst frame
+  from 450ms to 34ms on a 4×-throttled CPU.
 - Touch targets are ≥44px on coarse pointers, and the layout never scrolls sideways.
 
 ---
