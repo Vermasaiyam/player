@@ -42,6 +42,7 @@ export default function LibrarySheet() {
 
   return (
     <Sheet
+      tourTarget="library-open"
       open={open}
       onClose={() => set({ libraryOpen: false })}
       title="Library"

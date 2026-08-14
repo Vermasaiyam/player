@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { caps } from '@/lib/device';
 import { thumbUrl } from '@/lib/format';
@@ -15,8 +15,19 @@ export default function Queue() {
   const truncated = usePlayer((s) => s.truncated);
   const playing = usePlayer((s) => s.playing);
   const playAt = usePlayer((s) => s.playAt);
+  const moveTrack = usePlayer((s) => s.moveTrack);
   const set = usePlayer((s) => s.set);
   const current = useRef<HTMLButtonElement>(null);
+
+  // Index being dragged, and the row it is hovering over.
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+
+  const drop = (to: number) => {
+    if (dragging !== null && dragging !== to) moveTrack(dragging, to);
+    setDragging(null);
+    setOver(null);
+  };
 
   // Keep the playing row in view whenever the pane opens or the track changes.
   useEffect(() => {
@@ -27,10 +38,11 @@ export default function Queue() {
     <Sheet
       open={open}
       onClose={() => set({ queueOpen: false })}
+      tourTarget="queue-open"
       title="Up next"
       subtitle={
         tracks.length
-          ? `${listTitle || 'Playlist'} · ${tracks.length} tracks`
+          ? `${listTitle || 'Playlist'} · ${tracks.length} songs · drag to reorder`
           : 'Nothing loaded yet'
       }
     >
@@ -38,13 +50,37 @@ export default function Queue() {
         {tracks.map((t, i) => {
           const active = i === index;
           return (
-            <li key={`${t.id}-${i}`}>
+            <li
+              key={`${t.id}-${i}`}
+              draggable
+              onDragStart={(e) => {
+                setDragging(i);
+                // Firefox refuses to start a drag without data set.
+                e.dataTransfer.setData('text/plain', String(i));
+                e.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragOver={(e) => {
+                e.preventDefault(); // required, or the drop never fires
+                if (over !== i) setOver(i);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                drop(i);
+              }}
+              onDragEnd={() => {
+                setDragging(null);
+                setOver(null);
+              }}
+              className={`group relative rounded-2xl transition ${
+                over === i && dragging !== i ? 'ring-1 ring-gold-400/60' : ''
+              } ${dragging === i ? 'opacity-40' : ''}`}
+            >
               <button
                 ref={active ? current : undefined}
                 type="button"
                 onClick={() => playAt(i)}
                 aria-current={active ? 'true' : undefined}
-                className={`flex w-full items-center gap-3 rounded-2xl p-2 text-left transition ${
+                className={`flex w-full items-center gap-3 rounded-2xl p-2 pr-16 text-left transition ${
                   active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
                 } ${t.missing ? 'opacity-45' : ''}`}
               >
@@ -89,10 +125,41 @@ export default function Queue() {
                     {t.title ?? t.id ?? 'Unknown track'}
                   </span>
                   <span className="mt-0.5 block truncate text-[11.5px] text-cream-600">
-                    {t.missing ? 'No match on YouTube' : (t.artist ?? '—')}
+                    {t.missing ? 'Could not find this song' : (t.artist ?? '—')}
                   </span>
                 </span>
               </button>
+
+              {/*
+                Dragging is impossible with a keyboard and awkward on a
+                touchscreen, so every row also has plain move buttons. They sit
+                on top of the row button rather than inside it, because a button
+                cannot be nested in another button.
+              */}
+              <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100">
+                <button
+                  type="button"
+                  onClick={() => moveTrack(i, i - 1)}
+                  disabled={i === 0}
+                  aria-label={`Move ${t.title ?? 'track'} up`}
+                  className="icon-btn h-7 w-7 text-[13px]"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+                    <path d="M12 19V5M6 11l6-6 6 6" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveTrack(i, i + 1)}
+                  disabled={i === tracks.length - 1}
+                  aria-label={`Move ${t.title ?? 'track'} down`}
+                  className="icon-btn h-7 w-7 text-[13px]"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+                    <path d="M12 5v14M6 13l6 6 6-6" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </span>
             </li>
           );
         })}

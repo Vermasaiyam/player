@@ -57,6 +57,7 @@ export default function Lyrics() {
 
   return (
     <Sheet
+      tourTarget="lyrics-open"
       open={open}
       onClose={() => set({ lyricsOpen: false })}
       title="Lyrics"

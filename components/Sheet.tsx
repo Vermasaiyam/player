@@ -13,12 +13,15 @@ export default function Sheet({
   title,
   subtitle,
   children,
+  tourTarget,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  /** Value for data-tour, so the guided tour can spotlight this panel. */
+  tourTarget?: string;
 }) {
   const closeBtn = useRef<HTMLButtonElement>(null);
 
@@ -44,6 +47,7 @@ export default function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        data-tour={tourTarget}
         className={`glass-strong absolute bottom-0 left-0 right-0 flex max-h-[80dvh] flex-col
           rounded-t-[28px] shadow-lift transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
           sm:bottom-3 sm:left-auto sm:right-3 sm:top-3 sm:max-h-none sm:w-[382px] sm:rounded-[24px]

@@ -31,7 +31,8 @@ export default function Faq() {
 
       <div className="mt-8 flex flex-col gap-2.5">
         {FAQS.map(({ q, a }) => (
-          <details key={q} className="glass group rounded-2xl px-5 py-4 sm:px-6">
+          <div key={q} className="card-3d">
+            <details className="glass group rounded-2xl px-5 py-4 sm:px-6">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[14.5px] font-medium text-cream-100 transition hover:text-cream-50">
               <h3 className="inline text-[14.5px] font-medium">{q}</h3>
               {/* A single rotating glyph, so open/closed needs no second icon. */}
@@ -45,8 +46,9 @@ export default function Faq() {
                 <path d="M12 5v14M5 12h14" strokeWidth="1.6" strokeLinecap="round" />
               </svg>
             </summary>
-            <p className="mt-3 text-[13.5px] leading-relaxed text-cream-200/75">{a}</p>
-          </details>
+              <p className="mt-3 text-[13.5px] leading-relaxed text-cream-200/75">{a}</p>
+            </details>
+          </div>
         ))}
       </div>
     </section>

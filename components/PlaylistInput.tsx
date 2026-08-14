@@ -39,7 +39,7 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="w-full" noValidate>
+    <form onSubmit={(e) => void submit(e)} className="w-full" noValidate data-tour="paste">
       <div
         className="glass flex items-center gap-2 rounded-full p-1.5 pl-4 shadow-halo transition
           duration-300 focus-within:border-gold-400/30

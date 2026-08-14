@@ -38,7 +38,10 @@ export default function NowPlaying() {
   return (
     <article className="mx-auto w-full max-w-[560px] animate-fade-up px-5 text-center sm:px-6">
       {/* ── artwork ─────────────────────────────────────────────────────── */}
-      <div className="relative mx-auto aspect-square w-[min(66vw,272px)] sm:w-[300px]">
+      <div
+        data-tour="artwork"
+        className="art-3d relative mx-auto aspect-square w-[min(66vw,272px)] sm:w-[300px]"
+      >
         <div className="ambient absolute -inset-6 rounded-[36px] bg-gold-500/10 blur-3xl" />
         {track.id ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -101,18 +104,20 @@ export default function NowPlaying() {
         )}
       </div>
 
-      <div className="mt-7">
+      <div className="mt-7" data-tour="progress">
         <ProgressRow />
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6" data-tour="transport">
         <TransportRow />
       </div>
 
       {/* ── footer rows ─────────────────────────────────────────────────── */}
       <div className="mt-7 flex flex-wrap items-center justify-center gap-x-3 gap-y-2.5">
         <VolumeControl />
-        <Settings align="center" />
+        <span data-tour="settings">
+          <Settings align="center" />
+        </span>
         <button
           type="button"
           onClick={() => set({ lyricsOpen: true })}
@@ -133,6 +138,7 @@ export default function NowPlaying() {
             type="button"
             onClick={clearList}
             aria-label="Change playlist"
+            data-tour="change-list"
             className="icon-btn h-9 w-9 text-[16px]"
           >
             <Swap />

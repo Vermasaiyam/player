@@ -273,6 +273,73 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
   }
 }
 
+
+/* ── 3D surfaces ──────────────────────────────────────────────────────────
+   Real perspective on the content, not a drop shadow pretending to be depth.
+   Each card sits in its own perspective context and lifts toward the cursor,
+   so the page reads as layered rather than flat.
+
+   Two rules keep this from becoming a nuisance:
+     - `@media (hover: hover) and (pointer: fine)` only, so a touch screen never
+       gets a tilt stuck mid-animation from a tap.
+     - transform-only, so it composites and never triggers layout.
+   Lite mode and reduce-motion switch it off entirely, further down. */
+.card-3d {
+  perspective: 900px;
+  transform-style: preserve-3d;
+}
+
+.card-3d > * {
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-3d:hover > * {
+    transform: translateZ(26px) rotateX(2.4deg) scale(1.012);
+    box-shadow:
+      0 26px 60px -28px rgba(0, 0, 0, 0.85),
+      0 2px 0 0 rgba(255, 255, 255, 0.05) inset;
+  }
+}
+
+/* The artwork is the nearest object in the room, so it gets the most lift. */
+.art-3d {
+  perspective: 1100px;
+  transform-style: preserve-3d;
+}
+
+.art-3d > img,
+.art-3d > div {
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .art-3d:hover > img {
+    transform: translateZ(40px) rotateX(4deg) rotateY(-3deg);
+  }
+}
+
+/* Depth is a nicety; a cheap phone and a reduce-motion preference both lose it. */
+[data-lite] .card-3d,
+[data-lite] .art-3d {
+  perspective: none;
+}
+
+[data-lite] .card-3d:hover > *,
+[data-lite] .art-3d:hover > img {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-3d:hover > *,
+  .art-3d:hover > img {
+    transform: none;
+  }
+}
+
 /* ── Degraded modes ─────────────────────────────────────────────────────── */
 [data-lite] .glass,
 [data-lite] .glass-strong {

@@ -108,6 +108,8 @@ type State = {
   queueOpen: boolean;
   libraryOpen: boolean;
   lyricsOpen: boolean;
+  /** The guided tour is running. */
+  tourOpen: boolean;
 };
 
 type Actions = {
@@ -117,6 +119,8 @@ type Actions = {
   next: () => void;
   prev: () => void;
   playAt: (index: number) => void;
+  /** Reorders the queue. `from` and `to` are indices in `tracks`. */
+  moveTrack: (from: number, to: number) => void;
   /** Virtual-queue only: resolve (if needed) and play the entry at `index`. */
   playVirtual: (index: number) => Promise<void>;
   seek: (seconds: number) => void;
@@ -176,6 +180,7 @@ export const usePlayer = create<State & Actions>()(
       queueOpen: false,
       libraryOpen: false,
       lyricsOpen: false,
+      tourOpen: false,
 
       set: (patch) => set(patch),
 
@@ -239,6 +244,39 @@ export const usePlayer = create<State & Actions>()(
         }
         if (index > 0) return void playVirtual(index - 1);
         player?.seekTo(0, true);
+      },
+
+      moveTrack: (from, to) => {
+        const { tracks, index, mode } = get();
+        if (from === to) return;
+        if (from < 0 || from >= tracks.length || to < 0 || to >= tracks.length) return;
+
+        const next = tracks.slice();
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+
+        /**
+         * Keep pointing at the SONG that is playing, not at the slot it used to
+         * occupy — otherwise dragging something above the current track silently
+         * changes what "now playing" means.
+         */
+        let nextIndex = index;
+        if (index === from) nextIndex = to;
+        else if (from < index && to >= index) nextIndex = index - 1;
+        else if (from > index && to <= index) nextIndex = index + 1;
+
+        /**
+         * A real YouTube playlist is advanced by the embed itself, using ITS
+         * order — which we cannot reorder. So once a listener rearranges
+         * anything, this queue becomes ours to drive: `virtual` mode plays one
+         * video at a time in the order shown here. Without this the list would
+         * display one order and play another.
+         *
+         * Safe because every track in a YouTube list already has an id, which
+         * is all virtual playback needs.
+         */
+        set({ tracks: next, index: nextIndex, mode: mode === 'yt' ? 'virtual' : mode });
+        track('reorder_queue', { from, to });
       },
 
       playAt: (index) => {

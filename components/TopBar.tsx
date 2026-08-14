@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { Library, List } from '@/components/icons';
+import { tourSeen } from '@/lib/tour';
 
 export default function TopBar() {
   // Atomic selectors on purpose: zustand v5 compares snapshots with Object.is,
@@ -12,11 +13,36 @@ export default function TopBar() {
   const trackCount = usePlayer((s) => s.tracks.length);
   const set = usePlayer((s) => s.set);
 
+  /**
+   * First visit: start the tour on its own, after a beat so the page has
+   * settled and the opening is not a jolt. Once seen, never again unprompted —
+   * the button below is always there.
+   */
+  useEffect(() => {
+    if (tourSeen()) return;
+    const id = window.setTimeout(() => usePlayer.getState().set({ tourOpen: true }), 1400);
+    return () => window.clearTimeout(id);
+  }, []);
+
   return (
     <header className="relative z-20 flex items-start justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7">
       <Clock />
 
       <nav className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          className="pill"
+          onClick={() => set({ tourOpen: true, queueOpen: false, libraryOpen: false })}
+          aria-label="Take a guided tour"
+          data-tour="tour-button"
+        >
+          <svg viewBox="0 0 24 24" className="h-[15px] w-[15px] text-gold-400" fill="none" stroke="currentColor" aria-hidden>
+            <circle cx="12" cy="12" r="9" strokeWidth="1.5" />
+            <path d="M12 17v-5m0-3.5v.01" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+          <span className="hidden sm:inline">Tour</span>
+        </button>
+
         <button
           type="button"
           className="pill"

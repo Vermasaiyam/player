@@ -33,13 +33,12 @@ export default function About() {
 
       <div className="mt-8 grid gap-3 sm:grid-cols-2 sm:gap-4">
         {CARDS.map((card) => (
-          <article
-            key={card.title}
-            className="glass rounded-2xl p-5 transition duration-300 hover:border-white/[0.14] sm:p-6"
-          >
+          <div key={card.title} className="card-3d">
+            <article className="glass h-full rounded-2xl p-5 transition duration-300 hover:border-white/[0.14] sm:p-6">
             <h3 className="font-display text-[20px] leading-snug text-cream-50">{card.title}</h3>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-cream-200/75">{card.body}</p>
-          </article>
+              <p className="mt-2.5 text-[13px] leading-relaxed text-cream-200/75">{card.body}</p>
+            </article>
+          </div>
         ))}
       </div>
 

@@ -18,7 +18,7 @@
  * fetch API the app already uses.
  */
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `mehfil-shell-${VERSION}`;
 const STATIC = `mehfil-static-${VERSION}`;
 const IMAGES = `mehfil-img-${VERSION}`;
@@ -43,8 +43,22 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => !CURRENT.has(k)).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then((keys) => Promise.all(keys.filter((k) => !CURRENT.has(k)).map((k) => caches.delete(k)))),
+    /**
+     * NOTE: `clients.claim()` deliberately removed.
+     *
+     * It made a newly installed worker take over pages that were ALREADY open,
+     * mid-session. Those pages were loaded from the previous build and ask for
+     * its script filenames; a worker from the new build can answer with
+     * different ones, and the result is a page whose scripts never finish
+     * loading — it renders but nothing responds to clicks. That matches the
+     * "play and pause stopped working" report closely enough to remove the
+     * cause rather than leave it in.
+     *
+     * skipWaiting above still means the new worker is ready immediately; it
+     * simply takes over on the NEXT navigation, when the page and the worker
+     * agree about which build they are on.
+     */
   );
 });
 
