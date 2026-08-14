@@ -14,19 +14,6 @@ import { Close, Gauge } from '@/components/icons';
  * are the same media element, so they cannot drift apart at any rate.
  */
 
-const QUALITY_LABELS: Record<string, string> = {
-  highres: '4320p',
-  hd2880: '2880p',
-  hd2160: '2160p',
-  hd1440: '1440p',
-  hd1080: '1080p',
-  hd720: '720p',
-  large: '480p',
-  medium: '360p',
-  small: '240p',
-  tiny: '144p',
-};
-
 export default function Settings({ align = 'right' }: { align?: 'right' | 'center' }) {
   const [open, setOpen] = useState(false);
   const rate = usePlayer((s) => s.rate);
@@ -79,7 +66,6 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
 
           <SpeedSection />
           <SizeSection />
-          <QualitySection />
         </div>
       )}
     </div>
@@ -213,43 +199,6 @@ function SizeSection() {
       </div>
       <p className="mt-1.5 text-[10.5px] leading-relaxed text-cream-600">
         A smaller picture uses less data.
-      </p>
-    </section>
-  );
-}
-
-function QualitySection() {
-  const quality = usePlayer((s) => s.quality);
-  const qualities = usePlayer((s) => s.qualities);
-  const setQuality = usePlayer((s) => s.setQuality);
-  if (!qualities.length) return null;
-
-  return (
-    <section className="mt-4 border-t border-white/[0.07] pt-3">
-      <p className="text-[11.5px] text-cream-400">Preferred quality</p>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {['', ...qualities].map((level) => (
-          <button
-            key={level || 'auto'}
-            type="button"
-            onClick={() => setQuality(level)}
-            aria-pressed={level === quality}
-            className={`rounded-lg px-2 py-1 text-[11.5px] transition ${
-              level === quality
-                ? 'bg-gold-400 font-semibold text-ink-900'
-                : 'bg-white/[0.06] text-cream-200 hover:bg-white/[0.12]'
-            }`}
-          >
-            {level ? (QUALITY_LABELS[level] ?? level) : 'Auto'}
-          </button>
-        ))}
-      </div>
-      {/* Honest, because it is verifiably true: selecting 144p leaves the
-          reported quality unchanged. YouTube's player picks its own resolution
-          and treats this as a hint at best, so promising otherwise would be a
-          control that quietly does nothing. Video size above does work. */}
-      <p className="mt-1.5 text-[10.5px] leading-relaxed text-cream-600">
-        YouTube picks the final quality — it may not follow this.
       </p>
     </section>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
-import { degradeQuality, destroyPlayer, restoreSession, syncPlaylist } from '@/lib/actions';
+import { destroyPlayer, restoreSession, syncPlaylist } from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
 import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
@@ -162,20 +162,6 @@ export default function PlayerHost() {
 
         // A pause we did not ask for is worth fixing fast; a buffer deserves
         // patience before we interrupt it.
-        /**
-         * Buffering repeatedly is the signal that the stream is too heavy for
-         * this connection, so step the quality down before nudging again.
-         *
-         * Only on buffering, never on a pause: a pause is not a bandwidth
-         * problem. And `degradeQuality` enforces its own limits (twice per
-         * video, 20s apart, never over a manual choice) because the act of
-         * changing quality itself costs a rebuffer.
-         */
-        if (buffering && nudges >= 1) {
-          const applied = degradeQuality();
-          if (applied) logEvent('quality_degraded', { to: applied, state });
-        }
-
         // One entry per stall episode, not per tick, carrying the buffer
         // reading that decides whether bandwidth is even involved.
         if (stalledMs === 2500) {

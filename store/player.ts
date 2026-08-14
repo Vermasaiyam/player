@@ -96,11 +96,8 @@ type State = {
   rate: number;
   rates: number[];
 
-  /** '' means "let YouTube decide". Populated once a video is loaded. */
-  quality: string;
   /** How large the video stage is drawn in theater mode. */
   videoSize: VideoSize;
-  qualities: string[];
 
   library: SavedList[];
   stations: Station[];
@@ -130,7 +127,6 @@ type Actions = {
   toggleRepeat: () => void;
   toggleVideoMode: () => void;
   setRate: (rate: number) => void;
-  setQuality: (quality: string) => void;
   setVideoSize: (size: VideoSize) => void;
 
   saveToLibrary: (entry: SavedList) => void;
@@ -170,9 +166,7 @@ export const usePlayer = create<State & Actions>()(
 
       rate: 1,
       rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
-      quality: '',
       videoSize: 'large',
-      qualities: [],
 
       library: [],
       stations: [],
@@ -208,12 +202,20 @@ export const usePlayer = create<State & Actions>()(
       },
 
       next: () => {
-        const { mode, index, tracks, shuffle, repeat, playVirtual, player } = get();
+        const { mode, index, tracks, shuffle, playVirtual, player } = get();
         set({ unlocked: true, intent: 'play', position: 0, stalled: false });
         track('skip_next');
 
+        /**
+         * The queue is a loop in both directions: Next on the last song goes to
+         * the first, Previous on the first goes to the last. That is what every
+         * player does, and it is what the buttons look like they promise —
+         * previously Next simply stopped dead at the end unless Repeat was on.
+         */
         if (mode === 'yt') {
-          player?.nextVideo();
+          // nextVideo() does not wrap, so the last track is handled by us.
+          if (index + 1 < tracks.length) player?.nextVideo();
+          else get().playAt(0);
           return;
         }
         // A virtual queue has no player-side playlist to advance, so we do it.
@@ -224,8 +226,10 @@ export const usePlayer = create<State & Actions>()(
         }
         const at = index + 1;
         if (at < tracks.length) return void playVirtual(at);
-        if (repeat === 'all' && tracks.length) return void playVirtual(0);
-        set({ playing: false, intent: 'pause' }); // end of the queue
+        // Wrap regardless of Repeat: Repeat governs what happens when a song
+        // ENDS on its own, not what a deliberate press of Next should do.
+        if (tracks.length) return void playVirtual(0);
+        set({ playing: false, intent: 'pause' }); // nothing queued at all
       },
 
       prev: () => {
@@ -238,12 +242,15 @@ export const usePlayer = create<State & Actions>()(
           player?.seekTo(0, true);
           return;
         }
+        const { tracks } = get();
         if (mode === 'yt') {
-          player?.previousVideo();
+          // previousVideo() does not wrap either.
+          if (index > 0) player?.previousVideo();
+          else if (tracks.length) get().playAt(tracks.length - 1);
           return;
         }
         if (index > 0) return void playVirtual(index - 1);
-        player?.seekTo(0, true);
+        if (tracks.length) return void playVirtual(tracks.length - 1);
       },
 
       moveTrack: (from, to) => {
@@ -425,15 +432,6 @@ export const usePlayer = create<State & Actions>()(
       setVideoSize: (videoSize) => {
         set({ videoSize });
         track('set_video_size', { size: videoSize });
-      },
-
-      setQuality: (quality) => {
-        const { player } = get();
-        // Changing quality makes the player re-request the stream, so this is
-        // only ever done on an explicit user choice.
-        if (quality) player?.setPlaybackQuality(quality as YT.SuggestedVideoQuality);
-        set({ quality });
-        track('set_quality', { quality: quality || 'auto' });
       },
 
       saveToLibrary: (entry) =>

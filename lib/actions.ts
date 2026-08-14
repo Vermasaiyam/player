@@ -28,112 +28,19 @@ import {
 let creating: Promise<void> | null = null;
 let metaAbort: AbortController | null = null;
 let errorStreak = 0;
-let qualityPinnedFor: string | null = null;
-
 /**
- * Pins the stream to 144p — at most ONCE per video, and only when we are
- * audio-only on a slow connection.
+ * NOTE: there is deliberately no quality control here any more.
  *
- * Calling `setPlaybackQuality` mid-playback makes the player re-request the
- * stream, so doing it on every PLAYING event (which is what an earlier version
- * did) drives a refetch/stall loop: the track stops a couple of seconds in and
- * the network log fills with repeated `videoplayback` requests. In audio-only
- * mode the embed is 320x180 anyway, so YouTube already picks a small rendition
- * on its own and this is only a nudge for genuinely bad connections.
+ * `setPlaybackQuality` is ignored by the embedded player — YouTube deprecated it
+ * in 2019 and the player does its own bitrate selection. Verified directly:
+ * with a video playing, selecting 144p left the reported quality at 'large'.
+ *
+ * So the picker, the 144p pin for slow connections, and the automatic
+ * step-down on repeated stalling have all been removed rather than left in
+ * looking like features. The real lever is VIDEO SIZE (see `videoSize` in the
+ * store): the player picks a rendition to suit the box it is drawn in, so a
+ * smaller stage genuinely gets a lighter stream.
  */
-function pinQuality(player: YT.Player): void {
-  if (usePlayer.getState().videoMode || !caps().slowNetwork) return;
-  const id = player.getVideoData?.()?.video_id ?? null;
-  if (!id || id === qualityPinnedFor) return;
-  qualityPinnedFor = id;
-  try {
-    // 'tiny' (144p) is a real level the published typings omit.
-    player.setPlaybackQuality('tiny' as YT.SuggestedVideoQuality);
-  } catch {
-    /* quality hints are advisory */
-  }
-}
-
-/**
- * Worst to best. `setPlaybackQuality` only honours a level the current video
- * actually offers, so we walk this ladder rather than guessing a number.
- */
-const QUALITY_LADDER = ['tiny', 'small', 'medium', 'large', 'hd720', 'hd1080'] as const;
-
-/** Degradation state, reset per video by `resetQualityAdaptation`. */
-let degradeSteps = 0;
-let lastDegradeAt = 0;
-let degradeVideoId: string | null = null;
-
-/**
- * Steps the stream down one rung after repeated stalling.
- *
- * THE CONSTRAINT THAT SHAPES ALL OF THIS: calling `setPlaybackQuality` makes the
- * player re-request the stream. An earlier version of this app called it on
- * every PLAYING event and produced exactly the bug being solved here — playback
- * died a couple of seconds in, over and over, with the network log full of
- * repeated `videoplayback` requests. So a degrade is genuinely expensive: it
- * costs a rebuffer to (maybe) prevent future ones.
- *
- * Hence the limits, none of which are arbitrary:
- *   - at most 2 steps per video, so it settles instead of walking to the floor
- *   - at least 20s apart, so one bad patch of network cannot chain them
- *   - never when the listener has chosen a quality by hand; that is their call
- *   - only downwards, and never automatically back up, because stepping up on a
- *     recovering connection is how you build the loop back in by hand
- *
- * Returns the level applied, or null if it declined — the caller logs it.
- */
-export function degradeQuality(): string | null {
-  const state = usePlayer.getState();
-  const player = state.player;
-  if (!player?.setPlaybackQuality) return null;
-
-  // An explicit choice from the Settings panel outranks anything automatic.
-  if (state.quality && state.quality !== 'auto') return null;
-
-  const videoId = player.getVideoData?.()?.video_id ?? null;
-  if (videoId && videoId !== degradeVideoId) {
-    degradeVideoId = videoId;
-    degradeSteps = 0;
-    lastDegradeAt = 0;
-  }
-
-  if (degradeSteps >= 2) return null;
-  const now = Date.now();
-  if (now - lastDegradeAt < 20_000) return null;
-
-  // Only levels this video really offers, ordered worst to best.
-  const offered = QUALITY_LADDER.filter((level) =>
-    (player.getAvailableQualityLevels?.() ?? []).includes(level as YT.SuggestedVideoQuality),
-  );
-  if (offered.length < 2) return null; // nothing below where we already are
-
-  let current: string;
-  try {
-    current = (player.getPlaybackQuality?.() as string) ?? 'auto';
-  } catch {
-    return null;
-  }
-
-  const at = offered.indexOf(current as (typeof QUALITY_LADDER)[number]);
-  // Unknown current level: start one below the top rather than jump to 144p.
-  const target = at > 0 ? offered[at - 1] : offered[Math.max(0, offered.length - 2)];
-  if (!target || target === current) return null;
-
-  try {
-    player.setPlaybackQuality(target as YT.SuggestedVideoQuality);
-  } catch {
-    return null; // quality hints are advisory
-  }
-
-  degradeSteps += 1;
-  lastDegradeAt = now;
-  // Marked as ours: a degrade re-requests the stream, so the rebuffer that
-  // follows is expected and must not read as a fresh fault in the trace.
-  recordOurs('quality:degrade', { from: current, to: target, step: degradeSteps });
-  return target;
-}
 
 // ── playlist sync ───────────────────────────────────────────────────────────
 
@@ -316,22 +223,12 @@ function applyRate(player: YT.Player): void {
   }
 }
 
-/** Reads back what this video actually supports, so the UI offers only that. */
+/** Reads back the playback rates this video supports, so the UI offers only those. */
 function captureCapabilities(player: YT.Player): void {
   const state = usePlayer.getState();
   try {
     const rates = player.getAvailablePlaybackRates?.() ?? [];
     if (rates.length && rates.join() !== state.rates.join()) state.set({ rates });
-
-    // The player lists 'auto' among the levels; we render that as its own
-    // option, so keeping it here would duplicate it.
-    // ('auto' is absent from the published typings but present at runtime.)
-    const qualities = (player.getAvailableQualityLevels?.() ?? []).filter(
-      (q) => (q as string) !== 'auto',
-    );
-    if (qualities.length && qualities.join() !== state.qualities.join()) {
-      state.set({ qualities });
-    }
   } catch {
     /* not fatal */
   }
@@ -360,7 +257,6 @@ function onStateChange(player: YT.Player, state: number): void {
 
   if (state === PLAYER_STATE.PLAYING) {
     errorStreak = 0;
-    pinQuality(player);
     applyRate(player);
     captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
@@ -647,8 +543,6 @@ export function clearList(): void {
     queueOpen: false,
     libraryOpen: false,
     lyricsOpen: false,
-    qualities: [],
-    quality: '',
   });
   window.history.replaceState(null, '', window.location.pathname);
   logEvent('playlist_cleared');

@@ -52,7 +52,7 @@ export const FAQS: Faq[] = [
     a: 'Usually because it is unavailable — taken down, private, or blocked in your country — or because the owner does not allow it to be played outside their own page. Rather than sit on a song that will not start, Mehfil moves on to the next one.',
   },
   {
-    q: 'It sounds fine but the picture looks soft. Why?',
-    a: 'On a weak connection Mehfil lowers the picture quality on purpose, because a song that keeps playing is better than one that stops every few seconds. You can pick a quality yourself at any time, and it will respect your choice.',
+    q: 'Can I change the picture quality?',
+    a: 'Not directly — YouTube decides the resolution and does not accept requests from outside its player. What you can change is the size of the video, under Speed while watching. A smaller picture is sent a lighter stream, so it is the thing to reach for on a weak connection.',
   },
 ];

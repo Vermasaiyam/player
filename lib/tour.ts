@@ -83,8 +83,8 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'settings',
     target: 'settings',
-    title: 'Speed, size and quality',
-    body: 'Change the playback speed, and while watching a video, how large the picture is. A smaller picture uses less data on a weak connection.',
+    title: 'Speed and video size',
+    body: 'Change how fast the music plays, and — while watching a video — how large the picture is. A smaller picture uses less data, which helps on a weak connection.',
     needsTrack: true,
     place: 'top',
   },

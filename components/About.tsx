@@ -16,7 +16,7 @@ const CARDS: { title: string; body: string }[] = [
   },
   {
     title: 'Made for a patchy signal',
-    body: 'When the connection dips, the picture quality steps down so the music keeps going. If a song does stop, it carries on from where you were instead of starting the track again.',
+    body: 'Effects switch off and artwork gets lighter when the signal is weak, so the music keeps going. If a song does stop, it carries on from where you were instead of starting the track again.',
   },
   {
     title: 'Keeps playing when you look away',
