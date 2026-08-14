@@ -274,6 +274,67 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
 }
 
 
+/* ── Hover labels ────────────────────────────────────────────────────────
+   Icon-only buttons say what they are on hover. `content: attr(aria-label)`
+   reads the label the button ALREADY carries for screen readers, so there is
+   one copy of the wording and no way for a tooltip to drift out of date — and
+   any button added later gets one for free.
+
+   Restricted to a real pointer: on a touch screen the same ::after is the
+   44px hit area (further up), and a tooltip has nothing to hover from anyway.
+   Keyboard users get it on focus, which is the whole point of tooltips being
+   more than a mouse nicety.
+
+   Icon buttons only. A pill already spells out what it does, and labelling the
+   obvious is noise. */
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn[aria-label] {
+    position: relative;
+  }
+
+  .icon-btn[aria-label]::after {
+    content: attr(aria-label);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    z-index: 60;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--edge);
+    background: rgba(11, 12, 16, 0.96);
+    color: #f7f3ea;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 1.3;
+    /* `max-content` keeps a short label on one line; the cap lets a long one
+       (the queue's drag handle explains itself in a sentence) wrap instead of
+       running off the side. */
+    width: max-content;
+    max-width: 220px;
+    text-align: center;
+    box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.8);
+    opacity: 0;
+    transform: translate(-50%, 4px);
+    transition:
+      opacity 140ms ease,
+      transform 140ms ease;
+    /* Never intercept the click it is describing. */
+    pointer-events: none;
+  }
+
+  .icon-btn[aria-label]:hover::after,
+  .icon-btn[aria-label]:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* A disabled button's label would be a promise it cannot keep. */
+  .icon-btn[aria-label]:disabled::after {
+    content: none;
+  }
+}
+
 /* ── 3D surfaces ──────────────────────────────────────────────────────────
    Real perspective on the content, not a drop shadow pretending to be depth.
    Each card sits in its own perspective context and lifts toward the cursor,

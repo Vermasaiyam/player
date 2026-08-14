@@ -39,7 +39,12 @@ export type SavedList = {
   source?: 'youtube' | 'spotify';
 };
 
-export type Repeat = 'off' | 'all';
+/**
+ * `one` repeats the song that is playing; `all` loops the playlist; `off` stops
+ * at the end. The button cycles off → all → one → off, which is the order every
+ * player people already use puts them in.
+ */
+export type Repeat = 'off' | 'all' | 'one';
 
 /**
  * 'yt' — the embed owns the queue (a real YouTube playlist drives itself).
@@ -389,9 +394,42 @@ export const usePlayer = create<State & Actions>()(
       },
 
       toggleRepeat: () => {
-        const next: Repeat = get().repeat === 'off' ? 'all' : 'off';
-        get().player?.setLoop(next === 'all');
+        const order: Repeat[] = ['off', 'all', 'one'];
+        const next = order[(order.indexOf(get().repeat) + 1) % order.length];
+        const { player, mode, tracks, index } = get();
+        // The embed's own loop only ever means "loop the playlist".
+        player?.setLoop(next === 'all');
         set({ repeat: next });
+
+        /**
+         * REPEAT-ONE HAS TO LEAVE THE EMBED'S PLAYLIST.
+         *
+         * Inside one, the embed decides when to move on — and mid-playlist it
+         * often never reports ENDED at all, so there is no reliable moment for us
+         * to say "play it again": measured, the next song simply started. Timing
+         * the end ourselves means either cutting the last second off every loop
+         * or losing the race.
+         *
+         * So the current video is reloaded on its own, detached from the
+         * playlist, and the queue becomes ours to drive — exactly what happens
+         * when someone reorders it. Nothing advances unless we advance it, and
+         * ENDED then means what it says. It resumes at the same second, so the
+         * listener hears a buffer, not a restart.
+         */
+        if (next === 'one' && mode === 'yt' && player) {
+          const id = tracks[index]?.id;
+          if (id) {
+            try {
+              const at = player.getCurrentTime?.() ?? 0;
+              player.loadVideoById({ videoId: id, startSeconds: Math.max(0, at - 0.4) });
+              set({ mode: 'virtual' });
+            } catch {
+              // Still marked 'one': the ENDED handler covers a virtual queue, and
+              // a yt one keeps behaving as it did rather than breaking.
+            }
+          }
+        }
+
         track('toggle_repeat', { mode: next });
       },
 

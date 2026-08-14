@@ -266,8 +266,37 @@ function onStateChange(player: YT.Player, state: number): void {
     s.set({ buffering: true });
   } else if (state === PLAYER_STATE.ENDED) {
     s.set({ buffering: false });
-    // Nothing advances a virtual queue but us.
+
+    /**
+     * REPEAT IS DECIDED HERE, because this is the only moment it means anything:
+     * a song ending on its own.
+     *
+     * `setLoop` on the embed only ever loops a PLAYLIST, so repeat-one has to
+     * be done by hand — and repeat-off was not being honoured at all in a
+     * virtual queue, where the unconditional `next()` below wrapped round to the
+     * first track and played the list forever.
+     */
+    if (s.repeat === 'one') {
+      // playVideoAt is deterministic in a real YouTube playlist, where the embed
+      // would otherwise move to the next video underneath us.
+      if (s.mode === 'virtual') {
+        player.seekTo(0, true);
+        player.playVideo();
+      } else {
+        s.playAt(s.index);
+      }
+      return;
+    }
+
     if (s.mode === 'virtual') {
+      // Shuffle has no last track, so it never stops here — the same as every
+      // player where shuffling means "keep going, in some order".
+      const atEnd = !s.shuffle && s.index + 1 >= s.tracks.length;
+      if (atEnd && s.repeat === 'off') {
+        s.set({ playing: false, intent: 'pause' });
+        return;
+      }
+      // Nothing advances a virtual queue but us.
       s.next();
       return;
     }

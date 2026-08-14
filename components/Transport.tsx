@@ -58,6 +58,18 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
         onChange={(e) => setScrub(Number(e.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}
+        /**
+         * A drag that never ends must not leave the bar stuck.
+         *
+         * While `scrub` is set it is what the bar shows, INSTEAD of the real
+         * position — that is what makes dragging feel direct. But a touch drag
+         * the browser takes over for a scroll ends in `pointercancel`, with no
+         * pointerup and no blur, and the bar then sat frozen at the dragged spot
+         * while the song played on: the progress bar looking broken while
+         * nothing was actually wrong. Cancel means abandoned, so drop it and
+         * show the truth again — no seek.
+         */
+        onPointerCancel={() => setScrub(null)}
         onBlur={() => setScrub(null)}
       />
       <span className={`w-11 shrink-0 tabular-nums text-cream-400 ${label}`}>
@@ -116,6 +128,13 @@ export function ShuffleButton() {
   );
 }
 
+/** What the button is doing right now — read aloud, and shown on hover. */
+const REPEAT_LABEL: Record<string, string> = {
+  off: 'Repeat off',
+  all: 'Repeating the playlist',
+  one: 'Repeating this song',
+};
+
 export function RepeatButton() {
   const repeat = usePlayer((s) => s.repeat);
   const toggleRepeat = usePlayer((s) => s.toggleRepeat);
@@ -123,11 +142,20 @@ export function RepeatButton() {
     <button
       type="button"
       onClick={toggleRepeat}
-      aria-pressed={repeat === 'all'}
-      aria-label="Repeat playlist"
-      className={`icon-btn h-10 w-10 text-[17px] ${repeat === 'all' ? 'text-gold-400' : ''}`}
+      aria-label={REPEAT_LABEL[repeat] ?? REPEAT_LABEL.off}
+      className={`icon-btn relative h-10 w-10 text-[17px] ${repeat === 'off' ? '' : 'text-gold-400'}`}
     >
       <Repeat />
+      {/* Repeat-one needs to look different from repeat-all, or the two states
+          are indistinguishable and the button reads as broken. */}
+      {repeat === 'one' && (
+        <span
+          aria-hidden
+          className="absolute bottom-1 right-1 grid h-3 w-3 place-items-center rounded-full bg-gold-400 text-[8px] font-bold leading-none text-ink-900"
+        >
+          1
+        </span>
+      )}
     </button>
   );
 }

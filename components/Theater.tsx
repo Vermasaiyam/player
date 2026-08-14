@@ -2,7 +2,7 @@
 
 import { usePlayer } from '@/store/player';
 import { clearList } from '@/lib/actions';
-import { Close, Headphones, List, Lyrics as LyricsIcon, Swap } from '@/components/icons';
+import { Close, Headphones, Lyrics as LyricsIcon, Swap } from '@/components/icons';
 import Settings from '@/components/Settings';
 import {
   BufferingBadge,
@@ -51,14 +51,10 @@ export function TheaterHeader() {
           <LyricsIcon className="text-[14px] text-gold-400" />
           <span className="hidden sm:inline">Lyrics</span>
         </button>
-        <button
-          type="button"
-          className="pill !py-1.5 !text-[11.5px]"
-          onClick={() => set({ queueOpen: true })}
-        >
-          <List className="text-[14px] text-gold-400" />
-          <span className="hidden sm:inline">Queue</span>
-        </button>
+        {/* No Queue button here. The page header sits directly above this one
+            and already has Queue — with a count on it — so a second copy two
+            rows apart was just clutter. Lyrics and Just listen stay, because
+            neither exists up there. */}
         <button
           type="button"
           className="pill !py-1.5 !text-[11.5px]"

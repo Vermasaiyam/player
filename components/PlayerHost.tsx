@@ -256,6 +256,39 @@ export default function PlayerHost() {
     // out a throttled tick.
     const onResume = () => {
       if (document.hidden) return;
+
+      /**
+       * RESUME FIRST, ASK QUESTIONS LATER.
+       *
+       * Some browsers, and macOS in particular when the window is occluded by
+       * another Space or a full-screen app, pause the video outright and refuse
+       * `playVideo()` until the page is in front again. Coming back then sat on
+       * a paused song for a second and a half, because recovery only nudges
+       * after that much measured stalling — long enough to look broken and to
+       * make people press Play themselves.
+       *
+       * So the moment we are visible: if the listener never asked for a pause,
+       * start it again, from where they were.
+       */
+      const { player, intent, position } = usePlayer.getState();
+      if (intent === 'play' && player?.getPlayerState) {
+        try {
+          const state = player.getPlayerState();
+          if (state !== PLAYER_STATE.PLAYING && state !== PLAYER_STATE.BUFFERING) {
+            const at = player.getCurrentTime?.() ?? 0;
+            // A stream that came back at zero would otherwise restart the song.
+            if (position > 3 && at < 1) player.seekTo(position, true);
+            player.playVideo();
+            recordOurs('resume:visible', {
+              state: PLAYER_STATE_NAME(state),
+              at: Number(at.toFixed(2)),
+            });
+          }
+        } catch {
+          /* the tick below will try again */
+        }
+      }
+
       reconcile();
       syncPlaylist();
     };
@@ -533,24 +566,31 @@ export default function PlayerHost() {
              */
             'relative z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-3 overflow-hidden bg-ink-900 p-3 shadow-lift sm:gap-4 sm:p-5'
           : /**
-             * KEPT AT A REAL SIZE, JUST OFF-SCREEN.
+             * FULL SIZE, INSIDE THE VIEWPORT, AND BEHIND THE BACKDROP.
              *
-             * This used to be `h-px w-px overflow-hidden opacity-0`, and that is
-             * what stopped background playback: a 1x1, fully transparent iframe
-             * is media Chrome considers invisible, and invisible media in a
-             * hidden tab gets throttled or paused outright. Switching tabs
-             * killed the song.
+             * Every way of hiding this iframe is also a signal to the browser
+             * that the media inside it does not matter, and each one has cost us
+             * background playback in turn:
+             *   - `h-px w-px opacity-0`: media Chrome treats as invisible, so a
+             *     hidden tab throttled or paused it outright.
+             *   - `left: -9999px`: entirely outside the viewport, which is the
+             *     condition for Chrome to throttle a cross-origin frame. It
+             *     survived a plain tab switch here but not every machine —
+             *     switching Spaces or occluding the window still stopped it.
              *
-             * So the player keeps its real 320x180 box and its opacity, and is
-             * simply parked outside the viewport. Nothing is collapsed, nothing
-             * is made transparent, and there is no `display: none` anywhere near
-             * it — all three are signals to stop paying attention to it.
+             * So it is now a real 320x180, fully opaque, sitting in the
+             * bottom-left of the viewport where it intersects the screen like any
+             * other visible element — and covered by <Backdrop/>, which is an
+             * opaque `-z-10` layer across the whole window. `-z-20` puts the
+             * player behind it: invisible to the listener, ordinary to the
+             * browser. No collapsing, no transparency, no `display: none`, and
+             * nothing off-screen.
              */
-            'pointer-events-none fixed h-[180px] w-[320px]'
+            'pointer-events-none fixed -z-20 h-[180px] w-[320px]'
       }
-      // Parked outside the viewport by position only. Inline so nothing in the
-      // stylesheet pipeline can drop it, and so theater mode simply omits it.
-      style={videoMode ? undefined : { left: '-9999px', top: 0 }}
+      // Inline so nothing in the stylesheet pipeline can drop it, and so theater
+      // mode simply omits it.
+      style={videoMode ? undefined : { left: 0, bottom: 0 }}
     >
       {videoMode ? <TheaterHeader /> : null}
 
