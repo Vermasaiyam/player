@@ -9,6 +9,8 @@
  * Server-only: the search page cannot be fetched from a browser (no CORS).
  */
 
+import { singleflight } from '@/lib/singleflight';
+
 const UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
@@ -47,6 +49,18 @@ export async function resolveOnYouTube(
   if (!key) return null;
   if (cache.has(key)) return cache.get(key) ?? null;
 
+  // The most expensive call in the app — a ~1MB search page. Everyone importing
+  // the same Spotify playlist wants the same handful of queries at the same
+  // moment, so they share one fetch.
+  return singleflight(`resolve:${key}`, () => search(key, query));
+}
+
+async function search(
+  key: string,
+  query: string,
+): Promise<{ id: string; title: string } | null> {
+  if (cache.has(key)) return cache.get(key) ?? null; // filled while we queued
+
   let html: string;
   try {
     const res = await fetch(
@@ -58,6 +72,8 @@ export async function resolveOnYouTube(
       },
     );
     if (!res.ok) throw new Error(String(res.status));
+    // A search page is ~1MB. Refuse to buffer an order of magnitude more.
+    if (Number(res.headers.get('content-length')) > 10_000_000) return null;
     html = await res.text();
   } catch {
     return null; // not cached: a transient failure deserves a retry later

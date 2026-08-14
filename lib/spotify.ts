@@ -10,6 +10,8 @@
  * `lib/resolve.ts`) and played through the same embed as everything else.
  */
 
+import { singleflight } from '@/lib/singleflight';
+
 export type SpotifyKind = 'playlist' | 'album' | 'track';
 export type SpotifyTrack = { title: string; artist: string; durationMs: number };
 export type SpotifyList = { kind: SpotifyKind; title: string; tracks: SpotifyTrack[] };
@@ -69,10 +71,20 @@ function findEntity(node: unknown, depth = 0): EmbedEntity | null {
   return null;
 }
 
-export async function fetchSpotifyList(
+export function fetchSpotifyList(
   kind: SpotifyKind,
   id: string,
   limit = 100,
+): Promise<SpotifyList | null> {
+  // One shared fetch per playlist: a link doing the rounds in a group chat is
+  // the exact case where everyone arrives within the same few seconds.
+  return singleflight(`spotify:${kind}:${id}:${limit}`, () => readEmbed(kind, id, limit));
+}
+
+async function readEmbed(
+  kind: SpotifyKind,
+  id: string,
+  limit: number,
 ): Promise<SpotifyList | null> {
   let html: string;
   try {
@@ -82,6 +94,10 @@ export async function fetchSpotifyList(
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return null;
+    // The body is read fully into memory to find __NEXT_DATA__. An embed page
+    // is well under a megabyte; anything claiming far more is not one, and is
+    // not worth buffering on a shared instance.
+    if (Number(res.headers.get('content-length')) > 5_000_000) return null;
     html = await res.text();
   } catch {
     return null;

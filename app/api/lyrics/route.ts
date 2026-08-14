@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withEncryptedResponse } from '@/lib/responseEncryption';
+import { singleflight } from '@/lib/singleflight';
 
 /**
  * Lyrics via LRCLIB (https://lrclib.net) — a free, open, key-less lyrics
@@ -22,18 +23,25 @@ type LrcLibTrack = {
   syncedLyrics?: string | null;
 };
 
-async function lrclib(path: string): Promise<unknown | null> {
-  try {
-    const res = await fetch(`https://lrclib.net/api/${path}`, {
-      headers: { 'User-Agent': UA, Accept: 'application/json' },
-      next: { revalidate: DAY },
-      signal: AbortSignal.timeout(7000),
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null; // no lyrics is a normal outcome, not an error
-  }
+/**
+ * Coalesced per path. LRCLIB is volunteer-run and free — being one polite
+ * caller per distinct query, however many listeners are on the same song, is
+ * the least we can do.
+ */
+function lrclib(path: string): Promise<unknown | null> {
+  return singleflight(`lrclib:${path}`, async () => {
+    try {
+      const res = await fetch(`https://lrclib.net/api/${path}`, {
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+        next: { revalidate: DAY },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null; // no lyrics is a normal outcome, not an error
+    }
+  });
 }
 
 export const GET = withEncryptedResponse(async (request) => {

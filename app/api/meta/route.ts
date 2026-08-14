@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cleanTitle, splitArtist } from '@/lib/format';
 import { withEncryptedResponse } from '@/lib/responseEncryption';
+import { singleflight } from '@/lib/singleflight';
 
 /**
  * Track/playlist titles via YouTube's public oEmbed endpoint — no API key, no
@@ -35,16 +36,24 @@ async function oembed(url: string): Promise<{ title: string; author_name?: strin
 
 async function videoMeta(id: string): Promise<Meta | null> {
   if (mem.has(id)) return mem.get(id) ?? null;
-  const data = await oembed(`https://www.youtube.com/watch?v=${id}`);
-  const meta = data
-    ? (() => {
-        const { title, artist } = splitArtist(cleanTitle(data.title), data.author_name);
-        return { title, artist };
-      })()
-    : null;
-  if (mem.size > 5000) mem.clear();
-  mem.set(id, meta);
-  return meta;
+
+  // Coalesced: a playlist shared with thousands of people arrives as thousands
+  // of simultaneous misses on the same ids. Without this, each one is its own
+  // oEmbed call and YouTube starts refusing us.
+  return singleflight(`meta:${id}`, async () => {
+    if (mem.has(id)) return mem.get(id) ?? null; // filled while we queued
+
+    const data = await oembed(`https://www.youtube.com/watch?v=${id}`);
+    const meta = data
+      ? (() => {
+          const { title, artist } = splitArtist(cleanTitle(data.title), data.author_name);
+          return { title, artist };
+        })()
+      : null;
+    if (mem.size > 5000) mem.clear();
+    mem.set(id, meta);
+    return meta;
+  });
 }
 
 /** Runs `worker` over `items` with a fixed number of lanes. */
