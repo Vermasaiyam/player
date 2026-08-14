@@ -60,16 +60,18 @@ export default function PlayerHost() {
     };
   }, []);
 
-  // Theater covers the viewport; letting the page scroll underneath it means
-  // leaving it lands you somewhere you never scrolled to.
-  useEffect(() => {
-    if (!videoMode) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [videoMode]);
+  /**
+   * NOTE: there is no scroll lock here any more.
+   *
+   * Theater used to be a fixed full-viewport overlay, so the body was given
+   * `overflow: hidden` — otherwise scrolling behind it meant leaving theater
+   * landed you somewhere you never scrolled to. The cost was that watching a
+   * video trapped you on one screen.
+   *
+   * Theater is now a sticky panel in normal flow, so the page scrolls beneath it
+   * the way it does on any video site, and locking it would be the bug rather
+   * than the fix.
+   */
 
   // ── progress ticks + state reconciliation ─────────────────────────────────
   useEffect(() => {
@@ -505,7 +507,17 @@ export default function PlayerHost() {
              * the viewport, where `overflow-hidden` cropped them — the trimmed
              * controls on narrower screens.
              */
-            'fixed inset-0 z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden bg-ink-900 p-3 sm:gap-4 sm:p-5'
+            /**
+             * `sticky`, not `fixed`, and deliberately shorter than the viewport.
+             *
+             * Fixed took the video out of flow and covered everything, which is
+             * why the page had to be frozen. Sticky keeps it in flow: it pins to
+             * the top while the rest of the page scrolls past underneath, and
+             * 78dvh leaves enough of the viewport for that content to be
+             * visible — at 100dvh the pinned panel would cover the very thing
+             * scrolling is for.
+             */
+            'sticky top-0 z-40 grid max-h-[78dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden bg-ink-900 p-3 shadow-lift sm:gap-4 sm:p-5'
           : /**
              * KEPT AT A REAL SIZE, JUST OFF-SCREEN.
              *
