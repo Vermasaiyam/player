@@ -25,6 +25,21 @@ export default function Page() {
 
   return (
     <main className="relative flex min-h-[100dvh] flex-col">
+      {/*
+        The first thing a keyboard reaches, and invisible until it does. Without
+        it, getting to the player means tabbing through the clock, the tour, the
+        account button, the library and the queue every single time.
+      */}
+      <a
+        href="#player"
+        // Parked above the viewport rather than `sr-only`: `not-sr-only` has to
+        // beat `sr-only` in the cascade to reveal it, and a transform simply
+        // slides it in — visible the instant it has focus, gone otherwise, and
+        // present in the accessibility tree throughout, which is the point.
+        className="absolute left-4 top-4 z-[100] -translate-y-24 rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 transition-transform focus:translate-y-0"
+      >
+        Skip to the player
+      </a>
       <Backdrop />
       <Announcer />
       <TopBar />
@@ -41,7 +56,13 @@ export default function Page() {
           rendering this too showed every control twice — plus an empty artwork
           frame, since the picture had moved into the video. */}
       {!videoMode && (
-        <div className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 sm:py-12">
+        <div
+          id="player"
+          // Focusable only as a skip-link target: a screen reader lands here and
+          // reads on from the song, rather than starting again at the top.
+          tabIndex={-1}
+          className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 outline-none sm:py-12"
+        >
           {hasTracks ? <NowPlaying /> : <Hero />}
         </div>
       )}

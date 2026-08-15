@@ -91,9 +91,15 @@ export default function NowPlaying() {
 
       {/* ── titles ──────────────────────────────────────────────────────── */}
       <div className="mt-10">
-        <h2 className="text-balance font-display text-[1.875rem] leading-[1.12] tracking-tight text-cream-50 sm:text-[2.375rem]">
+        {/*
+          An h1, not an h2: when a playlist is loaded this replaces the hero
+          entirely, and a page whose only headings start at h2 has no subject —
+          both a screen reader's document outline and a crawler read it as one.
+          Exactly one h1 exists in either state.
+        */}
+        <h1 className="text-balance font-display text-[1.875rem] leading-[1.12] tracking-tight text-cream-50 sm:text-[2.375rem]">
           {track.title ?? 'Loading title…'}
-        </h2>
+        </h1>
         {track.artist && (
           <p className="mt-2.5 text-[0.8125rem] font-medium uppercase tracking-[0.2em] text-cream-400">
             {track.artist}
