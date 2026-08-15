@@ -57,15 +57,48 @@ export default function MiniPlayer() {
     // watches only exists while something is loaded.
   }, [tracks.length]);
 
+  /**
+   * ROOM AT THE END OF THE PAGE, on the body itself.
+   *
+   * The bar is `fixed`, so nothing in the document knows it is there and it
+   * covered the last of the footer — which could not then be scrolled to at
+   * all. A spacer element rendered next to the bar did NOT work: this component
+   * is mounted outside the scrolling content, so its sibling landed nowhere
+   * useful. Padding the body is structure-independent and cannot miss.
+   */
   // Theater already shows its own controls under the video, and a second set
   // over the top of a film is noise.
   const shown = away && !videoMode && Boolean(track);
   const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
+  /**
+   * ROOM AT THE END OF THE PAGE, on the body itself.
+   *
+   * The bar is `fixed`, so nothing in the document knows it is there and it
+   * covered the last of the footer — which could not then be scrolled to at
+   * all. A spacer element rendered beside the bar did NOT work: this component
+   * is mounted outside the scrolling content, so its sibling landed nowhere
+   * useful. Padding the body is structure-independent and cannot miss.
+   */
+  useEffect(() => {
+    // The footer is the last thing on the page, so this is the element the bar
+    // actually covers. Padding the BODY did nothing — the page scrolls inside
+    // its own container, not the body — which is why this targets the thing
+    // being hidden rather than the thing doing the scrolling.
+    const footer = document.querySelector('footer');
+    if (!footer) return;
+    const style = (footer as HTMLElement).style;
+    style.paddingBottom = shown ? '5.5rem' : '';
+    return () => {
+      style.paddingBottom = '';
+    };
+  }, [shown]);
+
   return (
-    <div
-      aria-hidden={!shown}
-      className={`fixed inset-x-0 bottom-0 z-40 transition-transform duration-300 ease-out ${
+    <>
+      <div
+        aria-hidden={!shown}
+        className={`fixed inset-x-0 bottom-0 z-40 transition-transform duration-300 ease-out ${
         shown ? 'translate-y-0' : 'pointer-events-none translate-y-full'
       }`}
     >
@@ -156,5 +189,6 @@ export default function MiniPlayer() {
         </div>
       </div>
     </div>
+    </>
   );
 }
