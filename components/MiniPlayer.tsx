@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import Artwork from '@/components/Artwork';
+import { fmtTime } from '@/lib/format';
 import { Next, Pause, Play, Prev } from '@/components/icons';
 
 /**
@@ -27,6 +28,7 @@ export default function MiniPlayer() {
   const duration = usePlayer((s) => s.duration);
   const listArt = usePlayer((s) => s.listArt);
   const videoMode = usePlayer((s) => s.videoMode);
+  const seek = usePlayer((s) => s.seek);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
@@ -73,11 +75,31 @@ export default function MiniPlayer() {
         button underneath it cannot be pressed.
       */}
       <div className="glass mx-auto w-full border-t border-white/10 bg-ink-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
-        {/* The progress line doubles as the seam between the page and the bar. */}
-        <div className="h-[2px] w-full bg-white/[0.06]">
+        {/*
+          The progress line doubles as the seam between the page and the bar —
+          and as the scrubber.
+
+          Drawn 2px tall but GRABBED through a 16px invisible range input laid
+          over it. A 2px target cannot be hit with a finger; every player people
+          already use makes this draggable, and a line that fills up but refuses
+          to be moved reads as broken rather than as decoration.
+        */}
+        <div className="relative h-[2px] w-full bg-white/[0.06]">
           <div
             className="h-full bg-gold-400/70 transition-[width] duration-500 ease-linear"
             style={{ width: `${progress}%` }}
+          />
+          <input
+            type="range"
+            min={0}
+            max={Math.max(duration, 1)}
+            step={1}
+            value={Math.min(position, duration || 0)}
+            onChange={(e) => seek(Number(e.target.value))}
+            disabled={!(duration > 0)}
+            aria-label="Seek"
+            aria-valuetext={duration > 0 ? `${fmtTime(position)} of ${fmtTime(duration)}` : 'Loading track length'}
+            className="absolute inset-x-0 -top-[7px] h-4 w-full cursor-pointer appearance-none bg-transparent opacity-0 disabled:cursor-default"
           />
         </div>
 
@@ -105,7 +127,10 @@ export default function MiniPlayer() {
               type="button"
               onClick={prev}
               aria-label="Previous track"
-              className="icon-btn hidden h-9 w-9 text-[0.9375rem] sm:grid"
+              // Shown on every width. It was `hidden sm:grid`, which meant the
+              // one control people reach for most on a phone — going back to
+              // the song that just played — simply was not there.
+              className="icon-btn h-9 w-9 text-[0.9375rem]"
             >
               <Prev />
             </button>
