@@ -66,6 +66,7 @@ Each of these looks reasonable and is wrong. Do not reintroduce them.
 | Set `--sy` (scroll progress) on `:root` | Invalidates style for every node in the document, every frame of every scroll. Measured: 18 long tasks, 450ms worst frame. It lives on `.scene`. |
 | `index` as a playerVar | Not supported (only `cuePlaylist`/`loadPlaylist` take one). It was silently ignored and the resume opened at track 1. |
 | HTML5 drag-and-drop for the queue | Mouse-only; does nothing on a phone. Pointer Events + `touch-none`. |
+| `document.hidden` as "the listener is away" | It is only true when this tab stops being the active tab in its own WINDOW. Another app, another Space, DevTools in its own window — all leave it FALSE while the browser suspends the video anyway. Recovery then skipped the track as unplayable, and the next, and the next. Measured: focused → 2 skips in 22s; unfocused → 0. **`hasFocus()` is the other half.** |
 | Loading a mix (`list=RD…`) into the embed | Answers error 150 and never plays. Measured directly. A mix has no playlist page to scrape either, and the watch page is refused from a datacenter IP — so `lib/ytmix.ts` reads it from YouTube's internal `next` endpoint and plays it as a virtual queue. |
 | Walking a whole watch response for a mix's songs | The recommendations rail uses the same renderer shapes, so a naive walk returned 44 unrelated videos with the 25-song mix buried inside — wrong in a way that still looks like a working queue. `findMix` narrows to the mix subtree first. |
 | Requiring a resolved video id before building the embed | An imported queue has none: songs are matched to videos at play time, so on arrival nothing is matched. `ensurePlayer` returned for want of an id, `playVirtual` returns for want of a player, and the two deadlocked — play, next and the queue rows all dead, silently. `ensurePlayer` resolves the current track first. |
@@ -83,8 +84,8 @@ flags. It is the recovery mechanism for everything:
 - `intent === 'play'` but the player is idle → nudge, up to four times, then skip
   the track as unplayable.
 - **Two exceptions that must never count as stalls**, or the queue skips through
-  itself: the page is hidden (the browser paused it — that is not a fault), and
-  `!unlocked` (no gesture yet, so the browser is refusing sound).
+  itself: the listener is **away** — `document.hidden || !document.hasFocus()` —
+  and `!unlocked` (no gesture yet, so the browser is refusing sound).
 
 `intent` is what the listener asked for; `playing` is what the player is doing.
 They drift apart constantly and the difference is the point.
