@@ -5,6 +5,7 @@ import { loadImport, loadList } from '@/lib/actions';
 import { parseSource } from '@/lib/importParse';
 import { usePlayer } from '@/store/player';
 import { Play, Spinner } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * The one input in the app. Accepts a playlist URL, a bare playlist id, or a
@@ -60,7 +61,7 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
           // No real link is anywhere near this long; the parsers cap at the
           // same figure, so this only saves the user from pasting a novel.
           maxLength={2048}
-          aria-label="Playlist link"
+          {...labelled('Playlist link')}
           aria-invalid={Boolean(error)}
           placeholder="Paste a YouTube, Spotify, Apple Music, JioSaavn link…"
           className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] text-cream-50 placeholder:text-cream-600 focus:outline-none"

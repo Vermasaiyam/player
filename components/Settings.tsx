@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer, type VideoSize } from '@/store/player';
 import { Close, Gauge } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * Speed and quality, in one popover.
@@ -35,7 +36,7 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
         type="button"
         className="pill !py-1.5 !text-[0.71875rem]"
         aria-expanded={open}
-        aria-label="Playback settings"
+        {...labelled('Playback settings')}
         onClick={() => setOpen((v) => !v)}
       >
         <Gauge className="text-[0.875rem] text-gold-400" />
@@ -57,7 +58,7 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close settings"
+              {...labelled('Close settings')}
               className="icon-btn h-6 w-6 text-[0.8125rem]"
             >
               <Close />
@@ -140,7 +141,7 @@ function SpeedSection() {
             setNote(null);
           }}
           inputMode="decimal"
-          aria-label="Custom speed"
+          {...labelled('Custom speed')}
           placeholder={`Custom (${formatRate(min)}–${formatRate(max)})`}
           className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[0.71875rem] text-cream-50 placeholder:text-cream-600"
         />

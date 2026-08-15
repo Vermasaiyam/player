@@ -8,6 +8,7 @@ import { readSongs, type IndexedSong } from '@/lib/songIndex';
 import { cacheAll } from '@/lib/trackCache';
 import type { LyricsResult } from '@/lib/lyrics';
 import { Play, Search } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * Search every song this browser has played, across all playlists — and the
@@ -75,7 +76,7 @@ export default function SongSearch() {
           spellCheck={false}
           maxLength={120}
           placeholder="Search your songs"
-          aria-label="Search every song you have played"
+          {...labelled('Search every song you have played')}
           className="min-w-0 flex-1 bg-transparent py-2 text-[0.8125rem] text-cream-50 outline-none placeholder:text-cream-600"
         />
       </div>

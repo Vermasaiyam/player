@@ -151,6 +151,40 @@ letter-spacing, so they have nowhere to wrap to — truncate rather than run out
 over the card edge. **Check a change at 125% browser text and the `Larger` step
 before calling it done**; that combination is where layout breaks first.
 
+## 5c. Every icon-only control needs a name — and a tooltip
+
+A control whose face is an icon and nothing else **must** carry both an
+`aria-label` and a `title`. Spread `labelled()` from `lib/labelled.ts` rather
+than writing the two out separately:
+
+```tsx
+<button {...labelled('Previous track')} className="icon-btn">
+  <Prev />
+</button>
+```
+
+Why both, and why one helper:
+
+- `aria-label` is what a screen reader announces. Without it the button is
+  announced as "button", which is useless.
+- `title` is the tooltip a mouse gets after resting on the control. Without it,
+  an icon whose meaning is not obvious — a shuffle, a repeat-one, a drag handle
+  — has no way to explain itself to somebody who can see perfectly well.
+- Written as two attributes they eventually disagree, and the version people can
+  *see* is usually the one left stale. One argument cannot drift.
+
+`title` rather than a tooltip component of our own: the browser draws it outside
+the page, so no `overflow` clips it and no `z-index` buries it, it follows the
+reader's own timing and font size, and a phone — where hover does not exist —
+ignores it instead of being handed a box that has to be dismissed.
+
+**Do not add a tooltip to a control that already shows its label.** Repeating
+text that is on screen is noise, and the tooltip covers what it is describing.
+The exception is a label the layout hides at some widths (`hidden sm:inline` in
+the top bar): those are icon-only on a phone, so they need the name.
+
+This is part of "done" for any new feature, in the same way a test is.
+
 ## 6. Caching
 
 `lib/trackCache.ts` — bounded `localStorage`, coalesced writes, halves itself on

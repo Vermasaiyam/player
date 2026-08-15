@@ -5,6 +5,7 @@ import { usePlayer } from '@/store/player';
 import { MAX_MESSAGE, fetchFeedback, isAdmin, sendFeedback, type Feedback } from '@/lib/feedback';
 import { firebaseEnabled, track as logEvent } from '@/lib/firebase';
 import { toast } from '@/lib/toast';
+import { labelled } from '@/lib/labelled';
 
 /**
  * Somewhere to say what you think, and — for whoever is running this — the one
@@ -103,7 +104,7 @@ export default function Feedback() {
                     // optional, and there was no way back out of one.
                     onClick={() => setRating((r) => (r === n ? null : n))}
                     aria-pressed={rating === n}
-                    aria-label={`${n} out of 5`}
+                    {...labelled(`${n} out of 5`)}
                     className={`h-9 w-9 rounded-full text-[0.9375rem] transition ${
                       rating !== null && n <= rating
                         ? 'bg-gold-400/15 text-gold-400'

@@ -5,6 +5,7 @@ import { usePlayer } from '@/store/player';
 import Artwork from '@/components/Artwork';
 import { fmtTime } from '@/lib/format';
 import { Next, Pause, Play, Prev } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * The bar that arrives when the real transport scrolls away.
@@ -130,7 +131,7 @@ export default function MiniPlayer() {
             value={Math.min(position, duration || 0)}
             onChange={(e) => seek(Number(e.target.value))}
             disabled={!(duration > 0)}
-            aria-label="Seek"
+            {...labelled('Seek')}
             aria-valuetext={duration > 0 ? `${fmtTime(position)} of ${fmtTime(duration)}` : 'Loading track length'}
             className="absolute inset-x-0 -top-[7px] h-4 w-full cursor-pointer appearance-none bg-transparent opacity-0 disabled:cursor-default"
           />
@@ -159,7 +160,7 @@ export default function MiniPlayer() {
             <button
               type="button"
               onClick={prev}
-              aria-label="Previous track"
+              {...labelled('Previous track')}
               // Shown on every width. It was `hidden sm:grid`, which meant the
               // one control people reach for most on a phone — going back to
               // the song that just played — simply was not there.
@@ -171,7 +172,7 @@ export default function MiniPlayer() {
             <button
               type="button"
               onClick={toggle}
-              aria-label={playing ? 'Pause' : 'Play'}
+              {...labelled(playing ? 'Pause' : 'Play')}
               className="grid h-10 w-10 place-items-center rounded-full bg-cream-50 text-[0.875rem] text-ink-900 transition hover:bg-white active:scale-95"
             >
               {playing ? <Pause /> : <Play />}
@@ -180,7 +181,7 @@ export default function MiniPlayer() {
             <button
               type="button"
               onClick={next}
-              aria-label="Next track"
+              {...labelled('Next track')}
               className="icon-btn h-9 w-9 text-[0.9375rem]"
             >
               <Next />

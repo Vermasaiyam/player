@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { Library, List, User } from '@/components/icons';
 import { tourSeen } from '@/lib/tour';
+import { labelled } from '@/lib/labelled';
 
 export default function TopBar() {
   // Atomic selectors on purpose: zustand v5 compares snapshots with Object.is,
@@ -50,7 +51,7 @@ export default function TopBar() {
           type="button"
           className="pill"
           onClick={() => set({ tourOpen: true, queueOpen: false, libraryOpen: false })}
-          aria-label="Take a guided tour"
+          {...labelled('Take a guided tour')}
           data-tour="tour-button"
         >
           <svg viewBox="0 0 24 24" className="h-[15px] w-[15px] text-gold-400" fill="none" stroke="currentColor" aria-hidden>
@@ -66,6 +67,10 @@ export default function TopBar() {
           type="button"
           className="pill"
           aria-expanded={libraryOpen}
+          // The word beside the icon is `hidden sm:inline`, so on a phone this
+          // is an icon and nothing else — with no name at all for a screen
+          // reader until this was added.
+          {...labelled('Your saved playlists')}
           onClick={() => set({ libraryOpen: !libraryOpen, queueOpen: false })}
         >
           <Library className="text-[0.9375rem] text-gold-400" />
@@ -76,6 +81,7 @@ export default function TopBar() {
           type="button"
           className="pill"
           aria-expanded={queueOpen}
+          {...labelled('What is playing next')}
           onClick={() => set({ queueOpen: !queueOpen, libraryOpen: false })}
         >
           <List className="text-[0.9375rem] text-gold-400" />
@@ -190,7 +196,7 @@ function AccountButton() {
       type="button"
       className="pill"
       onClick={() => set({ authOpen: true, libraryOpen: false, queueOpen: false })}
-      aria-label={user ? `Signed in as ${user.name}` : 'Sign in to Mehfil'}
+      {...labelled(user ? `Signed in as ${user.name}` : 'Sign in to Mehfil')}
     >
       {user?.photo && !photoFailed ? (
         // eslint-disable-next-line @next/next/no-img-element

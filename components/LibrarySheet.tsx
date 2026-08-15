@@ -10,6 +10,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import { Pencil, Play, Trash } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'],
@@ -256,7 +257,7 @@ function Row({
           defaultValue={title}
           autoFocus
           maxLength={80}
-          aria-label="Name for this playlist"
+          {...labelled('Name for this playlist')}
           // Escape is how every rename anywhere is abandoned.
           onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
           className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1.5 text-[0.8125rem] text-cream-50 outline-none"
@@ -295,7 +296,7 @@ function Row({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          aria-label={`Rename ${title}`}
+          {...labelled(`Rename ${title}`)}
           className="icon-btn h-8 w-8 shrink-0 text-[0.8125rem] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
         >
           <Pencil />
@@ -306,7 +307,7 @@ function Row({
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`Remove ${title}`}
+          {...labelled(`Remove ${title}`)}
           className="icon-btn h-8 w-8 shrink-0 text-[0.9375rem] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
         >
           <Trash />

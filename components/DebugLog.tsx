@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { report } from '@/lib/diagnostics';
 import { usePlayer } from '@/store/player';
+import { labelled } from '@/lib/labelled';
 
 /**
  * The flight recorder, on screen — for the phones where a console is not.
@@ -63,7 +64,7 @@ export default function DebugLog() {
     <div
       className="fixed inset-x-0 bottom-0 z-[95] max-h-[45dvh] overflow-y-auto border-t border-white/15 bg-black/90 p-3 font-mono text-[0.625rem] leading-relaxed text-green-300"
       role="log"
-      aria-label="Playback debug log"
+      {...labelled('Playback debug log')}
     >
       <div className="sticky top-0 mb-2 flex gap-2 bg-black/90 pb-1">
         <button type="button" onClick={() => void copy()} className="rounded border border-green-300/40 px-2 py-1">

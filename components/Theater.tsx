@@ -12,6 +12,7 @@ import {
   TransportRow,
   VolumeControl,
 } from '@/components/Transport';
+import { labelled } from '@/lib/labelled';
 
 /**
  * Theater chrome. These are rendered as the first and last rows of
@@ -63,7 +64,7 @@ export function TheaterHeader({ stage }: { stage?: RefObject<HTMLDivElement> }) 
           type="button"
           className="pill hidden !py-1.5 !text-[0.71875rem] landscape:max-lg:inline-flex"
           onClick={() => set({ queueOpen: !usePlayer.getState().queueOpen })}
-          aria-label="Queue"
+          {...labelled('Queue')}
         >
           <List className="text-[0.875rem] text-gold-400" />
         </button>
@@ -120,7 +121,7 @@ function FullScreenButton({ stage }: { stage: RefObject<HTMLDivElement> }) {
         if (!element) return;
         void (on ? exitLandscape() : enterLandscape(element));
       }}
-      aria-label={on ? 'Leave full screen' : 'Full screen, sideways on a phone'}
+      {...labelled(on ? 'Leave full screen' : 'Full screen, sideways on a phone')}
     >
       {on ? <Close className="text-[0.8125rem] text-gold-400" /> : <Expand className="text-[0.875rem] text-gold-400" />}
       <span className="hidden sm:inline">{on ? 'Exit full screen' : 'Full screen'}</span>

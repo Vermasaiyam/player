@@ -6,6 +6,7 @@ import { truncationNote } from '@/lib/limits';
 import AddToQueue from '@/components/AddToQueue';
 import Artwork from '@/components/Artwork';
 import Sheet from '@/components/Sheet';
+import { labelled } from '@/lib/labelled';
 
 export default function Queue() {
   const open = usePlayer((s) => s.queueOpen);
@@ -187,7 +188,7 @@ export default function Queue() {
                     moveTrack(i, i + 1);
                   }
                 }}
-                aria-label={`Reorder ${t.title ?? 'this song'}. Drag, or use the arrow keys.`}
+                {...labelled(`Reorder ${t.title ?? 'this song'}. Drag, or use the arrow keys.`)}
                 className="icon-btn absolute right-1.5 top-1/2 h-9 w-9 -translate-y-1/2 cursor-grab touch-none text-cream-500 opacity-60 transition group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing [@media(pointer:coarse)]:opacity-100"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>

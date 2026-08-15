@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { Close } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * One panel shape for both side panes: a bottom sheet on phones, a right rail
@@ -37,7 +38,7 @@ export default function Sheet({
     >
       <button
         type="button"
-        aria-label="Close panel"
+        {...labelled('Close panel')}
         tabIndex={open ? 0 : -1}
         onClick={onClose}
         className="absolute inset-0 h-full w-full cursor-default bg-ink-900/55"
@@ -62,7 +63,7 @@ export default function Sheet({
             ref={closeBtn}
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            {...labelled('Close')}
             tabIndex={open ? 0 : -1}
             className="icon-btn h-9 w-9 shrink-0 text-[1.0625rem]"
           >

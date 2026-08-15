@@ -7,6 +7,7 @@ import { SITE_URL } from '@/lib/site';
 import { toast } from '@/lib/toast';
 import { track as logEvent } from '@/lib/firebase';
 import { Share } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * Shares whatever is on screen: the playlist, the song, or Mehfil itself.
@@ -82,7 +83,7 @@ export default function ShareButton({
     <button
       type="button"
       onClick={() => void send()}
-      aria-label={label ?? (kind === 'app' ? 'Share Mehfil' : 'Share this playlist')}
+      {...labelled(label ?? (kind === 'app' ? 'Share Mehfil' : 'Share this playlist'))}
       className={className || 'icon-btn h-9 w-9 text-cream-300'}
     >
       <Share />

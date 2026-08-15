@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { addToQueue } from '@/lib/actions';
 import { Spinner } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * Adds songs to the queue that is already playing — one track, or a whole
@@ -54,7 +55,7 @@ export default function AddToQueue() {
           spellCheck={false}
           maxLength={2048}
           placeholder="Add a song or merge a playlist"
-          aria-label="Add a song, or merge another playlist into this queue"
+          {...labelled('Add a song, or merge another playlist into this queue')}
           className="min-w-0 flex-1 bg-transparent text-[0.78125rem] text-cream-100 outline-none placeholder:text-cream-600"
         />
         <button

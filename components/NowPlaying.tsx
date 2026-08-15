@@ -19,6 +19,7 @@ import {
   TransportRow,
   VolumeControl,
 } from '@/components/Transport';
+import { labelled } from '@/lib/labelled';
 
 export default function NowPlaying() {
   const tracks = usePlayer((s) => s.tracks);
@@ -144,7 +145,7 @@ export default function NowPlaying() {
           <button
             type="button"
             onClick={clearList}
-            aria-label="Change playlist"
+            {...labelled('Change playlist')}
             data-tour="change-list"
             className="icon-btn h-9 w-9 text-[1rem]"
           >
@@ -154,7 +155,7 @@ export default function NowPlaying() {
             <button
               type="button"
               onClick={saveCurrentList}
-              aria-label={saved ? 'Saved to library' : 'Save to library'}
+              {...labelled(saved ? 'Saved to library' : 'Save to library')}
               className={`icon-btn h-9 w-9 text-[1rem] ${saved ? 'text-gold-400' : ''}`}
             >
               <Heart className={saved ? 'fill-current' : ''} />
@@ -168,7 +169,7 @@ export default function NowPlaying() {
               target="_blank"
               rel="noreferrer noopener"
               className="icon-btn h-9 w-9 text-[1rem]"
-              aria-label="Open on YouTube"
+              {...labelled('Open on YouTube')}
             >
               <External />
             </a>

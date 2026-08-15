@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { QUOTES, nextQuote } from '@/lib/quotes';
 import { Shuffle } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /** How long a line stays before the next one comes. Long enough to read twice. */
 const DWELL_MS = 9000;
@@ -72,7 +73,7 @@ export default function Quote() {
         <button
           type="button"
           onClick={() => setAt((n) => nextQuote(n ?? 0))}
-          aria-label="Show another quote"
+          {...labelled('Show another quote')}
           className="icon-btn h-8 w-8 text-cream-600 transition hover:text-cream-300"
         >
           <Shuffle className="text-[0.8125rem]" />

@@ -5,6 +5,7 @@ import { usePlayer } from '@/store/player';
 import { caps } from '@/lib/device';
 import { track as logEvent } from '@/lib/firebase';
 import { TOUR_STEPS, markTourSeen, type TourStep } from '@/lib/tour';
+import { labelled } from '@/lib/labelled';
 
 /**
  * The guided tour.
@@ -419,7 +420,7 @@ function TourCard({
             type="button"
             onClick={onToggleAuto}
             aria-pressed={auto}
-            aria-label={auto ? 'Pause the tour advancing on its own' : 'Let the tour advance on its own'}
+            {...labelled(auto ? 'Pause the tour advancing on its own' : 'Let the tour advance on its own')}
             className="icon-btn h-8 w-8 text-[0.8125rem]"
           >
             {auto ? (

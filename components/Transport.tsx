@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { fmtTime } from '@/lib/format';
 import { Muted, Next, Pause, Play, Prev, Repeat, Shuffle, Volume } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * The transport controls, shared by the listening screen and theater mode so
@@ -53,7 +54,7 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
         value={value}
         // Nothing to seek within until we know how long the track is.
         disabled={!known}
-        aria-label="Seek"
+        {...labelled('Seek')}
         aria-valuetext={known ? `${fmtTime(value)} of ${fmtTime(duration)}` : 'Loading track length'}
         onChange={(e) => setScrub(Number(e.target.value))}
         onPointerUp={commit}
@@ -91,20 +92,20 @@ export function TransportRow({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
   return (
     <div className="flex items-center justify-center gap-2 sm:gap-3.5">
       <ShuffleButton />
-      <button type="button" onClick={prev} className={`icon-btn ${side}`} aria-label="Previous track">
+      <button type="button" onClick={prev} className={`icon-btn ${side}`} {...labelled('Previous track')}>
         <Prev />
       </button>
 
       <button
         type="button"
         onClick={toggle}
-        aria-label={playing ? 'Pause' : 'Play'}
+        {...labelled(playing ? 'Pause' : 'Play')}
         className={`grid place-items-center rounded-full bg-cream-50 text-ink-900 shadow-lift transition duration-200 hover:scale-[1.04] hover:bg-white active:scale-95 ${main}`}
       >
         {playing ? <Pause /> : <Play className="ml-0.5" />}
       </button>
 
-      <button type="button" onClick={next} className={`icon-btn ${side}`} aria-label="Next track">
+      <button type="button" onClick={next} className={`icon-btn ${side}`} {...labelled('Next track')}>
         <Next />
       </button>
       <RepeatButton />
@@ -120,7 +121,7 @@ export function ShuffleButton() {
       type="button"
       onClick={toggleShuffle}
       aria-pressed={shuffle}
-      aria-label="Shuffle"
+      {...labelled('Shuffle')}
       className={`icon-btn h-10 w-10 text-[1.0625rem] ${shuffle ? 'text-gold-400' : ''}`}
     >
       <Shuffle />
@@ -142,7 +143,7 @@ export function RepeatButton() {
     <button
       type="button"
       onClick={toggleRepeat}
-      aria-label={REPEAT_LABEL[repeat] ?? REPEAT_LABEL.off}
+      {...labelled(REPEAT_LABEL[repeat] ?? REPEAT_LABEL.off)}
       className={`icon-btn relative h-10 w-10 text-[1.0625rem] ${repeat === 'off' ? '' : 'text-gold-400'}`}
     >
       <Repeat />
@@ -172,7 +173,7 @@ export function VolumeControl() {
       <button
         type="button"
         onClick={toggleMute}
-        aria-label={muted ? 'Unmute' : 'Mute'}
+        {...labelled(muted ? 'Unmute' : 'Mute')}
         className="icon-btn h-9 w-9 text-[1rem]"
       >
         {muted ? <Muted /> : <Volume />}
@@ -185,7 +186,7 @@ export function VolumeControl() {
         max={100}
         step={1}
         value={level}
-        aria-label="Volume"
+        {...labelled('Volume')}
         onChange={(e) => setVolume(Number(e.target.value))}
       />
     </div>
