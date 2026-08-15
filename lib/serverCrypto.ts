@@ -17,11 +17,108 @@ const pem = (value: string | undefined) => value?.replace(/\\n/g, '\n').trim() |
 const envPrivate = pem(process.env.RSA_PRIVATE_KEY);
 const envPublic = pem(process.env.RSA_PUBLIC_KEY);
 
+/**
+ * Why an unusable key must not be treated as a configured one.
+ *
+ * Strict enforcement arms itself as soon as a stable pair is CONFIGURED. If
+ * "configured" only meant "the variable is non-empty", a key Node cannot parse
+ * armed the gate and then failed to serve the public key — so the browser had
+ * nothing to encrypt with, and every route answered 400 ENCRYPTION_REQUIRED.
+ * That is a total outage of a music player caused by a paste error, which is
+ * not a trade anyone would choose.
+ *
+ * So the pair is parsed ONCE, up front, and only counts if it actually works.
+ */
+let keyProblem: string | null = null;
+
+function usableEnvPair(): Pair | null {
+  if (!envPrivate && !envPublic) return null;
+  if (!envPrivate || !envPublic) {
+    keyProblem = `Only ${envPrivate ? 'RSA_PRIVATE_KEY' : 'RSA_PUBLIC_KEY'} is set — both are needed.`;
+    return null;
+  }
+
+  let pair: Pair;
+  try {
+    pair = {
+      privateKey: crypto.createPrivateKey(envPrivate),
+      publicKey: crypto.createPublicKey(envPublic),
+    };
+  } catch (error) {
+    keyProblem = explainKeyFailure(error);
+    return null;
+  }
+
+  /**
+   * A round trip, because two VALID keys from two DIFFERENT pairs parse
+   * perfectly and then fail on every unwrap — a far more confusing outage than
+   * a malformed key, and one that only shows up under real traffic.
+   */
+  try {
+    const probe = Buffer.from('mehfil');
+    const wrapped = crypto.publicEncrypt(
+      { key: pair.publicKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+      probe,
+    );
+    const back = crypto.privateDecrypt(
+      { key: pair.privateKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+      wrapped,
+    );
+    if (!back.equals(probe)) throw new Error('mismatch');
+  } catch {
+    keyProblem =
+      'RSA_PUBLIC_KEY is not the public half of RSA_PRIVATE_KEY. Regenerate the public key from ' +
+      'the private one: openssl rsa -in private.pem -pubout -out public.pem';
+    return null;
+  }
+
+  return pair;
+}
+
+/** Turns a parse failure into something that names the actual mistake. */
+function explainKeyFailure(error: unknown): string {
+  const detail = error instanceof Error ? error.message : String(error);
+
+  if (/OPENSSH/i.test(envPrivate) || /^ssh-rsa/.test(envPublic)) {
+    return (
+      'The keys are in OpenSSH format (ssh-keygen). Node cannot read those. Generate a PEM pair: ' +
+      'openssl genrsa -out private.pem 2048 && openssl rsa -in private.pem -pubout -out public.pem'
+    );
+  }
+  if (!/-----BEGIN/.test(envPrivate) || !/-----BEGIN/.test(envPublic)) {
+    return (
+      'The value does not look like a PEM — paste the whole file including the ' +
+      '-----BEGIN----- and -----END----- lines.'
+    );
+  }
+  if (!envPrivate.includes('\n')) {
+    return (
+      'The PEM is on a single line with no line breaks. Paste it with real newlines, or with ' +
+      'the line breaks escaped as \\n.'
+    );
+  }
+  return `Could not read the RSA pair: ${detail}`;
+}
+
+/** Set only when a configured pair had to be rejected. Never contains key material. */
+export function rsaKeyProblem(): string | null {
+  return keyProblem;
+}
+
+const envPair: Pair | null = usableEnvPair();
+
+if (keyProblem) {
+  // Loud, once, at module load: this is a misconfiguration the operator has to
+  // fix, and it silently changes the security posture of every route.
+  console.error(`[serverCrypto] Ignoring the configured RSA pair. ${keyProblem}`);
+}
+
 export function hasPersistentRsaKeys(): boolean {
-  return Boolean(envPrivate && envPublic);
+  return envPair !== null;
 }
 
 type Pair = { privateKey: crypto.KeyObject; publicKey: crypto.KeyObject };
+
 
 const globalForKeys = globalThis as typeof globalThis & { __mehfilRsaPair?: Pair };
 
@@ -57,14 +154,9 @@ function ephemeralPair(): Pair {
 
 function keys(): Pair {
   if (globalForKeys.__mehfilRsaPair) return globalForKeys.__mehfilRsaPair;
-
-  globalForKeys.__mehfilRsaPair = hasPersistentRsaKeys()
-    ? {
-        privateKey: crypto.createPrivateKey(envPrivate),
-        publicKey: crypto.createPublicKey(envPublic),
-      }
-    : ephemeralPair();
-
+  // Falls back to a throwaway pair when the configured one is unusable, so the
+  // app degrades to plaintext instead of refusing to serve anything at all.
+  globalForKeys.__mehfilRsaPair = envPair ?? ephemeralPair();
   return globalForKeys.__mehfilRsaPair;
 }
 
