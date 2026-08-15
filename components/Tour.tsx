@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { caps } from '@/lib/device';
 import { track as logEvent } from '@/lib/firebase';
@@ -25,6 +25,8 @@ import { TOUR_STEPS, markTourSeen, type TourStep } from '@/lib/tour';
  */
 
 const AUTO_MS = 7000; // long enough to actually read a step
+/** Longest a step will wait for its target to stop moving before giving up. */
+const SETTLE_DEADLINE_MS = 900;
 
 type Box = { top: number; left: number; width: number; height: number };
 
@@ -45,9 +47,10 @@ export default function Tour() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
   const set = usePlayer((s) => s.set);
 
-  // Steps needing a loaded playlist are dropped when there is not one, so the
-  // tour never points at a control that is not on screen.
-  const steps = TOUR_STEPS.filter((s) => !s.needsTrack || hasTracks);
+  // Steps are dropped when the thing they describe is not on screen, in either
+  // direction: the transport does not exist before a playlist is loaded, and
+  // the paste box does not exist after one is.
+  const steps = TOUR_STEPS.filter((s) => (!s.needsTrack || hasTracks) && (!s.needsEmpty || !hasTracks));
 
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
@@ -86,47 +89,73 @@ export default function Tour() {
     const show = (box: Box | null) => setFrame({ step, index: i, box });
 
     /**
-     * Measured after a beat, not immediately: `before` may have just opened a
-     * panel that is still animating in, and measuring mid-transition puts the
-     * spotlight where the target was rather than where it lands.
+     * FOLLOW THE TARGET, don't wait for it.
+     *
+     * This used to hold the step back — first behind fixed delays (340ms, then
+     * 420ms more for the scroll), then behind "wait until the rectangle stops
+     * moving". Both had the same flaw: a sheet sliding in, or a smooth scroll,
+     * takes most of a second, and the tour sat frozen for all of it. Press
+     * Next, nothing happens, press Next again — and now a step was skipped.
+     *
+     * So the moment the target EXISTS with a real rectangle, the step shows:
+     * new words and highlight together, immediately. The loop then keeps
+     * re-measuring every frame while the target is still travelling, so the
+     * spotlight rides along with the sheet or the scroll instead of pointing
+     * at where it used to be, and stops once the rectangle holds still.
      */
+    const start = performance.now();
+    let scrolled = false;
+    let previousRect = '';
+    let stillFor = 0;
+
     const measure = () => {
       if (cancelled) return;
       if (!step.target) {
         show(null);
         return;
       }
+      const late = performance.now() - start > SETTLE_DEADLINE_MS;
       const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
-      if (!el) {
-        show(null);
+      const r = el?.getBoundingClientRect();
+
+      /**
+       * Not there, or there but not drawn — a panel this step opened may still
+       * be mounting, and a control the layout hides on this screen size reports
+       * a zero-sized rectangle. Both are worth waiting a moment for; neither is
+       * worth a spotlight on an empty corner of the screen, so past the
+       * deadline the step simply explains itself with everything dimmed.
+       */
+      if (!r || r.width < 4 || r.height < 4) {
+        if (late) show(null);
+        else raf = requestAnimationFrame(measure);
         return;
       }
 
-      el.scrollIntoView({
-        behavior: caps().reducedMotion ? 'auto' : 'smooth',
-        block: 'center',
-        inline: 'center',
-      });
-
-      // Re-measure after the scroll settles, or the box is one scroll behind.
-      raf = window.setTimeout(() => {
-        if (cancelled) return;
-        const r = el.getBoundingClientRect();
-        const pad = 8;
-        show({
-          top: r.top - pad,
-          left: r.left - pad,
-          width: r.width + pad * 2,
-          height: r.height + pad * 2,
+      if (!scrolled) {
+        scrolled = true;
+        el?.scrollIntoView({
+          behavior: caps().reducedMotion ? 'auto' : 'smooth',
+          block: 'center',
+          inline: 'center',
         });
-      }, caps().reducedMotion ? 60 : 420);
+      }
+
+      const pad = 8;
+      show({ top: r.top - pad, left: r.left - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+
+      const here = `${Math.round(r.top)},${Math.round(r.left)},${Math.round(r.width)},${Math.round(r.height)}`;
+      if (here === previousRect) stillFor += 1;
+      else {
+        previousRect = here;
+        stillFor = 0;
+      }
+      if (stillFor < 3 && !late) raf = requestAnimationFrame(measure);
     };
 
-    const start = window.setTimeout(measure, 340);
+    raf = requestAnimationFrame(measure);
     return () => {
       cancelled = true;
-      window.clearTimeout(start);
-      window.clearTimeout(raf);
+      cancelAnimationFrame(raf);
     };
   }, [tourOpen, step, i]);
 
@@ -266,24 +295,52 @@ function TourCard({
   }, [index]);
 
   /**
-   * Placed below the target, or above when there is no room — and clamped to
-   * the viewport, because a bubble explaining something you cannot see is
-   * worse than one that is merely not where you expected.
+   * THE CARD'S OWN SIZE, MEASURED.
+   *
+   * Placement used to assume 210px tall and 340px wide. On a phone — where the
+   * text wraps to twice as many lines, and more again at a larger text size —
+   * the card is well over 300px, so "just below the target" put its buttons off
+   * the bottom of the screen. There was no way to leave the tour except the
+   * Escape key, which a phone does not have.
+   */
+  const [size, setSize] = useState({ w: 340, h: 220 });
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
+  }, [step.id, box, index]);
+
+  /**
+   * Placed below the target, or above when there is no room — and always fully
+   * on screen, because a bubble explaining something you cannot see is worse
+   * than one that is merely not where you expected.
    */
   const style: React.CSSProperties = (() => {
-    const width = 340;
     if (!box) {
       return { left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 'min(340px, calc(100vw - 32px))' };
     }
     const gap = 14;
-    const below = box.top + box.height + gap;
     const room = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const preferAbove = step.place === 'top' || below + 210 > room;
+    const wide = typeof window !== 'undefined' ? window.innerWidth : 1200;
 
-    const top = preferAbove ? Math.max(12, box.top - 210 - gap) : Math.min(below, room - 220);
-    const rawLeft = box.left + box.width / 2 - width / 2;
-    const maxLeft = (typeof window !== 'undefined' ? window.innerWidth : 1200) - width - 12;
-    return { top, left: Math.max(12, Math.min(rawLeft, maxLeft)), width: `min(${width}px, calc(100vw - 24px))` };
+    const below = box.top + box.height + gap;
+    const above = box.top - size.h - gap;
+    // Above if the step asked for it and there is room, or if below would not fit.
+    const preferAbove = (step.place === 'top' || below + size.h > room - 12) && above >= 12;
+
+    const top = Math.max(12, Math.min(preferAbove ? above : below, room - size.h - 12));
+    const rawLeft = box.left + box.width / 2 - size.w / 2;
+    return {
+      top,
+      left: Math.max(12, Math.min(rawLeft, wide - size.w - 12)),
+      width: 'min(340px, calc(100vw - 24px))',
+      // Last resort: a target that fills a small screen leaves nowhere to put
+      // this, and a card that scrolls still has its buttons.
+      maxHeight: 'calc(100dvh - 24px)',
+      overflowY: 'auto',
+    };
   })();
 
   return (

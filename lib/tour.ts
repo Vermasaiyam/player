@@ -25,6 +25,12 @@ export type TourStep = {
   body: string;
   /** Only shown when a playlist is loaded. */
   needsTrack?: boolean;
+  /**
+   * Only shown when one is NOT — for the paste box, which the player replaces
+   * the moment a playlist loads. Without this the second step of the tour lit
+   * up an empty screen and talked about a box that was not there.
+   */
+  needsEmpty?: boolean;
   /** Put the app in the state this step describes. */
   before?: () => void;
   /** Undo anything `before` opened, so the next step starts clean. */
@@ -52,6 +58,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: 'paste',
     title: 'Start with a link',
     body: 'Paste a playlist link from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer. A single song works too. Then press Play, and it runs from the first track to the last.',
+    needsEmpty: true,
     place: 'bottom',
     before: closePanels,
   },
