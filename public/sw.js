@@ -18,7 +18,17 @@
  * fetch API the app already uses.
  */
 
-const VERSION = 'v4';
+/**
+ * Bump this whenever the worker's logic changes — AND whenever the CSP in
+ * `next.config.js` changes, which is less obvious and cost a whole session.
+ *
+ * A worker keeps running under the policy that was delivered with its own
+ * script when it installed. Fixing `connect-src` so thumbnails could be fetched
+ * changed nothing for anyone who already had v4: the browser re-checked
+ * `/sw.js`, found the same bytes, and kept the old worker and its old policy.
+ * A version bump is the only thing that makes an installed worker adopt one.
+ */
+const VERSION = 'v5';
 const SHELL = `mehfil-shell-${VERSION}`;
 const STATIC = `mehfil-static-${VERSION}`;
 const IMAGES = `mehfil-img-${VERSION}`;
