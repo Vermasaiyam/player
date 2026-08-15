@@ -1,0 +1,93 @@
+rules_version = '2';
+
+/**
+ * Firestore rules for Mehfil.
+ *
+ * NOT DEPLOYED BY THIS REPOSITORY — paste them into the Firebase console
+ * (Firestore → Rules) or push them with `firebase deploy --only firestore:rules`.
+ * They are kept here because the app's client code assumes them, and a client
+ * assuming rules that do not exist is the whole shape of a data leak.
+ *
+ * The posture: this app keeps almost nothing about anyone. What exists is a
+ * listener's own library and totals (theirs alone), curated stations (everyone
+ * may read, nobody may write), and feedback (anyone may write, only an admin
+ * may read).
+ *
+ * MAKING SOMEONE AN ADMIN: create a document at `admin/{their uid}`. Its
+ * contents do not matter — existence is the permission. Nothing about who is an
+ * admin lives in the app, so it takes effect immediately and without a deploy.
+ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admin/$(request.auth.uid));
+    }
+
+    // Who is an admin is readable by admins only, and writable by nobody: the
+    // console is the only way in, on purpose.
+    match /admin/{uid} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // A listener's own things. `users/{uid}` and everything under it belongs to
+    // exactly one account, and is invisible to every other.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Curated playlists, edited in the console.
+    match /stations/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    /**
+     * Feedback: write-only for the world, readable by admins.
+     *
+     * DELIBERATELY OPEN TO GUESTS, unlike the sketch in DESIGN-ACCOUNTS.md §4.
+     * Sign-in is an upgrade in this app and never a gate, and the people most
+     * likely to have something worth saying about a player that needs no
+     * account are the ones who never made one. A guest's message must carry no
+     * identity at all, which is what the branch at the bottom enforces.
+     *
+     * Every field is checked, because a rule that accepts an unknown shape is a
+     * rule that accepts anything — including a thousand-field document written
+     * to burn through the free tier. The identity fields must match the account
+     * that is writing, so nobody can sign someone else's name to a message.
+     */
+    match /feedback/{id} {
+      allow read: if isAdmin();
+      allow update, delete: if false;
+      allow create: if
+        request.resource.data.keys().hasOnly(['message', 'rating', 'uid', 'name', 'email', 'at'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 3
+        && request.resource.data.message.size() <= 1000
+        && (request.resource.data.rating == null
+            || (request.resource.data.rating is int
+                && request.resource.data.rating >= 1
+                && request.resource.data.rating <= 5))
+        && request.resource.data.at == request.time
+        && (
+             (request.auth == null
+               && request.resource.data.uid == null
+               && request.resource.data.name == null
+               && request.resource.data.email == null)
+             ||
+             (request.auth != null
+               && request.resource.data.uid == request.auth.uid
+               && (request.resource.data.name == null || request.resource.data.name is string)
+               && (request.resource.data.email == null || request.resource.data.email is string))
+           );
+    }
+
+    // Anything not named above is closed. New collections must be opened
+    // deliberately, with their own checks, rather than inheriting a wildcard.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

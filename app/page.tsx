@@ -15,6 +15,7 @@ import Lyrics from '@/components/Lyrics';
 import About from '@/components/About';
 import Announcer from '@/components/Announcer';
 import Faq from '@/components/Faq';
+import Feedback from '@/components/Feedback';
 import Footer from '@/components/Footer';
 import Tour from '@/components/Tour';
 
@@ -54,6 +55,7 @@ export default function Page() {
         <About />
       </div>
       <Faq />
+      <Feedback />
       <Footer />
 
       {/* Panels come after the player in DOM order so they layer above theater

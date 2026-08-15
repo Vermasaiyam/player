@@ -164,6 +164,24 @@ upstream fetch is invisible instead of "could not read that link".
 the stream is not reachable from this origin — it cannot be intercepted, stored
 or pre-buffered. What is cached is every round trip *around* the audio.
 
+## 6b. Feedback, and the one admin
+
+Anyone — signed in or not — can send a message and an optional rating from the
+section above the footer. It goes to Firestore's `feedback` collection and
+nowhere else, with no page URL, no device details and no identity beyond the
+account name when there is one.
+
+**Reading it back is a Firestore rule, not a UI check.** `admin/{uid}` is a
+document only the console can create; its existence is the permission.
+`lib/feedback.ts:isAdmin` asks the same question the rules ask, purely so an
+inbox that would be empty is not rendered — a browser that lies about the answer
+still gets nothing back.
+
+`firestore.rules` in the repo root is the source of truth for all of this and is
+**not deployed from here**: paste it into the console, or
+`firebase deploy --only firestore:rules`. The client assumes those rules exist,
+and a client assuming rules that do not exist is the shape of a data leak.
+
 ## 7. Security
 
 - **CSP** with an allowlist in `next.config.js`, `frame-ancestors 'none'`, HSTS,

@@ -1,0 +1,153 @@
+/**
+ * What people say about Mehfil, and the one place it goes.
+ *
+ * A message, an optional rating out of five, and nothing else — no page URL, no
+ * device fingerprint, nothing collected on the side. Someone signing their name
+ * to it is a choice they make by being signed in; a guest stays a guest, and
+ * their message carries no identity at all.
+ *
+ * READING IT BACK IS AN ADMIN'S JOB AND FIRESTORE'S RULE, not this file's.
+ * `isAdmin` below asks whether a document exists at `admin/{uid}` — but that
+ * question is answered by the same rules that decide whether the read is
+ * allowed at all, so a browser lying about the answer gets an empty inbox. The
+ * rules are in `firestore.rules`; the UI check is only there to avoid showing
+ * an inbox that would be empty.
+ *
+ * Everything here fails silently in the same way as the rest of Firebase in
+ * this app: with no config, or with a network that is not there, the form still
+ * renders and simply says it could not send.
+ */
+
+import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
+
+export type Feedback = {
+  id: string;
+  message: string;
+  /** 1–5, or null when they only wanted to write something. */
+  rating: number | null;
+  /** Present only if they were signed in. */
+  name: string | null;
+  email: string | null;
+  uid: string | null;
+  /** Milliseconds since the epoch, from the server's clock, not the phone's. */
+  at: number;
+};
+
+/** Long enough for a paragraph, short enough that nobody pastes a novel. */
+export const MAX_MESSAGE = 1000;
+export const MIN_MESSAGE = 3;
+
+/** One message a minute from one browser. Politeness, not security. */
+const COOLDOWN_MS = 60_000;
+const LAST_SENT = 'mehfil.feedback.last';
+
+type Db = Awaited<ReturnType<typeof import('firebase/firestore')['getFirestore']>>;
+
+let dbPromise: Promise<{ mod: typeof import('firebase/firestore'); db: Db }> | null = null;
+
+async function firestore() {
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const mod = await import('firebase/firestore');
+      return { mod, db: mod.getFirestore(await firebaseApp()) };
+    })();
+  }
+  return dbPromise;
+}
+
+export type SendResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Sends one message. Validated here so the reader gets a sentence rather than a
+ * rules rejection, and validated AGAIN in `firestore.rules`, because anything
+ * checked only in a browser is not checked.
+ */
+export async function sendFeedback(input: {
+  message: string;
+  rating: number | null;
+  account: { uid: string; name: string; email: string } | null;
+}): Promise<SendResult> {
+  const message = input.message.trim().slice(0, MAX_MESSAGE);
+  if (message.length < MIN_MESSAGE) {
+    return { ok: false, error: 'Write a little more and it will make sense at the other end.' };
+  }
+  if (!firebaseEnabled) {
+    return { ok: false, error: 'Messages are switched off in this copy of Mehfil.' };
+  }
+
+  const since = Date.now() - Number(localStorage.getItem(LAST_SENT) ?? 0);
+  if (since < COOLDOWN_MS) {
+    return { ok: false, error: 'That has been sent. Give it a minute before the next one.' };
+  }
+
+  const rating =
+    typeof input.rating === 'number' && input.rating >= 1 && input.rating <= 5
+      ? Math.round(input.rating)
+      : null;
+
+  try {
+    const { mod, db } = await firestore();
+    await mod.addDoc(mod.collection(db, 'feedback'), {
+      message,
+      rating,
+      // Written from the account rather than from a form field: a name someone
+      // types next to their message is a name they can type anything into.
+      uid: input.account?.uid ?? null,
+      name: input.account?.name ?? null,
+      email: input.account?.email ?? null,
+      // The server's clock. A phone's is whatever the phone says it is.
+      at: mod.serverTimestamp(),
+    });
+    localStorage.setItem(LAST_SENT, String(Date.now()));
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Could not send that. Check your connection and try again.' };
+  }
+}
+
+/**
+ * Is this account allowed to read the inbox?
+ *
+ * A document at `admin/{uid}` says yes. Make one in the Firebase console —
+ * that is the "make one user an admin in the database" step, and it is the only
+ * step: nothing about who is an admin lives in this repository, so an admin can
+ * be added or removed without a deploy.
+ */
+export async function isAdmin(uid: string): Promise<boolean> {
+  if (!firebaseEnabled || !uid) return false;
+  try {
+    const { mod, db } = await firestore();
+    const snap = await mod.getDoc(mod.doc(db, 'admin', uid));
+    return snap.exists();
+  } catch {
+    // A rules rejection lands here too, which is the right answer either way.
+    return false;
+  }
+}
+
+/** The most recent messages, newest first. Empty for anyone who is not an admin. */
+export async function fetchFeedback(max = 50): Promise<Feedback[]> {
+  if (!firebaseEnabled) return [];
+  try {
+    const { mod, db } = await firestore();
+    const snap = await mod.getDocs(
+      mod.query(mod.collection(db, 'feedback'), mod.orderBy('at', 'desc'), mod.limit(max)),
+    );
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const at = data.at as { toMillis?: () => number } | undefined;
+      return {
+        id: d.id,
+        message: typeof data.message === 'string' ? data.message : '',
+        rating: typeof data.rating === 'number' ? data.rating : null,
+        name: typeof data.name === 'string' ? data.name : null,
+        email: typeof data.email === 'string' ? data.email : null,
+        uid: typeof data.uid === 'string' ? data.uid : null,
+        // A document written a moment ago has no server timestamp yet.
+        at: typeof at?.toMillis === 'function' ? at.toMillis() : 0,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
