@@ -476,6 +476,26 @@ export default function PlayerHost() {
   }, []);
 
   /**
+   * The reader's text size, on the root element where every `rem` in the app
+   * reads it from.
+   *
+   * Applied by subscription rather than by rendering a style tag: this changes
+   * about once a year per person, and re-rendering the tree for it — or worse,
+   * writing it during render — is not how a CSS variable should be set.
+   */
+  useEffect(() => {
+    const apply = (scale: number) =>
+      document.documentElement.style.setProperty('--text-scale', String(scale));
+    apply(usePlayer.getState().textScale);
+    let last = usePlayer.getState().textScale;
+    return usePlayer.subscribe((state) => {
+      if (state.textScale === last) return;
+      last = state.textScale;
+      apply(last);
+    });
+  }, []);
+
+  /**
    * A song counts as listened to after thirty seconds, not the moment it
    * starts — otherwise skipping through a playlist looking for something
    * inflates the number into meaninglessness.

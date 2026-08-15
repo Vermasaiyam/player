@@ -55,14 +55,14 @@ export default function AddToQueue() {
           maxLength={2048}
           placeholder="Add a song or merge a playlist"
           aria-label="Add a song, or merge another playlist into this queue"
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-cream-100 outline-none placeholder:text-cream-600"
+          className="min-w-0 flex-1 bg-transparent text-[0.78125rem] text-cream-100 outline-none placeholder:text-cream-600"
         />
         <button
           type="submit"
           disabled={busy || !value.trim()}
-          className="pill shrink-0 !px-3.5 !py-1.5 !text-[12px] disabled:opacity-40"
+          className="pill shrink-0 !px-3.5 !py-1.5 !text-[0.75rem] disabled:opacity-40"
         >
-          {busy ? <Spinner className="text-[13px]" /> : 'Add'}
+          {busy ? <Spinner className="text-[0.8125rem]" /> : 'Add'}
         </button>
       </div>
 
@@ -71,7 +71,7 @@ export default function AddToQueue() {
         // and it must not interrupt whatever a screen reader is mid-way through.
         <p
           role="status"
-          className={`mt-2 px-1 text-[11.5px] leading-relaxed ${
+          className={`mt-2 px-1 text-[0.71875rem] leading-relaxed ${
             note.kind === 'ok' ? 'text-cream-400' : 'text-red-300/90'
           }`}
         >

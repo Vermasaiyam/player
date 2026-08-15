@@ -139,6 +139,12 @@ type State = {
 
   /** How large the video stage is drawn in theater mode. */
   videoSize: VideoSize;
+  /**
+   * The reader's own multiplier on top of whatever their browser or phone is
+   * already set to. Every size in the app is in `rem`, so this scales the whole
+   * interface together rather than only the text.
+   */
+  textScale: number;
 
   library: SavedList[];
   stations: Station[];
@@ -229,6 +235,7 @@ export const usePlayer = create<State & Actions>()(
       rate: 1,
       rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
       videoSize: 'large',
+      textScale: 1,
 
       library: [],
       stations: [],
@@ -629,6 +636,7 @@ export const usePlayer = create<State & Actions>()(
         repeat: s.repeat,
         rate: s.rate,
         videoSize: s.videoSize,
+        textScale: s.textScale,
         // videoMode is deliberately NOT persisted: a revisit would open in
         // theater mode on a cued video, which is YouTube's own play button and
         // branding rather than this player's front door.

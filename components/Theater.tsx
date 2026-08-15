@@ -35,10 +35,10 @@ export function TheaterHeader({ stage }: { stage?: RefObject<HTMLDivElement> }) 
     // min-content, which for nowrap text is the entire string.
     <header className="flex min-w-0 items-start justify-between gap-3">
       <div className="min-w-0">
-        <p className="truncate font-display text-[18px] leading-tight text-cream-50 sm:text-[22px]">
+        <p className="truncate font-display text-[1.125rem] leading-tight text-cream-50 sm:text-[1.375rem]">
           {track?.title ?? 'Loading…'}
         </p>
-        <p className="mt-1 truncate text-[10.5px] uppercase tracking-[0.18em] text-cream-400">
+        <p className="mt-1 truncate text-[0.65625rem] uppercase tracking-[0.18em] text-cream-400">
           {track?.artist || listTitle || 'Now playing'}
           {tracks.length > 1 && ` · ${index + 1}/${tracks.length}`}
         </p>
@@ -48,10 +48,10 @@ export function TheaterHeader({ stage }: { stage?: RefObject<HTMLDivElement> }) 
         {stage && <FullScreenButton stage={stage} />}
         <button
           type="button"
-          className="pill !py-1.5 !text-[11.5px]"
+          className="pill !py-1.5 !text-[0.71875rem]"
           onClick={() => set({ lyricsOpen: !usePlayer.getState().lyricsOpen })}
         >
-          <LyricsIcon className="text-[14px] text-gold-400" />
+          <LyricsIcon className="text-[0.875rem] text-gold-400" />
           <span className="hidden sm:inline">Lyrics</span>
         </button>
         {/* Queue only where the page header is not there to carry it: it sits
@@ -61,21 +61,21 @@ export function TheaterHeader({ stage }: { stage?: RefObject<HTMLDivElement> }) 
             only way back to the queue. */}
         <button
           type="button"
-          className="pill hidden !py-1.5 !text-[11.5px] landscape:max-lg:inline-flex"
+          className="pill hidden !py-1.5 !text-[0.71875rem] landscape:max-lg:inline-flex"
           onClick={() => set({ queueOpen: !usePlayer.getState().queueOpen })}
           aria-label="Queue"
         >
-          <List className="text-[14px] text-gold-400" />
+          <List className="text-[0.875rem] text-gold-400" />
         </button>
         <button
           type="button"
-          className="pill !py-1.5 !text-[11.5px]"
+          className="pill !py-1.5 !text-[0.71875rem]"
           onClick={toggleVideoMode}
           aria-label="Leave theater mode"
         >
-          <Headphones className="text-[14px] text-gold-400" />
+          <Headphones className="text-[0.875rem] text-gold-400" />
           <span className="hidden sm:inline">Just listen</span>
-          <Close className="text-[13px] sm:hidden" />
+          <Close className="text-[0.8125rem] sm:hidden" />
         </button>
       </div>
     </header>
@@ -113,7 +113,7 @@ function FullScreenButton({ stage }: { stage: RefObject<HTMLDivElement> }) {
   return (
     <button
       type="button"
-      className="pill !py-1.5 !text-[11.5px]"
+      className="pill !py-1.5 !text-[0.71875rem]"
       aria-pressed={on}
       onClick={() => {
         const element = stage.current;
@@ -122,7 +122,7 @@ function FullScreenButton({ stage }: { stage: RefObject<HTMLDivElement> }) {
       }}
       aria-label={on ? 'Leave full screen' : 'Full screen, sideways on a phone'}
     >
-      {on ? <Close className="text-[13px] text-gold-400" /> : <Expand className="text-[14px] text-gold-400" />}
+      {on ? <Close className="text-[0.8125rem] text-gold-400" /> : <Expand className="text-[0.875rem] text-gold-400" />}
       <span className="hidden sm:inline">{on ? 'Exit full screen' : 'Full screen'}</span>
     </button>
   );
@@ -144,10 +144,10 @@ export function TheaterControls() {
           <button
             type="button"
             onClick={clearList}
-            className="pill !py-1.5 !text-[11.5px]"
+            className="pill !py-1.5 !text-[0.71875rem]"
             aria-label="Change playlist"
           >
-            <Swap className="text-[14px] text-gold-400" />
+            <Swap className="text-[0.875rem] text-gold-400" />
             Change playlist
           </button>
           <BufferingBadge />

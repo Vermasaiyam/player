@@ -59,13 +59,13 @@ export default function NowPlaying() {
              */
             <div className="relative grid h-full w-full place-items-center gap-2 rounded-[26px] bg-white/[0.04] px-6 text-center ring-1 ring-white/10">
               {track.missing ? (
-                <p className="text-[12px] leading-relaxed text-cream-500">
+                <p className="text-[0.75rem] leading-relaxed text-cream-500">
                   Could not find this song — moving on to the next one.
                 </p>
               ) : (
                 <>
-                  <Spinner className="text-[26px] text-cream-400" />
-                  <p className="text-[11px] text-cream-600">Finding this song…</p>
+                  <Spinner className="text-[1.625rem] text-cream-400" />
+                  <p className="text-[0.6875rem] text-cream-600">Finding this song…</p>
                 </>
               )}
             </div>
@@ -74,7 +74,7 @@ export default function NowPlaying() {
 
         {buffering && (
           <span className="absolute inset-0 grid place-items-center rounded-[26px] bg-ink-900/45 text-cream-50">
-            <Spinner className="text-[28px]" />
+            <Spinner className="text-[1.75rem]" />
           </span>
         )}
 
@@ -82,20 +82,20 @@ export default function NowPlaying() {
           type="button"
           onClick={toggleVideoMode}
           aria-label="Watch video"
-          className="pill absolute -bottom-3 left-1/2 -translate-x-1/2 !py-1.5 !text-[11.5px] shadow-lift"
+          className="pill absolute -bottom-3 left-1/2 -translate-x-1/2 !py-1.5 !text-[0.71875rem] shadow-lift"
         >
-          <Screen className="text-[13px] text-gold-400" />
+          <Screen className="text-[0.8125rem] text-gold-400" />
           Watch video
         </button>
       </div>
 
       {/* ── titles ──────────────────────────────────────────────────────── */}
       <div className="mt-10">
-        <h2 className="text-balance font-display text-[30px] leading-[1.12] tracking-tight text-cream-50 sm:text-[38px]">
+        <h2 className="text-balance font-display text-[1.875rem] leading-[1.12] tracking-tight text-cream-50 sm:text-[2.375rem]">
           {track.title ?? 'Loading title…'}
         </h2>
         {track.artist && (
-          <p className="mt-2.5 text-[13px] font-medium uppercase tracking-[0.2em] text-cream-400">
+          <p className="mt-2.5 text-[0.8125rem] font-medium uppercase tracking-[0.2em] text-cream-400">
             {track.artist}
           </p>
         )}
@@ -118,15 +118,15 @@ export default function NowPlaying() {
         <button
           type="button"
           onClick={() => set({ lyricsOpen: true })}
-          className="pill !py-1.5 !text-[11.5px]"
+          className="pill !py-1.5 !text-[0.71875rem]"
         >
-          <LyricsIcon className="text-[14px] text-gold-400" />
+          <LyricsIcon className="text-[0.875rem] text-gold-400" />
           Lyrics
         </button>
       </div>
 
       <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
-        <p className="max-w-[190px] truncate text-[11.5px] text-cream-600">
+        <p className="max-w-[190px] truncate text-[0.71875rem] text-cream-600">
           {listTitle || (listId ? 'Playlist' : 'Single track')} · {index + 1}/{tracks.length}
         </p>
 
@@ -136,7 +136,7 @@ export default function NowPlaying() {
             onClick={clearList}
             aria-label="Change playlist"
             data-tour="change-list"
-            className="icon-btn h-9 w-9 text-[16px]"
+            className="icon-btn h-9 w-9 text-[1rem]"
           >
             <Swap />
           </button>
@@ -145,19 +145,19 @@ export default function NowPlaying() {
               type="button"
               onClick={saveCurrentList}
               aria-label={saved ? 'Saved to library' : 'Save to library'}
-              className={`icon-btn h-9 w-9 text-[16px] ${saved ? 'text-gold-400' : ''}`}
+              className={`icon-btn h-9 w-9 text-[1rem] ${saved ? 'text-gold-400' : ''}`}
             >
               <Heart className={saved ? 'fill-current' : ''} />
             </button>
           )}
           {/* Sharing what is playing is the commonest reason to reach for this row. */}
-          <ShareButton className="icon-btn h-9 w-9 text-[16px] text-cream-300" />
+          <ShareButton className="icon-btn h-9 w-9 text-[1rem] text-cream-300" />
           {track.id && (
             <a
               href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}
               target="_blank"
               rel="noreferrer noopener"
-              className="icon-btn h-9 w-9 text-[16px]"
+              className="icon-btn h-9 w-9 text-[1rem]"
               aria-label="Open on YouTube"
             >
               <External />
@@ -167,7 +167,7 @@ export default function NowPlaying() {
             href={`https://open.spotify.com/search/${query}`}
             target="_blank"
             rel="noreferrer noopener"
-            className="pill !px-3 !py-1.5 !text-[11.5px]"
+            className="pill !px-3 !py-1.5 !text-[0.71875rem]"
           >
             Spotify
           </a>

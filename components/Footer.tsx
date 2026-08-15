@@ -78,16 +78,16 @@ export default function Footer() {
 
       <div className="mt-8 flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="text-center sm:text-left">
-          <p className="text-[10px] font-medium uppercase tracking-[0.4em] text-gold-400/70">
+          <p className="text-[0.625rem] font-medium uppercase tracking-[0.4em] text-gold-400/70">
             Get in touch
           </p>
           <p
-            className="mt-3 text-[22px] leading-tight text-cream-50"
+            className="mt-3 text-[1.375rem] leading-tight text-cream-50"
             style={{ fontFamily: 'var(--font-display), serif' }}
           >
             Saiyam Verma
           </p>
-          <p className="mt-1.5 max-w-[24rem] text-[12px] leading-relaxed text-cream-600">
+          <p className="mt-1.5 max-w-[24rem] text-[0.75rem] leading-relaxed text-cream-600">
             Built Mehfil. Open to collaborating, or to a conversation about any of it —
             write to{' '}
             <a
@@ -119,10 +119,10 @@ export default function Footer() {
               className="group flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 transition duration-200 hover:bg-white/[0.06]"
             >
               <Icon className="h-4 w-4 shrink-0 text-cream-400 transition group-hover:text-gold-400" />
-              <span className="min-w-[68px] text-[12.5px] text-cream-200 group-hover:text-cream-50">
+              <span className="min-w-[68px] text-[0.78125rem] text-cream-200 group-hover:text-cream-50">
                 {label}
               </span>
-              <span className="min-w-0 truncate text-[12px] text-cream-600 group-hover:text-cream-400">
+              <span className="min-w-0 truncate text-[0.75rem] text-cream-600 group-hover:text-cream-400">
                 {handle}
               </span>
             </a>
@@ -130,7 +130,7 @@ export default function Footer() {
         </nav>
       </div>
 
-      <p className="mt-10 text-center text-[11px] leading-relaxed text-cream-600/80">
+      <p className="mt-10 text-center text-[0.6875rem] leading-relaxed text-cream-600/80">
         Mehfil plays playlists you already have. It is not connected to, or endorsed by,
         YouTube or Spotify.{' '}
         <a

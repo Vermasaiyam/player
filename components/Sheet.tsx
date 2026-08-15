@@ -55,8 +55,8 @@ export default function Sheet({
       >
         <header className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
           <div className="min-w-0">
-            <h2 className="font-display text-[22px] leading-tight text-cream-50">{title}</h2>
-            {subtitle && <p className="mt-1 truncate text-[11.5px] text-cream-600">{subtitle}</p>}
+            <h2 className="font-display text-[1.375rem] leading-tight text-cream-50">{title}</h2>
+            {subtitle && <p className="mt-1 truncate text-[0.71875rem] text-cream-600">{subtitle}</p>}
           </div>
           <button
             ref={closeBtn}
@@ -64,7 +64,7 @@ export default function Sheet({
             onClick={onClose}
             aria-label="Close"
             tabIndex={open ? 0 : -1}
-            className="icon-btn h-9 w-9 shrink-0 text-[17px]"
+            className="icon-btn h-9 w-9 shrink-0 text-[1.0625rem]"
           >
             <Close />
           </button>

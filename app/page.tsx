@@ -76,7 +76,7 @@ function ScrollCue() {
       onClick={() =>
         window.scrollTo({ top: window.innerHeight * 0.92, behavior: 'smooth' })
       }
-      className="group flex flex-col items-center gap-1.5 text-[10px] uppercase tracking-[0.3em] text-cream-600 transition hover:text-cream-400"
+      className="group flex flex-col items-center gap-1.5 text-[0.625rem] uppercase tracking-[0.3em] text-cream-600 transition hover:text-cream-400"
     >
       more
       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" aria-hidden>

@@ -31,7 +31,7 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
   // Clamped, so the thumb can never be asked to sit past the end of the track.
   const value = known ? Math.min(Math.max(shown, 0), max) : 0;
   const pct = known ? Math.min(100, (value / max) * 100) : 0;
-  const label = compact ? 'text-[10.5px]' : 'text-[11px]';
+  const label = compact ? 'text-[0.65625rem]' : 'text-[0.6875rem]';
 
   const commit = () => {
     if (scrub !== null) seek(scrub);
@@ -85,8 +85,8 @@ export function TransportRow({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
 
-  const main = size === 'lg' ? 'h-[62px] w-[62px] text-[22px]' : 'h-12 w-12 text-[17px]';
-  const side = size === 'lg' ? 'h-11 w-11 text-[19px]' : 'h-10 w-10 text-[16px]';
+  const main = size === 'lg' ? 'h-[62px] w-[62px] text-[1.375rem]' : 'h-12 w-12 text-[1.0625rem]';
+  const side = size === 'lg' ? 'h-11 w-11 text-[1.1875rem]' : 'h-10 w-10 text-[1rem]';
 
   return (
     <div className="flex items-center justify-center gap-2 sm:gap-3.5">
@@ -121,7 +121,7 @@ export function ShuffleButton() {
       onClick={toggleShuffle}
       aria-pressed={shuffle}
       aria-label="Shuffle"
-      className={`icon-btn h-10 w-10 text-[17px] ${shuffle ? 'text-gold-400' : ''}`}
+      className={`icon-btn h-10 w-10 text-[1.0625rem] ${shuffle ? 'text-gold-400' : ''}`}
     >
       <Shuffle />
     </button>
@@ -143,7 +143,7 @@ export function RepeatButton() {
       type="button"
       onClick={toggleRepeat}
       aria-label={REPEAT_LABEL[repeat] ?? REPEAT_LABEL.off}
-      className={`icon-btn relative h-10 w-10 text-[17px] ${repeat === 'off' ? '' : 'text-gold-400'}`}
+      className={`icon-btn relative h-10 w-10 text-[1.0625rem] ${repeat === 'off' ? '' : 'text-gold-400'}`}
     >
       <Repeat />
       {/* Repeat-one needs to look different from repeat-all, or the two states
@@ -151,7 +151,7 @@ export function RepeatButton() {
       {repeat === 'one' && (
         <span
           aria-hidden
-          className="absolute bottom-1 right-1 grid h-3 w-3 place-items-center rounded-full bg-gold-400 text-[8px] font-bold leading-none text-ink-900"
+          className="absolute bottom-1 right-1 grid h-3 w-3 place-items-center rounded-full bg-gold-400 text-[0.5rem] font-bold leading-none text-ink-900"
         >
           1
         </span>
@@ -173,7 +173,7 @@ export function VolumeControl() {
         type="button"
         onClick={toggleMute}
         aria-label={muted ? 'Unmute' : 'Mute'}
-        className="icon-btn h-9 w-9 text-[16px]"
+        className="icon-btn h-9 w-9 text-[1rem]"
       >
         {muted ? <Muted /> : <Volume />}
       </button>
@@ -199,7 +199,7 @@ export function BufferingBadge() {
   if (!buffering && !stalled) return null;
 
   return (
-    <p className="pill !border-white/10 !text-[11.5px] !text-cream-200">
+    <p className="pill !border-white/10 !text-[0.71875rem] !text-cream-200">
       <span className="eq flex h-[13px] items-end gap-[2px]" aria-hidden>
         <span />
         <span />

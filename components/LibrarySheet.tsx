@@ -120,20 +120,24 @@ export default function LibrarySheet() {
             />
           ))
         ) : (
-          <p className="px-3 py-6 text-[12.5px] leading-relaxed text-cream-600">
+          <p className="px-3 py-6 text-[0.78125rem] leading-relaxed text-cream-600">
             Every playlist you open is kept here, so you never have to find the same link twice.
           </p>
         )}
+      </Section>
+
+      <Section label="Text size">
+        <TextSize />
       </Section>
 
       <Section label="Shortcuts">
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 px-3 py-1">
           {SHORTCUTS.map(([key, action]) => (
             <div key={key} className="flex items-center gap-2">
-              <dt className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10.5px] text-cream-200">
+              <dt className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[0.65625rem] text-cream-200">
                 {key}
               </dt>
-              <dd className="truncate text-[11.5px] text-cream-600">{action}</dd>
+              <dd className="truncate text-[0.71875rem] text-cream-600">{action}</dd>
             </div>
           ))}
         </dl>
@@ -164,10 +168,53 @@ function meta(entry: SavedList): string {
   return bits.filter(Boolean).join(' · ');
 }
 
+/**
+ * Bigger text, for people who want it bigger HERE — on top of whatever their
+ * browser or phone is already set to, which the app follows on its own.
+ *
+ * Three steps, not a slider: the difference between 104% and 108% is not worth
+ * a decision, and every size in the app is a multiple of one number, so each
+ * step moves the whole interface — rows, buttons, the lot — together.
+ */
+const TEXT_SIZES: [string, number][] = [
+  ['Normal', 1],
+  ['Large', 1.15],
+  ['Larger', 1.3],
+];
+
+function TextSize() {
+  const textScale = usePlayer((s) => s.textScale);
+  const set = usePlayer((s) => s.set);
+
+  return (
+    <div className="px-3">
+      <div className="flex flex-wrap gap-2">
+        {TEXT_SIZES.map(([label, scale]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={textScale === scale}
+            onClick={() => set({ textScale: scale })}
+            className={`pill !py-1.5 !text-[0.71875rem] ${
+              textScale === scale ? '!bg-cream-50 !text-ink-900' : ''
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-[0.6875rem] leading-relaxed text-cream-600">
+        Mehfil already follows the text size your browser or phone is set to. This makes it
+        larger again, only here.
+      </p>
+    </div>
+  );
+}
+
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section className="mt-5">
-      <h3 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-cream-600">
+      <h3 className="px-3 pb-2 text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cream-600">
         {label}
       </h3>
       {children}
@@ -212,9 +259,9 @@ function Row({
           aria-label="Name for this playlist"
           // Escape is how every rename anywhere is abandoned.
           onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
-          className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1.5 text-[13px] text-cream-50 outline-none"
+          className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1.5 text-[0.8125rem] text-cream-50 outline-none"
         />
-        <button type="submit" className="pill shrink-0 !px-3 !py-1.5 !text-[11.5px]">
+        <button type="submit" className="pill shrink-0 !px-3 !py-1.5 !text-[0.71875rem]">
           Save
         </button>
       </form>
@@ -229,18 +276,18 @@ function Row({
     >
       <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span
-          className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[12px] ${
+          className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[0.75rem] ${
             active ? 'bg-gold-400 text-ink-900' : 'bg-white/[0.06] text-cream-200'
           }`}
         >
           <Play />
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[13.5px] text-cream-50">
+          <span className="block truncate text-[0.84375rem] text-cream-50">
             {pinned && <span aria-label="Pinned">★ </span>}
             {title}
           </span>
-          <span className="mt-0.5 block truncate text-[11.5px] text-cream-600">{meta}</span>
+          <span className="mt-0.5 block truncate text-[0.71875rem] text-cream-600">{meta}</span>
         </span>
       </button>
 
@@ -249,7 +296,7 @@ function Row({
           type="button"
           onClick={() => setEditing(true)}
           aria-label={`Rename ${title}`}
-          className="icon-btn h-8 w-8 shrink-0 text-[13px] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+          className="icon-btn h-8 w-8 shrink-0 text-[0.8125rem] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
         >
           <Pencil />
         </button>
@@ -260,7 +307,7 @@ function Row({
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${title}`}
-          className="icon-btn h-8 w-8 shrink-0 text-[15px] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+          className="icon-btn h-8 w-8 shrink-0 text-[0.9375rem] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
         >
           <Trash />
         </button>

@@ -57,14 +57,14 @@ export default function Quote() {
           // Devanagari without this is read out by an English voice, and gets
           // English line-breaking rules applied to it.
           lang={quote.hi ? 'hi' : 'en'}
-          className={`text-balance font-display text-[15px] leading-relaxed text-cream-200 sm:text-[16px] ${
+          className={`text-balance font-display text-[0.9375rem] leading-relaxed text-cream-200 sm:text-[1rem] ${
             quote.hi ? 'leading-loose' : ''
           }`}
         >
           {quote.text}
         </p>
         {quote.who && (
-          <figcaption className="mt-1.5 text-[12px] text-cream-600">— {quote.who}</figcaption>
+          <figcaption className="mt-1.5 text-[0.75rem] text-cream-600">— {quote.who}</figcaption>
         )}
       </blockquote>
 
@@ -75,7 +75,7 @@ export default function Quote() {
           aria-label="Show another quote"
           className="icon-btn h-8 w-8 text-cream-600 transition hover:text-cream-300"
         >
-          <Shuffle className="text-[13px]" />
+          <Shuffle className="text-[0.8125rem]" />
         </button>
       </div>
     </figure>

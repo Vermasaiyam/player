@@ -30,10 +30,10 @@ export default function Greeting() {
 
   return (
     <div className="animate-fade-up">
-      <p className="font-display text-[19px] leading-tight text-cream-100 sm:text-[22px]">
+      <p className="font-display text-[1.1875rem] leading-tight text-cream-100 sm:text-[1.375rem]">
         {text.hello}
       </p>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-cream-400">{text.line}</p>
+      <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-cream-400">{text.line}</p>
     </div>
   );
 }

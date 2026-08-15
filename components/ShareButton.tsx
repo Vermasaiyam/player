@@ -86,7 +86,7 @@ export default function ShareButton({
       className={className || 'icon-btn h-9 w-9 text-cream-300'}
     >
       <Share />
-      {label && <span className="ml-1.5 text-[12px]">{label}</span>}
+      {label && <span className="ml-1.5 text-[0.75rem]">{label}</span>}
     </button>
   );
 }

@@ -8,8 +8,21 @@
     --edge: rgba(255, 255, 255, 0.07);
   }
 
+  /**
+   * TEXT SIZE FOLLOWS THE READER, not this stylesheet.
+   *
+   * Every type size in the app is in `rem`, which means all of it is a multiple
+   * of THIS number — so a browser or phone set to larger text enlarges the
+   * whole interface together, the way an app that respects the OS setting does,
+   * instead of leaving small text small.
+   *
+   * `--text-scale` is the app's own multiplier on top (Settings → Text size),
+   * for people whose device is set the way they want it but who would still
+   * rather read this bigger. `1` is the default and changes nothing.
+   */
   html {
     -webkit-tap-highlight-color: transparent;
+    font-size: calc(100% * var(--text-scale, 1));
   }
 
   body {
@@ -54,7 +67,7 @@
   }
 
   .pill {
-    @apply inline-flex select-none items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium
+    @apply inline-flex select-none items-center gap-2 rounded-full px-4 py-2 text-[0.8125rem] font-medium
       text-cream-200 transition duration-200 hover:text-cream-50 active:scale-[0.97];
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--edge);
@@ -322,7 +335,7 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
     border: 1px solid var(--edge);
     background: rgba(11, 12, 16, 0.96);
     color: #f7f3ea;
-    font-size: 11px;
+    font-size: 0.6875rem;
     font-weight: 500;
     letter-spacing: 0.01em;
     line-height: 1.3;

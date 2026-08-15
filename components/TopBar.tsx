@@ -36,13 +36,16 @@ export default function TopBar() {
        * Everything up here is reachable from the theater's own header, which
        * grows a Queue button to match (see components/Theater.tsx).
        */
-      className={`relative z-20 flex items-start justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7 ${
+      className={`relative z-20 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-5 sm:px-8 sm:pt-7 ${
         videoMode ? 'landscape:max-lg:hidden' : ''
       }`}
     >
       <Clock />
 
-      <nav className="flex shrink-0 items-center gap-2">
+      {/* Wraps rather than shrinks: at a large text size these four pills are
+          wider than a phone, and a row that cannot wrap pushes the page
+          sideways instead. */}
+      <nav className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           className="pill"
@@ -65,7 +68,7 @@ export default function TopBar() {
           aria-expanded={libraryOpen}
           onClick={() => set({ libraryOpen: !libraryOpen, queueOpen: false })}
         >
-          <Library className="text-[15px] text-gold-400" />
+          <Library className="text-[0.9375rem] text-gold-400" />
           <span className="hidden sm:inline">Library</span>
         </button>
 
@@ -75,10 +78,10 @@ export default function TopBar() {
           aria-expanded={queueOpen}
           onClick={() => set({ queueOpen: !queueOpen, libraryOpen: false })}
         >
-          <List className="text-[15px] text-gold-400" />
+          <List className="text-[0.9375rem] text-gold-400" />
           <span className="hidden sm:inline">Queue</span>
           {trackCount > 0 && (
-            <span className="rounded-full bg-white/10 px-1.5 py-px text-[11px] tabular-nums text-cream-200">
+            <span className="rounded-full bg-white/10 px-1.5 py-px text-[0.6875rem] tabular-nums text-cream-200">
               {trackCount}
             </span>
           )}
@@ -137,12 +140,12 @@ function Clock() {
 
   return (
     <div className="min-w-0 leading-none">
-      <p className="font-display text-[34px] tracking-tight text-cream-50 sm:text-[42px]">
+      <p className="font-display text-[2.125rem] tracking-tight text-cream-50 sm:text-[2.625rem]">
         {now
           ? now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase()
           : ' '}
       </p>
-      <p className="mt-2 truncate text-[10px] font-medium uppercase tracking-[0.22em] text-cream-400">
+      <p className="mt-2 truncate text-[0.625rem] font-medium uppercase tracking-[0.22em] text-cream-400">
         {now
           ? `${now.toLocaleDateString(undefined, {
               weekday: 'long',
@@ -181,7 +184,7 @@ function AccountButton() {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={user.photo} alt="" width={18} height={18} className="h-[18px] w-[18px] rounded-full" />
       ) : (
-        <User className="text-[15px] text-gold-400" />
+        <User className="text-[0.9375rem] text-gold-400" />
       )}
       <span className="hidden sm:inline">{user ? user.name.split(' ')[0] : 'Sign in'}</span>
     </button>

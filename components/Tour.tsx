@@ -256,16 +256,16 @@ function TourCard({
       className="glass-strong absolute rounded-2xl p-5 shadow-lift outline-none transition-all duration-500 ease-out"
       style={style}
     >
-      <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-gold-400/80">
+      <p className="text-[0.625rem] font-medium uppercase tracking-[0.3em] text-gold-400/80">
         Step {index + 1} of {total}
       </p>
       <h2
-        className="mt-2.5 text-[19px] leading-snug text-cream-50"
+        className="mt-2.5 text-[1.1875rem] leading-snug text-cream-50"
         style={{ fontFamily: 'var(--font-display), serif' }}
       >
         {step.title}
       </h2>
-      <p className="mt-2 text-[13px] leading-relaxed text-cream-200/85">{step.body}</p>
+      <p className="mt-2 text-[0.8125rem] leading-relaxed text-cream-200/85">{step.body}</p>
 
       {/* Progress, so the length of the tour is never a mystery. */}
       <div className="mt-4 h-[3px] w-full overflow-hidden rounded-full bg-white/10">
@@ -279,7 +279,7 @@ function TourCard({
         <button
           type="button"
           onClick={onSkip}
-          className="text-[11.5px] text-cream-500 underline decoration-white/20 underline-offset-4 hover:text-cream-300"
+          className="text-[0.71875rem] text-cream-500 underline decoration-white/20 underline-offset-4 hover:text-cream-300"
         >
           Skip tour
         </button>
@@ -290,7 +290,7 @@ function TourCard({
             onClick={onToggleAuto}
             aria-pressed={auto}
             aria-label={auto ? 'Pause the tour advancing on its own' : 'Let the tour advance on its own'}
-            className="icon-btn h-8 w-8 text-[13px]"
+            className="icon-btn h-8 w-8 text-[0.8125rem]"
           >
             {auto ? (
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -304,14 +304,14 @@ function TourCard({
             )}
           </button>
           {index > 0 && (
-            <button type="button" onClick={onBack} className="pill !py-1.5 !text-[11.5px]">
+            <button type="button" onClick={onBack} className="pill !py-1.5 !text-[0.71875rem]">
               Back
             </button>
           )}
           <button
             type="button"
             onClick={onNext}
-            className="rounded-full bg-cream-50 px-4 py-2 text-[12px] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.97]"
+            className="rounded-full bg-cream-50 px-4 py-2 text-[0.75rem] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.97]"
           >
             {index === total - 1 ? 'Finish' : 'Next'}
           </button>

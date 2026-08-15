@@ -26,7 +26,7 @@ export default function NetworkNote() {
 
   if (offline) {
     return (
-      <p className="pill !border-red-400/25 !bg-red-500/10 !text-[11.5px] !text-red-200">
+      <p className="pill !border-red-400/25 !bg-red-500/10 !text-[0.71875rem] !text-red-200">
         <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
         No internet — the music will carry on once you are back online
       </p>
@@ -35,7 +35,7 @@ export default function NetworkNote() {
 
   if (lite) {
     return (
-      <p className="text-[10.5px] text-cream-600/80">
+      <p className="text-[0.65625rem] text-cream-600/80">
         Saving data — keeping things light so the music does not stop
       </p>
     );

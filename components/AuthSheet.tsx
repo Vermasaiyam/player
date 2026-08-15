@@ -41,14 +41,14 @@ export default function AuthSheet() {
     return (
       <Sheet open={open} onClose={close} title="Your account" subtitle={user.email || undefined}>
         <div className="px-2 pb-2 pt-1">
-          <p className="text-[13px] leading-relaxed text-cream-300">
+          <p className="text-[0.8125rem] leading-relaxed text-cream-300">
             Signed in as <span className="text-cream-50">{user.name}</span>. Your playlists and
             listening follow you to any device you sign in on.
           </p>
           <button
             type="button"
             onClick={() => void signOutOfMehfil().then(close)}
-            className="pill mt-4 !px-4 !py-2 !text-[12.5px]"
+            className="pill mt-4 !px-4 !py-2 !text-[0.78125rem]"
           >
             Sign out
           </button>
@@ -69,7 +69,7 @@ export default function AuthSheet() {
           type="button"
           disabled={busy}
           onClick={() => void run(signInWithGoogle)}
-          className="flex w-full items-center justify-center gap-2.5 rounded-full bg-cream-50 px-4 py-3 text-[13.5px] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.99] disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2.5 rounded-full bg-cream-50 px-4 py-3 text-[0.84375rem] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.99] disabled:opacity-50"
         >
           {/* Google's mark, inline: no external request, and it must look like theirs. */}
           <svg viewBox="0 0 48 48" className="h-[17px] w-[17px]" aria-hidden>
@@ -83,7 +83,7 @@ export default function AuthSheet() {
 
         <div className="my-4 flex items-center gap-3">
           <span className="hairline h-px flex-1" />
-          <span className="text-[10.5px] uppercase tracking-[0.2em] text-cream-600">or</span>
+          <span className="text-[0.65625rem] uppercase tracking-[0.2em] text-cream-600">or</span>
           <span className="hairline h-px flex-1" />
         </div>
 
@@ -104,7 +104,7 @@ export default function AuthSheet() {
               inputMode="email"
               maxLength={254}
               placeholder="you@example.com"
-              className="glass w-full rounded-2xl px-4 py-3 text-[13.5px] text-cream-50 outline-none placeholder:text-cream-600 focus:border-gold-400/30"
+              className="glass w-full rounded-2xl px-4 py-3 text-[0.84375rem] text-cream-50 outline-none placeholder:text-cream-600 focus:border-gold-400/30"
             />
           </label>
 
@@ -120,20 +120,20 @@ export default function AuthSheet() {
               autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
               maxLength={128}
               placeholder={mode === 'in' ? 'Password' : 'Password — at least 6 characters'}
-              className="glass w-full rounded-2xl px-4 py-3 text-[13.5px] text-cream-50 outline-none placeholder:text-cream-600 focus:border-gold-400/30"
+              className="glass w-full rounded-2xl px-4 py-3 text-[0.84375rem] text-cream-50 outline-none placeholder:text-cream-600 focus:border-gold-400/30"
             />
           </label>
 
           <button
             type="submit"
             disabled={busy || !email.trim() || !password}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gold-400 px-4 py-3 text-[13.5px] font-semibold text-ink-900 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gold-400 px-4 py-3 text-[0.84375rem] font-semibold text-ink-900 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
           >
-            {busy ? <Spinner className="text-[15px]" /> : mode === 'in' ? 'Sign in' : 'Create account'}
+            {busy ? <Spinner className="text-[0.9375rem]" /> : mode === 'in' ? 'Sign in' : 'Create account'}
           </button>
         </form>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[0.75rem]">
           <button
             type="button"
             onClick={() => setMode(mode === 'in' ? 'up' : 'in')}
@@ -157,7 +157,7 @@ export default function AuthSheet() {
           )}
         </div>
 
-        <p className="mt-5 text-[11.5px] leading-relaxed text-cream-600">
+        <p className="mt-5 text-[0.71875rem] leading-relaxed text-cream-600">
           We store your playlists, listening history and settings against your account so they can
           follow you between devices. Nothing is sold or shared, and you can delete all of it at any
           time.

@@ -27,7 +27,7 @@ const CARDS: { title: string; body: string }[] = [
 export default function About() {
   return (
     <section className="relative z-10 mx-auto w-full max-w-4xl px-6 pb-20 pt-2 sm:pt-4">
-      <p className="text-center text-[10px] font-medium uppercase tracking-[0.4em] text-gold-400/70">
+      <p className="text-center text-[0.625rem] font-medium uppercase tracking-[0.4em] text-gold-400/70">
         How it works
       </p>
 
@@ -35,8 +35,8 @@ export default function About() {
         {CARDS.map((card) => (
           <div key={card.title} className="card-3d">
             <article className="glass h-full rounded-2xl p-5 transition duration-300 hover:border-white/[0.14] sm:p-6">
-            <h3 className="font-display text-[20px] leading-snug text-cream-50">{card.title}</h3>
-              <p className="mt-2.5 text-[13px] leading-relaxed text-cream-200/75">{card.body}</p>
+            <h3 className="font-display text-[1.25rem] leading-snug text-cream-50">{card.title}</h3>
+              <p className="mt-2.5 text-[0.8125rem] leading-relaxed text-cream-200/75">{card.body}</p>
             </article>
           </div>
         ))}

@@ -66,7 +66,7 @@ export default function SongSearch() {
   return (
     <div>
       <div className="glass flex items-center gap-2 rounded-full p-1 pl-3.5 focus-within:border-gold-400/30">
-        <Search className="shrink-0 text-[13px] text-cream-600" />
+        <Search className="shrink-0 text-[0.8125rem] text-cream-600" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -76,14 +76,14 @@ export default function SongSearch() {
           maxLength={120}
           placeholder="Search your songs"
           aria-label="Search every song you have played"
-          className="min-w-0 flex-1 bg-transparent py-2 text-[13px] text-cream-50 outline-none placeholder:text-cream-600"
+          className="min-w-0 flex-1 bg-transparent py-2 text-[0.8125rem] text-cream-50 outline-none placeholder:text-cream-600"
         />
       </div>
 
       {query.trim() && (
         <>
           {results.length === 0 ? (
-            <p className="px-2 py-4 text-[12px] leading-relaxed text-cream-600">
+            <p className="px-2 py-4 text-[0.75rem] leading-relaxed text-cream-600">
               Nothing matched. Only playlists you have opened can be searched — this browser has
               {' '}
               {songs.length} song{songs.length === 1 ? '' : 's'} indexed
@@ -100,12 +100,12 @@ export default function SongSearch() {
                       item.id !== '' && tracks[index]?.id === item.id ? 'bg-white/[0.08]' : ''
                     }`}
                   >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[11px] text-cream-200">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[0.6875rem] text-cream-200">
                       <Play />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-cream-50">{item.title}</span>
-                      <span className="mt-0.5 block truncate text-[11px] text-cream-600">
+                      <span className="block truncate text-[0.8125rem] text-cream-50">{item.title}</span>
+                      <span className="mt-0.5 block truncate text-[0.6875rem] text-cream-600">
                         {[item.artist, item.listTitle, where].filter(Boolean).join(' · ')}
                       </span>
                     </span>

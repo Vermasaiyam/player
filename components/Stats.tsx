@@ -41,15 +41,24 @@ export default function Stats() {
     <section className="animate-fade-up mt-8" aria-label="Your listening">
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {cells.map(([label, value]) => (
-          <div key={label} className="glass rounded-2xl px-3 py-3 text-center">
-            <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cream-600">
+          <div key={label} className="glass min-w-0 rounded-2xl px-2.5 py-3 text-center">
+            {/*
+              These labels are single words with letter-spacing on them, so
+              there is nowhere for them to wrap: at a large text size
+              "PLAYLISTS" simply ran out over both edges of its card. Tighter
+              spacing buys most of it back and `truncate` is the floor under the
+              rest — a clipped word inside the card, never a word across it.
+            */}
+            <dt className="truncate text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-cream-600">
               {label}
             </dt>
-            <dd className="mt-1 font-display text-[17px] leading-tight text-cream-100">{value}</dd>
+            <dd className="mt-1 break-words font-display text-[1.0625rem] leading-tight text-cream-100">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-2 px-1 text-[11px] leading-relaxed text-cream-600">
+      <p className="mt-2 px-1 text-[0.6875rem] leading-relaxed text-cream-600">
         Counted on this device only. Nothing here has been sent anywhere.
       </p>
     </section>

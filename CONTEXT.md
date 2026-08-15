@@ -127,6 +127,24 @@ some break silently**:
 Every upstream call is wrapped in `singleflight` (one shared fetch per key) and
 answered with cache headers so the CDN absorbs repeats.
 
+## 5b. Text size, and why every size is in `rem`
+
+Type sizes across the app are `rem`, never `px`, and `html { font-size: calc(100%
+* var(--text-scale, 1)) }` is the one number they all multiply. Two things fall
+out of that, and both were asked for:
+
+- A browser or phone set to larger text enlarges the WHOLE interface, together.
+  With `px` sizes it changed nothing at all.
+- Settings → Text size (in the library panel) sets `--text-scale`, which is the
+  reader's own multiplier on top of that. It is persisted with the rest of the
+  session.
+
+Anything that must not overflow when both are turned up needs to be able to wrap
+or truncate: the top bar wraps, and the stat labels — single words with
+letter-spacing, so they have nowhere to wrap to — truncate rather than run out
+over the card edge. **Check a change at 125% browser text and the `Larger` step
+before calling it done**; that combination is where layout breaks first.
+
 ## 6. Caching
 
 `lib/trackCache.ts` — bounded `localStorage`, coalesced writes, halves itself on

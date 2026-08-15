@@ -73,14 +73,14 @@ export default function Lyrics() {
     >
       <div ref={list} className="px-3 pb-4">
         {state === 'loading' && (
-          <p className="py-10 text-center text-[13px] text-cream-600">Looking for lyrics…</p>
+          <p className="py-10 text-center text-[0.8125rem] text-cream-600">Looking for lyrics…</p>
         )}
 
         {state === 'done' && !lyrics && (
-          <p className="py-10 text-center text-[13px] leading-relaxed text-cream-600">
+          <p className="py-10 text-center text-[0.8125rem] leading-relaxed text-cream-600">
             No lyrics found for this track.
             <br />
-            <span className="text-[11.5px]">
+            <span className="text-[0.71875rem]">
               LRCLIB is community-contributed, so covers and lyric videos often
               have none.
             </span>
@@ -97,7 +97,7 @@ export default function Lyrics() {
               type="button"
               disabled={!seekable}
               onClick={() => seekable && seek(line.at)}
-              className={`block w-full rounded-lg px-2 py-1.5 text-left text-[15px] leading-relaxed transition-colors duration-200 ${
+              className={`block w-full rounded-lg px-2 py-1.5 text-left text-[0.9375rem] leading-relaxed transition-colors duration-200 ${
                 isCurrent
                   ? 'font-medium text-cream-50'
                   : lyrics.synced

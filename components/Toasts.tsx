@@ -50,7 +50,7 @@ function ToastRow({ toast }: { toast: Toast }) {
       type="button"
       onClick={() => dismissToast(toast.id)}
       // Tapping anywhere on it dismisses, which is what people try first.
-      className={`animate-fade-up pointer-events-auto max-w-[min(92vw,26rem)] rounded-2xl border bg-ink-900/95 px-4 py-2.5 text-left text-[12.5px] leading-relaxed shadow-lift backdrop-blur ${tone}`}
+      className={`animate-fade-up pointer-events-auto max-w-[min(92vw,26rem)] rounded-2xl border bg-ink-900/95 px-4 py-2.5 text-left text-[0.78125rem] leading-relaxed shadow-lift backdrop-blur ${tone}`}
     >
       {toast.text}
     </button>

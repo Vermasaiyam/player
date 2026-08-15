@@ -63,20 +63,20 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
           aria-label="Playlist link"
           aria-invalid={Boolean(error)}
           placeholder="Paste a YouTube, Spotify, Apple Music, JioSaavn link…"
-          className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] text-cream-50 placeholder:text-cream-600 focus:outline-none"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] text-cream-50 placeholder:text-cream-600 focus:outline-none"
         />
         <button
           type="submit"
           disabled={!value.trim() || loading}
-          className="flex shrink-0 items-center gap-2 rounded-full bg-cream-50 px-4 py-2.5 text-[13px] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.97] disabled:opacity-40"
+          className="flex shrink-0 items-center gap-2 rounded-full bg-cream-50 px-4 py-2.5 text-[0.8125rem] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.97] disabled:opacity-40"
         >
-          {loading ? <Spinner className="text-[15px]" /> : <Play className="text-[13px]" />}
+          {loading ? <Spinner className="text-[0.9375rem]" /> : <Play className="text-[0.8125rem]" />}
           <span>{loading ? 'Loading' : 'Play'}</span>
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="mt-2.5 px-4 text-[12.5px] leading-relaxed text-red-300/90">
+        <p role="alert" className="mt-2.5 px-4 text-[0.78125rem] leading-relaxed text-red-300/90">
           {error}
         </p>
       )}

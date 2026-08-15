@@ -33,12 +33,12 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
     <div className="relative" ref={box}>
       <button
         type="button"
-        className="pill !py-1.5 !text-[11.5px]"
+        className="pill !py-1.5 !text-[0.71875rem]"
         aria-expanded={open}
         aria-label="Playback settings"
         onClick={() => setOpen((v) => !v)}
       >
-        <Gauge className="text-[14px] text-gold-400" />
+        <Gauge className="text-[0.875rem] text-gold-400" />
         {rate === 1 ? 'Speed' : `${formatRate(rate)}x`}
       </button>
 
@@ -51,14 +51,14 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
           }`}
         >
           <div className="flex items-start justify-between">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cream-600">
+            <h3 className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cream-600">
               Playback
             </h3>
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close settings"
-              className="icon-btn h-6 w-6 text-[13px]"
+              className="icon-btn h-6 w-6 text-[0.8125rem]"
             >
               <Close />
             </button>
@@ -109,7 +109,7 @@ function SpeedSection() {
 
   return (
     <section className="mt-3">
-      <p className="text-[11.5px] text-cream-400">Speed</p>
+      <p className="text-[0.71875rem] text-cream-400">Speed</p>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
         {rates.map((r) => (
@@ -121,7 +121,7 @@ function SpeedSection() {
               setNote(null);
             }}
             aria-pressed={r === rate}
-            className={`rounded-lg px-2 py-1 text-[11.5px] tabular-nums transition ${
+            className={`rounded-lg px-2 py-1 text-[0.71875rem] tabular-nums transition ${
               r === rate
                 ? 'bg-gold-400 font-semibold text-ink-900'
                 : 'bg-white/[0.06] text-cream-200 hover:bg-white/[0.12]'
@@ -142,17 +142,17 @@ function SpeedSection() {
           inputMode="decimal"
           aria-label="Custom speed"
           placeholder={`Custom (${formatRate(min)}–${formatRate(max)})`}
-          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[11.5px] text-cream-50 placeholder:text-cream-600"
+          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[0.71875rem] text-cream-50 placeholder:text-cream-600"
         />
         <button
           type="submit"
-          className="rounded-lg bg-white/[0.09] px-2.5 py-1 text-[11.5px] text-cream-100 hover:bg-white/[0.16]"
+          className="rounded-lg bg-white/[0.09] px-2.5 py-1 text-[0.71875rem] text-cream-100 hover:bg-white/[0.16]"
         >
           Set
         </button>
       </form>
 
-      {note && <p className="mt-1.5 text-[10.5px] leading-relaxed text-gold-300/90">{note}</p>}
+      {note && <p className="mt-1.5 text-[0.65625rem] leading-relaxed text-gold-300/90">{note}</p>}
     </section>
   );
 }
@@ -179,7 +179,7 @@ function SizeSection() {
 
   return (
     <section className="mt-4 border-t border-white/[0.07] pt-3">
-      <p className="text-[11.5px] text-cream-400">Video size</p>
+      <p className="text-[0.71875rem] text-cream-400">Video size</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {VIDEO_SIZES.map(({ value, label }) => (
           <button
@@ -187,7 +187,7 @@ function SizeSection() {
             type="button"
             onClick={() => setVideoSize(value)}
             aria-pressed={value === videoSize}
-            className={`rounded-lg px-2 py-1 text-[11.5px] transition ${
+            className={`rounded-lg px-2 py-1 text-[0.71875rem] transition ${
               value === videoSize
                 ? 'bg-gold-400 font-semibold text-ink-900'
                 : 'bg-white/[0.06] text-cream-200 hover:bg-white/[0.12]'
@@ -197,7 +197,7 @@ function SizeSection() {
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-[10.5px] leading-relaxed text-cream-600">
+      <p className="mt-1.5 text-[0.65625rem] leading-relaxed text-cream-600">
         A smaller picture uses less data.
       </p>
     </section>

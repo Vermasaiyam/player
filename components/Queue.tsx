@@ -133,7 +133,7 @@ export default function Queue() {
                     </span>
                   ) : (
                     <span
-                      className={`text-[11px] tabular-nums ${active ? 'text-gold-400' : 'text-cream-600'}`}
+                      className={`text-[0.6875rem] tabular-nums ${active ? 'text-gold-400' : 'text-cream-600'}`}
                     >
                       {i + 1}
                     </span>
@@ -153,13 +153,13 @@ export default function Queue() {
 
                 <span className="min-w-0 flex-1">
                   <span
-                    className={`block truncate text-[13.5px] leading-snug ${
+                    className={`block truncate text-[0.84375rem] leading-snug ${
                       active ? 'text-cream-50' : 'text-cream-200'
                     }`}
                   >
                     {t.title ?? t.id ?? 'Unknown track'}
                   </span>
-                  <span className="mt-0.5 block truncate text-[11.5px] text-cream-600">
+                  <span className="mt-0.5 block truncate text-[0.71875rem] text-cream-600">
                     {t.missing ? 'Could not find this song' : (t.artist ?? '—')}
                   </span>
                 </span>
@@ -205,19 +205,19 @@ export default function Queue() {
       </ol>
 
       {!tracks.length && (
-        <p className="px-3 py-10 text-center text-[13px] leading-relaxed text-cream-600">
+        <p className="px-3 py-10 text-center text-[0.8125rem] leading-relaxed text-cream-600">
           Load a playlist and every track lands here.
         </p>
       )}
 
       {truncated && (
         <div className="mt-4 rounded-2xl bg-white/[0.04] px-4 py-3">
-          <p className="text-[11.5px] leading-relaxed text-cream-400">{truncationNote(signedIn)}</p>
+          <p className="text-[0.71875rem] leading-relaxed text-cream-400">{truncationNote(signedIn)}</p>
           {!signedIn && (
             <button
               type="button"
               onClick={() => set({ authOpen: true, queueOpen: false })}
-              className="pill mt-2.5 !py-1.5 !text-[11.5px]"
+              className="pill mt-2.5 !py-1.5 !text-[0.71875rem]"
             >
               Sign in
             </button>
