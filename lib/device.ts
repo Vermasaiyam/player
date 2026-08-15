@@ -22,6 +22,17 @@ type NavigatorWithHints = Navigator & {
 
 let cached: Caps | null = null;
 
+/**
+ * Is this genuinely a small device? See the note in `caps()` for why 0 — "the
+ * browser would not say" — can never be an answer on its own.
+ *
+ * Exported so the rule can be tested without a browser: getting it wrong is
+ * invisible, and was, for every Safari, Firefox and Brave user.
+ */
+export function modestDevice(cores: number, memoryGb: number): boolean {
+  return cores > 0 && cores <= 4 && memoryGb > 0 && memoryGb <= 4;
+}
+
 export function caps(): Caps {
   if (cached) return cached;
   if (typeof window === 'undefined') {
@@ -40,8 +51,27 @@ export function caps(): Caps {
   const effective = conn?.effectiveType ?? '4g';
   const saveData = conn?.saveData === true;
   const slowNetwork = saveData || effective === 'slow-2g' || effective === '2g' || effective === '3g';
-  const cores = nav.hardwareConcurrency || 4;
-  const memoryGb = nav.deviceMemory || 4;
+  /**
+   * UNKNOWN IS NOT THE SAME AS LOW-END, and treating it as low-end turned the
+   * whole app black in three browsers.
+   *
+   * `deviceMemory` is Chrome's alone. Safari and Firefox have never shipped it,
+   * and Brave REMOVES it as a fingerprinting surface — the same reason it
+   * farbles `hardwareConcurrency`. Both used to fall back to 4, and the test
+   * below was `memoryGb <= 4`, so "this browser will not tell me" was read as
+   * "this is a cheap phone": lite mode, `[data-lite] .ambient { display: none }`
+   * in globals.css, and every colour layer of the backdrop deleted. A Brave user
+   * saw a black page with the "Saving data" note under it, on a fast desktop.
+   *
+   * So 0 means "not told" and is never evidence of anything, and it takes BOTH
+   * readings agreeing to call a device modest. A phone that really is small
+   * reports few cores AND little memory; one signal on its own is either a
+   * browser being private or a number too coarse to act on — `deviceMemory` is
+   * capped at 8 and rounded down, so a 6GB phone reports 4.
+   */
+  const cores = nav.hardwareConcurrency || 0;
+  const memoryGb = nav.deviceMemory || 0;
+  const modest = modestDevice(cores, memoryGb);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   cached = {
@@ -50,7 +80,7 @@ export function caps(): Caps {
     saveData,
     slowNetwork,
     reducedMotion,
-    lite: reducedMotion || slowNetwork || cores <= 4 || memoryGb <= 4,
+    lite: reducedMotion || slowNetwork || modest,
   };
   return cached;
 }
