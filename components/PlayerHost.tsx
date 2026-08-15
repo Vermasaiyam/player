@@ -500,15 +500,26 @@ export default function PlayerHost() {
    * the browser's own rule for "do not freeze this" is based on. See
    * lib/keepAudible.ts for the measurements.
    *
-   * Follows `playing`, not `intent`: nothing should hold a phone's audio
-   * session open while the listener has paused.
+   * Follows `intent`, NOT `playing` — and the difference is a phone's lock
+   * screen. Locking pauses the video, the PAUSED event set `playing` to false,
+   * and a tone following `playing` switched itself off in that same moment —
+   * so the page went silent, the phone froze it, and the code that would have
+   * pressed play again was never allowed to run. The keep-alive cut its own
+   * power exactly when it was needed.
+   *
+   * `intent` is what the listener asked for: while they want music, the page
+   * stays audible through the browser's own pauses so the resume in
+   * `onStateChange` can answer them. The moment they pause on purpose, intent
+   * drops and the tone stops — nothing holds the phone's audio session open
+   * for someone who chose silence.
    */
   useEffect(() => {
     let last = false;
     return usePlayer.subscribe((state) => {
-      if (state.playing === last) return;
-      last = state.playing;
-      keepAudible(last);
+      const want = state.intent === 'play';
+      if (want === last) return;
+      last = want;
+      keepAudible(want);
     });
   }, []);
 
