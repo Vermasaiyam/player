@@ -66,6 +66,8 @@ Each of these looks reasonable and is wrong. Do not reintroduce them.
 | Set `--sy` (scroll progress) on `:root` | Invalidates style for every node in the document, every frame of every scroll. Measured: 18 long tasks, 450ms worst frame. It lives on `.scene`. |
 | `index` as a playerVar | Not supported (only `cuePlaylist`/`loadPlaylist` take one). It was silently ignored and the resume opened at track 1. |
 | HTML5 drag-and-drop for the queue | Mouse-only; does nothing on a phone. Pointer Events + `touch-none`. |
+| Loading a mix (`list=RD…`) into the embed | Answers error 150 and never plays. Measured directly. A mix has no playlist page to scrape either, and the watch page is refused from a datacenter IP — so `lib/ytmix.ts` reads it from YouTube's internal `next` endpoint and plays it as a virtual queue. |
+| Walking a whole watch response for a mix's songs | The recommendations rail uses the same renderer shapes, so a naive walk returned 44 unrelated videos with the 25-song mix buried inside — wrong in a way that still looks like a working queue. `findMix` narrows to the mix subtree first. |
 | Requiring a resolved video id before building the embed | An imported queue has none: songs are matched to videos at play time, so on arrival nothing is matched. `ensurePlayer` returned for want of an id, `playVirtual` returns for want of a player, and the two deadlocked — play, next and the queue rows all dead, silently. `ensurePlayer` resolves the current track first. |
 | A bare `.icon-btn { position: relative }` in `globals.css` | Ties with Tailwind's `.absolute` on specificity and, sitting later in the file, wins — so any positioned icon button silently reverts to `relative`. It cost two sessions: once in the hover-label rule, again in the `(pointer: coarse)` block, where it broke phones only. **Any global rule targeting a utility class must use `:where()`.** |
 | A `position: fixed` theater overlay | Forces a body scroll lock, which traps the reader on one screen. Theater is an ordinary block in normal flow. |
@@ -98,6 +100,8 @@ some break silently**:
   `playlistVideoRenderer` with `lockupViewModel` wholesale; **both shapes are
   handled and unit-tested**, because an empty result looks exactly like a private
   playlist.
+- `lib/ytmix.ts` — a MIX (`list=RD…`), from YouTube's internal `next` endpoint.
+  The embed cannot play mixes at all, so they become a virtual queue.
 - `lib/spotify.ts` — the embed page's `__NEXT_DATA__` → titles, artists, the list
   cover. Tried twice, a beat apart: a shared host gets refused sometimes.
 - `lib/spotifyArt.ts` + `/api/spotify/art` — per-track covers via public oEmbed.
