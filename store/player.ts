@@ -38,6 +38,13 @@ export type Track = {
 /** How many playlists to keep. Beyond this the least recently played goes. */
 const LIBRARY_MAX = 60;
 
+/**
+ * How much of a virtual queue is written to storage. Enough for the longest
+ * queue anyone assembles by hand, and small enough to sit beside the library
+ * and the caches without pushing localStorage over its quota.
+ */
+const PERSIST_TRACK_MAX = 1000;
+
 export type SavedList = {
   /** Stable key: a YouTube playlist id, a mix id, or an imported list's URL. */
   list: string;
@@ -628,6 +635,23 @@ export const usePlayer = create<State & Actions>()(
         listId: s.listId,
         listTitle: s.listTitle,
         listArt: s.listArt,
+        /**
+         * THE QUEUE ITSELF, but only once it has stopped being any one
+         * playlist.
+         *
+         * A `yt` queue is the embed's own copy of a link's contents and comes
+         * back for free by reopening the link. A VIRTUAL one does not: merge
+         * two playlists, reorder them, add a song, and there is no link that
+         * describes what is on screen — so it survived until the first refresh
+         * and then did not.
+         *
+         * Capped, because this is localStorage and everything else in it (the
+         * library, the caches) has to fit alongside. A thousand tracks of ids
+         * and titles is a few hundred kilobytes; past that the tail is dropped
+         * rather than risking the write failing outright and losing the lot.
+         */
+        mode: s.mode,
+        tracks: s.mode === 'virtual' ? s.tracks.slice(0, PERSIST_TRACK_MAX) : [],
         // The imported list's Spotify link. `listId` only ever names a YouTube
         // playlist, so without this there was no way to tell that the ?sp= link
         // being opened was the one this browser had been playing — and an

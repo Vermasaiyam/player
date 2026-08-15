@@ -658,6 +658,26 @@ export function restoreSession(): void {
   const saved = usePlayer.getState();
 
   /**
+   * A QUEUE THAT IS NO LONGER ANY ONE PLAYLIST comes back from storage, not
+   * from its source.
+   *
+   * Merge two playlists, drag a row, add a song — and the queue stops being
+   * something a link can describe. Reopening it from `?list=…` fetched the
+   * original list again and quietly threw the rest away: the merge survived
+   * until the first refresh and then did not, which is worse than never having
+   * worked. So the tracks themselves are kept (see `partialize` in the store),
+   * and put straight back.
+   *
+   * Only for THIS browser's own queue, and only when the address bar still
+   * names it: a link someone else shared has the same shape, and handing them
+   * a stranger's merged queue would be baffling.
+   */
+  if (saved.mode === 'virtual' && saved.tracks.length && ownsAddress(params, saved)) {
+    restoreQueue();
+    return;
+  }
+
+  /**
    * A shared import: `/?im=<the source link>`, and the older `/?sp=playlist/<id>`
    * from when Spotify was the only source there was. Links in that shape are
    * out in the world already, so they are still understood.
@@ -709,6 +729,65 @@ export function restoreSession(): void {
    * starts it. Nothing skips or errors in the meantime.
    */
   loadList(wanted, true, resume);
+}
+
+/**
+ * Does the address bar still name the queue this browser has in storage?
+ *
+ * An empty query does: that is a plain reopen. A `?list=`/`?im=` naming the
+ * same thing does. Anything else is somebody else's link, and their list wins.
+ */
+function ownsAddress(
+  params: URLSearchParams,
+  saved: { listId: string | null; sourceUrl: string | null },
+): boolean {
+  const sp = params.get('sp');
+  const imported = params.get('im') ?? (sp ? `https://open.spotify.com/${sp}` : null);
+  if (imported) {
+    const here = parseSource(imported);
+    const before = saved.sourceUrl ? parseSource(saved.sourceUrl) : null;
+    return !!here && !!before && here.platform === before.platform && here.id === before.id;
+  }
+
+  const list = params.get('list');
+  if (list) return list === saved.listId;
+  // `?v=` names one video, which is a different thing from the saved queue.
+  if (params.get('v')) return false;
+  return true;
+}
+
+/**
+ * Puts a kept queue back on screen exactly as it was.
+ *
+ * Nothing is fetched and nothing is re-derived: the songs, the running order
+ * and the place in it are all already here. Playback is left to the reconcile
+ * loop, the same as every other cold open — the browser will not make a sound
+ * before the page is touched anyway, and the intent recorded here is what makes
+ * that first touch start the music.
+ */
+function restoreQueue(): void {
+  const saved = usePlayer.getState();
+  const at = Math.min(saved.index, saved.tracks.length - 1);
+
+  saved.set({
+    status: 'ready',
+    error: null,
+    index: at,
+    position: at === saved.index ? saved.position : 0,
+    duration: 0,
+    playing: false,
+    intent: 'play',
+    queueOpen: false,
+    libraryOpen: false,
+  });
+  logEvent('queue_restored', { count: saved.tracks.length });
+
+  // Names for anything that lost them — an imported track keeps its title, a
+  // YouTube one may have been saved before oEmbed answered.
+  const nameless = saved.tracks.filter((t) => t.id && !t.artist).map((t) => t.id!);
+  if (nameless.length) hydrateTitles(nameless.slice(0, 200), null);
+
+  if (usePlayer.getState().unlocked) ensurePlayer();
 }
 
 /**
