@@ -1,18 +1,44 @@
 /**
  * Security headers.
  *
- * This app has no accounts, no database and no user data — so the threat model
- * is not "steal a session". It is: don't let the page be framed and used as
- * clickjacking bait, don't leak the URLs people paste (which name their
- * playlists) to third parties, and constrain where a script could send data if
- * a dependency were ever compromised.
+ * The threat model changed the day this app grew accounts. It is no longer only
+ * "don't let the page be framed as clickjacking bait and don't leak the URLs
+ * people paste"; there is now a session to steal and a listener's own library
+ * and messages behind it. What has not changed is that everything the page
+ * talks to is named here explicitly — playback (YouTube's API, player and
+ * thumbnail CDN), the cover art CDNs of every service a playlist can come from,
+ * Google's analytics, and sign-in.
  *
- * The CSP allowlist is exactly the hosts playback needs: YouTube's iframe API
- * and player, its thumbnail CDN, and Google's analytics endpoints when Firebase
- * is configured.
+ * ponytail: `'unsafe-inline'` in `script-src` is the remaining real weakness,
+ * and it is worth naming rather than hiding. Next's App Router inlines its
+ * hydration payload, so removing it means a per-request nonce from middleware —
+ * middleware in front of every HTML request. That was a bad trade when there
+ * was nothing behind it; with a login it is a genuine debt, not a shrug.
  */
 
 const YT = ['https://www.youtube.com', 'https://www.youtube-nocookie.com'];
+/**
+ * Signing in with Google needs two hosts that are easy to miss, because nothing
+ * fails until somebody actually presses the button:
+ *
+ *   - `apis.google.com/js/api.js`, which the popup flow loads as a SCRIPT. This
+ *     was missing, and the CSP refused it — measured on the live site: pressing
+ *     "Continue with Google" logged `script-src-elem blocked …/js/api.js` and
+ *     did nothing else, silently, forever.
+ *   - the project's own `*.firebaseapp.com` auth helper, which is an IFRAME,
+ *     alongside `accounts.google.com`.
+ *
+ * The auth domain is read from the same env var the client uses, so this stays
+ * exact rather than wildcarded; with nothing configured there is nothing to
+ * allow, and the entry disappears.
+ */
+const FIREBASE_AUTH_FRAMES = [
+  process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    ? `https://${process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}`
+    : '',
+  'https://accounts.google.com',
+].filter(Boolean);
+
 const GOOGLE_ANALYTICS = [
   'https://www.googletagmanager.com',
   'https://www.google-analytics.com',
@@ -23,16 +49,7 @@ const GOOGLE_ANALYTICS = [
 const csp = [
   "default-src 'self'",
 
-  /**
-   * 'unsafe-inline' is a real weakening and worth naming rather than hiding:
-   * Next's App Router inlines its hydration payload, so a strict CSP needs a
-   * per-request nonce generated in middleware, which would put middleware in
-   * front of every HTML request purely for this. With no auth and no user data
-   * behind it, that trade is not worth the latency on every page view.
-   *
-   * ponytail: switch to nonces the day this app grows a login.
-   */
-  `script-src 'self' 'unsafe-inline' ${YT.join(' ')} https://s.ytimg.com ${GOOGLE_ANALYTICS.join(' ')}`,
+  `script-src 'self' 'unsafe-inline' ${YT.join(' ')} https://s.ytimg.com https://apis.google.com ${GOOGLE_ANALYTICS.join(' ')}`,
 
   // Tailwind emits a stylesheet, but inline styles carry the 3D scene's
   // per-layer depths and the slider fills.
@@ -65,8 +82,8 @@ const csp = [
    */
   `connect-src 'self' https://i.ytimg.com https://*.ytimg.com ${GOOGLE_ANALYTICS.join(' ')} https://*.googleapis.com https://firebaseinstallations.googleapis.com https://firebaselogging-pa.googleapis.com`,
 
-  // Playback itself. Everything else is same-origin.
-  `frame-src ${YT.join(' ')}`,
+  // Playback, and the sign-in helper frames. Everything else is same-origin.
+  `frame-src ${YT.join(' ')} ${FIREBASE_AUTH_FRAMES.join(' ')}`.trim(),
   `media-src 'self' blob: ${YT.join(' ')}`,
 
   "worker-src 'self' blob:",
