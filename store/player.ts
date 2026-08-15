@@ -195,10 +195,24 @@ export const usePlayer = create<State & Actions>()(
 
       toggle: () => {
         const { player, playing, position } = get();
-        if (!player) return;
+        /**
+         * No embed. Record the intent rather than swallowing the press: the
+         * reconcile loop rebuilds a player that never arrived, and plays as soon
+         * as it has one. A button that does nothing at all, silently, is how
+         * "the play button is broken" happens.
+         */
+        if (!player) {
+          set({ intent: 'play', unlocked: true, playing: false });
+          recordOurs('play:user-no-player', { at: Math.round(position) });
+          return;
+        }
 
         if (playing) {
-          player.pauseVideo();
+          try {
+            player.pauseVideo();
+          } catch {
+            // Object without an iframe. Treat it as stopped; the loop rebuilds.
+          }
           set({ playing: false, intent: 'pause' });
           // Attributed, so the report can tell a pause the listener asked for
           // from one that simply happened — the whole question being chased.
@@ -206,9 +220,14 @@ export const usePlayer = create<State & Actions>()(
         } else {
           // A stalled stream can come back rewound to 0. Resuming must not
           // throw away where the listener actually was.
-          const at = player.getCurrentTime?.() ?? 0;
-          if (position > 3 && at < 1) player.seekTo(position, true);
-          player.playVideo();
+          let at = position;
+          try {
+            at = player.getCurrentTime?.() ?? 0;
+            if (position > 3 && at < 1) player.seekTo(position, true);
+            player.playVideo();
+          } catch {
+            // Same again: recorded as wanted, rebuilt by the reconcile loop.
+          }
           // Optimistic: the state-change event confirms it a beat later.
           set({ playing: true, intent: 'play', unlocked: true });
           recordOurs('play:user', { at: Math.round(at) });

@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
-import { destroyPlayer, restoreSession, syncPlaylist } from '@/lib/actions';
+import { destroyPlayer, ensurePlayer, restoreSession, syncPlaylist } from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
 import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
@@ -98,13 +98,39 @@ export default function PlayerHost() {
      */
     const reconcile = () => {
       const { player, playing, position, duration, intent, stalled, set } = usePlayer.getState();
-      if (!player?.getPlayerState) return;
+      /**
+       * IS THERE STILL AN EMBED?
+       *
+       * Checked against the DOM, because the player OBJECT is not a reliable
+       * witness: with its iframe gone it keeps answering `getPlayerState()` and
+       * `getCurrentTime()` from its own cache instead of throwing, so every
+       * check passes while nothing plays. The iframe either exists or it does
+       * not — one lookup a tick, and no way to be fooled.
+       */
+      const embedAlive = document.getElementById(MOUNT_ID)?.tagName === 'IFRAME';
+
+      if (!player?.getPlayerState || !embedAlive) {
+        // Nothing to drive. Stop claiming to play — a Pause button over a
+        // frozen clock is what makes a lost embed look like a broken app — and
+        // rebuild it if the listener is waiting on one.
+        if (playing) set({ playing: false });
+        if (intent === 'play') ensurePlayer();
+        return;
+      }
 
       let state: number;
       try {
         state = player.getPlayerState();
       } catch {
-        return; // player torn down mid-tick
+        /**
+         * The object outlived its iframe. Rebuild rather than tick forever
+         * against something that cannot answer — and stop claiming to play,
+         * because a Pause button over a frozen clock is what makes a broken
+         * embed look like a broken app.
+         */
+        if (playing) set({ playing: false });
+        if (intent === 'play') ensurePlayer();
+        return;
       }
 
       const patch: {

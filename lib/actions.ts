@@ -27,6 +27,8 @@ import {
  */
 
 let creating: Promise<void> | null = null;
+/** When the embed was last built, so a build that never reports ready can be retried. */
+let lastAttempt = 0;
 let metaAbort: AbortController | null = null;
 let errorStreak = 0;
 /**
@@ -124,6 +126,7 @@ type Initial = {
  */
 async function createPlayer(initial: Initial): Promise<void> {
   if (creating) return creating;
+  lastAttempt = Date.now();
 
   creating = (async () => {
     const YT = await loadIframeApi();
@@ -206,6 +209,64 @@ async function createPlayer(initial: Initial): Promise<void> {
     creating = null; // let the next attempt rebuild it
     throw error;
   }
+}
+
+/**
+ * REBUILDS AN EMBED THAT NEVER CAME BACK.
+ *
+ * Every control routes through the player object, and `toggle()` returns
+ * silently when there is none — so if the embed fails to load or is built but
+ * never reports ready, the transport is dead and says nothing about it. That is
+ * the "I refreshed and now I cannot play the song" case: the page looks fine,
+ * the buttons highlight, and nothing happens no matter how many times you press
+ * Play.
+ *
+ * The API replaces our mount div with an iframe carrying the same id, so a
+ * rebuild has to put a fresh div back before asking for another one.
+ *
+ * Only after the embed has had `GRACE_MS` to report in — building one takes a
+ * couple of seconds on a slow line, and tearing that down would be the bug
+ * rather than the fix.
+ */
+const GRACE_MS = 8000;
+
+export function ensurePlayer(): void {
+  const { player, playerReady, listId, tracks, index, position, mode } = usePlayer.getState();
+
+  /**
+   * "Alive" means all three: an object, a ready event, and an iframe still in
+   * the document. A stale player — the object surviving an iframe that has gone
+   * — passes a null check and fails at everything else, which is the worst of
+   * the three states to be in and the one that reads as a frozen page.
+   */
+  const mount = document.getElementById(MOUNT_ID);
+  if (player && playerReady && mount?.tagName === 'IFRAME') return;
+  if (Date.now() - lastAttempt < GRACE_MS) return;
+
+  const list = mode === 'virtual' ? null : listId;
+  const videoId = mode === 'virtual' ? (tracks[index]?.id ?? null) : null;
+  if (!list && !videoId) return; // nothing to build a player around
+
+  if (mount && mount.tagName === 'IFRAME') {
+    const fresh = document.createElement('div');
+    fresh.id = MOUNT_ID;
+    mount.replaceWith(fresh);
+  }
+
+  // Let a hung attempt go, and start again from where the listener was.
+  creating = null;
+  usePlayer.getState().set({ player: null, playerReady: false });
+  logEvent('player_rebuilt', { at: Math.round(position) });
+
+  void createPlayer({
+    list,
+    videoId,
+    autoplay: true,
+    index: list && index > 0 ? index : undefined,
+    startAt: position,
+  }).catch(() => {
+    /* the next tick tries again, once the grace period is up */
+  });
 }
 
 /**
