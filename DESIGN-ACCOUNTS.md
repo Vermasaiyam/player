@@ -101,9 +101,13 @@ cheapest thing a database can do. The rules that keep it that way:
    is the single most important constraint here.
 2. **Firestore offline persistence on.** Reads are served from the device cache;
    the network is only touched to reconcile.
-3. **Write coalescing.** Totals are written at most once every 30s and on
-   `visibilitychange`, never per tick. `lib/stats.ts` already banks every 15s
-   locally; the cloud write rides on that, batched.
+3. **Write coalescing, and it is the binding constraint.** The free tier allows
+   **20,000 writes a day** against **50,000 reads** — writes run out first, by a
+   long way. So totals are written **once per session and on tab-close**, not on
+   a timer: `lib/stats.ts` keeps banking locally every 15s, and only the final
+   figure goes up. A play is recorded in history once per song, not per tick.
+   Budget: about 5 writes per active user per day, which is roughly **4,000
+   daily users on the free tier**.
 4. **No listeners on lists that do not change.** Playlists and totals are read
    once per session with `getDocs`, not `onSnapshot`. Realtime is reserved for
    the admin feedback view, where it is genuinely wanted.
@@ -118,10 +122,27 @@ cheapest thing a database can do. The rules that keep it that way:
    plus the festival table already in `lib/greeting.ts`. No recommendation
    service, no cron, no per-user precomputation to store.
 
-Cost sanity, per active user per day: roughly 2–4 document reads on open, and
-20–40 writes. At a lakh daily actives that is well inside a normal Firestore
-bill and nowhere near a rate limit — because nothing fans out, and no user ever
-reads another user's data.
+### What the free tier actually holds
+
+| | Free (Spark) | Per active user/day | Users supported |
+| --- | --- | --- | --- |
+| Reads | 50,000/day | 2–4 on open | ~15,000 |
+| Writes | 20,000/day | ~5, coalesced | **~4,000** |
+| Storage | 1 GiB | ~2 KB | far beyond either |
+
+**Writes are the ceiling, and the free tier does not reach lakhs of users.**
+Anyone claiming otherwise has not done the division. At a lakh daily actives
+this needs the paid (Blaze) plan and costs real money — the design keeps that
+number as low as it can be, but it does not make it zero.
+
+What keeps the cost sane at any size is that **nothing fans out**: no user ever
+reads another user's data, there are no aggregate queries, and "most played" is
+a counter rather than a scan.
+
+Supabase's free tier was considered and rejected: it **pauses a project after
+seven days of inactivity**, so a quiet week takes the site down until someone
+resumes it by hand. For a link people open occasionally, that is the one failure
+mode that matters most.
 
 ## 4. Security rules (the shape)
 
