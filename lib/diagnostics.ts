@@ -28,6 +28,8 @@
 
 const MAX_ENTRIES = 500;
 
+import { audibleState } from '@/lib/keepAudible';
+
 export type DiagEntry = {
   /** Milliseconds since the recorder started. Monotonic. */
   t: number;
@@ -169,6 +171,9 @@ function environment(): Record<string, unknown> {
     memoryGb: nav.deviceMemory ?? null,
     // Useful because a throttled background tab looks exactly like a stall.
     hidden: typeof document !== 'undefined' ? document.hidden : null,
+    // Whether the page is holding itself audible, which is what stops a phone
+    // freezing it in the background and killing the music. See lib/keepAudible.
+    keepAudible: audibleState(),
   };
 }
 

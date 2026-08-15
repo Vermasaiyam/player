@@ -12,6 +12,7 @@ import {
 } from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
 import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
+import { keepAudible } from '@/lib/keepAudible';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
@@ -473,6 +474,28 @@ export default function PlayerHost() {
       stop();
       stopLeave();
     };
+  }, []);
+
+  /**
+   * KEEP THE PAGE AUDIBLE WHILE MUSIC IS PLAYING.
+   *
+   * The sound comes out of a cross-origin iframe, and the top-level page that
+   * holds it counts as silent to the browser — so a phone freezes it in the
+   * background and the music stops, with the video reset to 0:00. A tone far
+   * below anything anyone can hear keeps the page itself audible, which is what
+   * the browser's own rule for "do not freeze this" is based on. See
+   * lib/keepAudible.ts for the measurements.
+   *
+   * Follows `playing`, not `intent`: nothing should hold a phone's audio
+   * session open while the listener has paused.
+   */
+  useEffect(() => {
+    let last = false;
+    return usePlayer.subscribe((state) => {
+      if (state.playing === last) return;
+      last = state.playing;
+      keepAudible(last);
+    });
   }, []);
 
   /**

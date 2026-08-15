@@ -29,7 +29,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Will it keep playing when I lock my phone or open another app?',
-    a: 'The song, the artwork and the play controls appear on your lock screen, and your headphone buttons work as you would expect. Being honest about the rest: on a phone, leaving Mehfil usually pauses the music. The browser stops the video the moment the page is out of sight, and no website can override that. Two things make it painless — press play on the lock screen or in the notification and it carries on while you are elsewhere, and coming back to Mehfil picks up at the exact second it stopped. Adding Mehfil to your home screen makes all of this more reliable, and on iPhones Safari is stricter still.',
+    a: 'It should. The song, the artwork and the play controls appear on your lock screen, and your headphone buttons work as you would expect. Phones normally put a page to sleep the moment you leave it, which is what used to stop the music — so Mehfil now holds the page open for as long as something is playing, and lets go the moment you pause. If your phone does stop it anyway, pressing play on the lock screen or in the notification starts it again, and coming back to Mehfil picks up at the exact second it stopped. Adding Mehfil to your home screen makes all of this more reliable, and iPhones are stricter than Android.',
   },
   {
     q: 'Is there a limit to how many songs it will play?',
