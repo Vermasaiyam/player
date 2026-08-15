@@ -907,11 +907,29 @@ export default function PlayerHost() {
  */
 function registerServiceWorker() {
   if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
-  window.addEventListener('load', () => {
+
+  const start = () => {
     void navigator.serviceWorker.register('/sw.js').catch(() => {
       /* unsupported, or blocked by the user's settings — the app is unaffected */
     });
-  });
+  };
+
+  /**
+   * THE `load` EVENT HAS USUALLY ALREADY HAPPENED BY NOW, and a listener added
+   * after an event has fired never runs.
+   *
+   * This is called from a React effect, which is after hydration, which is
+   * after `load` on any page that is not still fetching something. So the
+   * worker was registered only when the timing happened to go the other way —
+   * which is why offline gave the browser's dinosaur page, and why the same
+   * build was sometimes controlled by a worker and sometimes not.
+   *
+   * Still deferred to `load` when the page genuinely is still loading:
+   * registration competes with the fonts and the player for the same
+   * connection, and it has nothing to do with this load.
+   */
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
 }
 
 function publishPosition(position: number, duration: number) {
