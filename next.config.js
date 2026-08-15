@@ -50,7 +50,20 @@ const csp = [
    */
   "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://*.saavncdn.com https://*.gaanacdn.com https://*.dzcdn.net",
 
-  `connect-src 'self' ${GOOGLE_ANALYTICS.join(' ')} https://*.googleapis.com https://firebaseinstallations.googleapis.com https://firebaselogging-pa.googleapis.com`,
+  /**
+   * `i.ytimg.com` IS LOAD-BEARING HERE, and its absence broke every thumbnail
+   * in the app for anyone who had visited twice.
+   *
+   * These headers are served for `/:path*`, which includes `/sw.js` — and a
+   * service worker inherits the CSP delivered with its own script. The worker
+   * caches thumbnails, so it calls `fetch()` for them itself, and a `fetch()`
+   * from a worker is `connect-src`, not `img-src`. Every one of those was
+   * refused, `cacheFirst` threw, and its catch answered the page with the 504
+   * that means "this picture is unavailable" — so the artwork vanished on the
+   * second visit and never came back, while a first visit (not yet controlled
+   * by a worker) looked perfect.
+   */
+  `connect-src 'self' https://i.ytimg.com https://*.ytimg.com ${GOOGLE_ANALYTICS.join(' ')} https://*.googleapis.com https://firebaseinstallations.googleapis.com https://firebaselogging-pa.googleapis.com`,
 
   // Playback itself. Everything else is same-origin.
   `frame-src ${YT.join(' ')}`,
