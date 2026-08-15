@@ -4,6 +4,7 @@ import { cleanTitle, fmtTime, splitArtist } from './format.ts';
 import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
 import { greetingFor } from './greeting.ts';
 import { QUOTES, nextQuote } from './quotes.ts';
+import { pickLyrics, songName } from './lyricsMatch.ts';
 import { findMix, parseListData, parseListPage } from './ytlistParse.ts';
 import { isMix, mixSeed } from './yt.ts';
 
@@ -367,4 +368,66 @@ test('every quote has something to show', () => {
   for (const q of QUOTES) assert.ok(q.text.trim().length > 0);
   assert.ok(QUOTES.some((q) => q.hi), 'Hindi quotes are half the point');
   assert.ok(QUOTES.some((q) => !q.hi));
+});
+
+test('fixed-date festivals fire in any year, including ones nobody listed', () => {
+  // The whole point of a `*` entry: it must still be right in 2031, long after
+  // the dated lunar ones have expired and stopped matching.
+  for (const year of [2026, 2031, 2044]) {
+    assert.match(greetingFor(new Date(year, 7, 15, 10)).hello, /Independence Day/);
+    assert.match(greetingFor(new Date(year, 0, 26, 10)).hello, /Republic Day/);
+    assert.match(greetingFor(new Date(year, 9, 2, 10)).hello, /Gandhi Jayanti/);
+    assert.match(greetingFor(new Date(year, 11, 25, 10)).hello, /Christmas/);
+  }
+  // And an ordinary day still gets the time of day, not a stray festival.
+  assert.equal(greetingFor(new Date(2031, 6, 7, 10)).hello, 'Good morning');
+});
+
+test('songName digs the song out of a label upload', () => {
+  // Real titles. Searching for these as given matches nothing at all, which is
+  // why most songs had no lyrics.
+  assert.equal(
+    songName('Kesariya - Full Video | Brahmastra | Ranbir Kapoor | Alia Bhatt | Pritam'),
+    'Kesariya',
+  );
+  assert.equal(
+    songName('Tere Vaaste Full Video | Zara Hatke Zara Bachke | Vicky Kaushal, Sara Ali Khan'),
+    'Tere Vaaste',
+  );
+  assert.equal(songName('Tum Hi Ho Aashiqui 2 Full Video Song | Aditya Roy Kapur'), 'Tum Hi Ho Aashiqui 2');
+  assert.equal(songName('OBSESSED (Official Video) Riar Saab'), 'OBSESSED Riar Saab');
+  assert.equal(songName('Tere Vaaste (From "Zara Hatke Zara Bachke")'), 'Tere Vaaste');
+  // Ordinary titles must survive untouched.
+  assert.equal(songName('Never Gonna Give You Up'), 'Never Gonna Give You Up');
+  // And a title made entirely of noise still returns something searchable.
+  assert.equal(songName('Official Video'), 'Official Video');
+});
+
+test('pickLyrics prefers the right artist over the closest duration', () => {
+  /**
+   * "Shayad" is a Hindi song and also an unrelated Persian one. Taking the
+   * first result, or the closest duration, returned the wrong lyrics with
+   * complete confidence — the artist named in the video title settles it.
+   */
+  const candidates = [
+    { trackName: 'Shayad', artistName: 'Reza Sadeghi', duration: 202, plainLyrics: 'x' },
+    { trackName: 'Shayad', artistName: 'Arijit Singh', duration: 218, plainLyrics: 'y' },
+  ];
+  const pick = pickLyrics(candidates, 200, 'Shayad – Love Aaj Kal | Pritam | Arijit Singh');
+  assert.equal(pick?.artistName, 'Arijit Singh');
+});
+
+test('pickLyrics rejects a recording of a completely different length', () => {
+  const candidates = [{ trackName: 'Kesariya', artistName: 'Someone Else', duration: 45, plainLyrics: 'x' }];
+  assert.equal(pickLyrics(candidates, 268, 'Kesariya | Brahmastra'), null);
+  // Unless the artist agrees — then it is a legitimate edit of the same song.
+  assert.ok(pickLyrics(candidates, 268, 'Kesariya by Someone Else'));
+});
+
+test('pickLyrics ignores entries with no lyrics in them at all', () => {
+  const candidates = [
+    { trackName: 'Kesariya', artistName: 'Pritam', duration: 268, syncedLyrics: null, plainLyrics: null },
+    { trackName: 'Kesariya', artistName: 'Pritam', duration: 268, syncedLyrics: '[00:01.00] a' },
+  ];
+  assert.ok(pickLyrics(candidates, 268, 'Kesariya | Pritam')?.syncedLyrics);
 });

@@ -22,10 +22,20 @@ export type Greeting = { hello: string; line: string };
  * matching, and the greeting quietly falls back to the time of day.
  */
 const FESTIVALS: { year: string; date: string; hello: string; line: string }[] = [
-  // Every year
+  // Every year. These fall on the same date whatever the year, so they need no
+  // maintenance and will still be right long after the dated ones below expire.
   { year: '*', date: '01-01', hello: 'Happy New Year', line: 'A new year, and a fresh playlist to go with it.' },
   { year: '*', date: '01-26', hello: 'Happy Republic Day', line: 'A good day for something with a bit of pride in it.' },
+  { year: '*', date: '02-14', hello: 'Happy Valentine’s Day', line: 'Every love song ever written is waiting. Pick one.' },
+  { year: '*', date: '02-21', hello: 'Happy Mother Language Day', line: 'Play something in the language you dream in.' },
+  { year: '*', date: '04-14', hello: 'Happy Ambedkar Jayanti', line: 'A day for the songs that ask for something better.' },
+  { year: '*', date: '05-01', hello: 'Happy Labour Day', line: 'A day off, and a playlist that knows it.' },
+  { year: '*', date: '06-21', hello: 'Happy World Music Day', line: 'It is literally the point of today. Put something on.' },
   { year: '*', date: '08-15', hello: 'Happy Independence Day', line: 'Turn something patriotic up a little louder today.' },
+  { year: '*', date: '09-05', hello: 'Happy Teachers’ Day', line: 'Play the song someone taught you to love.' },
+  { year: '*', date: '10-02', hello: 'Happy Gandhi Jayanti', line: 'Something gentle today. A bhajan, perhaps.' },
+  { year: '*', date: '10-31', hello: 'Happy Halloween', line: 'The spooky playlist has been waiting all year for this.' },
+  { year: '*', date: '11-14', hello: 'Happy Children’s Day', line: 'Play the songs you loved when you were small.' },
   { year: '*', date: '12-25', hello: 'Merry Christmas', line: 'Carols, or absolutely anything but carols. Both are traditional.' },
   { year: '*', date: '12-31', hello: 'Happy New Year’s Eve', line: 'One last playlist before the year turns.' },
 
