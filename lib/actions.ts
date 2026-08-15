@@ -5,7 +5,7 @@ import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
-import { parseSpotify } from '@/lib/spotify';
+import { PLATFORM_NAME, parseSource, type Platform } from '@/lib/importLinks';
 import { cacheGet, cacheSet } from '@/lib/trackCache';
 import { hydrateSpotifyArt } from '@/lib/spotifyArt';
 import {
@@ -570,18 +570,24 @@ export function restoreSession(): void {
 
   const saved = usePlayer.getState();
 
-  // A shared Spotify import: /?sp=playlist/<id>
-  const spotify = params.get('sp');
-  if (spotify) {
-    const url = `https://open.spotify.com/${spotify}`;
+  /**
+   * A shared import: `/?im=<the source link>`, and the older `/?sp=playlist/<id>`
+   * from when Spotify was the only source there was. Links in that shape are
+   * out in the world already, so they are still understood.
+   */
+  const sp = params.get('sp');
+  const imported = params.get('im') ?? (sp ? `https://open.spotify.com/${sp}` : null);
+  if (imported) {
     /**
      * The same rule as a YouTube list: pick up where THIS browser left off, and
      * only when it is the list this browser was playing. `sourceUrl` is what
      * makes that knowable, which is why it is persisted.
      */
+    const here = parseSource(imported);
+    const before = saved.sourceUrl ? parseSource(saved.sourceUrl) : null;
     const sameList =
-      !!saved.sourceUrl && parseSpotify(saved.sourceUrl)?.id === parseSpotify(url)?.id;
-    void loadSpotify(url, true, resumePoint(saved, sameList));
+      !!here && !!before && before.platform === here.platform && before.id === here.id;
+    void loadImport(imported, true, resumePoint(saved, sameList));
     return;
   }
 
@@ -709,28 +715,40 @@ async function loadMix(
 }
 
 /**
- * Imports a Spotify playlist, album or track.
+ * Imports a playlist, album or track from a service that is not YouTube —
+ * Spotify, Apple Music, JioSaavn, Gaana or Deezer.
  *
- * Spotify audio is DRM-protected and only their own SDK can play it, so what
- * gets imported is the SONG LIST — titles, artists, durations, read from their
- * public embed payload. Each song is then matched to its YouTube video and
- * played through the same embed as everything else, which is why this ends up as
- * a "virtual" queue that we advance ourselves.
+ * NONE of their audio is playable here: Spotify's is DRM-protected and only
+ * their own SDK can decode it, and the rest are no different. So what gets
+ * imported is the SONG LIST — titles, artists, durations, covers. Each song is
+ * then matched to its YouTube video and played through the same embed as
+ * everything else, which is why this ends up as a "virtual" queue that we
+ * advance ourselves.
  */
-type SpotifyPayload = {
+type ImportPayload = {
+  platform: Platform;
   kind: string;
   title: string;
   art?: string | null;
-  tracks: { title: string; artist: string; durationMs: number; sid?: string | null }[];
+  tracks: {
+    title: string;
+    artist: string;
+    durationMs: number;
+    sid?: string | null;
+    art?: string | null;
+  }[];
 };
 
 /** Puts an imported list on screen. Used by both the cached and fresh paths. */
-function applySpotifyList(data: SpotifyPayload, autoplay: boolean): Track[] {
+function applyImportedList(data: ImportPayload, autoplay: boolean): Track[] {
   const tracks: Track[] = data.tracks.map((t) => ({
     title: t.title,
     artist: t.artist,
     query: trackQuery(t.title, t.artist),
     ...(t.sid ? { sid: t.sid } : {}),
+    // Every source but Spotify hands out each song's own cover with the list,
+    // so the queue is complete from the first paint rather than filling in.
+    ...(t.art ? { art: t.art } : {}),
   }));
 
   usePlayer.getState().set({
@@ -751,16 +769,22 @@ function applySpotifyList(data: SpotifyPayload, autoplay: boolean): Track[] {
  * bar, warm the next few searches, and start playing if that was asked for.
  * Shared, so a list restored from cache behaves exactly like a fresh import.
  */
-async function startSpotifyList(
-  parsed: { kind: string; id: string },
+async function startImportedList(
+  sourceUrl: string,
   tracks: Track[],
   autoplay: boolean,
   resume?: Resume,
 ): Promise<void> {
+  /**
+   * The address bar is the share link, and for an import it carries the whole
+   * source URL. It used to be `?sp=<kind>/<id>`, which only ever described a
+   * Spotify link; `?im=` is the same idea for any of them, and `?sp=` is still
+   * accepted on the way in so links already shared keep working.
+   */
   window.history.replaceState(
     null,
     '',
-    `${window.location.pathname}?sp=${parsed.kind}/${parsed.id}`,
+    `${window.location.pathname}?im=${encodeURIComponent(sourceUrl)}`,
   );
 
   // Warm tracks 2-4 only. Batching track 1 in here would make the first play
@@ -798,14 +822,20 @@ async function startSpotifyList(
   await usePlayer.getState().playVirtual(at);
 }
 
-export async function loadSpotify(
+export async function loadImport(
   input: string,
   autoplay = true,
   /** Only passed when reopening the list this browser was last playing. */
   resume?: Resume,
 ): Promise<{ ok: boolean; error?: string }> {
-  const parsed = parseSpotify(input);
-  if (!parsed) return { ok: false, error: 'That does not look like a Spotify link. In Spotify, tap Share and then Copy link.' };
+  const parsed = parseSource(input);
+  if (!parsed) {
+    return {
+      ok: false,
+      error: 'That does not look like a playlist link. In the app you copied it from, tap Share and then Copy link.',
+    };
+  }
+  const name = PLATFORM_NAME[parsed.platform];
 
   const state = usePlayer.getState();
   state.set({
@@ -835,49 +865,49 @@ export async function loadSpotify(
    * THE IMPORTED LIST IS CACHED IN THIS BROWSER, and that is what makes a
    * refresh reliable.
    *
-   * Reading a playlist means fetching Spotify's embed page from our server, and
-   * that fetch is not guaranteed: a shared host's address can be throttled or
-   * refused, and the whole import then failed with "could not read that Spotify
+   * Reading a playlist means fetching the source's own page from our server,
+   * and that fetch is not guaranteed: a shared host's address can be throttled
+   * or refused, and the whole import then failed with "could not read that
    * link" — for a playlist that was on screen and playing a second earlier.
    *
    * A song list does not change from one minute to the next, so it is kept and
    * re-used. A refresh renders from the cache immediately and only then asks
-   * Spotify again, quietly, to pick up any edits. If that request fails, nothing
-   * is said and nothing is lost.
+   * the source again, quietly, to pick up any edits. If that request fails,
+   * nothing is said and nothing is lost.
    */
-  const cacheKey = `${parsed.kind}:${parsed.id}`;
-  const cached = cacheGet<SpotifyPayload>('splist', cacheKey);
-  if (cached?.tracks?.length) applySpotifyList(cached, autoplay);
+  const cacheKey = `${parsed.platform}:${parsed.kind}:${parsed.id}`;
+  const cached = cacheGet<ImportPayload>('splist', cacheKey);
+  if (cached?.tracks?.length) applyImportedList(cached, autoplay);
 
-  const data = await apiFetch<SpotifyPayload & { error?: string }>(
-    `/api/spotify?url=${encodeURIComponent(input.trim())}`,
+  const data = await apiFetch<ImportPayload & { error?: string }>(
+    `/api/import?url=${encodeURIComponent(input.trim())}`,
   );
 
   if (!data?.tracks?.length) {
     if (cached?.tracks?.length) {
       // Already on screen from the cache; a failed refresh is not the
       // listener's problem, so it starts exactly as it would have.
-      logEvent('spotify_import_cached', { count: cached.tracks.length });
-      await startSpotifyList(parsed, usePlayer.getState().tracks, autoplay, resume);
+      logEvent('import_cached', { platform: parsed.platform, count: cached.tracks.length });
+      await startImportedList(input.trim(), usePlayer.getState().tracks, autoplay, resume);
       return { ok: true };
     }
     const error =
-      data?.error ??
-      'Could not read that Spotify link. It has to be a public playlist, album or track.';
+      data?.error ?? `Could not read that ${name} link. It has to be a public playlist, album or track.`;
     usePlayer.getState().set({ status: 'error', error, mode: 'yt', sourceUrl: null });
     return { ok: false, error };
   }
 
   cacheSet('splist', cacheKey, {
+    platform: parsed.platform,
     kind: data.kind,
     title: data.title,
     art: data.art ?? null,
     tracks: data.tracks,
   });
 
-  const tracks = applySpotifyList(data, autoplay);
-  logEvent('spotify_import', { kind: data.kind, count: tracks.length });
-  await startSpotifyList(parsed, tracks, autoplay, resume);
+  const tracks = applyImportedList(data, autoplay);
+  logEvent('import_list', { platform: parsed.platform, kind: data.kind, count: tracks.length });
+  await startImportedList(input.trim(), tracks, autoplay, resume);
   return { ok: true };
 }
 
@@ -899,16 +929,17 @@ export async function addToQueue(input: string): Promise<{ ok: boolean; added?: 
     return { ok: false, error: 'Nothing is playing yet — load a playlist first.' };
   }
 
-  // ── Spotify: playlist, album or single track ────────────────────────────
-  const spotify = parseSpotify(raw);
-  if (spotify) {
-    const data = await apiFetch<SpotifyPayload & { error?: string }>(
-      `/api/spotify?url=${encodeURIComponent(raw)}`,
+  // ── An import: playlist, album or single track ──────────────────────────
+  const source = parseSource(raw);
+  if (source) {
+    const data = await apiFetch<ImportPayload & { error?: string }>(
+      `/api/import?url=${encodeURIComponent(raw)}`,
     );
     if (!data?.tracks?.length) {
       return {
         ok: false,
-        error: data?.error ?? 'Could not read that Spotify link. It has to be public.',
+        error:
+          data?.error ?? `Could not read that ${PLATFORM_NAME[source.platform]} link. It has to be public.`,
       };
     }
     const added = usePlayer.getState().appendTracks(
@@ -917,6 +948,7 @@ export async function addToQueue(input: string): Promise<{ ok: boolean; added?: 
         artist: t.artist,
         query: trackQuery(t.title, t.artist),
         ...(t.sid ? { sid: t.sid } : {}),
+        ...(t.art ? { art: t.art } : {}),
       })),
     );
     void hydrateSpotifyArt();
@@ -1007,15 +1039,15 @@ export function clearList(): void {
 /**
  * The identity of whatever is loaded, in the form the library stores.
  *
- * A YouTube playlist is its id, a Spotify import is its URL, and a mix needs
- * the seed video as well as the id — reopening one without the seed is not
- * possible. Returns null when there is nothing worth remembering.
+ * A YouTube playlist is its id, an import is its URL, and a mix needs the seed
+ * video as well as the id — reopening one without the seed is not possible.
+ * Returns null when there is nothing worth remembering.
  */
 function currentEntry(): SavedList | null {
   const { listId, listTitle, tracks, sourceUrl, mode } = usePlayer.getState();
   const base = { title: listTitle || 'Untitled playlist', count: tracks.length, savedAt: Date.now() };
 
-  if (sourceUrl) return { ...base, list: sourceUrl, source: 'spotify' };
+  if (sourceUrl) return { ...base, list: sourceUrl, source: 'import' };
   if (!listId) return null;
   if (isMix(listId)) {
     const seed = mixSeed(listId, tracks[0]?.id ?? null);
@@ -1106,8 +1138,10 @@ export function claimWantedSong(): void {
  */
 export function openSaved(entry: SavedList): void {
   usePlayer.getState().set({ unlocked: true });
-  if (entry.source === 'spotify') {
-    void loadSpotify(entry.list, true);
+  // `spotify` is what an import was called when Spotify was the only one there
+  // was; libraries saved back then still carry it.
+  if (entry.source === 'import' || entry.source === 'spotify') {
+    void loadImport(entry.list, true);
     return;
   }
   if (entry.source === 'mix' && entry.seed) {

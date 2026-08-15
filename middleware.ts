@@ -17,9 +17,14 @@ const LIMITS: Record<string, Limit> = {
   // refill leaves enormous headroom for a real listener.
   '/api/meta': { capacity: 60, refillPerSec: 1 },
   '/api/lyrics': { capacity: 30, refillPerSec: 0.5 },
-  // The expensive ones. A Spotify import warms 3 tracks ahead, so a listener
-  // needs roughly one call per song — not one per second.
+  // The expensive ones. An import warms 3 tracks ahead, so a listener needs
+  // roughly one call per song — not one per second.
   '/api/resolve': { capacity: 40, refillPerSec: 0.4 },
+  // Reading a playlist from Spotify, Apple Music, JioSaavn, Gaana or Deezer:
+  // one upstream page or endpoint per opened link, and nobody opens playlists
+  // in bursts. `/api/spotify` is now only the per-track cover lookup, which is
+  // batched ten ids at a time.
+  '/api/import': { capacity: 15, refillPerSec: 0.2 },
   '/api/spotify': { capacity: 15, refillPerSec: 0.2 },
   // Reading a playlist page is the same weight as a search, and adding one to
   // the queue is a deliberate act — nobody does it in bursts.

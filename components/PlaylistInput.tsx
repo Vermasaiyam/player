@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { loadList, loadSpotify } from '@/lib/actions';
-import { parseSpotify } from '@/lib/spotify';
+import { loadImport, loadList } from '@/lib/actions';
+import { parseSource } from '@/lib/importLinks';
 import { usePlayer } from '@/store/player';
 import { Play, Spinner } from '@/components/icons';
 
@@ -23,10 +23,11 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
     if (!value.trim()) return;
     set({ unlocked: true });
 
-    // Spotify links take the import path: read the song list, then match each
-    // song to YouTube (Spotify's own audio is DRM'd and unplayable here).
-    const result = parseSpotify(value)
-      ? await loadSpotify(value, true)
+    // Anything that is not YouTube takes the import path: read the song list,
+    // then match each song to YouTube (none of those services' own audio can
+    // be played here — Spotify's is DRM'd, and the rest are no different).
+    const result = parseSource(value)
+      ? await loadImport(value, true)
       : loadList(value, true);
 
     if (!result.ok) {
@@ -59,9 +60,9 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
           // No real link is anywhere near this long; the parsers cap at the
           // same figure, so this only saves the user from pasting a novel.
           maxLength={2048}
-          aria-label="YouTube playlist link"
+          aria-label="Playlist link"
           aria-invalid={Boolean(error)}
-          placeholder="Paste a YouTube, YT Music or Spotify link"
+          placeholder="Paste a YouTube, Spotify, Apple Music, JioSaavn link…"
           className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] text-cream-50 placeholder:text-cream-600 focus:outline-none"
         />
         <button
