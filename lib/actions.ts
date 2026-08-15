@@ -115,6 +115,29 @@ const SETTLED_MS = 1500;
 let creating: Promise<void> | null = null;
 /** When the embed was last built, so a build that never reports ready can be retried. */
 let lastAttempt = 0;
+
+/**
+ * WHICH EMBED IS THE REAL ONE.
+ *
+ * THE BUG THIS EXISTS TO PREVENT: a playlist opens and starts playing on its
+ * own, while the seek bar sits at 0:00 and the round button still shows a play
+ * triangle. Sound, and a transport that looks switched off.
+ *
+ * How it happened. `onReady` is the only thing that hands the player object to
+ * the store, and it can take a few seconds to arrive. Until it does, the
+ * reconcile loop sees no player, calls `ensurePlayer`, and past the grace
+ * period `ensurePlayer` concludes the build failed and replaces the whole
+ * iframe. Now there are two: the new one, which plays, and the old one, whose
+ * `onReady` then fires and installs the ABANDONED player as the store's. From
+ * there every reading comes from the wrong object — and a detached player does
+ * not throw, it answers from its own cache, so it reports "cued at 0" forever
+ * while the other one plays.
+ *
+ * A counter is enough. Each build remembers which generation it belongs to and
+ * any event from an older one is dropped, so a player we walked away from can
+ * no longer speak for the app.
+ */
+let generation = 0;
 let metaAbort: AbortController | null = null;
 let errorStreak = 0;
 /**
@@ -271,6 +294,8 @@ async function createPlayer(initial: Initial): Promise<void> {
   if (creating) return creating;
   lastAttempt = Date.now();
 
+  const mine = generation;
+
   creating = (async () => {
     const YT = await loadIframeApi();
     const mount = document.getElementById(MOUNT_ID);
@@ -312,6 +337,19 @@ async function createPlayer(initial: Initial): Promise<void> {
       },
       events: {
         onReady: () => {
+          /**
+           * A build we already walked away from. Its iframe has been replaced,
+           * so it must not become the store's player — and it is destroyed
+           * rather than merely ignored, in case it is still holding a stream.
+           */
+          if (mine !== generation) {
+            try {
+              player.destroy();
+            } catch {
+              /* already gone with its iframe */
+            }
+            return;
+          }
           usePlayer.getState().set({ player, playerReady: true });
           player.setVolume(volume);
           if (muted) player.mute();
@@ -340,8 +378,14 @@ async function createPlayer(initial: Initial): Promise<void> {
           if (initial.autoplay) player.playVideo();
           syncPlaylist();
         },
-        onStateChange: (event) => onStateChange(player, event.data),
-        onError: (event) => onError(event.data),
+        // Same rule for both: an abandoned embed reports on nothing anyone can
+        // hear, and its errors are not this player's errors either.
+        onStateChange: (event) => {
+          if (mine === generation) onStateChange(player, event.data);
+        },
+        onError: (event) => {
+          if (mine === generation) onError(event.data);
+        },
       },
     });
   })();
@@ -407,6 +451,19 @@ export function ensurePlayer(): void {
      */
     if (current && !current.missing) void rebuildAroundQuery(index, current);
     return;
+  }
+
+  /**
+   * Everything built up to now is abandoned from here, whether or not it ever
+   * reported ready. Retiring the generation FIRST is what stops the old one's
+   * `onReady` — which may still be in flight — from installing itself as the
+   * store's player a moment after its iframe was thrown away.
+   */
+  generation += 1;
+  try {
+    player?.destroy();
+  } catch {
+    /* an object whose iframe has gone; nothing to release */
   }
 
   if (mount && mount.tagName === 'IFRAME') {
@@ -647,6 +704,9 @@ function onError(code: number): void {
 
 export function destroyPlayer(): void {
   const { player, set } = usePlayer.getState();
+  // Before destroying, so a build still in flight cannot report ready into a
+  // store that has just been emptied.
+  generation += 1;
   player?.destroy();
   creating = null;
   errorStreak = 0;
