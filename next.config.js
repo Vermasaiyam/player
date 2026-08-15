@@ -65,7 +65,7 @@ const csp = [
    * simply never loads, and `components/Artwork.tsx` falls through to the next
    * source.
    */
-  "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://*.saavncdn.com https://*.gaanacdn.com https://*.dzcdn.net",
+  "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://*.saavncdn.com https://*.gaanacdn.com https://*.dzcdn.net",
 
   /**
    * `i.ytimg.com` IS LOAD-BEARING HERE, and its absence broke every thumbnail

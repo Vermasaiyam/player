@@ -168,6 +168,13 @@ function Clock() {
  */
 function AccountButton() {
   const user = usePlayer((s) => s.user);
+  /**
+   * A Google avatar can fail even with the CSP right — the URL expires, the
+   * account has no photo, a network blocks it. A broken-image glyph in the
+   * top bar looks like a bug in the app, so a failure falls back to the same
+   * icon a guest sees.
+   */
+  const [photoFailed, setPhotoFailed] = useState(false);
   const authReady = usePlayer((s) => s.authReady);
   const set = usePlayer((s) => s.set);
 
@@ -180,9 +187,17 @@ function AccountButton() {
       onClick={() => set({ authOpen: true, libraryOpen: false, queueOpen: false })}
       aria-label={user ? `Signed in as ${user.name}` : 'Sign in to Mehfil'}
     >
-      {user?.photo ? (
+      {user?.photo && !photoFailed ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={user.photo} alt="" width={18} height={18} className="h-[18px] w-[18px] rounded-full" />
+        <img
+          src={user.photo}
+          alt=""
+          width={18}
+          height={18}
+          referrerPolicy="no-referrer"
+          onError={() => setPhotoFailed(true)}
+          className="h-[18px] w-[18px] rounded-full object-cover"
+        />
       ) : (
         <User className="text-[0.9375rem] text-gold-400" />
       )}
