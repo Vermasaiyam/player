@@ -33,6 +33,17 @@ export const GET = withEncryptedResponse(async (request) => {
     return NextResponse.json({ error: 'q is required' }, { status: 400 });
   }
 
+  /**
+   * Video ids the caller has already tried and found unplayable — the embed
+   * loads them and ignores playVideo() forever (label uploads blocked from
+   * embedding). Strict 11-char id shape, because these go into nothing but a
+   * comparison; anything else is discarded.
+   */
+  const exclude = params
+    .getAll('not')
+    .filter((id) => /^[A-Za-z0-9_-]{11}$/.test(id))
+    .slice(0, 8);
+
   // Sequential on purpose: each search page is ~1MB, and hammering several at
   // once is both slower in practice and far more likely to get throttled.
   /**
@@ -43,7 +54,7 @@ export const GET = withEncryptedResponse(async (request) => {
    */
   const results: Record<string, { id: string; title: string } | null> = Object.create(null);
   for (const query of queries) {
-    results[query] = await resolveOnYouTube(query);
+    results[query] = await resolveOnYouTube(query, exclude);
   }
 
   return NextResponse.json(

@@ -17,7 +17,21 @@ const UA =
 // sp=EgIQAQ%3D%3D restricts results to videos (no channels, no playlists).
 const VIDEO_ONLY = 'EgIQAQ%3D%3D';
 
-const cache = new Map<string, { id: string; title: string } | null>();
+/**
+ * The RANKED LIST is cached, not just the winner — because the winner is
+ * frequently unplayable. Indian labels (Saregama, T-Series, Zee, Sony) block
+ * their official uploads from playing in embeds, and `score` rewards exactly
+ * those titles — so for a Bollywood playlist the best-scored match was
+ * routinely a video that loads its metadata and then ignores playVideo()
+ * forever, with no error event. It cannot be detected from a server either:
+ * YouTube's player endpoint answers a datacenter IP with UNPLAYABLE for every
+ * video that exists (verified — including ones that play fine).
+ *
+ * So the client detects it the only place it can be detected — the embed
+ * refusing to start — and asks again with that id EXCLUDED. The runner-up is
+ * typically the "audio"/topic upload, which the same labels allow.
+ */
+const cache = new Map<string, { id: string; title: string }[] | null>();
 
 /** Penalise the usual near-misses; reward an audio/official match. */
 function score(title: string, index: number): number {
@@ -39,26 +53,31 @@ function score(title: string, index: number): number {
 }
 
 /**
- * Best YouTube video for a query. Returns null when nothing usable was found —
- * a normal outcome the queue treats as "skip this track".
+ * Best YouTube video for a query — best that is not in `exclude`, which is how
+ * a video the embed refused to play gets replaced by the next candidate rather
+ * than silencing the song. Returns null when nothing usable was found — a
+ * normal outcome the queue treats as "skip this track".
  */
 export async function resolveOnYouTube(
   query: string,
+  exclude: readonly string[] = [],
 ): Promise<{ id: string; title: string } | null> {
   const key = query.trim().toLowerCase();
   if (!key) return null;
-  if (cache.has(key)) return cache.get(key) ?? null;
+  const pick = (list: { id: string; title: string }[] | null) =>
+    list?.find((c) => !exclude.includes(c.id)) ?? null;
+  if (cache.has(key)) return pick(cache.get(key) ?? null);
 
   // The most expensive call in the app — a ~1MB search page. Everyone importing
   // the same Spotify playlist wants the same handful of queries at the same
   // moment, so they share one fetch.
-  return singleflight(`resolve:${key}`, () => search(key, query));
+  return pick(await singleflight(`resolve:${key}`, () => search(key, query)));
 }
 
 async function search(
   key: string,
   query: string,
-): Promise<{ id: string; title: string } | null> {
+): Promise<{ id: string; title: string }[] | null> {
   if (cache.has(key)) return cache.get(key) ?? null; // filled while we queued
 
   let html: string;
@@ -133,14 +152,12 @@ async function search(
     }
   }
 
-  const best =
-    candidates.length === 0
-      ? null
-      : candidates
-          .map((c, i) => ({ c, s: score(c.title, i) }))
-          .sort((a, b) => b.s - a.s)[0].c;
+  const ranked = candidates
+    .map((c, i) => ({ c, s: score(c.title, i) }))
+    .sort((a, b) => b.s - a.s)
+    .map((x) => x.c);
 
   if (cache.size > 4000) cache.clear();
-  cache.set(key, best);
-  return best;
+  cache.set(key, ranked.length ? ranked : null);
+  return ranked.length ? ranked : null;
 }

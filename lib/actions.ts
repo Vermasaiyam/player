@@ -4,7 +4,7 @@ import { caps } from '@/lib/device';
 import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
-import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
+import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { PLATFORM_NAME, parseSource, type Platform } from '@/lib/importParse';
 import { trackLimit } from '@/lib/limits';
 import { cacheGet, cacheSet } from '@/lib/trackCache';
@@ -570,6 +570,7 @@ function onStateChange(player: YT.Player, state: number): void {
   if (state === PLAYER_STATE.PLAYING) {
     errorStreak = 0;
     if (!playingSince) playingSince = Date.now();
+    adoptGoodResolve(player);
     applyRate(player);
     captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
@@ -682,10 +683,97 @@ function onStateChange(player: YT.Player, state: number): void {
   adoptVideoData(player);
 }
 
+/**
+ * Videos the embed has refused this session, and how often each SONG has been
+ * retried. Label uploads blocked from embedding are the common case: they load
+ * their metadata and then ignore playVideo() forever, firing no error at all —
+ * so refusal is detected by the stall-skip and by onError alike, and both land
+ * here.
+ */
+const unplayableVideos = new Set<string>();
+const retriesByQuery = new Map<string, number>();
+
+/**
+ * A track that will not start gets more chances before it is skipped, each a
+ * step down a ladder:
+ *
+ *   1. the same search, with every refused id excluded — the runner-up match
+ *   2. the search again with "lyrics" appended — Indian labels (Saregama,
+ *      T-Series, Zee, Sony) block EVERY copy of the official video from
+ *      embedding, official and re-upload alike, so the runner-ups all answer
+ *      error 150 too. Lyric videos are different uploads with different
+ *      claims, and they are what actually plays for this catalogue.
+ *   3. once more with exclusions, then give up and let the caller skip.
+ *
+ * A replacement that plays is written back over the query's memo, so the next
+ * session starts from the good id instead of walking the ladder again.
+ * Returns false when there is nothing further to try.
+ */
+export async function retryUnplayable(): Promise<boolean> {
+  const s = usePlayer.getState();
+  if (s.mode !== 'virtual') return false;
+  const at = s.index;
+  const entry = s.tracks[at];
+  if (!entry) return false;
+
+  const query = entry.query ?? trackQuery(entry.title ?? '', entry.artist);
+  if (!query.trim()) return false;
+  if (entry.id) unplayableVideos.add(entry.id);
+
+  const attempts = (retriesByQuery.get(query) ?? 0) + 1;
+  if (attempts > 3) return false;
+  retriesByQuery.set(query, attempts);
+
+  const variant = attempts === 1 ? query : `${query} lyrics`;
+  const id = await resolveQuery(variant, [...unplayableVideos]);
+  // The listener may have moved on while we searched; do not yank them back.
+  if (!id || unplayableVideos.has(id) || usePlayer.getState().index !== at) return false;
+
+  usePlayer.getState().set({
+    tracks: usePlayer.getState().tracks.map((t, i) => (i === at ? { ...t, id } : t)),
+  });
+  recordOurs('retry:alternate', { was: entry.id ?? null, now: id, attempt: attempts, variant: attempts > 1 });
+  logEvent('track_realternated', { attempt: attempts });
+  try {
+    usePlayer.getState().player?.loadVideoById(id);
+  } catch {
+    return false;
+  }
+  // Confirmed playable only once PLAYING arrives; adoptGoodResolve does that.
+  pendingGoodResolve = { query, id, index: at };
+  return true;
+}
+
+/**
+ * The replacement is only written over the memo once it actually PLAYS —
+ * writing it when it merely loaded would enshrine one blocked video over
+ * another.
+ */
+let pendingGoodResolve: { query: string; id: string; index: number } | null = null;
+
+function adoptGoodResolve(player: YT.Player): void {
+  if (!pendingGoodResolve) return;
+  const { query, id, index } = pendingGoodResolve;
+  const s = usePlayer.getState();
+  if (s.index !== index) {
+    pendingGoodResolve = null;
+    return;
+  }
+  try {
+    if (player.getVideoData?.()?.video_id === id) {
+      rememberOverride(query, id);
+      retriesByQuery.delete(query);
+      pendingGoodResolve = null;
+    }
+  } catch {
+    /* next PLAYING tries again */
+  }
+}
+
 function onError(code: number): void {
   // 2 bad id · 5 html5 · 100 removed · 101/150 embedding disabled.
-  const { tracks, next, set } = usePlayer.getState();
-  errorStreak += 1;
+  const { tracks, set } = usePlayer.getState();
+  record('player:error', { code, streak: errorStreak });
   logEvent('player_error', { code, streak: errorStreak });
 
   if (!tracks.length) {
@@ -695,11 +783,19 @@ function onError(code: number): void {
     });
     return;
   }
-  if (errorStreak >= Math.min(tracks.length, 6)) {
-    set({ playing: false, error: 'Too many unplayable tracks in a row — stopped here.' });
-    return;
-  }
-  window.setTimeout(next, 500);
+
+  // An unplayable video in a song queue gets replacements before a skip — and
+  // only a track that exhausted them counts toward giving up on the playlist,
+  // or three replacement attempts per song would burn the whole budget on one.
+  void retryUnplayable().then((replaced) => {
+    if (replaced) return;
+    errorStreak += 1;
+    if (errorStreak >= Math.min(usePlayer.getState().tracks.length, 6)) {
+      usePlayer.getState().set({ playing: false, error: 'Too many unplayable tracks in a row — stopped here.' });
+      return;
+    }
+    window.setTimeout(usePlayer.getState().next, 500);
+  });
 }
 
 export function destroyPlayer(): void {

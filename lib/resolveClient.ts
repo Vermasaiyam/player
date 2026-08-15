@@ -42,27 +42,50 @@ export function trackQuery(title: string, artist?: string): string {
   return `${artist ?? ''} ${title}`.trim().replace(/\s+/g, ' ');
 }
 
-/** Resolves one query. Deduped, memoised, null when nothing matched. */
-export function resolveQuery(query: string): Promise<string | null> {
-  const key = query.toLowerCase();
-  const remembered = recall(key);
-  if (remembered !== undefined) return Promise.resolve(remembered);
+/**
+ * Overwrites what a query remembers — used when a track's stored video turned
+ * out to be unplayable and a replacement (possibly found under a variant
+ * query) actually played. Without this, the next session would read the dead
+ * id back from disk and walk the whole retry ladder again.
+ */
+export function rememberOverride(query: string, id: string): void {
+  remember(query.toLowerCase(), id);
+}
 
-  const existing = inFlight.get(key);
+/**
+ * Resolves one query. Deduped, memoised, null when nothing matched.
+ *
+ * `exclude` lists video ids already tried and refused by the embed (label
+ * uploads blocked from embedding load their metadata and then ignore
+ * playVideo() forever). It bypasses the memo — the memo IS the bad answer —
+ * and the replacement overwrites it, so the fixed id is what every later
+ * visit gets.
+ */
+export function resolveQuery(query: string, exclude?: readonly string[]): Promise<string | null> {
+  const key = query.toLowerCase();
+  if (!exclude?.length) {
+    const remembered = recall(key);
+    if (remembered !== undefined) return Promise.resolve(remembered);
+  }
+
+  const flightKey = exclude?.length ? `${key}!${exclude.join(',')}` : key;
+  const existing = inFlight.get(flightKey);
   if (existing) return existing;
 
+  const not = (exclude ?? []).map((id) => `&not=${encodeURIComponent(id)}`).join('');
   const request = apiFetch<{ results: Record<string, { id: string } | null> }>(
-    `/api/resolve?q=${encodeURIComponent(query)}`,
+    `/api/resolve?q=${encodeURIComponent(query)}${not}`,
   )
     .then((data) => {
       const id = data?.results?.[query]?.id ?? null;
-      remember(key, id);
+      // Never re-remember an id the caller just told us is unplayable.
+      if (!exclude?.includes(id ?? '')) remember(key, id);
       return id;
     })
     .catch(() => null)
-    .finally(() => inFlight.delete(key));
+    .finally(() => inFlight.delete(flightKey));
 
-  inFlight.set(key, request);
+  inFlight.set(flightKey, request);
   return request;
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import {
   claimWantedSong,
@@ -8,6 +8,7 @@ import {
   ensurePlayer,
   rememberCurrentList,
   restoreSession,
+  retryUnplayable,
   syncPlaylist,
 } from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
@@ -20,7 +21,7 @@ import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
 import { clearLocalAfterSignOut, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
-import { TheaterControls, TheaterHeader } from '@/components/Theater';
+import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 
 /**
  * Mount point plus every side effect around playback: progress ticks, load
@@ -74,6 +75,67 @@ export default function PlayerHost() {
    * which is the opposite of what theater mode is for.
    */
   const stage = useRef<HTMLDivElement>(null);
+
+  /**
+   * THEATER'S OWN MINI BAR — the picture keeps playing in it.
+   *
+   * The obvious build is to move the iframe into `<MiniPlayer/>` when the
+   * theater panel scrolls away. It cannot be done: re-parenting an iframe
+   * RELOADS it, so the video would restart from 0:00 every time somebody
+   * scrolled. So nothing moves. The panel itself is pinned to the bottom of the
+   * screen and redrawn small, and the iframe never leaves the node it was built
+   * in.
+   *
+   * `slot` is what stays behind in the flow. Pinning takes the panel out of the
+   * document, and without something holding its height the page would jump up
+   * by the height of the video — which scrolls the panel back into view, which
+   * unpins it, which puts the height back, forever. The slot is also the thing
+   * watched, for the same reason: it is the only part that still knows where
+   * theater actually sits on the page.
+   */
+  const slot = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
+  const [reserve, setReserve] = useState(0);
+
+  useEffect(() => {
+    const el = slot.current;
+    if (!el || !videoMode) {
+      setPinned(false);
+      return;
+    }
+    // Handed over a little early, so the bar arrives while a sliver of the real
+    // panel is still visible rather than exactly as it vanishes.
+    const observer = new IntersectionObserver(([entry]) => setPinned(!entry.isIntersecting), {
+      rootMargin: '0px 0px -120px 0px',
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [videoMode]);
+
+  // The height to hold open, measured while the panel is still in place — and
+  // kept up to date, since the video size setting changes it.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || !videoMode || pinned) return;
+    const read = () => setReserve(el.offsetHeight);
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [videoMode, pinned, videoSize]);
+
+  // Room at the end of the page, the same as <MiniPlayer/> does for its own
+  // bar: this one is `fixed` too, so nothing in the document knows it is there
+  // and it covered the last of the footer.
+  useEffect(() => {
+    const footer = document.querySelector('footer');
+    if (!footer) return;
+    const style = (footer as HTMLElement).style;
+    style.paddingBottom = pinned ? '6rem' : '';
+    return () => {
+      style.paddingBottom = '';
+    };
+  }, [pinned]);
 
   // ── boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -351,11 +413,21 @@ export default function PlayerHost() {
 
           nudges += 1;
           if (nudges > 4) {
-            // Four failed resumes on one track: it is not coming back.
+            /**
+             * Four failed resumes on one track: this VIDEO is not coming back —
+             * but the SONG might. A label upload blocked from embedding loads
+             * its metadata and ignores playVideo() forever, firing no error, so
+             * this is the only place it is ever detected. In a song queue, ask
+             * for the same song again with this video excluded before giving
+             * the track up; the runner-up match usually plays.
+             */
             nudges = 0;
-            logEvent('playback_skipped_after_stall', { state });
             recordOurs('skip:after-stall', { state: PLAYER_STATE_NAME(state) });
-            usePlayer.getState().next();
+            void retryUnplayable().then((replaced) => {
+              if (replaced) return;
+              logEvent('playback_skipped_after_stall', { state });
+              usePlayer.getState().next();
+            });
           } else {
             const at = player.getCurrentTime() || 0;
             const rewound = position > 3 && at < 1;
@@ -840,12 +912,25 @@ export default function PlayerHost() {
    * same reconciliation slot.
    */
   return (
+    <div ref={slot} style={pinned ? { height: reserve } : undefined}>
     <div
       ref={stage}
       data-video={videoMode ? '' : undefined}
       aria-hidden={!videoMode}
       className={
-        videoMode
+        pinned
+          ? /**
+             * The same panel, pinned and redrawn as a bar. NOT a different
+             * component: the iframe has to stay in the node it was built in,
+             * because re-parenting an iframe reloads it and the video would
+             * restart from the beginning on every scroll.
+             *
+             * `flex` rather than the three-row grid, so the picture and the
+             * words sit side by side; the header row renders null here and the
+             * controls row becomes the compact chrome.
+             */
+            'fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-white/10 bg-ink-900/95 px-3 py-2 shadow-lift backdrop-blur-xl pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5'
+          : videoMode
           ? // Fully opaque on purpose. A translucent backdrop let the listening
             // screen bleed through and read as overlapping chrome — and
             // `bg-ink-900/97` compiled to nothing at all, since 97 is not on
@@ -903,13 +988,17 @@ export default function PlayerHost() {
       // mode simply omits it.
       style={videoMode ? undefined : { left: 0, bottom: 0 }}
     >
-      {videoMode ? <TheaterHeader stage={stage} /> : null}
+      {videoMode && !pinned ? <TheaterHeader stage={stage} /> : null}
 
-      <div className={videoMode ? 'flex min-h-0 items-center justify-center' : ''}>
+      <div className={videoMode ? (pinned ? 'shrink-0' : 'flex min-h-0 items-center justify-center') : ''}>
         <div
           className={
             videoMode
-              ? `aspect-video overflow-hidden rounded-2xl bg-black shadow-art ring-1 ring-white/10 ${VIDEO_SIZE_CLASS[videoSize] ?? VIDEO_SIZE_CLASS.large}`
+              ? `aspect-video overflow-hidden rounded-xl bg-black ring-1 ring-white/10 ${
+                  pinned
+                    ? 'w-[104px] sm:w-[128px]'
+                    : `rounded-2xl shadow-art ${VIDEO_SIZE_CLASS[videoSize] ?? VIDEO_SIZE_CLASS.large}`
+                }`
               : ''
           }
         >
@@ -917,7 +1006,8 @@ export default function PlayerHost() {
         </div>
       </div>
 
-      {videoMode ? <TheaterControls /> : null}
+      {videoMode ? pinned ? <TheaterMiniChrome /> : <TheaterControls /> : null}
+    </div>
     </div>
   );
 }
