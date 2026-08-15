@@ -307,9 +307,21 @@ function TourCard({
   useLayoutEffect(() => {
     const el = card.current;
     if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
+    const read = () =>
+      setSize((s) => (s.w === el.offsetWidth && s.h === el.offsetHeight ? s : { w: el.offsetWidth, h: el.offsetHeight }));
+    read();
+    /**
+     * WATCHED, not measured once.
+     *
+     * A measurement taken on the step change is only true for that instant. The
+     * display font arriving, a line of text rewrapping, or the reader turning
+     * text size up all change the card's height afterwards — and the position
+     * computed from the old height then leaves the card hanging off the bottom
+     * of the screen with its buttons out of reach.
+     */
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [step.id, box, index]);
 
   /**
@@ -319,7 +331,13 @@ function TourCard({
    */
   const style: React.CSSProperties = (() => {
     if (!box) {
-      return { left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 'min(340px, calc(100vw - 32px))' };
+      return {
+        left: '50%',
+        top: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: 'min(340px, calc(100vw - 32px))',
+        maxHeight: 'calc(100dvh - 24px)',
+      };
     }
     const gap = 14;
     const room = typeof window !== 'undefined' ? window.innerHeight : 800;
@@ -336,10 +354,17 @@ function TourCard({
       top,
       left: Math.max(12, Math.min(rawLeft, wide - size.w - 12)),
       width: 'min(340px, calc(100vw - 24px))',
-      // Last resort: a target that fills a small screen leaves nowhere to put
-      // this, and a card that scrolls still has its buttons.
-      maxHeight: 'calc(100dvh - 24px)',
-      overflowY: 'auto',
+      /**
+       * MEASURED FROM WHERE THE CARD ACTUALLY IS, not from the whole screen.
+       *
+       * `100dvh - 24px` allowed a card placed 500px down a 600px screen to be
+       * 576px tall — so it ran off the bottom and took its buttons with it, and
+       * the only way out of the tour was a key a phone does not have. Tying the
+       * limit to `top` means whatever height the card ends up at, it stops at
+       * the bottom edge of the screen. `dvh` rather than `vh` because a phone's
+       * address bar is part of `vh` even while it is covering the page.
+       */
+      maxHeight: `calc(100dvh - ${Math.round(top)}px - 12px)`,
     };
   })();
 
@@ -347,29 +372,40 @@ function TourCard({
     <div
       ref={card}
       tabIndex={-1}
-      className="glass-strong absolute rounded-2xl p-5 shadow-lift outline-none transition-all duration-500 ease-out"
+      /**
+       * A COLUMN, so that when something has to be cut it is never the buttons.
+       *
+       * The card used to scroll as one piece. Whatever did not fit — which was
+       * always the bottom, which is where Skip, Back and Next are — simply was
+       * not on screen, and on a phone there is no Escape key to fall back on.
+       * Now the words scroll inside the card and the row of buttons is pinned
+       * below them, so the way out is visible at every size and text setting.
+       */
+      className="glass-strong absolute flex flex-col rounded-2xl p-5 shadow-lift outline-none transition-all duration-500 ease-out"
       style={style}
     >
-      <p className="text-[0.625rem] font-medium uppercase tracking-[0.3em] text-gold-400/80">
-        Step {index + 1} of {total}
-      </p>
-      <h2
-        className="mt-2.5 text-[1.1875rem] leading-snug text-cream-50"
-        style={{ fontFamily: 'var(--font-display), serif' }}
-      >
-        {step.title}
-      </h2>
-      <p className="mt-2 text-[0.8125rem] leading-relaxed text-cream-200/85">{step.body}</p>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <p className="text-[0.625rem] font-medium uppercase tracking-[0.3em] text-gold-400/80">
+          Step {index + 1} of {total}
+        </p>
+        <h2
+          className="mt-2.5 text-[1.1875rem] leading-snug text-cream-50"
+          style={{ fontFamily: 'var(--font-display), serif' }}
+        >
+          {step.title}
+        </h2>
+        <p className="mt-2 text-[0.8125rem] leading-relaxed text-cream-200/85">{step.body}</p>
+      </div>
 
       {/* Progress, so the length of the tour is never a mystery. */}
-      <div className="mt-4 h-[3px] w-full overflow-hidden rounded-full bg-white/10">
+      <div className="mt-4 h-[3px] w-full shrink-0 overflow-hidden rounded-full bg-white/10">
         <div
           className="h-full rounded-full bg-gold-400 transition-all duration-500"
           style={{ width: `${((index + 1) / total) * 100}%` }}
         />
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2">
+      <div className="mt-4 flex shrink-0 items-center justify-between gap-2">
         <button
           type="button"
           onClick={onSkip}
