@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanTitle, fmtTime, splitArtist } from './format.ts';
 import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
+import { greetingFor } from './greeting.ts';
+import { parseListPage } from './ytlistParse.ts';
 
 /**
  * The parsers are the only branchy logic in the app and every one of them sits
@@ -177,4 +179,96 @@ test('a rejected link says which mistake was made, in plain words', () => {
       assert.ok(!message.includes(jargon), `"${jargon}" should not be shown to a listener: ${message}`);
     }
   }
+});
+
+// ── greetings ──────────────────────────────────────────────────────────────
+// The greeting reads the visitor's own clock, so the only thing worth pinning
+// down is that each part of the day and each listed festival resolves.
+
+test('greeting names the part of the day', () => {
+  const at = (h: number) => greetingFor(new Date(2026, 5, 10, h, 0, 0)).hello;
+  assert.equal(at(2), 'Still up');
+  assert.equal(at(9), 'Good morning');
+  assert.equal(at(14), 'Good afternoon');
+  assert.equal(at(19), 'Good evening');
+  assert.equal(at(23), 'Good night');
+});
+
+test('a festival wins over the time of day', () => {
+  // Fixed-date, so it holds every year.
+  assert.equal(greetingFor(new Date(2026, 0, 1, 9, 0, 0)).hello, 'Happy New Year');
+  // Dated entry for one year only.
+  assert.equal(greetingFor(new Date(2026, 10, 8, 9, 0, 0)).hello, 'Happy Diwali');
+  // The same date in a year with no entry falls back.
+  assert.equal(greetingFor(new Date(2029, 10, 8, 9, 0, 0)).hello, 'Good morning');
+});
+
+test('the line under it rotates without running off the end', () => {
+  const morning = new Date(2026, 5, 10, 9, 0, 0);
+  const lines = new Set([0, 1, 2, 3, 4, 5].map((n) => greetingFor(morning, n).line));
+  assert.ok(lines.size > 1, 'rotation should produce more than one line');
+  for (const n of [0, 7, 99, -3]) assert.ok(greetingFor(morning, n).line.length > 0);
+});
+
+// ── reading a YouTube playlist page ────────────────────────────────────────
+// This is the one parser that fails SILENTLY when YouTube rearranges its data:
+// an empty list looks exactly like a private playlist. Both shapes the page has
+// used are pinned here, plus the failure modes.
+
+const page = (data: unknown) =>
+  `<html><script>var ytInitialData = ${JSON.stringify(data)};</script></html>`;
+
+test('parseListPage reads the current (lockup) shape', () => {
+  const html = page({
+    contents: {
+      sections: [
+        {
+          items: [
+            {
+              lockupViewModel: {
+                contentId: 'fOT0BUpITw8',
+                metadata: { lockupMetadataViewModel: { title: { content: 'BELLAKEO' } } },
+              },
+            },
+            {
+              lockupViewModel: {
+                contentId: 'NFvDHYMzj9U',
+                metadata: { lockupMetadataViewModel: { title: { content: 'FN8' } } },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  assert.deepEqual(parseListPage(html), [
+    { id: 'fOT0BUpITw8', title: 'BELLAKEO' },
+    { id: 'NFvDHYMzj9U', title: 'FN8' },
+  ]);
+});
+
+test('parseListPage still reads the older (renderer) shape', () => {
+  const html = page({
+    a: { playlistVideoRenderer: { videoId: 'dQw4w9WgXcQ', title: { runs: [{ text: 'Never' }] } } },
+    b: { playlistVideoRenderer: { videoId: 'jNQXAC9IVRw', title: { simpleText: 'Zoo' } } },
+  });
+  assert.deepEqual(parseListPage(html), [
+    { id: 'dQw4w9WgXcQ', title: 'Never' },
+    { id: 'jNQXAC9IVRw', title: 'Zoo' },
+  ]);
+});
+
+test('parseListPage drops duplicates and anything that is not a video id', () => {
+  const html = page({
+    x: { lockupViewModel: { contentId: 'fOT0BUpITw8' } },
+    y: { lockupViewModel: { contentId: 'fOT0BUpITw8' } }, // same song twice
+    z: { lockupViewModel: { contentId: 'PLtooShortOrAPlaylistId' } },
+  });
+  assert.deepEqual(parseListPage(html), [{ id: 'fOT0BUpITw8', title: '' }]);
+});
+
+test('parseListPage returns nothing rather than throwing on rubbish', () => {
+  assert.deepEqual(parseListPage('<html>no data here</html>'), []);
+  assert.deepEqual(parseListPage('<script>var ytInitialData = {not json;</script>'), []);
 });

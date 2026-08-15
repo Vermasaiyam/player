@@ -6,6 +6,7 @@ import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { parseSpotify } from '@/lib/spotify';
+import { cacheGet, cacheSet } from '@/lib/trackCache';
 import { hydrateSpotifyArt } from '@/lib/spotifyArt';
 import {
   EMBED_TRACK_LIMIT,
@@ -533,6 +534,71 @@ export function restoreSession(): void {
  * played through the same embed as everything else, which is why this ends up as
  * a "virtual" queue that we advance ourselves.
  */
+type SpotifyPayload = {
+  kind: string;
+  title: string;
+  art?: string | null;
+  tracks: { title: string; artist: string; durationMs: number; sid?: string | null }[];
+};
+
+/** Puts an imported list on screen. Used by both the cached and fresh paths. */
+function applySpotifyList(data: SpotifyPayload, autoplay: boolean): Track[] {
+  const tracks: Track[] = data.tracks.map((t) => ({
+    title: t.title,
+    artist: t.artist,
+    query: trackQuery(t.title, t.artist),
+    ...(t.sid ? { sid: t.sid } : {}),
+  }));
+
+  usePlayer.getState().set({
+    status: 'ready',
+    listTitle: data.title,
+    listArt: data.art ?? null,
+    tracks,
+    truncated: tracks.length >= 100,
+    intent: autoplay ? 'play' : 'pause',
+  });
+  void hydrateSpotifyArt();
+  return tracks;
+}
+
+/**
+ * Everything that happens once an imported list is on screen: own the address
+ * bar, warm the next few searches, and start playing if that was asked for.
+ * Shared, so a list restored from cache behaves exactly like a fresh import.
+ */
+async function startSpotifyList(
+  parsed: { kind: string; id: string },
+  tracks: Track[],
+  autoplay: boolean,
+): Promise<void> {
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}?sp=${parsed.kind}/${parsed.id}`,
+  );
+
+  // Warm tracks 2-4 only. Batching track 1 in here would make the first play
+  // wait on every search in the batch, since each one is a ~1MB page fetch
+  // resolved sequentially server-side.
+  prefetchQueries(tracks.slice(1, 4).map((t) => t.query ?? '').filter(Boolean));
+
+  if (!(autoplay && usePlayer.getState().unlocked)) return;
+
+  if (!usePlayer.getState().player) {
+    // No embed yet: build one around the first resolved match.
+    const first = tracks[0]?.query ? await resolveQuery(tracks[0].query) : null;
+    if (first) {
+      usePlayer.getState().set({
+        tracks: usePlayer.getState().tracks.map((t, i) => (i === 0 ? { ...t, id: first } : t)),
+      });
+      await createPlayer({ list: null, videoId: first, autoplay: true }).catch(() => {});
+    }
+    return;
+  }
+  await usePlayer.getState().playVirtual(0);
+}
+
 export async function loadSpotify(input: string, autoplay = true): Promise<{ ok: boolean; error?: string }> {
   const parsed = parseSpotify(input);
   if (!parsed) return { ok: false, error: 'That does not look like a Spotify link. In Spotify, tap Share and then Copy link.' };
@@ -559,15 +625,36 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
     libraryOpen: false,
   });
 
-  const data = await apiFetch<{
-    kind: string;
-    title: string;
-    art?: string | null;
-    tracks: { title: string; artist: string; durationMs: number; sid?: string | null }[];
-    error?: string;
-  }>(`/api/spotify?url=${encodeURIComponent(input.trim())}`);
+  /**
+   * THE IMPORTED LIST IS CACHED IN THIS BROWSER, and that is what makes a
+   * refresh reliable.
+   *
+   * Reading a playlist means fetching Spotify's embed page from our server, and
+   * that fetch is not guaranteed: a shared host's address can be throttled or
+   * refused, and the whole import then failed with "could not read that Spotify
+   * link" — for a playlist that was on screen and playing a second earlier.
+   *
+   * A song list does not change from one minute to the next, so it is kept and
+   * re-used. A refresh renders from the cache immediately and only then asks
+   * Spotify again, quietly, to pick up any edits. If that request fails, nothing
+   * is said and nothing is lost.
+   */
+  const cacheKey = `${parsed.kind}:${parsed.id}`;
+  const cached = cacheGet<SpotifyPayload>('splist', cacheKey);
+  if (cached?.tracks?.length) applySpotifyList(cached, autoplay);
+
+  const data = await apiFetch<SpotifyPayload & { error?: string }>(
+    `/api/spotify?url=${encodeURIComponent(input.trim())}`,
+  );
 
   if (!data?.tracks?.length) {
+    if (cached?.tracks?.length) {
+      // Already on screen from the cache; a failed refresh is not the
+      // listener's problem, so it starts exactly as it would have.
+      logEvent('spotify_import_cached', { count: cached.tracks.length });
+      await startSpotifyList(parsed, usePlayer.getState().tracks, autoplay);
+      return { ok: true };
+    }
     const error =
       data?.error ??
       'Could not read that Spotify link. It has to be a public playlist, album or track.';
@@ -575,54 +662,94 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
     return { ok: false, error };
   }
 
-  const tracks: Track[] = data.tracks.map((t) => ({
-    title: t.title,
-    artist: t.artist,
-    query: trackQuery(t.title, t.artist),
-    ...(t.sid ? { sid: t.sid } : {}),
-  }));
-
-  usePlayer.getState().set({
-    status: 'ready',
-    listTitle: data.title,
-    listArt: data.art ?? null,
-    tracks,
-    truncated: tracks.length >= 100,
+  cacheSet('splist', cacheKey, {
+    kind: data.kind,
+    title: data.title,
+    art: data.art ?? null,
+    tracks: data.tracks,
   });
 
+  const tracks = applySpotifyList(data, autoplay);
   logEvent('spotify_import', { kind: data.kind, count: tracks.length });
+  await startSpotifyList(parsed, tracks, autoplay);
+  return { ok: true };
+}
 
-  // Each song's own cover, in the background. Deliberately not awaited: the
-  // playlist is playable now and pictures can arrive while it plays.
-  void hydrateSpotifyArt();
-  window.history.replaceState(
-    null,
-    '',
-    `${window.location.pathname}?sp=${parsed.kind}/${parsed.id}`,
-  );
-
-  // Warm tracks 2-4 only. Batching track 1 in here would make the first play
-  // wait on every search in the batch, since each one is a ~1MB page fetch
-  // resolved sequentially server-side.
-  prefetchQueries(tracks.slice(1, 4).map((t) => t.query!));
-
-  const shouldPlay = autoplay && usePlayer.getState().unlocked;
-  if (shouldPlay) {
-    if (!usePlayer.getState().player) {
-      // No embed yet: build one around the first resolved match.
-      const first = await resolveQuery(tracks[0].query!);
-      if (first) {
-        usePlayer.getState().set({
-          tracks: usePlayer.getState().tracks.map((t, i) => (i === 0 ? { ...t, id: first } : t)),
-        });
-        await createPlayer({ list: null, videoId: first, autoplay: true }).catch(() => {});
-      }
-    } else {
-      await usePlayer.getState().playVirtual(0);
-    }
+/**
+ * ADDS TO THE QUEUE THAT IS ALREADY PLAYING, instead of replacing it.
+ *
+ * Accepts everything the paste box does — a single video, a YouTube playlist, a
+ * Spotify playlist, album or track — because "add this" and "play this" should
+ * not have different ideas about what a link is.
+ *
+ * Nothing here interrupts playback. A YouTube playlist is read from its page
+ * rather than loaded into the embed, precisely so the current song keeps going
+ * while its contents arrive.
+ */
+export async function addToQueue(input: string): Promise<{ ok: boolean; added?: number; error?: string }> {
+  const raw = input.trim();
+  if (!raw) return { ok: false, error: 'Paste a link first.' };
+  if (!usePlayer.getState().tracks.length) {
+    return { ok: false, error: 'Nothing is playing yet — load a playlist first.' };
   }
 
-  return { ok: true };
+  // ── Spotify: playlist, album or single track ────────────────────────────
+  const spotify = parseSpotify(raw);
+  if (spotify) {
+    const data = await apiFetch<SpotifyPayload & { error?: string }>(
+      `/api/spotify?url=${encodeURIComponent(raw)}`,
+    );
+    if (!data?.tracks?.length) {
+      return {
+        ok: false,
+        error: data?.error ?? 'Could not read that Spotify link. It has to be public.',
+      };
+    }
+    const added = usePlayer.getState().appendTracks(
+      data.tracks.map((t) => ({
+        title: t.title,
+        artist: t.artist,
+        query: trackQuery(t.title, t.artist),
+        ...(t.sid ? { sid: t.sid } : {}),
+      })),
+    );
+    void hydrateSpotifyArt();
+    return finishAdd(added);
+  }
+
+  // ── A YouTube playlist ──────────────────────────────────────────────────
+  const list = parsePlaylistId(raw);
+  if (list) {
+    if (isRadioList(list)) {
+      return { ok: false, error: 'Mixes and personal lists cannot be added — try one of your own playlists.' };
+    }
+    const data = await apiFetch<{ tracks?: { id: string; title: string }[]; error?: string }>(
+      `/api/ytlist?list=${encodeURIComponent(list)}`,
+    );
+    if (!data?.tracks?.length) {
+      return { ok: false, error: data?.error ?? 'Could not read that playlist.' };
+    }
+    const added = usePlayer
+      .getState()
+      .appendTracks(data.tracks.map((t) => ({ id: t.id, title: t.title })));
+    return finishAdd(added);
+  }
+
+  // ── A single video ──────────────────────────────────────────────────────
+  const videoId = parseVideoId(raw);
+  if (videoId) {
+    const added = usePlayer.getState().appendTracks([{ id: videoId }]);
+    if (added) hydrateTitles([videoId], null);
+    return finishAdd(added);
+  }
+
+  return { ok: false, error: explainBadLink(raw) };
+}
+
+function finishAdd(added: number): { ok: boolean; added?: number; error?: string } {
+  if (!added) return { ok: false, error: 'Those songs are already in the queue.' };
+  logEvent('queue_add', { count: added });
+  return { ok: true, added };
 }
 
 /**

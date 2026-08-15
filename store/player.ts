@@ -132,6 +132,10 @@ type Actions = {
   playAt: (index: number) => void;
   /** Reorders the queue. `from` and `to` are indices in `tracks`. */
   moveTrack: (from: number, to: number) => void;
+  /** Appends songs to the queue. Returns how many were actually new. */
+  appendTracks: (tracks: Track[]) => number;
+  /** Takes the queue off the embed's playlist so we own the order. */
+  detachQueue: () => void;
   /** Virtual-queue only: resolve (if needed) and play the entry at `index`. */
   playVirtual: (index: number) => Promise<void>;
   seek: (seconds: number) => void;
@@ -287,6 +291,55 @@ export const usePlayer = create<State & Actions>()(
         if (tracks.length) return void playVirtual(tracks.length - 1);
       },
 
+      /**
+       * TAKES THE QUEUE OFF THE EMBED'S PLAYLIST.
+       *
+       * In 'yt' mode the embed owns the running order: it decides what plays
+       * next, from ITS copy of the playlist, which cannot be reordered or added
+       * to. The moment the listener changes that order — by dragging a row, by
+       * adding songs, by asking to repeat one — the two disagree, and the list
+       * on screen is not the list that plays.
+       *
+       * Reloading the current video on its own detaches it: nothing advances
+       * unless we advance it. It resumes at the same second, so what you hear is
+       * a moment of buffering rather than a restart.
+       */
+      detachQueue: () => {
+        const { mode, player, tracks, index, position } = get();
+        if (mode === 'virtual') return;
+        set({ mode: 'virtual' });
+
+        const id = tracks[index]?.id;
+        if (!player || !id) return;
+        try {
+          player.loadVideoById({ videoId: id, startSeconds: Math.max(0, position - 0.4) });
+        } catch {
+          // Still virtual: the reconcile loop will get playback going again.
+        }
+      },
+
+      appendTracks: (incoming) => {
+        if (!incoming.length) return 0;
+        const { tracks, detachQueue } = get();
+
+        // A song already in the queue is not added twice — merging two
+        // playlists that overlap should not produce a queue full of pairs.
+        const known = new Set(tracks.map((t) => t.id ?? t.query ?? t.title ?? '').filter(Boolean));
+        const fresh = incoming.filter((t) => {
+          const key = t.id ?? t.query ?? t.title ?? '';
+          if (!key || known.has(key)) return false;
+          known.add(key);
+          return true;
+        });
+        if (!fresh.length) return 0;
+
+        // The order is ours from here, or the embed would keep playing its own.
+        detachQueue();
+        set({ tracks: [...get().tracks, ...fresh], truncated: false });
+        track('append_tracks', { count: fresh.length });
+        return fresh.length;
+      },
+
       moveTrack: (from, to) => {
         const { tracks, index, mode } = get();
         if (from === to) return;
@@ -306,17 +359,9 @@ export const usePlayer = create<State & Actions>()(
         else if (from < index && to >= index) nextIndex = index - 1;
         else if (from > index && to <= index) nextIndex = index + 1;
 
-        /**
-         * A real YouTube playlist is advanced by the embed itself, using ITS
-         * order — which we cannot reorder. So once a listener rearranges
-         * anything, this queue becomes ours to drive: `virtual` mode plays one
-         * video at a time in the order shown here. Without this the list would
-         * display one order and play another.
-         *
-         * Safe because every track in a YouTube list already has an id, which
-         * is all virtual playback needs.
-         */
-        set({ tracks: next, index: nextIndex, mode: mode === 'yt' ? 'virtual' : mode });
+        // See detachQueue: a reordered list has to stop being the embed's.
+        set({ tracks: next, index: nextIndex });
+        if (mode === 'yt') get().detachQueue();
         track('reorder_queue', { from, to });
       },
 
@@ -445,19 +490,7 @@ export const usePlayer = create<State & Actions>()(
          * ENDED then means what it says. It resumes at the same second, so the
          * listener hears a buffer, not a restart.
          */
-        if (next === 'one' && mode === 'yt' && player) {
-          const id = tracks[index]?.id;
-          if (id) {
-            try {
-              const at = player.getCurrentTime?.() ?? 0;
-              player.loadVideoById({ videoId: id, startSeconds: Math.max(0, at - 0.4) });
-              set({ mode: 'virtual' });
-            } catch {
-              // Still marked 'one': the ENDED handler covers a virtual queue, and
-              // a yt one keeps behaving as it did rather than breaking.
-            }
-          }
-        }
+        if (next === 'one') get().detachQueue();
 
         track('toggle_repeat', { mode: next });
       },

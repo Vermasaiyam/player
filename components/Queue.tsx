@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { caps } from '@/lib/device';
-import { thumbUrl } from '@/lib/format';
 import { EMBED_TRACK_LIMIT } from '@/lib/yt';
+import AddToQueue from '@/components/AddToQueue';
+import Artwork from '@/components/Artwork';
 import Sheet from '@/components/Sheet';
 
 export default function Queue() {
@@ -101,6 +101,8 @@ export default function Queue() {
           : 'Nothing loaded yet'
       }
     >
+      {tracks.length > 0 && <AddToQueue />}
+
       <ol ref={list} className="space-y-0.5">
         {tracks.map((t, i) => {
           const active = i === index;
@@ -137,24 +139,16 @@ export default function Queue() {
                   )}
                 </span>
 
-                {/* The song's own thumbnail once it has been matched to a
-                    video; until then the playlist cover, which is the only
-                    picture a Spotify import comes with. */}
-                {t.id || t.art || listArt ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={t.id ? thumbUrl(t.id, caps().slowNetwork) : (t.art ?? listArt!)}
-                    alt=""
-                    width={56}
-                    height={38}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-[38px] w-[56px] shrink-0 rounded-lg object-cover ring-1 ring-white/10"
-                  />
-                ) : (
-                  // Imported from Spotify and not matched to a video yet.
-                  <span className="h-[38px] w-[56px] shrink-0 rounded-lg bg-white/[0.05] ring-1 ring-white/10" />
-                )}
+                <Artwork
+                  track={t}
+                  listArt={listArt}
+                  width={56}
+                  height={38}
+                  className="h-[38px] w-[56px] shrink-0 rounded-lg object-cover ring-1 ring-white/10"
+                  fallback={
+                    <span className="h-[38px] w-[56px] shrink-0 rounded-lg bg-white/[0.05] ring-1 ring-white/10" />
+                  }
+                />
 
                 <span className="min-w-0 flex-1">
                   <span

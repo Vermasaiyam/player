@@ -2,8 +2,6 @@
 
 import { usePlayer } from '@/store/player';
 import { clearList, saveCurrentList } from '@/lib/actions';
-import { caps } from '@/lib/device';
-import { thumbUrl } from '@/lib/format';
 import {
   External,
   Heart,
@@ -12,6 +10,7 @@ import {
   Spinner,
   Swap,
 } from '@/components/icons';
+import Artwork from '@/components/Artwork';
 import Settings from '@/components/Settings';
 import {
   BufferingBadge,
@@ -44,40 +43,33 @@ export default function NowPlaying() {
         className="art-3d relative mx-auto aspect-square w-[min(66vw,272px)] sm:w-[300px]"
       >
         <div className="ambient absolute -inset-6 rounded-[36px] bg-gold-500/10 blur-3xl" />
-        {track.id || ((track.art || listArt) && !track.missing) ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={track.id ?? track.art ?? 'list-cover'}
-            // The playlist's cover stands in while a Spotify track is still
-            // being matched — a picture that belongs to the music, rather than
-            // an empty square with a spinner on it.
-            src={track.id ? thumbUrl(track.id, caps().slowNetwork) : (track.art ?? listArt!)}
-            alt=""
-            width={320}
-            height={320}
-            loading="eager"
-            decoding="async"
-            className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
-          />
-        ) : (
-          /**
-           * No id yet. Two very different reasons, and showing a spinner for
-           * both meant an unmatchable Spotify track span forever with no
-           * explanation: `missing` is a final answer, not a pending one.
-           */
-          <div className="relative grid h-full w-full place-items-center gap-2 rounded-[26px] bg-white/[0.04] px-6 text-center ring-1 ring-white/10">
-            {track.missing ? (
-              <p className="text-[12px] leading-relaxed text-cream-500">
-                Could not find this song — moving on to the next one.
-              </p>
-            ) : (
-              <>
-                <Spinner className="text-[26px] text-cream-400" />
-                <p className="text-[11px] text-cream-600">Finding this song…</p>
-              </>
-            )}
-          </div>
-        )}
+        <Artwork
+          track={track}
+          listArt={listArt}
+          eager
+          width={320}
+          height={320}
+          className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
+          fallback={
+            /**
+             * Nothing to show. Two very different reasons, and a spinner for
+             * both meant an unmatchable Spotify track span forever with no
+             * explanation: `missing` is a final answer, not a pending one.
+             */
+            <div className="relative grid h-full w-full place-items-center gap-2 rounded-[26px] bg-white/[0.04] px-6 text-center ring-1 ring-white/10">
+              {track.missing ? (
+                <p className="text-[12px] leading-relaxed text-cream-500">
+                  Could not find this song — moving on to the next one.
+                </p>
+              ) : (
+                <>
+                  <Spinner className="text-[26px] text-cream-400" />
+                  <p className="text-[11px] text-cream-600">Finding this song…</p>
+                </>
+              )}
+            </div>
+          }
+        />
 
         {buffering && (
           <span className="absolute inset-0 grid place-items-center rounded-[26px] bg-ink-900/45 text-cream-50">

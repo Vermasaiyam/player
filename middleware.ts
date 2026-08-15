@@ -21,6 +21,9 @@ const LIMITS: Record<string, Limit> = {
   // needs roughly one call per song — not one per second.
   '/api/resolve': { capacity: 40, refillPerSec: 0.4 },
   '/api/spotify': { capacity: 15, refillPerSec: 0.2 },
+  // Reading a playlist page is the same weight as a search, and adding one to
+  // the queue is a deliberate act — nobody does it in bursts.
+  '/api/ytlist': { capacity: 12, refillPerSec: 0.2 },
   // Fetched once per tab, cheap, but trivially loopable.
   '/api/enc': { capacity: 20, refillPerSec: 0.5 },
 };

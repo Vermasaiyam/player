@@ -121,7 +121,26 @@ export function fetchSpotifyList(
   return singleflight(`spotify:${kind}:${id}:${limit}`, () => readEmbed(kind, id, limit));
 }
 
+/**
+ * Two attempts, briefly apart.
+ *
+ * Spotify serves this page to anyone, but not always to a shared host: a single
+ * refused or throttled request used to fail the whole import, and the listener
+ * was told their public playlist was not public. Most of those are transient,
+ * and a second try a moment later gets it.
+ */
 async function readEmbed(
+  kind: SpotifyKind,
+  id: string,
+  limit: number,
+): Promise<SpotifyList | null> {
+  const first = await readEmbedOnce(kind, id, limit);
+  if (first) return first;
+  await new Promise((r) => setTimeout(r, 400));
+  return readEmbedOnce(kind, id, limit);
+}
+
+async function readEmbedOnce(
   kind: SpotifyKind,
   id: string,
   limit: number,

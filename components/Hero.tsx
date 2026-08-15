@@ -1,6 +1,7 @@
 'use client';
 
 import { usePlayer } from '@/store/player';
+import Greeting from '@/components/Greeting';
 import PlaylistInput from '@/components/PlaylistInput';
 
 /** Shown until a list is loaded: wordmark, one input, nothing else. */
@@ -34,7 +35,11 @@ export default function Hero() {
         Mehfil
       </p>
 
-      <p className="mx-auto mt-8 max-w-md text-balance text-[15px] leading-relaxed text-cream-200/80">
+      <div className="mt-8">
+        <Greeting />
+      </div>
+
+      <p className="mx-auto mt-6 max-w-md text-balance text-[15px] leading-relaxed text-cream-200/80">
         Bring your own playlist. It plays start to finish — no feed, no thumbnails begging
         to be clicked, no next-video roulette.
       </p>
