@@ -85,6 +85,13 @@ let lastAttempt = 0;
 let metaAbort: AbortController | null = null;
 let errorStreak = 0;
 /**
+ * Pulls against a browser pausing us in the background — WHEN each happened,
+ * not a count. A count reset by PLAYING would ping-pong forever against a
+ * browser that lets each resume start and then pauses it again: every win
+ * wiped the slate for the next loss. At most 3 in any 30 seconds, full stop.
+ */
+let backgroundResumes: number[] = [];
+/**
  * NOTE: there is deliberately no quality control here any more.
  *
  * `setPlaybackQuality` is ignored by the embedded player — YouTube deprecated it
@@ -517,6 +524,35 @@ function onStateChange(player: YT.Player, state: number): void {
 
     s.set({ playing: false, buffering: false, ...(outside ? { intent: 'pause' as const } : {}) });
     if (outside) record('pause:external', { at: Math.round(s.position) });
+
+    /**
+     * RESUME HERE, IN THE EVENT — the recovery loop cannot do it on a phone.
+     *
+     * When a phone screen locks, or another app comes to the front, the browser
+     * pauses the video inside the embed itself. The recovery loop that would
+     * press play again runs on a timer, and a backgrounded phone page has its
+     * timers throttled to almost nothing — so by design it sat waiting for a
+     * tick that would not come until the listener returned. This event is the
+     * one thing the browser still delivers, so the resume lives in it.
+     *
+     * Bounded, because it is a tug of war with the platform: where the browser
+     * allows background audio (Android Chrome does) one pull wins; where it is
+     * policy (iOS Safari refuses without a gesture) no number of pulls will,
+     * and fighting harder only drains the battery.
+     */
+    backgroundResumes = backgroundResumes.filter((t) => Date.now() - t < 30_000);
+    if (!outside && s.intent === 'play' && backgroundResumes.length < 3) {
+      backgroundResumes.push(Date.now());
+      try {
+        player.playVideo();
+        recordOurs('resume:background', {
+          attempt: backgroundResumes.length,
+          at: Math.round(s.position),
+        });
+      } catch {
+        /* the reconcile loop takes over when the page returns */
+      }
+    }
   } else if (state === PLAYER_STATE.BUFFERING) {
     s.set({ buffering: true });
   } else if (state === PLAYER_STATE.ENDED) {
