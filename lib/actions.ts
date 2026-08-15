@@ -22,6 +22,34 @@ import {
   parseVideoId,
 } from '@/lib/yt';
 import type { ListedTrack } from '@/lib/ytlistParse';
+import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
+
+/**
+ * BACKGROUND PLAYBACK ON A PHONE lives or dies on which player is used.
+ *
+ * The YouTube embed refuses to play music with the screen off — that is
+ * Premium, enforced in their player. A plain `<audio>` element does not, so
+ * when the operator has configured a self-hosted extraction service
+ * (`NEXT_PUBLIC_STREAM_ENABLED`), a VIRTUAL queue (imports and mixes — where we
+ * already own the running order) is played through `lib/audioEngine` instead.
+ *
+ * A real YouTube playlist (`mode: 'yt'`) stays on the embed: it depends on the
+ * embed's own playlist handling, and converting it would mean re-resolving
+ * every video. With nothing configured this is always false and the app is
+ * exactly as it was.
+ */
+function useAudioEngine(): boolean {
+  return (
+    process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
+    typeof document !== 'undefined' &&
+    usePlayer.getState().mode === 'virtual'
+  );
+}
+
+/** The same-origin route that resolves a video id to a playable audio URL. */
+function streamUrl(videoId: string): string {
+  return `/api/stream?v=${encodeURIComponent(videoId)}`;
+}
 
 /**
  * The playback engine: everything that spans the store and the live embed.
@@ -294,6 +322,12 @@ async function createPlayer(initial: Initial): Promise<void> {
   if (creating) return creating;
   lastAttempt = Date.now();
 
+  // The real-audio engine: built synchronously, no iframe API to wait for.
+  if (useAudioEngine()) {
+    createAudioPlayer(initial);
+    return;
+  }
+
   const mine = generation;
 
   creating = (async () => {
@@ -350,7 +384,7 @@ async function createPlayer(initial: Initial): Promise<void> {
             }
             return;
           }
-          usePlayer.getState().set({ player, playerReady: true });
+          usePlayer.getState().set({ player, playerReady: true, engine: 'yt' });
           player.setVolume(volume);
           if (muted) player.mute();
           player.setShuffle(shuffle);
@@ -399,6 +433,55 @@ async function createPlayer(initial: Initial): Promise<void> {
 }
 
 /**
+ * The audio-engine equivalent of createPlayer. No iframe, no async API — an
+ * `<audio>` element wrapped to speak the player interface, installed straight
+ * into the store so the reconcile loop, transport and media-session drive it
+ * exactly as they drive the embed.
+ *
+ * It lives inside the same off-screen mount so nothing else has to know where
+ * the sound comes from; `isAudioEngine(state.player)` is the only tell, used in
+ * the two places the embed's iframe-shaped assumptions do not hold.
+ */
+function createAudioPlayer(initial: Initial): void {
+  const mine = generation;
+  const { volume, muted } = usePlayer.getState();
+
+  const engine = createAudioEngine({
+    streamUrl,
+    volume,
+    muted,
+    onState: (code) => {
+      if (mine === generation) onStateChange(engine as unknown as YT.Player, code);
+    },
+    onError: (code) => {
+      if (mine === generation) onError(code);
+    },
+  });
+
+  const mount = document.getElementById(MOUNT_ID);
+  mount?.appendChild(engine.el);
+
+  usePlayer.getState().set({
+    player: engine as unknown as YT.Player,
+    playerReady: true,
+    engine: 'audio',
+  });
+
+  if (initial.videoId) {
+    if (initial.autoplay) engine.loadVideoById(initial.videoId);
+    else engine.cueVideoById(initial.videoId);
+    if (initial.startAt && initial.startAt > 5) {
+      // Applied once the element can seek; a fresh src cannot yet.
+      engine.el.addEventListener(
+        'canplay',
+        () => engine.seekTo(Math.max(0, initial.startAt! - 1)),
+        { once: true },
+      );
+    }
+  }
+}
+
+/**
  * REBUILDS AN EMBED THAT NEVER CAME BACK.
  *
  * Every control routes through the player object, and `toggle()` returns
@@ -427,7 +510,10 @@ export function ensurePlayer(): void {
    * the three states to be in and the one that reads as a frozen page.
    */
   const mount = document.getElementById(MOUNT_ID);
-  if (player && playerReady && mount?.tagName === 'IFRAME') return;
+  // The audio engine lives as an <audio> inside the mount, not as an iframe in
+  // its place; "alive" for it is the element still being there.
+  const audioLive = isAudioEngine(player) && !!mount?.querySelector('audio');
+  if (player && playerReady && (mount?.tagName === 'IFRAME' || audioLive)) return;
   if (Date.now() - lastAttempt < GRACE_MS) return;
 
   const list = mode === 'virtual' ? null : listId;
@@ -474,7 +560,7 @@ export function ensurePlayer(): void {
 
   // Let a hung attempt go, and start again from where the listener was.
   creating = null;
-  usePlayer.getState().set({ player: null, playerReady: false });
+  usePlayer.getState().set({ player: null, playerReady: false, engine: 'yt' });
   logEvent('player_rebuilt', { at: Math.round(position) });
 
   void createPlayer({
@@ -839,7 +925,7 @@ export function destroyPlayer(): void {
   player?.destroy();
   creating = null;
   errorStreak = 0;
-  set({ player: null, playerReady: false });
+  set({ player: null, playerReady: false, engine: 'yt' });
 }
 
 // ── commands ────────────────────────────────────────────────────────────────

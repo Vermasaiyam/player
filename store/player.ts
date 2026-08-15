@@ -85,9 +85,20 @@ export type Repeat = 'off' | 'all' | 'one';
 export type QueueMode = 'yt' | 'virtual';
 
 type State = {
-  /** The live IFrame player, created on first load. Never persisted. */
+  /**
+   * The live player, created on first load. Never persisted. Usually the
+   * YouTube IFrame player; when a self-hosted stream is configured and the
+   * queue is virtual, an `AudioEngine` that mimics its interface plays real
+   * audio instead (see `engine` and lib/audioEngine).
+   */
   player: YT.Player | null;
   playerReady: boolean;
+  /**
+   * Which player is live. 'audio' means a plain `<audio>` element is playing an
+   * extracted stream — the only thing that keeps a phone playing with the
+   * screen off. 'yt' is the embed. Set when the player is built, never persisted.
+   */
+  engine: 'yt' | 'audio';
   /** First user gesture happened — browsers only allow audible playback after it. */
   unlocked: boolean;
   /**
@@ -216,6 +227,7 @@ export const usePlayer = create<State & Actions>()(
     (set, get) => ({
       player: null,
       playerReady: false,
+      engine: 'yt',
       unlocked: false,
       everPlayed: false,
 

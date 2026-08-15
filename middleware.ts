@@ -16,6 +16,9 @@ const LIMITS: Record<string, Limit> = {
   // A 200-track playlist is a handful of batched calls; 60 with a steady
   // refill leaves enormous headroom for a real listener.
   '/api/meta': { capacity: 60, refillPerSec: 1 },
+  // One resolve per song played, plus the browser may re-request on a seek past
+  // the buffer — generous, since each is a cheap call to the operator's own box.
+  '/api/stream': { capacity: 60, refillPerSec: 1 },
   '/api/lyrics': { capacity: 30, refillPerSec: 0.5 },
   // The expensive ones. An import warms 3 tracks ahead, so a listener needs
   // roughly one call per song — not one per second.

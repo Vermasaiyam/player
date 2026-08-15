@@ -189,7 +189,7 @@ export default function PlayerHost() {
      * is also what makes returning to an idle tab correct without a refresh.
      */
     const reconcile = () => {
-      const { player, playing, position, duration, intent, stalled, set } = usePlayer.getState();
+      const { player, playing, position, duration, intent, stalled, engine, set } = usePlayer.getState();
       /**
        * IS THERE STILL AN EMBED?
        *
@@ -199,9 +199,15 @@ export default function PlayerHost() {
        * check passes while nothing plays. The iframe either exists or it does
        * not — one lookup a tick, and no way to be fooled.
        */
-      const embedAlive = document.getElementById(MOUNT_ID)?.tagName === 'IFRAME';
+      const mountEl = document.getElementById(MOUNT_ID);
+      // The audio engine is a real object in a real element, not an iframe that
+      // can be silently replaced — its liveness is just "is it still there".
+      const alive =
+        engine === 'audio'
+          ? !!player?.getPlayerState && !!mountEl?.querySelector('audio')
+          : mountEl?.tagName === 'IFRAME';
 
-      if (!player?.getPlayerState || !embedAlive) {
+      if (!player?.getPlayerState || !alive) {
         // Nothing to drive. Stop claiming to play — a Pause button over a
         // frozen clock is what makes a lost embed look like a broken app — and
         // rebuild it if the listener is waiting on one.

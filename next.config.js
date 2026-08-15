@@ -39,6 +39,22 @@ const FIREBASE_AUTH_FRAMES = [
   'https://accounts.google.com',
 ].filter(Boolean);
 
+/**
+ * The self-hosted audio-extraction service, if the operator runs one. Its
+ * origin has to be allowed as a MEDIA source, because `/api/stream` redirects
+ * the `<audio>` element to the service's own tunnel URL — CSP checks the final
+ * URL after the redirect, not the same-origin one we serve. With nothing
+ * configured this is empty and the app plays only the embed. See
+ * app/api/stream and lib/audioEngine.
+ */
+const STREAM_ORIGIN = (() => {
+  try {
+    return process.env.STREAM_ENDPOINT ? new URL(process.env.STREAM_ENDPOINT).origin : '';
+  } catch {
+    return '';
+  }
+})();
+
 const GOOGLE_ANALYTICS = [
   'https://www.googletagmanager.com',
   'https://www.google-analytics.com',
@@ -84,7 +100,7 @@ const csp = [
 
   // Playback, and the sign-in helper frames. Everything else is same-origin.
   `frame-src ${YT.join(' ')} ${FIREBASE_AUTH_FRAMES.join(' ')}`.trim(),
-  `media-src 'self' blob: ${YT.join(' ')}`,
+  `media-src 'self' blob: ${YT.join(' ')} ${STREAM_ORIGIN}`.trim(),
 
   "worker-src 'self' blob:",
   "manifest-src 'self'",

@@ -1,0 +1,177 @@
+import { PLAYER_STATE } from '@/lib/yt';
+
+/**
+ * A real-audio playback engine, shaped like the bit of the YouTube IFrame
+ * player the app actually drives.
+ *
+ * WHY THIS EXISTS. YouTube's embedded player refuses to play music while a
+ * phone is backgrounded or its screen is off — that is the thing they sell as
+ * Premium, enforced inside their player, and no site that plays THROUGH their
+ * player can lift it. A plain `<audio>` element has no such rule: the phone
+ * treats it like any podcast app and keeps playing with the screen closed, and
+ * the OS lock-screen controls drive it through the Media Session API.
+ *
+ * The catch is that `<audio>` needs a real audio URL, and YouTube does not hand
+ * those out. So this engine plays a URL resolved by `/api/stream`, which asks a
+ * SELF-HOSTED extraction service (cobalt) that the operator runs and points at
+ * with `NEXT_PUBLIC_STREAM_ENDPOINT`. With nothing configured, none of this is
+ * reachable and the app stays on the embed exactly as before — see
+ * `chooseEngine` in lib/actions.
+ *
+ * It deliberately mimics `YT.Player` for the methods the app calls, so the
+ * reconcile loop, the transport, the progress ticks and the media-session
+ * wiring all drive it unchanged. Everything to do with a *playlist* is a no-op:
+ * an imported queue is always `mode: 'virtual'`, where the running order is
+ * ours and the player only ever holds one track at a time.
+ */
+
+/** What `state.player` looks like when the audio engine is in use. */
+export type AudioEngine = ReturnType<typeof createAudioEngine>;
+
+/** True for an audio engine, false/undefined for a real YT.Player. */
+export function isAudioEngine(player: unknown): player is AudioEngine {
+  return !!player && (player as { isAudioEngine?: boolean }).isAudioEngine === true;
+}
+
+type Options = {
+  /** Where `/api/stream` lives — the src the element loads, given a video id. */
+  streamUrl: (videoId: string) => string;
+  /** Fires with a PLAYER_STATE code, exactly as the embed's onStateChange does. */
+  onState: (code: number) => void;
+  /** Fires on a fatal load/playback error, mirroring the embed's onError. */
+  onError: (code: number) => void;
+  volume: number;
+  muted: boolean;
+};
+
+export function createAudioEngine(opts: Options) {
+  const el = document.createElement('audio');
+  el.preload = 'auto';
+  // NO `crossOrigin`: plain playback never needs it, and setting it would
+  // REQUIRE the media host to send `Access-Control-Allow-Origin` — which a
+  // cobalt tunnel does not — turning every track into a silent CORS failure.
+  el.volume = Math.max(0, Math.min(1, opts.volume / 100));
+  el.muted = opts.muted;
+
+  let currentId = '';
+  /**
+   * The id we are meant to be playing. A stream URL can resolve slowly, and a
+   * quick next/next would otherwise let an earlier track's `canplay` win the
+   * race and start over the top of the one the listener actually wants.
+   */
+  let wantId = '';
+  let started = false;
+
+  const emit = (code: number) => opts.onState(code);
+
+  el.addEventListener('playing', () => emit(PLAYER_STATE.PLAYING));
+  el.addEventListener('pause', () => {
+    // The pause the element fires as it ends is not a real pause — ENDED covers
+    // it, and forwarding both makes the queue think the listener stopped.
+    if (!el.ended) emit(PLAYER_STATE.PAUSED);
+  });
+  el.addEventListener('waiting', () => emit(PLAYER_STATE.BUFFERING));
+  el.addEventListener('ended', () => emit(PLAYER_STATE.ENDED));
+  el.addEventListener('error', () => {
+    // 2 (network) / 3 (decode) / 4 (src not supported) → treat as "unplayable",
+    // the same bucket the embed's 150 lands in, so the queue's retry/skip path
+    // handles it identically.
+    opts.onError(150);
+  });
+
+  const load = (id: string, autoplay: boolean) => {
+    wantId = id;
+    currentId = id;
+    started = false;
+    emit(PLAYER_STATE.BUFFERING);
+    el.src = opts.streamUrl(id);
+    el.load();
+    const onReady = () => {
+      el.removeEventListener('canplay', onReady);
+      if (wantId !== id) return; // a newer track was asked for meanwhile
+      if (autoplay) void el.play().catch(() => {});
+    };
+    el.addEventListener('canplay', onReady);
+  };
+
+  return {
+    isAudioEngine: true as const,
+    el,
+
+    loadVideoById: (id: string) => load(id, true),
+    cueVideoById: (id: string) => load(id, false),
+
+    playVideo: () => {
+      started = true;
+      void el.play().catch(() => {});
+    },
+    pauseVideo: () => el.pause(),
+    stopVideo: () => {
+      el.pause();
+      // Empty the buffer so a backgrounded element is not holding a stream.
+      el.removeAttribute('src');
+      el.load();
+    },
+    seekTo: (seconds: number) => {
+      try {
+        el.currentTime = seconds;
+      } catch {
+        /* not seekable yet; the next canplay makes it so */
+      }
+    },
+
+    getCurrentTime: () => el.currentTime || 0,
+    getDuration: () => (Number.isFinite(el.duration) ? el.duration : 0),
+    getPlayerState: () => {
+      if (el.ended) return PLAYER_STATE.ENDED;
+      if (!started && !el.currentTime) return el.src ? PLAYER_STATE.CUED : PLAYER_STATE.UNSTARTED;
+      if (el.paused) return PLAYER_STATE.PAUSED;
+      // `readyState < HAVE_FUTURE_DATA` while not paused means it is stalled
+      // fetching more — the embed calls that BUFFERING and so do we.
+      if (el.readyState < 3) return PLAYER_STATE.BUFFERING;
+      return PLAYER_STATE.PLAYING;
+    },
+    getVideoData: () => ({ video_id: currentId }),
+    getVideoLoadedFraction: () => {
+      const d = el.duration;
+      if (!Number.isFinite(d) || d <= 0 || !el.buffered.length) return 0;
+      return Math.min(1, el.buffered.end(el.buffered.length - 1) / d);
+    },
+    getPlaybackQuality: () => 'audio',
+
+    setVolume: (v: number) => {
+      el.volume = Math.max(0, Math.min(1, v / 100));
+    },
+    mute: () => {
+      el.muted = true;
+    },
+    unMute: () => {
+      el.muted = false;
+    },
+    setPlaybackRate: (r: number) => {
+      el.playbackRate = r;
+    },
+
+    // Playlist surface — inert. A virtual queue owns its own order; the engine
+    // never holds more than the one track it was handed.
+    getPlaylist: () => null,
+    setLoop: () => {},
+    setShuffle: () => {},
+    loadPlaylist: () => {},
+    cuePlaylist: () => {},
+    playVideoAt: () => {},
+    nextVideo: () => {},
+    previousVideo: () => {},
+
+    destroy: () => {
+      try {
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+        el.remove();
+      } catch {
+        /* already gone */
+      }
+    },
+  };
+}

@@ -52,6 +52,30 @@ current video on its own (`loadVideoById` at the current second), which detaches
 it from the embed's playlist. Skip that and the list on screen is not the list
 that plays.
 
+### The two ENGINES (separate from the two modes)
+
+`store/player.ts` also has `engine: 'yt' | 'audio'`, and it is orthogonal to
+`mode`. The engine is WHAT plays; the mode is WHOSE running order it is.
+
+- **`yt`** (default, always) — the YouTube IFrame embed. The only thing that can
+  play a `mode: 'yt'` playlist, and the fallback for everything.
+- **`audio`** — a plain `<audio>` element wrapped to mimic the embed's interface
+  (`lib/audioEngine.ts`), playing a real audio URL from `/api/stream`. Selected
+  ONLY when the operator has set `NEXT_PUBLIC_STREAM_ENABLED=1` **and** the queue
+  is `mode: 'virtual'` (imports and mixes). Chosen in `useAudioEngine()` in
+  `lib/actions.ts`; built by `createAudioPlayer` instead of `createPlayer`.
+
+Why it exists: the embed refuses background music on phones (Premium, enforced
+in their player). A real `<audio>` element does not — the phone keeps it playing
+with the screen off, lock-screen controls and all. The audio comes from a
+**self-hosted cobalt** instance the operator runs (`STREAM_ENDPOINT`); this repo
+extracts nothing itself and will not — `/api/stream` only forwards to that
+service and 302-redirects to its audio. With nothing configured the engine is
+always `yt` and the app is unchanged. The audio engine reuses the whole
+reconcile/transport/media-session machinery unchanged; `isAudioEngine()` guards
+the two places that assumed an iframe (liveness in the reconcile loop and
+`ensurePlayer`).
+
 ## 3. Things that are known NOT to work
 
 Each of these looks reasonable and is wrong. Do not reintroduce them.
