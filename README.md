@@ -306,6 +306,16 @@ All of the above is covered by regression tests in `lib/parse.test.mts` (script 
 `javascript:`/`data:`/`file:` URLs, SSRF targets including `169.254.169.254`, CRLF
 injection, a 200k-char paste).
 
+## Background playback on phones (optional, off by default)
+
+The YouTube embed will not play music with a phone's screen off — that is Premium,
+enforced in their player. To get true background playback, run a self-hosted
+[cobalt](https://github.com/imputnet/cobalt) instance and point Mehfil at it; imports
+and mixes then play as real audio the phone keeps running in the background. This is a
+deliberate Terms-of-Service trade-off you take on your own infrastructure — the app
+extracts nothing itself and stays on the embed when unconfigured. Step-by-step guide:
+**[docs/background-audio-setup.md](docs/background-audio-setup.md)**.
+
 ## Firebase (optional, off by default)
 
 Copy `.env.example` → `.env.local`. Everything degrades to a no-op without it, and the
