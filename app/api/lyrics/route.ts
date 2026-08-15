@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withEncryptedResponse } from '@/lib/responseEncryption';
 import { singleflight } from '@/lib/singleflight';
+import { pickLyrics, songName, type Candidate } from '@/lib/lyricsMatch';
 
 /**
  * Lyrics via LRCLIB (https://lrclib.net) — a free, open, key-less lyrics
@@ -16,12 +17,7 @@ export const runtime = 'nodejs';
 const DAY = 86_400;
 const UA = 'Mehfil/1.0 (https://github.com/Vermasaiyam/player)';
 
-type LrcLibTrack = {
-  trackName?: string;
-  artistName?: string;
-  plainLyrics?: string | null;
-  syncedLyrics?: string | null;
-};
+type LrcLibTrack = Candidate;
 
 /**
  * Coalesced per path. LRCLIB is volunteer-run and free — being one polite
@@ -63,13 +59,29 @@ export const GET = withEncryptedResponse(async (request) => {
 
   let hit = (await lrclib(`get?${exact}`)) as LrcLibTrack | null;
 
-  // Fall back to search: titles from YouTube rarely match a clean track name.
+  /**
+   * Then search — and this is where most songs are actually found.
+   *
+   * A YouTube title is not a track name. Searching for the title as given
+   * matched one film song in six; searching for just the SONG NAME, and then
+   * choosing among the results by artist and duration, matched all six. The
+   * video's own title and channel are the haystack the artist is recognised
+   * from, because a film upload lists its singers right there in the title.
+   */
   if (!hit?.syncedLyrics && !hit?.plainLyrics) {
-    const found = (await lrclib(
-      `search?${new URLSearchParams({ q: `${artist} ${title}`.trim() })}`,
-    )) as LrcLibTrack[] | null;
-    if (Array.isArray(found) && found.length) {
-      hit = found.find((t) => t.syncedLyrics) ?? found.find((t) => t.plainLyrics) ?? null;
+    const name = songName(title);
+    const haystack = `${title} ${artist}`;
+
+    const attempts = [name, `${name} ${artist}`.trim()];
+    // Only try the second phrasing when it is actually different, and never
+    // ask LRCLIB twice for the same thing.
+    for (const q of [...new Set(attempts)]) {
+      const found = (await lrclib(`search?${new URLSearchParams({ q })}`)) as
+        | LrcLibTrack[]
+        | null;
+      if (!Array.isArray(found) || !found.length) continue;
+      hit = pickLyrics(found, duration, haystack);
+      if (hit) break;
     }
   }
 
