@@ -108,16 +108,35 @@ export function parsePlaylistId(input: string): string | null {
 }
 
 /**
- * Mixes and radio lists (`RD…`, YouTube Music's `RDAMPL…`/`RDCLAK…`) are
- * generated per-session and the embed refuses most of them; `WL`/`LM` are the
- * private Watch Later / Liked Videos lists. Worth telling the user before they
- * stare at a dead player.
+ * Lists the embed will not play. `RD…` is a mix — the embed answers error 150
+ * for those, so they are read and played as a queue of our own instead (see
+ * `isMix` and `lib/ytmix.ts`); everything else here is genuinely closed:
+ * `WL`/`LM`/`UL` are private to the account that owns them.
  *
  * Note `OLAK5uy_…` album playlists are NOT in here — those embed fine and are
  * what a YouTube Music album share link resolves to.
  */
 export function isRadioList(listId: string): boolean {
   return /^(RD|UL|LM|WL)/.test(listId);
+}
+
+/** A Mix — generated around one video, and playable, unlike the rest of those. */
+export function isMix(listId: string): boolean {
+  return listId.startsWith('RD');
+}
+
+/**
+ * The video a mix is built around.
+ *
+ * An auto-generated mix carries its seed in the id itself (`RD` + the 11-char
+ * video id), which is what makes a bare `list=RD…` link openable with nothing
+ * else. The curated ones (`RDCLAK5…`, `RDAMVM…`, `RDMM…`) do not, so those need
+ * the `v=` from the link the listener actually pasted.
+ */
+export function mixSeed(listId: string, fromUrl: string | null): string | null {
+  if (fromUrl) return fromUrl;
+  const seed = /^RD([A-Za-z0-9_-]{11})$/.exec(listId);
+  return seed ? seed[1] : null;
 }
 
 /** Video-only URLs are accepted too: we play them as a one-track list. */

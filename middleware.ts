@@ -24,6 +24,9 @@ const LIMITS: Record<string, Limit> = {
   // Reading a playlist page is the same weight as a search, and adding one to
   // the queue is a deliberate act — nobody does it in bursts.
   '/api/ytlist': { capacity: 12, refillPerSec: 0.2 },
+  // A mix is one call per opened link, and a much smaller response than a
+  // playlist page — but it hits an endpoint we would rather not lean on.
+  '/api/ytmix': { capacity: 12, refillPerSec: 0.2 },
   // Fetched once per tab, cheap, but trivially loopable.
   '/api/enc': { capacity: 20, refillPerSec: 0.5 },
 };

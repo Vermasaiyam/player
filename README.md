@@ -46,7 +46,7 @@ Worth knowing up front:
 | Ads | Embedded playback of music is usually uninterrupted, but YouTube may still serve an ad. Nothing here blocks or strips ads — that is YouTube's call, not ours. |
 | Playlist size | The embed hands over at most **200 tracks** per list; a Spotify import reads up to 100. The UI says so when a list is clipped. |
 | Speed | The embedded player only honours the rates in `getAvailablePlaybackRates()` — **0.25x to 2x**. A higher rate cannot be forced from outside the iframe, because the media element is cross-origin. The custom speed field accepts any value, then snaps to the nearest rate the player will really honour and tells you it did. |
-| What cannot play | Mixes/radio (`RD…`, `RDAMPL…`), Watch Later, Liked Videos, private lists, and any video whose owner disabled embedding. All are caught and explained instead of failing silently. |
+| What cannot play | Watch Later, Liked Videos, private lists, and any video whose owner disabled embedding. All are caught and explained instead of failing silently. Mixes (`RD…`) DO play — the embed refuses them, so their contents are read and played as a queue of our own. |
 
 ## What you can paste
 

@@ -41,7 +41,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'What kind of links can I paste?',
-    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and Spotify playlists, albums or single songs. Your personal lists — Watch Later, Liked Videos — and the mixes made for you cannot be opened here, and Mehfil will say so if you paste one.',
+    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and Spotify playlists, albums or single songs. YouTube Mixes work too: the embed refuses them, so Mehfil reads what is in the mix and plays it as its own queue. Your personal lists — Watch Later, Liked Videos — cannot be opened here, because they are private to your account, and Mehfil will say so if you paste one.',
   },
   {
     q: 'Do I need an account? Does it cost anything?',

@@ -26,13 +26,18 @@ export function parseListPage(html: string): ListedTrack[] {
   const blob = html.match(/var ytInitialData = (\{.*?\});<\/script>/s);
   if (!blob) return [];
 
-  let data: unknown;
   try {
-    data = JSON.parse(blob[1]);
+    return parseListData(JSON.parse(blob[1]));
   } catch {
     return [];
   }
+}
 
+/**
+ * The same walk over data that did not arrive inside a page — a mix comes back
+ * as JSON from YouTube's own internal endpoint, in the same renderer shapes.
+ */
+export function parseListData(data: unknown): ListedTrack[] {
   const out: ListedTrack[] = [];
   const seen = new Set<string>();
 
@@ -62,6 +67,17 @@ export function parseListPage(html: string): ListedTrack[] {
       add(String(lockup.contentId), lockup.metadata?.lockupMetadataViewModel?.title?.content);
     }
 
+    /**
+     * The queue panel beside a video, which is how a MIX is served: it has no
+     * playlist page of its own, only the panel next to whatever is playing.
+     */
+    const panel = record.playlistPanelVideoRenderer as
+      | { videoId?: unknown; title?: { runs?: { text?: unknown }[]; simpleText?: unknown } }
+      | undefined;
+    if (panel?.videoId) {
+      add(String(panel.videoId), panel.title?.simpleText ?? panel.title?.runs?.[0]?.text);
+    }
+
     // The older shape, still served in some places.
     const legacy = record.playlistVideoRenderer as
       | { videoId?: unknown; title?: { runs?: { text?: unknown }[]; simpleText?: unknown } }
@@ -82,4 +98,31 @@ export function parseListPage(html: string): ListedTrack[] {
 
   walk(data, 0);
   return out;
+}
+
+/**
+ * Finds the mix by SHAPE rather than by path — a node carrying both a playlist
+ * id and a list of contents. YouTube moves this structure around regularly, and
+ * a hardcoded path fails silently by returning an empty mix; nothing else in
+ * the response looks like this.
+ */
+export function findMix(node: unknown, depth: number): { title?: unknown; contents?: unknown } | null {
+  if (!node || typeof node !== 'object' || depth > 8) return null;
+
+  if (Array.isArray(node)) {
+    for (const value of node) {
+      const found = findMix(value, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  const record = node as Record<string, unknown>;
+  if (record.playlistId && Array.isArray(record.contents)) return record;
+
+  for (const value of Object.values(record)) {
+    const found = findMix(value, depth + 1);
+    if (found) return found;
+  }
+  return null;
 }

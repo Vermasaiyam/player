@@ -13,11 +13,14 @@ import {
   MOUNT_ID,
   PLAYER_STATE,
   explainBadLink,
+  isMix,
   isRadioList,
   loadIframeApi,
+  mixSeed,
   parsePlaylistId,
   parseVideoId,
 } from '@/lib/yt';
+import type { ListedTrack } from '@/lib/ytlistParse';
 
 /**
  * The playback engine: everything that spans the store and the live embed.
@@ -470,10 +473,20 @@ export function loadList(
   if (!list && !videoId) {
     return { ok: false, error: explainBadLink(input) };
   }
+  /**
+   * A MIX takes a different route entirely — it has to be read and then played
+   * as a queue of our own, because the embed rejects `list=RD…` with error 150.
+   * Started here rather than returned as a failure so that every caller (the
+   * paste box, a restore, the library) gets mixes without knowing about them.
+   */
+  if (list && isMix(list)) {
+    void loadMix(list, mixSeed(list, parseVideoId(input)), autoplay, resume);
+    return { ok: true };
+  }
   if (list && isRadioList(list)) {
     return {
       ok: false,
-      error: 'Mixes, Watch Later and Liked Videos cannot be opened here. Try one of your own playlists.',
+      error: 'Watch Later and Liked Videos are private to your account, so they cannot be opened here.',
     };
   }
 
@@ -573,7 +586,16 @@ export function restoreSession(): void {
   }
 
   const fromUrl = params.get('list') ?? params.get('v');
-  const wanted = fromUrl ?? saved.listId;
+  /**
+   * A mix needs both halves — the list names the mix, the `v` names the video
+   * it was generated around, and a curated mix (`RDCLAK5…`) cannot be reopened
+   * without it. So the whole link is reassembled rather than just the id.
+   */
+  const seed = params.get('v');
+  const wanted =
+    fromUrl && seed && params.get('list')
+      ? `https://www.youtube.com/watch?v=${seed}&list=${params.get('list')}`
+      : (fromUrl ?? saved.listId);
   if (!wanted) return;
 
   /**
@@ -594,6 +616,96 @@ export function restoreSession(): void {
    * starts it. Nothing skips or errors in the meantime.
    */
   loadList(wanted, true, resume);
+}
+
+/**
+ * Opens a YouTube Mix as a queue of our own.
+ *
+ * The embed cannot play `list=RD…` at all — it answers error 150 — so the mix's
+ * contents are read server-side and played the same way an imported Spotify
+ * list is: a VIRTUAL queue that we advance ourselves. Every track already has a
+ * video id, so there is nothing to search for and playback starts as promptly
+ * as a normal playlist.
+ *
+ * A mix is generated fresh each time YouTube is asked, so it is deliberately
+ * not cached the way an imported list is: reopening one is meant to give you
+ * the mix as it is now.
+ */
+async function loadMix(
+  listId: string,
+  seed: string | null,
+  autoplay: boolean,
+  resume?: Resume,
+): Promise<void> {
+  if (!seed) {
+    usePlayer.getState().set({
+      status: 'error',
+      error:
+        'That mix link is missing the video it was built around. Copy the link from the video itself, not from the sidebar.',
+    });
+    return;
+  }
+
+  usePlayer.getState().set({
+    status: 'loading',
+    error: null,
+    mode: 'virtual',
+    sourceUrl: null,
+    listId,
+    listTitle: 'YouTube Mix',
+    listArt: null,
+    tracks: [],
+    index: 0,
+    position: 0,
+    duration: 0,
+    truncated: false,
+    playing: false,
+    intent: autoplay ? 'play' : 'pause',
+    queueOpen: false,
+    libraryOpen: false,
+  });
+
+  window.history.replaceState(null, '', `${window.location.pathname}?list=${listId}&v=${seed}`);
+
+  const data = await apiFetch<{ title?: string; tracks?: ListedTrack[]; error?: string }>(
+    `/api/ytmix?list=${encodeURIComponent(listId)}&v=${encodeURIComponent(seed)}`,
+  );
+
+  if (!data?.tracks?.length) {
+    usePlayer.getState().set({
+      status: 'error',
+      error: data?.error ?? 'Could not read that mix.',
+      mode: 'yt',
+    });
+    return;
+  }
+
+  // Clamped: a mix is regenerated on each visit, so the track it was left on
+  // may not exist any more.
+  const at = Math.min(resume?.index ?? 0, data.tracks.length - 1);
+  usePlayer.getState().set({
+    status: 'ready',
+    // YouTube names the mix after its seed ("Mix - <video title>"), which says
+    // far more than a generic label would.
+    listTitle: data.title || 'YouTube Mix',
+    tracks: data.tracks.map((t) => ({ id: t.id, title: t.title })),
+    index: at,
+    position: at === (resume?.index ?? 0) ? (resume?.startAt ?? 0) : 0,
+  });
+  hydrateTitles(
+    data.tracks.map((t) => t.id),
+    null,
+  );
+  logEvent('mix_load', { count: data.tracks.length });
+
+  /**
+   * Not unlocked yet is the usual case for a pasted or reopened link. Nothing
+   * more to do: the intent is recorded above, and the reconcile loop builds the
+   * embed around the current track as soon as the browser allows sound.
+   */
+  if (!(autoplay && usePlayer.getState().unlocked)) return;
+  if (usePlayer.getState().player) await usePlayer.getState().playVirtual(at);
+  else ensurePlayer();
 }
 
 /**
@@ -813,14 +925,21 @@ export async function addToQueue(input: string): Promise<{ ok: boolean; added?: 
   // ── A YouTube playlist ──────────────────────────────────────────────────
   const list = parsePlaylistId(raw);
   if (list) {
-    if (isRadioList(list)) {
-      return { ok: false, error: 'Mixes and personal lists cannot be added — try one of your own playlists.' };
+    const mix = isMix(list);
+    if (!mix && isRadioList(list)) {
+      return { ok: false, error: 'Watch Later and Liked Videos are private to your account, so they cannot be added.' };
+    }
+    const seed = mix ? mixSeed(list, parseVideoId(raw)) : null;
+    if (mix && !seed) {
+      return { ok: false, error: 'That mix link is missing the video it was built around.' };
     }
     const data = await apiFetch<{ tracks?: { id: string; title: string }[]; error?: string }>(
-      `/api/ytlist?list=${encodeURIComponent(list)}`,
+      mix
+        ? `/api/ytmix?list=${encodeURIComponent(list)}&v=${encodeURIComponent(seed!)}`
+        : `/api/ytlist?list=${encodeURIComponent(list)}`,
     );
     if (!data?.tracks?.length) {
-      return { ok: false, error: data?.error ?? 'Could not read that playlist.' };
+      return { ok: false, error: data?.error ?? (mix ? 'Could not read that mix.' : 'Could not read that playlist.') };
     }
     const added = usePlayer
       .getState()

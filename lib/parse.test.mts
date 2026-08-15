@@ -3,7 +3,8 @@ import test from 'node:test';
 import { cleanTitle, fmtTime, splitArtist } from './format.ts';
 import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
 import { greetingFor } from './greeting.ts';
-import { parseListPage } from './ytlistParse.ts';
+import { findMix, parseListData, parseListPage } from './ytlistParse.ts';
+import { isMix, mixSeed } from './yt.ts';
 
 /**
  * The parsers are the only branchy logic in the app and every one of them sits
@@ -271,4 +272,80 @@ test('parseListPage drops duplicates and anything that is not a video id', () =>
 test('parseListPage returns nothing rather than throwing on rubbish', () => {
   assert.deepEqual(parseListPage('<html>no data here</html>'), []);
   assert.deepEqual(parseListPage('<script>var ytInitialData = {not json;</script>'), []);
+});
+
+test('parseListData reads a mix, which arrives as a queue panel', () => {
+  // The shape YouTube's own endpoint returns for `list=RD…`. A mix has no
+  // playlist page, so this renderer is the only place its songs appear.
+  const data = {
+    contents: {
+      playlist: {
+        contents: [
+          { playlistPanelVideoRenderer: { videoId: 'dQw4w9WgXcQ', title: { simpleText: 'Never' } } },
+          { playlistPanelVideoRenderer: { videoId: 'yPYZpwSpKmA', title: { runs: [{ text: 'Together' }] } } },
+        ],
+      },
+    },
+  };
+  assert.deepEqual(parseListData(data), [
+    { id: 'dQw4w9WgXcQ', title: 'Never' },
+    { id: 'yPYZpwSpKmA', title: 'Together' },
+  ]);
+});
+
+test('parseListData returns nothing rather than throwing on an error response', () => {
+  // What actually comes back when the seed video has been taken down — it must
+  // read as "could not open this", never as an empty mix.
+  assert.deepEqual(parseListData({ contents: { backgroundPromoRenderer: { title: 'gone' } } }), []);
+  assert.deepEqual(parseListData(null), []);
+});
+
+test('isMix separates mixes from the lists that really are closed', () => {
+  assert.equal(isMix('RDdQw4w9WgXcQ'), true);
+  assert.equal(isMix('RDCLAK5uy_kset8DisdE7LSD4TNjcSYpxnPxIz64x-1'), true);
+  assert.equal(isMix('WL'), false, 'Watch Later is private, not a mix');
+  assert.equal(isMix('PLbpi6ZahtOH6Blmm5DDpk2XCoZRRJUXCG'), false);
+});
+
+test('mixSeed finds the video a mix was built around', () => {
+  // An auto mix carries its seed in the id; a curated one does not, so the
+  // `v=` from the pasted link is the only way to reopen it.
+  assert.equal(mixSeed('RDdQw4w9WgXcQ', null), 'dQw4w9WgXcQ');
+  assert.equal(mixSeed('RDCLAK5uy_kset8DisdE7LSD4TNjcSY', null), null);
+  assert.equal(mixSeed('RDCLAK5uy_kset8DisdE7LSD4TNjcSY', 'jNQXAC9IVRw'), 'jNQXAC9IVRw');
+});
+
+test('findMix takes the mix and leaves the recommendations rail alone', () => {
+  /**
+   * The bug this exists for: a watch response carries the recommendations rail
+   * in the SAME renderer shapes as the mix, so walking the whole thing built a
+   * 44-song queue out of whatever YouTube felt like suggesting — with the real
+   * mix buried inside it, plausible enough on screen to go unnoticed.
+   */
+  const response = {
+    contents: {
+      twoColumnWatchNextResults: {
+        secondaryResults: {
+          results: [{ lockupViewModel: { contentId: 'aaaaaaaaaaa' } }],
+        },
+        playlist: {
+          playlist: {
+            playlistId: 'RDdQw4w9WgXcQ',
+            title: 'Mix - Never Gonna Give You Up',
+            contents: [
+              { playlistPanelVideoRenderer: { videoId: 'dQw4w9WgXcQ', title: { simpleText: 'Never' } } },
+            ],
+          },
+        },
+      },
+    },
+  };
+  const mix = findMix(response, 0);
+  assert.equal(mix?.title, 'Mix - Never Gonna Give You Up');
+  assert.deepEqual(parseListData(mix?.contents), [{ id: 'dQw4w9WgXcQ', title: 'Never' }]);
+});
+
+test('findMix returns nothing when there is no mix in the response', () => {
+  assert.equal(findMix({ contents: { backgroundPromoRenderer: { title: 'gone' } } }, 0), null);
+  assert.equal(findMix(null, 0), null);
 });
