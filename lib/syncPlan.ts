@@ -61,6 +61,24 @@ export function fingerprintTotals(totals: Record<string, unknown>): string {
   return [totals.songs, totals.seconds, totals.days, totals.lastDay].join('');
 }
 
+/**
+ * THE BUG THIS EXISTS TO PREVENT, and it cost an entire library.
+ *
+ * Firestore refuses a field whose value is `undefined` — it throws, it does not
+ * skip the field. And `rememberList` writes `name: entry.name ?? existing?.name`,
+ * so every playlist nobody has renamed carries a `name` key that is present and
+ * undefined. One throw inside `pushEverything`'s try block meant the whole batch
+ * was lost, silently, for every playlist, forever: three playlists on the device
+ * and an empty account, with no error anywhere.
+ *
+ * An absent key and an undefined one mean the same thing to us and opposite
+ * things to Firestore, so the difference is erased here, at the one place the
+ * payload is built.
+ */
+function defined<T extends object>(entry: T): T {
+  return Object.fromEntries(Object.entries(entry).filter(([, v]) => v !== undefined)) as T;
+}
+
 export type PushPlan = {
   /** Only the playlists that differ from what the database already has. */
   lists: PlannableList[];
@@ -93,7 +111,7 @@ export function planPush(
   for (const entry of library) {
     const print = fingerprintList(entry);
     next.lists[entry.list] = print;
-    if (pushed.lists[entry.list] !== print) lists.push(entry);
+    if (pushed.lists[entry.list] !== print) lists.push(defined(entry));
   }
 
   const totalsPrint = fingerprintTotals(totals);

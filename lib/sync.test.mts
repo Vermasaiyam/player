@@ -189,3 +189,28 @@ test('a playlist missing from this device is never deleted from the account', ()
   const plan = planPush([list({ list: 'PL1' })], counts(), pushed, MIN_INTERVAL_MS + 1, false);
   assert.equal(plan.writes, 0, 'and nothing is written to remove it');
 });
+
+test('a playlist nobody renamed carries no undefined fields up', () => {
+  /**
+   * Firestore THROWS on an undefined field value rather than skipping it, and
+   * `rememberList` sets `name: entry.name ?? existing?.name` — present and
+   * undefined on every playlist nobody has renamed. That one throw took the
+   * whole batch with it, so a device with three playlists synced none of them
+   * and said nothing.
+   */
+  const plan = planPush(
+    [{ ...list({ list: 'PL1' }), name: undefined, pinned: undefined, seed: undefined }],
+    counts(),
+    EMPTY_PUSHED,
+    0,
+    true,
+  );
+  const sent = plan.lists[0] as Record<string, unknown>;
+  assert.deepEqual(
+    Object.entries(sent).filter(([, v]) => v === undefined),
+    [],
+    'no key may be present with an undefined value',
+  );
+  assert.equal('name' in sent, false, 'an absent name is absent, not undefined');
+  assert.equal(sent.list, 'PL1', 'and the real fields still go');
+});
