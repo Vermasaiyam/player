@@ -25,6 +25,13 @@ const LinkedInMark = ({ className }: { className?: string }) => (
   </svg>
 );
 
+const MailMark = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" aria-hidden>
+    <rect x="3" y="5" width="18" height="14" rx="2.5" strokeWidth="1.5" />
+    <path d="m3.5 7 8.5 6 8.5-6" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 const GlobeMark = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" aria-hidden>
     <circle cx="12" cy="12" r="9" strokeWidth="1.5" />
@@ -32,7 +39,18 @@ const GlobeMark = ({ className }: { className?: string }) => (
   </svg>
 );
 
+/**
+ * Email first: it is the one that says "write to me", and the rest are
+ * profiles. `mailto:` opens whatever the reader already uses, and on a machine
+ * with no mail client set up the address is still right there to copy.
+ */
 const LINKS: Link[] = [
+  {
+    label: 'Email',
+    handle: 'vermasaiyam9@gmail.com',
+    href: 'mailto:vermasaiyam9@gmail.com',
+    icon: MailMark,
+  },
   {
     label: 'GitHub',
     handle: '@Vermasaiyam',
@@ -69,8 +87,16 @@ export default function Footer() {
           >
             Saiyam Verma
           </p>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-cream-600">
-            Built Mehfil. Open to a conversation about it.
+          <p className="mt-1.5 max-w-[24rem] text-[12px] leading-relaxed text-cream-600">
+            Built Mehfil. Open to collaborating, or to a conversation about any of it —
+            write to{' '}
+            <a
+              href="mailto:vermasaiyam9@gmail.com"
+              className="text-cream-400 underline decoration-white/20 underline-offset-4 hover:text-cream-200"
+            >
+              vermasaiyam9@gmail.com
+            </a>
+            .
           </p>
         </div>
 
@@ -79,17 +105,26 @@ export default function Footer() {
             <a
               key={label}
               href={href}
-              target="_blank"
-              // noopener is what actually matters: without it the opened tab can
-              // reach back through window.opener and navigate this one.
-              rel="noreferrer noopener"
-              className="group flex items-center gap-3 rounded-xl px-3 py-2 transition duration-200 hover:bg-white/[0.06]"
+              // A mailto opens a mail client, not a page — a blank tab left
+              // behind after it fires is the browser's most pointless artefact.
+              {...(href.startsWith('mailto:')
+                ? {}
+                : {
+                    target: '_blank',
+                    // noopener is what actually matters: without it the opened
+                    // tab can reach back through window.opener and navigate
+                    // this one.
+                    rel: 'noreferrer noopener',
+                  })}
+              className="group flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 transition duration-200 hover:bg-white/[0.06]"
             >
               <Icon className="h-4 w-4 shrink-0 text-cream-400 transition group-hover:text-gold-400" />
               <span className="min-w-[68px] text-[12.5px] text-cream-200 group-hover:text-cream-50">
                 {label}
               </span>
-              <span className="text-[12px] text-cream-600 group-hover:text-cream-400">{handle}</span>
+              <span className="min-w-0 truncate text-[12px] text-cream-600 group-hover:text-cream-400">
+                {handle}
+              </span>
             </a>
           ))}
         </nav>
