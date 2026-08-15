@@ -330,6 +330,20 @@ load, no deploy:
 match /stations/{id} { allow read: if true; allow write: if false; }
 ```
 
+**Feedback, and making yourself the admin** — the section above the footer writes to a
+`feedback` collection. Anyone can send one; only an admin can read them back, and the
+inbox appears in the same place the form is.
+
+1. Deploy the rules: paste `firestore.rules` into the Firebase console (Firestore →
+   Rules), or `firebase deploy --only firestore:rules`. **The app assumes these exist** —
+   a client assuming rules that do not exist is the shape of a data leak.
+2. Sign in to Mehfil once, so the account exists.
+3. In the console, create a document at `admin/{your uid}` — the contents do not matter,
+   its existence is the permission. Reload, and the inbox is there.
+
+Nothing about who is an admin lives in this repository, so adding or removing one takes
+effect immediately and without a deploy.
+
 ---
 
 ## Under load
