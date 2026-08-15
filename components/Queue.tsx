@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { EMBED_TRACK_LIMIT } from '@/lib/yt';
+import { truncationNote } from '@/lib/limits';
 import AddToQueue from '@/components/AddToQueue';
 import Artwork from '@/components/Artwork';
 import Sheet from '@/components/Sheet';
@@ -14,6 +14,7 @@ export default function Queue() {
   const listTitle = usePlayer((s) => s.listTitle);
   const listArt = usePlayer((s) => s.listArt);
   const truncated = usePlayer((s) => s.truncated);
+  const signedIn = usePlayer((s) => Boolean(s.user));
   const playing = usePlayer((s) => s.playing);
   const playAt = usePlayer((s) => s.playAt);
   const moveTrack = usePlayer((s) => s.moveTrack);
@@ -210,10 +211,18 @@ export default function Queue() {
       )}
 
       {truncated && (
-        <p className="mt-4 rounded-2xl bg-white/[0.04] px-4 py-3 text-[11.5px] leading-relaxed text-cream-400">
-          Long playlists are limited to the first {EMBED_TRACK_LIMIT} songs, so this is everything
-          Mehfil can show for this one.
-        </p>
+        <div className="mt-4 rounded-2xl bg-white/[0.04] px-4 py-3">
+          <p className="text-[11.5px] leading-relaxed text-cream-400">{truncationNote(signedIn)}</p>
+          {!signedIn && (
+            <button
+              type="button"
+              onClick={() => set({ authOpen: true, queueOpen: false })}
+              className="pill mt-2.5 !py-1.5 !text-[11.5px]"
+            >
+              Sign in
+            </button>
+          )}
+        </div>
       )}
     </Sheet>
   );

@@ -9,12 +9,14 @@
 export type ListedTrack = { id: string; title: string };
 
 /**
- * One page of a playlist is a hundred songs; the rest sits behind continuation
- * tokens, which is a great deal of machinery for the tail of a very long list.
- * The embed stops at 200 anyway, so a merged playlist and a loaded one end up in
- * the same neighbourhood.
+ * A ceiling on ONE response, not on a playlist.
+ *
+ * A page of a playlist is a hundred songs and the rest sits behind continuation
+ * tokens, which `lib/ytlist.ts` now follows — so this only guards against a
+ * single absurd response, and the real limit lives with the caller who knows
+ * whose playlist it is.
  */
-const MAX_TRACKS = 200;
+const MAX_TRACKS = 2000;
 
 /**
  * Pulls the songs out of a playlist page. Exported so it can be tested against
@@ -23,13 +25,25 @@ const MAX_TRACKS = 200;
  * nothing.
  */
 export function parseListPage(html: string): ListedTrack[] {
+  return parseListPageData(html)?.tracks ?? [];
+}
+
+/**
+ * The same read, keeping the continuation token so the caller can ask for the
+ * rest of a long playlist. `null` means the page carried no data at all —
+ * private, deleted, or a shape we no longer recognise.
+ */
+export function parseListPageData(
+  html: string,
+): { tracks: ListedTrack[]; continuation: string | null } | null {
   const blob = html.match(/var ytInitialData = (\{.*?\});<\/script>/s);
-  if (!blob) return [];
+  if (!blob) return null;
 
   try {
-    return parseListData(JSON.parse(blob[1]));
+    const data = JSON.parse(blob[1]);
+    return { tracks: parseListData(data), continuation: findContinuation(data) };
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -98,6 +112,51 @@ export function parseListData(data: unknown): ListedTrack[] {
 
   walk(data, 0);
   return out;
+}
+
+/**
+ * The token for the NEXT hundred songs, if there are more.
+ *
+ * YouTube buries it in `continuationItemViewModel` (and, in the older shape,
+ * `continuationItemRenderer`) at the end of the list it just handed over. Both
+ * nest a `continuationCommand` carrying the token, and a page can hold more
+ * than one — the sidebar rails have their own. Only tokens marked as a BROWSE
+ * continuation are taken, which is what a playlist's own is, and the FIRST one
+ * in document order, which is the one belonging to the list itself.
+ *
+ * Returning null means "that was the whole playlist", and it has to be right:
+ * treating a missing token as an error would fail every short playlist, and
+ * treating a foreign one as ours would append somebody else's recommendations.
+ */
+export function findContinuation(node: unknown, depth = 0): string | null {
+  if (!node || typeof node !== 'object' || depth > 18) return null;
+
+  if (Array.isArray(node)) {
+    for (const value of node) {
+      const found = findContinuation(value, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  const record = node as Record<string, unknown>;
+  const command = record.continuationCommand as
+    | { token?: unknown; request?: unknown }
+    | undefined;
+  if (
+    command &&
+    typeof command.token === 'string' &&
+    command.token.length > 20 &&
+    (command.request === undefined || command.request === 'CONTINUATION_REQUEST_TYPE_BROWSE')
+  ) {
+    return command.token;
+  }
+
+  for (const value of Object.values(record)) {
+    const found = findContinuation(value, depth + 1);
+    if (found) return found;
+  }
+  return null;
 }
 
 /**

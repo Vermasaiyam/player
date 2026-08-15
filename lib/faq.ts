@@ -33,7 +33,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Is there a limit to how many songs it will play?',
-    a: 'Up to 200 songs from a YouTube playlist. A playlist brought across from somewhere else is however long that service publishes in one go, which for most is the whole thing. If songs are left out, Mehfil says so rather than quietly dropping them.',
+    a: 'A thousand songs from one YouTube playlist, or five thousand once you sign in — which is longer than any playlist most people ever finish. A playlist brought across from Spotify, Apple Music, JioSaavn, Gaana or Deezer is however long that service publishes in one go, which for most is the whole thing. If songs are left out, Mehfil says so on the queue rather than quietly dropping them.',
   },
   {
     q: 'Do the lyrics follow along with the song?',

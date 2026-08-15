@@ -6,6 +6,7 @@ import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { PLATFORM_NAME, parseSource, type Platform } from '@/lib/importParse';
+import { trackLimit } from '@/lib/limits';
 import { cacheGet, cacheSet } from '@/lib/trackCache';
 import { hydrateSpotifyArt } from '@/lib/spotifyArt';
 import {
@@ -69,9 +70,66 @@ export function syncPlaylist(): void {
       status: 'ready',
     });
     hydrateTitles(ids, listId);
+
+    /**
+     * THE EMBED STOPS AT 200 SONGS, whatever the playlist actually holds — and
+     * it does it silently, by handing back exactly two hundred ids. That is the
+     * signal, and it is the only free one: a playlist shorter than that needs
+     * no extra request at all.
+     */
+    if (ids.length >= EMBED_TRACK_LIMIT && listId) void loadRest(listId);
   }
 
   if (index >= 0 && index !== usePlayer.getState().index) set({ index });
+}
+
+/** Playlists we have already asked the server for, so a resync does not repeat it. */
+const fetchedInFull = new Set<string>();
+
+/**
+ * Loads the songs the embed refuses to — everything past its two hundredth —
+ * and hands the running order to us.
+ *
+ * The queue HAS to become virtual for this: in `yt` mode the embed owns what
+ * plays next, from its own truncated copy, so a longer list on screen would
+ * simply not be the list that plays. `detachQueue` reloads the current video on
+ * its own at the same second, which is a moment of buffering rather than a
+ * restart, and from then on we advance it.
+ *
+ * Everything is guarded on the list not having changed underneath: this returns
+ * a second or two later, and by then the listener may have opened another one.
+ */
+async function loadRest(listId: string): Promise<void> {
+  if (fetchedInFull.has(listId)) return;
+  fetchedInFull.add(listId);
+
+  const limit = trackLimit(Boolean(usePlayer.getState().user));
+  const data = await apiFetch<{ tracks?: ListedTrack[]; error?: string }>(
+    `/api/ytlist?list=${encodeURIComponent(listId)}&limit=${limit}`,
+  );
+  const full = data?.tracks ?? [];
+
+  const state = usePlayer.getState();
+  if (state.listId !== listId || state.mode === 'virtual') return;
+  // Nothing gained: the embed already had the whole thing.
+  if (full.length <= state.tracks.length) return;
+
+  // Keep playing the song that is playing — its number in the full list is not
+  // the number it had in the truncated one.
+  const playing = state.tracks[state.index]?.id;
+  const at = playing ? full.findIndex((t) => t.id === playing) : -1;
+
+  state.detachQueue();
+  usePlayer.getState().set({
+    tracks: full.map((t) => ({ id: t.id, title: t.title })),
+    index: at >= 0 ? at : state.index,
+    truncated: full.length >= limit,
+  });
+  hydrateTitles(
+    full.slice(0, 200).map((t) => t.id),
+    null,
+  );
+  logEvent('playlist_extended', { count: full.length, limit });
 }
 
 /** Resolves titles for the current list, patching tracks as batches land. */
