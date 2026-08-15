@@ -560,9 +560,14 @@ export const usePlayer = create<State & Actions>()(
         listId: s.listId,
         listTitle: s.listTitle,
         listArt: s.listArt,
+        // The imported list's Spotify link. `listId` only ever names a YouTube
+        // playlist, so without this there was no way to tell that the ?sp= link
+        // being opened was the one this browser had been playing — and an
+        // imported list therefore always reopened at track 1.
+        sourceUrl: s.sourceUrl,
         // Where you were. Without these, reopening restored the playlist but
         // always from track 1 at 0:00 — the one thing every real player gets
-        // right. Only meaningful for a YouTube list, which is all listId is.
+        // right.
         index: s.index,
         position: s.position,
       }),

@@ -455,11 +455,14 @@ export function destroyPlayer(): void {
  * Loads anything the user pasted: playlist URL, playlist id, video URL, video id.
  * Creates the player on first use, reuses it afterwards.
  */
+/** Where a previous session stopped: track, and seconds into it. */
+type Resume = { index: number; startAt: number };
+
 export function loadList(
   input: string,
   autoplay = true,
   /** Only passed when reopening the list this browser was last playing. */
-  resume?: { index: number; startAt: number },
+  resume?: Resume,
 ): { ok: boolean; error?: string } {
   const list = parsePlaylistId(input);
   const videoId = list ? null : parseVideoId(input);
@@ -535,18 +538,40 @@ export function loadList(
   return { ok: true };
 }
 
+/**
+ * Where to reopen at — but only for the list this browser was actually playing.
+ *
+ * A link someone else shared is exactly the same shape as our own, and dropping
+ * a stranger into the middle of track 9 because that is where THIS browser
+ * stopped would be baffling. So a URL naming a different list resumes nothing.
+ */
+function resumePoint(saved: { index: number; position: number }, sameList: boolean): Resume | undefined {
+  if (!sameList) return undefined;
+  if (saved.index === 0 && saved.position <= 5) return undefined;
+  return { index: saved.index, startAt: saved.position };
+}
+
 /** Restores the room from a shared link, falling back to the last list used. */
 export function restoreSession(): void {
   const params = new URLSearchParams(window.location.search);
 
+  const saved = usePlayer.getState();
+
   // A shared Spotify import: /?sp=playlist/<id>
   const spotify = params.get('sp');
   if (spotify) {
-    void loadSpotify(`https://open.spotify.com/${spotify}`, false);
+    const url = `https://open.spotify.com/${spotify}`;
+    /**
+     * The same rule as a YouTube list: pick up where THIS browser left off, and
+     * only when it is the list this browser was playing. `sourceUrl` is what
+     * makes that knowable, which is why it is persisted.
+     */
+    const sameList =
+      !!saved.sourceUrl && parseSpotify(saved.sourceUrl)?.id === parseSpotify(url)?.id;
+    void loadSpotify(url, true, resumePoint(saved, sameList));
     return;
   }
 
-  const saved = usePlayer.getState();
   const fromUrl = params.get('list') ?? params.get('v');
   const wanted = fromUrl ?? saved.listId;
   if (!wanted) return;
@@ -560,11 +585,7 @@ export function restoreSession(): void {
    * middle of track 9 because that is where THIS browser stopped would be
    * baffling. So a URL naming a different list resumes nothing.
    */
-  const sameList = !fromUrl || fromUrl === saved.listId;
-  const resume =
-    sameList && (saved.index > 0 || saved.position > 5)
-      ? { index: saved.index, startAt: saved.position }
-      : undefined;
+  const resume = resumePoint(saved, !fromUrl || fromUrl === saved.listId);
 
   /**
    * Ask for playback. Browsers refuse audible autoplay to a page nobody has
@@ -621,6 +642,7 @@ async function startSpotifyList(
   parsed: { kind: string; id: string },
   tracks: Track[],
   autoplay: boolean,
+  resume?: Resume,
 ): Promise<void> {
   window.history.replaceState(
     null,
@@ -633,23 +655,42 @@ async function startSpotifyList(
   // resolved sequentially server-side.
   prefetchQueries(tracks.slice(1, 4).map((t) => t.query ?? '').filter(Boolean));
 
+  const at = resume?.index ?? 0;
+
+  /**
+   * Not unlocked yet — the usual case for a link opened cold, since browsers
+   * refuse sound to a page nobody has touched. Nothing more to do here: the
+   * intent is already recorded, and the reconcile loop builds the embed and
+   * starts at the resume point as soon as it is allowed.
+   */
   if (!(autoplay && usePlayer.getState().unlocked)) return;
 
   if (!usePlayer.getState().player) {
-    // No embed yet: build one around the first resolved match.
-    const first = tracks[0]?.query ? await resolveQuery(tracks[0].query) : null;
+    // No embed yet: build one around the resumed track's match.
+    const entry = tracks[at] ?? tracks[0];
+    const first = entry?.query ? await resolveQuery(entry.query) : null;
     if (first) {
       usePlayer.getState().set({
-        tracks: usePlayer.getState().tracks.map((t, i) => (i === 0 ? { ...t, id: first } : t)),
+        tracks: usePlayer.getState().tracks.map((t, i) => (i === at ? { ...t, id: first } : t)),
       });
-      await createPlayer({ list: null, videoId: first, autoplay: true }).catch(() => {});
+      await createPlayer({
+        list: null,
+        videoId: first,
+        autoplay: true,
+        startAt: resume?.startAt,
+      }).catch(() => {});
     }
     return;
   }
-  await usePlayer.getState().playVirtual(0);
+  await usePlayer.getState().playVirtual(at);
 }
 
-export async function loadSpotify(input: string, autoplay = true): Promise<{ ok: boolean; error?: string }> {
+export async function loadSpotify(
+  input: string,
+  autoplay = true,
+  /** Only passed when reopening the list this browser was last playing. */
+  resume?: Resume,
+): Promise<{ ok: boolean; error?: string }> {
   const parsed = parseSpotify(input);
   if (!parsed) return { ok: false, error: 'That does not look like a Spotify link. In Spotify, tap Share and then Copy link.' };
 
@@ -663,8 +704,10 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
     listTitle: '',
     listArt: null,
     tracks: [],
-    index: 0,
-    position: 0,
+    // Where the last session stopped, so the transport reads correctly from the
+    // first paint instead of showing track 1 at 0:00 and then jumping.
+    index: resume?.index ?? 0,
+    position: resume?.startAt ?? 0,
     duration: 0,
     truncated: false,
     playing: false,
@@ -702,7 +745,7 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
       // Already on screen from the cache; a failed refresh is not the
       // listener's problem, so it starts exactly as it would have.
       logEvent('spotify_import_cached', { count: cached.tracks.length });
-      await startSpotifyList(parsed, usePlayer.getState().tracks, autoplay);
+      await startSpotifyList(parsed, usePlayer.getState().tracks, autoplay, resume);
       return { ok: true };
     }
     const error =
@@ -721,7 +764,7 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
 
   const tracks = applySpotifyList(data, autoplay);
   logEvent('spotify_import', { kind: data.kind, count: tracks.length });
-  await startSpotifyList(parsed, tracks, autoplay);
+  await startSpotifyList(parsed, tracks, autoplay, resume);
   return { ok: true };
 }
 
