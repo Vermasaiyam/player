@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect, useState, type RefObject } from 'react';
 import { usePlayer } from '@/store/player';
 import { clearList } from '@/lib/actions';
-import { Close, Headphones, Lyrics as LyricsIcon, Swap } from '@/components/icons';
+import { canFullscreen, enterLandscape, exitLandscape, fullscreenElement } from '@/lib/fullscreen';
+import { Close, Expand, Headphones, List, Lyrics as LyricsIcon, Swap } from '@/components/icons';
 import Settings from '@/components/Settings';
 import {
   BufferingBadge,
@@ -19,7 +21,7 @@ import {
  * ended up sitting over each other.)
  */
 
-export function TheaterHeader() {
+export function TheaterHeader({ stage }: { stage?: RefObject<HTMLDivElement> }) {
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
   const listTitle = usePlayer((s) => s.listTitle);
@@ -43,6 +45,7 @@ export function TheaterHeader() {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {stage && <FullScreenButton stage={stage} />}
         <button
           type="button"
           className="pill !py-1.5 !text-[11.5px]"
@@ -51,10 +54,19 @@ export function TheaterHeader() {
           <LyricsIcon className="text-[14px] text-gold-400" />
           <span className="hidden sm:inline">Lyrics</span>
         </button>
-        {/* No Queue button here. The page header sits directly above this one
-            and already has Queue — with a count on it — so a second copy two
-            rows apart was just clutter. Lyrics and Just listen stay, because
-            neither exists up there. */}
+        {/* Queue only where the page header is not there to carry it: it sits
+            directly above this one everywhere else, with a count on it, and a
+            second copy two rows apart was clutter. On a sideways phone that
+            header is hidden to give the picture its height back, so this is the
+            only way back to the queue. */}
+        <button
+          type="button"
+          className="pill hidden !py-1.5 !text-[11.5px] landscape:max-lg:inline-flex"
+          onClick={() => set({ queueOpen: !usePlayer.getState().queueOpen })}
+          aria-label="Queue"
+        >
+          <List className="text-[14px] text-gold-400" />
+        </button>
         <button
           type="button"
           className="pill !py-1.5 !text-[11.5px]"
@@ -70,10 +82,58 @@ export function TheaterHeader() {
   );
 }
 
+/**
+ * Fills the screen with the video and, on a phone, turns it sideways.
+ *
+ * Hidden where a fullscreen request cannot succeed at all (iPhone Safari does
+ * not implement it on ordinary elements) rather than offered and then doing
+ * nothing — theater mode there is already sized to fill a rotated screen, which
+ * is the same picture reached by turning the phone.
+ */
+function FullScreenButton({ stage }: { stage: RefObject<HTMLDivElement> }) {
+  const [offered, setOffered] = useState(false);
+  const [on, setOn] = useState(false);
+
+  // After mount: `document.fullscreenEnabled` does not exist on the server, and
+  // neither does the element being asked about.
+  useEffect(() => {
+    setOffered(canFullscreen(stage.current));
+    const sync = () => setOn(Boolean(fullscreenElement()));
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+  }, [stage]);
+
+  if (!offered) return null;
+
+  return (
+    <button
+      type="button"
+      className="pill !py-1.5 !text-[11.5px]"
+      aria-pressed={on}
+      onClick={() => {
+        const element = stage.current;
+        if (!element) return;
+        void (on ? exitLandscape() : enterLandscape(element));
+      }}
+      aria-label={on ? 'Leave full screen' : 'Full screen, sideways on a phone'}
+    >
+      {on ? <Close className="text-[13px] text-gold-400" /> : <Expand className="text-[14px] text-gold-400" />}
+      <span className="hidden sm:inline">{on ? 'Exit full screen' : 'Full screen'}</span>
+    </button>
+  );
+}
+
 export function TheaterControls() {
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <div className="glass-strong rounded-2xl px-4 py-3.5 shadow-lift sm:px-6">
+      {/* Tighter on a sideways phone, where every row of padding is a row the
+          picture does not get. */}
+      <div className="glass-strong rounded-2xl px-4 py-3.5 shadow-lift sm:px-6 landscape:max-lg:py-2">
         <ProgressRow compact />
         <div className="mt-2.5">
           <TransportRow size="sm" />

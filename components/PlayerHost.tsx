@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePlayer } from '@/store/player';
 import {
   claimWantedSong,
@@ -47,16 +47,32 @@ const TICK_MS = 500;
  * and break the ratio again; capping the width keeps the frame exact and leaves
  * room below it for the controls.
  */
+/**
+ * A PHONE TURNED SIDEWAYS IS A DIFFERENT PROBLEM: the screen is suddenly wide
+ * and only ~390px tall, and height — not width — is the scarce thing.
+ *
+ * Sizing by width there gives a picture taller than the screen: the header goes
+ * off the top and the transport off the bottom, and what is left is a video
+ * with no controls. So in landscape on a small screen the HEIGHT is set and the
+ * width follows from `aspect-video` (`w-auto`), leaving the header and the
+ * controls their own rows. The numbers are what fits beside them, measured.
+ */
 const VIDEO_SIZE_CLASS: Record<string, string> = {
-  small: 'w-[min(46%,110dvh)]',
-  medium: 'w-[min(68%,110dvh)]',
-  large: 'w-[min(86%,110dvh)]',
-  fill: 'w-[min(100%,110dvh)]',
+  small: 'w-[min(46%,110dvh)] landscape:max-lg:h-[min(30dvh,calc(100dvh-14rem))] landscape:max-lg:w-auto',
+  medium: 'w-[min(68%,110dvh)] landscape:max-lg:h-[min(38dvh,calc(100dvh-14rem))] landscape:max-lg:w-auto',
+  large: 'w-[min(86%,110dvh)] landscape:max-lg:h-[min(42dvh,calc(100dvh-14rem))] landscape:max-lg:w-auto',
+  fill: 'w-[min(100%,110dvh)] landscape:max-lg:h-[min(48dvh,calc(100dvh-14rem))] landscape:max-lg:w-auto',
 };
 
 export default function PlayerHost() {
   const videoMode = usePlayer((s) => s.videoMode);
   const videoSize = usePlayer((s) => s.videoSize);
+  /**
+   * What goes fullscreen — the theater panel, never the iframe. Fullscreening
+   * the embed hands the whole screen to YouTube's own chrome and branding,
+   * which is the opposite of what theater mode is for.
+   */
+  const stage = useRef<HTMLDivElement>(null);
 
   // ── boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -734,6 +750,7 @@ export default function PlayerHost() {
    */
   return (
     <div
+      ref={stage}
       data-video={videoMode ? '' : undefined}
       aria-hidden={!videoMode}
       className={
@@ -765,7 +782,9 @@ export default function PlayerHost() {
              * so the panel is as tall as the header, the picture and the
              * controls need and not a pixel more.
              */
-            'relative z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-3 overflow-hidden bg-ink-900 p-3 shadow-lift sm:gap-4 sm:p-5'
+            // The landscape overrides buy back the vertical room the padding
+            // and gaps take, which on a 390px-tall screen is most of it.
+            'relative z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-3 overflow-hidden bg-ink-900 p-3 shadow-lift sm:gap-4 sm:p-5 landscape:max-lg:gap-1.5 landscape:max-lg:p-2'
           : /**
              * FULL SIZE, INSIDE THE VIEWPORT, AND BEHIND THE BACKDROP.
              *
@@ -793,7 +812,7 @@ export default function PlayerHost() {
       // mode simply omits it.
       style={videoMode ? undefined : { left: 0, bottom: 0 }}
     >
-      {videoMode ? <TheaterHeader /> : null}
+      {videoMode ? <TheaterHeader stage={stage} /> : null}
 
       <div className={videoMode ? 'flex min-h-0 items-center justify-center' : ''}>
         <div

@@ -11,6 +11,7 @@ export default function TopBar() {
   const queueOpen = usePlayer((s) => s.queueOpen);
   const libraryOpen = usePlayer((s) => s.libraryOpen);
   const trackCount = usePlayer((s) => s.tracks.length);
+  const videoMode = usePlayer((s) => s.videoMode);
   const set = usePlayer((s) => s.set);
 
   /**
@@ -25,7 +26,20 @@ export default function TopBar() {
   }, []);
 
   return (
-    <header className="relative z-20 flex items-start justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7">
+    <header
+      /**
+       * HIDDEN ON A SIDEWAYS PHONE WHILE THE VIDEO IS ON.
+       *
+       * A landscape phone is ~390px tall. The page header takes a hundred of
+       * those, and with it there the transport sat below the fold: a picture
+       * with no controls, which is the one thing theater mode must not be.
+       * Everything up here is reachable from the theater's own header, which
+       * grows a Queue button to match (see components/Theater.tsx).
+       */
+      className={`relative z-20 flex items-start justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7 ${
+        videoMode ? 'landscape:max-lg:hidden' : ''
+      }`}
+    >
       <Clock />
 
       <nav className="flex shrink-0 items-center gap-2">

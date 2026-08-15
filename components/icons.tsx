@@ -180,6 +180,13 @@ export const Screen = (p: Props) => (
   </Svg>
 );
 
+/** Four corners pushing outwards: the universal "make this fill the screen". */
+export const Expand = (p: Props) => (
+  <Svg {...p}>
+    <path d="M9 3.5H3.5V9M15 3.5h5.5V9M9 20.5H3.5V15M15 20.5h5.5V15" />
+  </Svg>
+);
+
 export const Headphones = (p: Props) => (
   <Svg {...p}>
     <path d="M4 13v-1a8 8 0 0 1 16 0v1" />
