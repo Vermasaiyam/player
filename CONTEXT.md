@@ -1,0 +1,156 @@
+# Mehfil — architecture and hard-won rules
+
+A Next.js 14 (App Router) music player. You paste a YouTube, YouTube Music or
+Spotify playlist link and it plays start to finish on one quiet screen. No
+account, no database, no server-side state.
+
+Live: <https://mehfil-mu.vercel.app> · Repo: <https://github.com/Vermasaiyam/player>
+(default branch `main`).
+
+Read this before changing anything. §3 in particular is a list of things that
+are already known not to work — every one of them cost a debugging session.
+
+---
+
+## 1. The shape of it
+
+```
+Browser                                   Our server (Vercel, Node runtime)
+─────────────────────────────────────     ─────────────────────────────────────
+components/*  UI, reads the store         middleware.ts     per-IP rate limit
+store/player.ts  ONE zustand store        app/api/meta      video id → title
+lib/actions.ts   the playback engine      app/api/resolve   song name → video id
+  └─ YouTube IFrame embed (the audio)     app/api/spotify   playlist → song list
+public/sw.js     offline shell            app/api/spotify/art  track → cover
+lib/trackCache   localStorage cache       app/api/ytlist    playlist → video ids
+                                          app/api/lyrics    LRCLIB proxy
+                                          app/api/enc/...   RSA public key
+```
+
+**There is no database and nothing is stored about anyone.** The library, the
+caches and the resume point all live in the visitor's own `localStorage`.
+
+**All audio comes from one YouTube IFrame embed**, created once, lazily, in
+`lib/actions.ts:createPlayer` and never re-parented. Everything else is chrome
+around it.
+
+## 2. The two queue modes — the single most important concept
+
+`store/player.ts` has `mode: 'yt' | 'virtual'`.
+
+- **`yt`** — a real YouTube playlist is loaded into the embed, and **the embed
+  owns the running order**. It advances itself. We cannot reorder it, add to it,
+  or reliably learn when one song ends.
+- **`virtual`** — we own the queue. Each song is loaded by id, one at a time, and
+  `next`/`prev`/shuffle/repeat are all ours. A Spotify import is always virtual.
+
+**Anything that changes the running order must switch to virtual first**, via
+`detachQueue()` — reordering, adding songs, repeat-one. `detachQueue` reloads the
+current video on its own (`loadVideoById` at the current second), which detaches
+it from the embed's playlist. Skip that and the list on screen is not the list
+that plays.
+
+## 3. Things that are known NOT to work
+
+Each of these looks reasonable and is wrong. Do not reintroduce them.
+
+| Idea | What actually happens |
+| --- | --- |
+| `setPlaybackQuality()` to pick a resolution | Ignored — YouTube deprecated it in 2019. Verified: selecting 144p left the reported quality at `large`. **Video SIZE is the only real lever**: the player picks a rendition to suit the box it is drawn in. |
+| Hide the player with `h-px w-px opacity-0` | Invisible media in a hidden tab gets throttled or paused. Background playback dies. |
+| Park the player at `left: -9999px` | Entirely outside the viewport is the condition for Chrome to throttle a cross-origin frame. It now sits **inside** the viewport at `-z-20`, behind the opaque `<Backdrop/>`. |
+| Repeat-one on the `ENDED` event, in `yt` mode | Mid-playlist the embed often never reports `ENDED` — it just advances. Repeat-one must `detachQueue()` first. |
+| Trust `player.getPlayerState()` for liveness | With its iframe gone the object keeps answering **from its own cache** instead of throwing. Liveness is read from the DOM: `document.getElementById(MOUNT_ID)?.tagName === 'IFRAME'`. |
+| Answer a failed thumbnail with a transparent 1×1 and a 200 | To the page that is a *successful* load, so `onError` never fires and nothing can fall back. `public/sw.js` returns a bodiless 504; `components/Artwork.tsx` walks its sources. |
+| `clients.claim()` in the service worker | A new worker seizing already-loaded pages serves chunk hashes that no longer exist → dead UI. `skipWaiting` only. |
+| Set `--sy` (scroll progress) on `:root` | Invalidates style for every node in the document, every frame of every scroll. Measured: 18 long tasks, 450ms worst frame. It lives on `.scene`. |
+| `index` as a playerVar | Not supported (only `cuePlaylist`/`loadPlaylist` take one). It was silently ignored and the resume opened at track 1. |
+| HTML5 drag-and-drop for the queue | Mouse-only; does nothing on a phone. Pointer Events + `touch-none`. |
+| A `position: fixed` theater overlay | Forces a body scroll lock, which traps the reader on one screen. Theater is an ordinary block in normal flow. |
+
+## 4. Playback control flow
+
+`components/PlayerHost.tsx` renders the mount point and runs a **500ms reconcile
+loop** that re-derives the truth from the player instead of trusting our own
+flags. It is the recovery mechanism for everything:
+
+- No embed, or an embed that never reported ready → `ensurePlayer()` rebuilds it
+  (after an 8s grace, so a slow line is not torn down).
+- `intent === 'play'` but the player is idle → nudge, up to four times, then skip
+  the track as unplayable.
+- **Two exceptions that must never count as stalls**, or the queue skips through
+  itself: the page is hidden (the browser paused it — that is not a fault), and
+  `!unlocked` (no gesture yet, so the browser is refusing sound).
+
+`intent` is what the listener asked for; `playing` is what the player is doing.
+They drift apart constantly and the difference is the point.
+
+## 5. Data sources, none of them official APIs
+
+There is no YouTube or Spotify API key anywhere. Everything is read from public
+pages, which means **every one of these parsers can break without notice, and
+some break silently**:
+
+- `lib/resolve.ts` — YouTube search results (~1MB) → best video id for a song.
+- `lib/ytlistParse.ts` — a playlist page → video ids. YouTube recently replaced
+  `playlistVideoRenderer` with `lockupViewModel` wholesale; **both shapes are
+  handled and unit-tested**, because an empty result looks exactly like a private
+  playlist.
+- `lib/spotify.ts` — the embed page's `__NEXT_DATA__` → titles, artists, the list
+  cover. Tried twice, a beat apart: a shared host gets refused sometimes.
+- `lib/spotifyArt.ts` + `/api/spotify/art` — per-track covers via public oEmbed.
+- Spotify audio is DRM-protected and **cannot** be played. Each song is matched to
+  a YouTube video instead.
+
+Every upstream call is wrapped in `singleflight` (one shared fetch per key) and
+answered with cache headers so the CDN absorbs repeats.
+
+## 6. Caching
+
+`lib/trackCache.ts` — bounded `localStorage`, coalesced writes, halves itself on
+a quota error. Kinds: `meta`, `resolve`, `lyrics`, `art`, `splist`.
+
+**`splist` (an imported Spotify list) is what makes a refresh reliable**: the page
+renders from cache first and only then asks Spotify again, so a refused upstream
+fetch is invisible instead of "could not read that Spotify link".
+
+**The audio itself is not cacheable.** It plays inside a cross-origin iframe, so
+the stream is not reachable from this origin — it cannot be intercepted, stored
+or pre-buffered. What is cached is every round trip *around* the audio.
+
+## 7. Security
+
+- **CSP** with an allowlist in `next.config.js`, `frame-ancestors 'none'`, HSTS,
+  Permissions-Policy. New image or frame hosts must be added there or they are
+  silently blocked.
+- **Rate limiting** at the edge (`middleware.ts`, per-IP token buckets). Every new
+  `/api/*` route needs an entry sized to its upstream cost.
+- **Input validation** in `lib/yt.ts` — `MAX_INPUT`, strict id patterns, a single
+  exit through `asListId()`. All pasted text is hostile until parsed.
+- **Response encryption** — `withEncryptedResponse` (hybrid RSA-OAEP + AES-GCM).
+  API routes answer only encrypted clients; `curl` gets `ENCRYPTION_REQUIRED`.
+- `RSA_PRIVATE_KEY` must never be prefixed `NEXT_PUBLIC_`.
+
+## 8. Environment
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URL for metadata, sitemap, robots. Falls back to `VERCEL_PROJECT_PRODUCTION_URL` (deliberately **not** `VERCEL_URL`, which is per-deployment). |
+| `RSA_PUBLIC_KEY` / `RSA_PRIVATE_KEY` | Response encryption. |
+| `RESPONSE_ENCRYPTION_STRICT` | Refuse unencrypted clients outright. |
+| `NEXT_PUBLIC_FIREBASE_*` | Analytics only. Everything works without them. |
+
+Full setup instructions live in [README.md](README.md).
+
+## 9. Testing and deployment
+
+- `npm test` — node's built-in runner over `lib/**/*.test.mts`. Covers the
+  parsers, the rate limiter, the greeting and the playlist reader. **Anything
+  that parses hostile or third-party input belongs here**, and must be importable
+  without browser globals (that is why `lib/ytlistParse.ts` is split from
+  `lib/ytlist.ts`).
+- `npx tsc --noEmit` and `npm run build` must both be clean.
+- Vercel builds `main` automatically. There is nothing to migrate and no state to
+  keep — a bad deploy is fixed by pushing a good one.
+- Bump `VERSION` in `public/sw.js` whenever its logic changes, or returning
+  visitors keep the old worker.
