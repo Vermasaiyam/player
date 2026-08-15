@@ -738,7 +738,8 @@ function applySpotifyList(data: SpotifyPayload, autoplay: boolean): Track[] {
     listTitle: data.title,
     listArt: data.art ?? null,
     tracks,
-    truncated: tracks.length >= 100,
+    // Nothing is dropped from an import any more, so nothing to warn about.
+    truncated: false,
     intent: autoplay ? 'play' : 'pause',
   });
   void hydrateSpotifyArt();

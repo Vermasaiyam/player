@@ -114,7 +114,8 @@ function findEntity(node: unknown, depth = 0): EmbedEntity | null {
 export function fetchSpotifyList(
   kind: SpotifyKind,
   id: string,
-  limit = 100,
+  /** Unbounded by default — the embed page holds what it holds. */
+  limit = Number.POSITIVE_INFINITY,
 ): Promise<SpotifyList | null> {
   // One shared fetch per playlist: a link doing the rounds in a group chat is
   // the exact case where everyone arrives within the same few seconds.
@@ -184,7 +185,7 @@ async function readEmbedOnce(
       sid: trackId(t.uri),
     }))
     .filter((t) => t.title)
-    .slice(0, limit);
+    .slice(0, Number.isFinite(limit) ? limit : undefined);
 
   // A single-track embed carries no trackList — it IS the track.
   if (!tracks.length && kind === 'track' && entity.title) {

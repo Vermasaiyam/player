@@ -9,7 +9,13 @@ import { fetchSpotifyList, parseSpotify } from '@/lib/spotify';
  */
 
 export const runtime = 'nodejs';
-const MAX_TRACKS = 100;
+
+/**
+ * No cap of our own. There used to be one at 100, which silently cut long
+ * playlists off and showed "long playlists are limited" for something that was
+ * never our limit to impose. What Spotify puts in the embed page is the only
+ * ceiling now — measured, that is the whole playlist.
+ */
 
 export const GET = withEncryptedResponse(async (request) => {
   const url = new URL(request.url).searchParams.get('url') ?? '';
@@ -19,7 +25,7 @@ export const GET = withEncryptedResponse(async (request) => {
     return NextResponse.json({ error: 'That does not look like a Spotify playlist, album or song link.' }, { status: 400 });
   }
 
-  const list = await fetchSpotifyList(parsed.kind, parsed.id, MAX_TRACKS);
+  const list = await fetchSpotifyList(parsed.kind, parsed.id);
   if (!list) {
     return NextResponse.json(
       {
