@@ -219,14 +219,34 @@ export default function PlayerHost() {
          * Switching to another app pauses the video — that is the browser's
          * decision, not a fault. Recovery then saw "the listener wants play and
          * the player is paused", nudged four times against a browser that was
-         * never going to resume a hidden tab, and skipped the track. Coming back
-         * to the next song playing was this, every time.
+         * never going to resume, and skipped the track. Coming back to the next
+         * song playing was this, every time.
          *
-         * Hidden pauses are also not stalls in any useful sense, so nudges are
+         * Such pauses are also not stalls in any useful sense, so nudges are
          * held at zero: without that they simply bank up and the skip fires the
-         * instant the tab becomes visible again.
+         * instant the page comes back.
          */
-        const hidden = typeof document !== 'undefined' && document.hidden;
+        /**
+         * AWAY — which is NOT the same as hidden, and the difference is the bug.
+         *
+         * `document.hidden` only becomes true when this tab stops being the
+         * active tab in its own window. It stays FALSE when the listener
+         * switches to another application, moves to another macOS Space, or
+         * opens DevTools in a separate window — while the browser may well have
+         * suspended the video anyway, because nothing of it is on screen.
+         *
+         * Recovery then read "the listener wants play, the player is paused",
+         * called that a stall, nudged four times against a browser that was
+         * never going to resume, and SKIPPED THE TRACK as unplayable. Then the
+         * next one, and the next. Come back and the music has stopped — the
+         * exact report, and why it happened when the tab was still "visible".
+         *
+         * `hasFocus()` closes that gap: if this page is not the one being used,
+         * a paused video is the browser's decision and never a fault of the
+         * track. Nudge, but never give up on it.
+         */
+        const away =
+          typeof document !== 'undefined' && (document.hidden || !document.hasFocus());
         /**
          * NOTHING HAS BEEN TOUCHED YET, so the browser is refusing sound.
          *
@@ -253,7 +273,7 @@ export default function PlayerHost() {
             if (Object.keys(patch).length) set(patch);
             return;
           }
-          if (hidden) {
+          if (away) {
             nudges = 0;
             // Still ask it to resume — some platforms honour this and keep
             // playing — but the queue is never advanced behind the listener.
@@ -262,7 +282,11 @@ export default function PlayerHost() {
             } catch {
               /* nothing to do */
             }
-            recordOurs('nudge:hidden', { state: PLAYER_STATE_NAME(state) });
+            recordOurs('nudge:away', {
+              state: PLAYER_STATE_NAME(state),
+              hidden: document.hidden,
+              focused: document.hasFocus(),
+            });
             if (Object.keys(patch).length) set(patch);
             return;
           }
