@@ -28,7 +28,7 @@
  * `/sw.js`, found the same bytes, and kept the old worker and its old policy.
  * A version bump is the only thing that makes an installed worker adopt one.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = `mehfil-shell-${VERSION}`;
 const STATIC = `mehfil-static-${VERSION}`;
 const IMAGES = `mehfil-img-${VERSION}`;
@@ -74,15 +74,41 @@ self.addEventListener('activate', (event) => {
 
 /** Cache-first, with a hard cap so a long session cannot fill the disk. */
 async function cacheFirst(request, cacheName, limit) {
-  const cache = await caches.open(cacheName);
-  const hit = await cache.match(request);
-  if (hit) return hit;
+  /**
+   * THE CACHE MUST NEVER BE ABLE TO TAKE DOWN THE REQUEST.
+   *
+   * Every line below can fail: `caches.open` throws in some private-browsing
+   * modes, `match` can reject on a corrupted store, and `put` rejects outright
+   * when the quota is full. This function had no error handling, so any one of
+   * those rejected the promise handed to `respondWith` — and the asset simply
+   * never arrived.
+   *
+   * For an ordinary image that is a broken picture. For a LAZILY IMPORTED CHUNK
+   * it is far worse: the `import()` waiting on it never usefully resolves, so
+   * the feature behind it hangs with no error anywhere — which is the shape of
+   * the sign-in bug. Caching is an optimisation; it does not get to fail the
+   * thing it was meant to speed up.
+   */
+  let cache = null;
+  try {
+    cache = await caches.open(cacheName);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+  } catch {
+    // Unusable cache — go to the network as though we had none.
+    return fetch(request);
+  }
 
   const response = await fetch(request);
+
   // Opaque cross-origin responses (thumbnails) have status 0 — still cacheable.
   if (response && (response.ok || response.type === 'opaque')) {
-    await cache.put(request, response.clone());
-    if (limit) void trim(cache, limit);
+    try {
+      await cache.put(request, response.clone());
+      if (limit) void trim(cache, limit);
+    } catch {
+      /* full or unwritable: the response is already in hand, so serve it */
+    }
   }
   return response;
 }
