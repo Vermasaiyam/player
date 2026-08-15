@@ -4,6 +4,7 @@ import { usePlayer } from '@/store/player';
 import Greeting from '@/components/Greeting';
 import PlaylistInput from '@/components/PlaylistInput';
 import Quote from '@/components/Quote';
+import ShareButton from '@/components/ShareButton';
 import Stats from '@/components/Stats';
 
 /** Shown until a list is loaded: wordmark, one input, nothing else. */
@@ -53,6 +54,14 @@ export default function Hero() {
       <p className="mt-4 text-[12px] leading-relaxed text-cream-600">
         YouTube, YouTube Music or Spotify. Playlists, albums, or a single track.
       </p>
+
+      <div className="mt-4 flex justify-center">
+        <ShareButton
+          kind="app"
+          label="Share Mehfil"
+          className="pill inline-flex items-center !px-3.5 !py-1.5 !text-[11.5px] text-cream-300"
+        />
+      </div>
 
       {error && (
         <p role="alert" className="mt-5 text-[12.5px] leading-relaxed text-red-300/90">

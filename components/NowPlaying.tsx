@@ -2,6 +2,7 @@
 
 import { usePlayer } from '@/store/player';
 import { clearList, saveCurrentList } from '@/lib/actions';
+import ShareButton from '@/components/ShareButton';
 import {
   External,
   Heart,
@@ -149,6 +150,8 @@ export default function NowPlaying() {
               <Heart className={saved ? 'fill-current' : ''} />
             </button>
           )}
+          {/* Sharing what is playing is the commonest reason to reach for this row. */}
+          <ShareButton className="icon-btn h-9 w-9 text-[16px] text-cream-300" />
           {track.id && (
             <a
               href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}

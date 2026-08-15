@@ -7,6 +7,7 @@ import { QUOTES, nextQuote } from './quotes.ts';
 import { pickLyrics, songName } from './lyricsMatch.ts';
 import { humanTime } from './stats.ts';
 import { fold, rank, score } from './fuzzy.ts';
+import { shareBlob, shareText, shortTitle } from './share.ts';
 import { findMix, parseListData, parseListPage } from './ytlistParse.ts';
 import { isMix, mixSeed } from './yt.ts';
 
@@ -491,4 +492,53 @@ test('rank says WHERE it matched, so a lyrics hit is explainable', () => {
 
 test('rank returns nothing for a blank query rather than everything', () => {
   assert.deepEqual(rank('   ', [{ title: 'x' }], (s) => [{ text: s.title, where: '' }]), []);
+});
+
+test('shortTitle gives a share a name, not a credit list', () => {
+  assert.equal(
+    shortTitle('Kesariya - Full Video | Brahmastra | Ranbir Kapoor | Alia Bhatt'),
+    'Kesariya - Full Video',
+  );
+  assert.equal(shortTitle('Never Gonna Give You Up'), 'Never Gonna Give You Up');
+  /**
+   * A real mix title. Truncating it blind produced "…Never Gonna Give You Up
+   * (Official…", which is a share that looks broken. Dropping the production
+   * note leaves it comfortably under the limit and intact.
+   */
+  assert.equal(
+    shortTitle('Mix - Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)'),
+    'Mix - Rick Astley - Never Gonna Give You Up',
+  );
+  // But a bracket that identifies the song is part of its name and stays.
+  assert.equal(
+    shortTitle('Tere Vaaste (From "Zara Hatke Zara Bachke")'),
+    'Tere Vaaste (From "Zara Hatke Zara Bachke")',
+  );
+  // A long title with no separator is cut at a word, never mid-word.
+  const long = shortTitle('A'.repeat(20) + ' ' + 'B'.repeat(80));
+  assert.ok(long.length <= 61, long);
+  assert.ok(long.endsWith('…'));
+});
+
+test('a shared message reads properly on its own', () => {
+  const list = shareText({ kind: 'playlist', url: 'https://x/?list=PL1', listTitle: 'Late night', count: 24 });
+  assert.equal(list.title, 'Late night');
+  assert.match(list.text, /Late night · 24 songs/);
+  assert.equal(list.url, 'https://x/?list=PL1');
+
+  // Nothing known should never become "0 songs" or an empty name.
+  const bare = shareText({ kind: 'playlist', url: 'https://x/' });
+  assert.doesNotMatch(bare.text, /0 songs|undefined|null/);
+  assert.match(bare.text, /A playlist/);
+
+  const song = shareText({ kind: 'song', url: 'https://x/', song: 'Kesariya', artist: 'Arijit Singh' });
+  assert.match(song.text, /Kesariya by Arijit Singh/);
+
+  const app = shareText({ kind: 'app', url: 'https://x/' });
+  assert.equal(app.title, 'Mehfil');
+  assert.doesNotMatch(app.text, /undefined|null/);
+
+  // The clipboard form must carry the link, since there is no share sheet to
+  // attach it separately.
+  assert.ok(shareBlob(list).includes('https://x/?list=PL1'));
 });
