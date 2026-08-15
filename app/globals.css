@@ -257,8 +257,18 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
    under the 44px both platforms ask for, so they grow — without changing the
    visual size, by hanging the extra hit area off a pseudo-element. */
 @media (pointer: coarse) {
-  .icon-btn,
-  .pill {
+  /**
+   * `:where()` on purpose — it contributes NOTHING to specificity, so a
+   * positioning utility on the element still wins.
+   *
+   * As a plain `.icon-btn, .pill` this scored the same as Tailwind's `.absolute`
+   * and, sitting later in the file, beat it: on TOUCH SCREENS ONLY the queue's
+   * drag handle fell back to `relative` and dropped below its row. Desktop was
+   * fine, which is what made it look like a phone layout problem rather than a
+   * cascade one. Same mistake as the hover-label rule further down; both need
+   * zero specificity.
+   */
+  :where(.icon-btn, .pill) {
     position: relative;
   }
 
