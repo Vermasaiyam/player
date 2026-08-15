@@ -381,6 +381,13 @@ export function loadList(
     duration: 0,
     truncated: false,
     playing: false,
+    /**
+     * The INTENT is the listener's; whether sound is allowed yet is the
+     * browser's business. Recording it here is what makes a playlist that opens
+     * from a link start on its own the moment it is permitted — either straight
+     * away, or on the first touch of the page.
+     */
+    intent: autoplay ? 'play' : 'pause',
     queueOpen: false,
     libraryOpen: false,
   });
@@ -447,7 +454,13 @@ export function restoreSession(): void {
       ? { index: saved.index, startAt: saved.position }
       : undefined;
 
-  loadList(wanted, false, resume); // cued, never audible without a gesture
+  /**
+   * Ask for playback. Browsers refuse audible autoplay to a page nobody has
+   * touched yet, so this often lands as a cue rather than a play — and that is
+   * fine: the intent is recorded, and the first click, key or tap anywhere
+   * starts it. Nothing skips or errors in the meantime.
+   */
+  loadList(wanted, true, resume);
 }
 
 /**
@@ -478,6 +491,9 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
     duration: 0,
     truncated: false,
     playing: false,
+    // Same as a YouTube list: the intent is recorded now, sound follows as soon
+    // as the browser allows it.
+    intent: autoplay ? 'play' : 'pause',
     queueOpen: false,
     libraryOpen: false,
   });

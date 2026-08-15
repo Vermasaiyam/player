@@ -201,9 +201,32 @@ export default function PlayerHost() {
          * instant the tab becomes visible again.
          */
         const hidden = typeof document !== 'undefined' && document.hidden;
+        /**
+         * NOTHING HAS BEEN TOUCHED YET, so the browser is refusing sound.
+         *
+         * A playlist opened from a link asks to play immediately, which is what
+         * makes it start on its own where that is permitted. Where it is not,
+         * every `playVideo()` is declined — and to recovery that looked exactly
+         * like four failed attempts on a broken track, so it skipped to the next
+         * one, and the next, straight down the playlist before a single note
+         * played. Waiting for a gesture is not a stall, so it is not counted.
+         */
+        const locked = !usePlayer.getState().unlocked;
 
         if (stalledMs >= (idle ? 1500 : 9000)) {
           stalledMs = 0;
+          if (locked) {
+            nudges = 0;
+            // Still ask: a returning listener whose browser trusts this site
+            // will simply start playing.
+            try {
+              player.playVideo();
+            } catch {
+              /* nothing to do */
+            }
+            if (Object.keys(patch).length) set(patch);
+            return;
+          }
           if (hidden) {
             nudges = 0;
             // Still ask it to resume — some platforms honour this and keep
