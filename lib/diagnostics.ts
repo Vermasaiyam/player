@@ -192,6 +192,23 @@ export function report(): { environment: Record<string, unknown>; summary: Summa
 export function installDiagnostics(): void {
   if (typeof window === 'undefined') return;
 
+  /**
+   * The page's own lifecycle, in the same trace as the player's states.
+   *
+   * The background-playback bugs all hinge on ORDER — did the pause arrive
+   * before or after the page was hidden, did a freeze land between them, was
+   * focus already back. Without these entries the trace showed our reaction
+   * to an event it never showed, and diagnosing from it meant guessing.
+   */
+  const lifecycle = (kind: string) => () =>
+    record(`page:${kind}`, { hidden: document.hidden, focus: document.hasFocus() });
+  document.addEventListener('visibilitychange', lifecycle('visibility'));
+  window.addEventListener('focus', lifecycle('focus'));
+  window.addEventListener('blur', lifecycle('blur'));
+  window.addEventListener('pageshow', lifecycle('pageshow'));
+  window.addEventListener('freeze', lifecycle('freeze'));
+  window.addEventListener('resume', lifecycle('unfreeze'));
+
   const api = () => {
     const data = report();
     const text = JSON.stringify(data, null, 2);

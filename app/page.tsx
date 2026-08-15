@@ -19,6 +19,7 @@ import Faq from '@/components/Faq';
 import Feedback from '@/components/Feedback';
 import Footer from '@/components/Footer';
 import Tour from '@/components/Tour';
+import DebugLog from '@/components/DebugLog';
 
 export default function Page() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
@@ -89,6 +90,7 @@ export default function Page() {
       <MiniPlayer />
       <Toasts />
       <Lyrics />
+      <DebugLog />
     </main>
   );
 }
