@@ -42,6 +42,11 @@ export default function Hero() {
         <Greeting />
       </div>
 
+      {/* Mid-screen, above the fold, where it is actually read — it used to sit
+          under the numbers at the very bottom, which almost nobody scrolls to
+          before pasting a link. */}
+      <Quote />
+
       <p className="mx-auto mt-6 max-w-md text-balance text-[15px] leading-relaxed text-cream-200/80">
         Bring your own playlist. It plays start to finish — no feed, no thumbnails begging
         to be clicked, no next-video roulette.
@@ -70,8 +75,6 @@ export default function Hero() {
       )}
 
       <Stats />
-
-      <Quote />
     </div>
   );
 }

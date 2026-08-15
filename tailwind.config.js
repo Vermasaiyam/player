@@ -35,6 +35,10 @@ module.exports = {
         drift: 'drift 26s ease-in-out infinite alternate',
         'drift-slow': 'drift 38s ease-in-out infinite alternate-reverse',
         'fade-up': 'fadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both',
+        // Slower and softer than fade-up: this one runs every few seconds on
+        // its own, and anything sharper turns into a twitch in the corner of
+        // the eye. Reduced motion kills it in globals.css like everything else.
+        'quote-in': 'quoteIn 0.9s cubic-bezier(0.22,1,0.36,1) both',
         spin_slow: 'spin 9s linear infinite',
       },
       keyframes: {
@@ -45,6 +49,11 @@ module.exports = {
         fadeUp: {
           '0%': { opacity: '0', transform: 'translateY(10px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        quoteIn: {
+          '0%': { opacity: '0', transform: 'translateY(8px)', filter: 'blur(3px)' },
+          '60%': { opacity: '1', filter: 'blur(0)' },
+          '100%': { opacity: '1', transform: 'translateY(0)', filter: 'blur(0)' },
         },
       },
     },
