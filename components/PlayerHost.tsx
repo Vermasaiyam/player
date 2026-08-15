@@ -2,12 +2,20 @@
 
 import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
-import { destroyPlayer, ensurePlayer, rememberCurrentList, restoreSession, syncPlaylist } from '@/lib/actions';
+import {
+  claimWantedSong,
+  destroyPlayer,
+  ensurePlayer,
+  rememberCurrentList,
+  restoreSession,
+  syncPlaylist,
+} from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
 import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
+import { indexPlaylist } from '@/lib/songIndex';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import { TheaterControls, TheaterHeader } from '@/components/Theater';
 
@@ -451,9 +459,21 @@ export default function PlayerHost() {
     let last = '';
     return usePlayer.subscribe((state) => {
       const key = state.sourceUrl ?? state.listId ?? '';
-      if (!key || !state.tracks.length || key === last) return;
-      last = key;
-      rememberCurrentList();
+      if (!key || !state.tracks.length) return;
+      if (key !== last) {
+        last = key;
+        rememberCurrentList();
+      }
+      /**
+       * Indexed on every change, not only on the first — titles arrive in
+       * batches after the list does, and indexing once would record a queue of
+       * bare video ids. `indexPlaylist` skips songs it already has and its
+       * write is coalesced, so this is cheap however often it runs.
+       */
+      indexPlaylist(key, state.listTitle, state.tracks);
+      // A search may be waiting for this list to arrive so it can jump to the
+      // song that was actually clicked.
+      claimWantedSong();
     });
   }, []);
 

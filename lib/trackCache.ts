@@ -126,6 +126,14 @@ export function cacheGet<T>(kind: CacheKind, key: string): T | undefined {
   return store(kind)[key] as T | undefined;
 }
 
+/**
+ * Every entry of a kind. Only used by the search, which has to look across all
+ * the lyrics that have been read rather than one known song's.
+ */
+export function cacheAll<T>(kind: CacheKind): Record<string, T> {
+  return store(kind) as Record<string, T>;
+}
+
 export function cacheSet(kind: CacheKind, key: string, value: unknown): void {
   const map = store(kind);
   // Re-inserting moves a key to the end, so a re-read also refreshes its age.

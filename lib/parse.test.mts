@@ -6,6 +6,7 @@ import { greetingFor } from './greeting.ts';
 import { QUOTES, nextQuote } from './quotes.ts';
 import { pickLyrics, songName } from './lyricsMatch.ts';
 import { humanTime } from './stats.ts';
+import { fold, rank, score } from './fuzzy.ts';
 import { findMix, parseListData, parseListPage } from './ytlistParse.ts';
 import { isMix, mixSeed } from './yt.ts';
 
@@ -441,4 +442,53 @@ test('humanTime never says "0 hours 0 minutes"', () => {
   assert.equal(humanTime(3600), '1 hour');
   assert.equal(humanTime(3660), '1 hour 1 minute');
   assert.equal(humanTime(11_520), '3 hours 12 minutes');
+});
+
+test('fold makes searching ignore case, accents and punctuation', () => {
+  assert.equal(fold('Tere Vaaste (From "Zara Hatke")'), 'tere vaaste from zara hatke');
+  assert.equal(fold('Mi Amóur!'), 'mi amour');
+  /**
+   * Devanagari must survive INTACT. Its vowel signs are Unicode marks rather
+   * than letters, so a fold that keeps only letters and numbers deleted every
+   * one of them — "सुर में डूबा" became "स र म ड ब" and Hindi was unsearchable.
+   */
+  assert.equal(fold('सुर में डूबा'), 'सुर में डूबा');
+  assert.ok(score('डूबा', 'सुर में डूबा') > 0, 'searching in Hindi must match');
+});
+
+test('score ranks a real match above a lucky one', () => {
+  const exact = score('kesariya', 'Kesariya');
+  const prefix = score('kesa', 'Kesariya');
+  const word = score('vaaste', 'Tere Vaaste');
+  const middle = score('aste', 'Tere Vaaste');
+  const loose = score('tvs', 'Tere Vaaste');
+  assert.ok(exact > prefix, 'an exact title beats a prefix');
+  assert.ok(prefix > word, 'a prefix beats a word match');
+  assert.ok(word > middle, 'a word start beats a mid-word hit');
+  assert.ok(middle > loose, 'a substring beats scattered letters');
+  assert.ok(loose > 0, 'scattered letters still count');
+  assert.equal(score('zzz', 'Tere Vaaste'), 0);
+  assert.equal(score('', 'Tere Vaaste'), 0);
+});
+
+test('rank says WHERE it matched, so a lyrics hit is explainable', () => {
+  const songs = [
+    { title: 'Kesariya', artist: 'Arijit Singh', words: 'love is in the air tonight' },
+    { title: 'Something Else', artist: 'Nobody', words: 'kesariya appears only here' },
+  ];
+  const out = rank('kesariya', songs, (s) => [
+    { text: s.title, where: '' },
+    { text: s.artist, where: s.artist },
+    { text: s.words, where: 'in the lyrics', weight: 0.55 },
+  ]);
+  assert.equal(out.length, 2);
+  // The song actually CALLED Kesariya must come first, not the one that
+  // mentions the word in a verse.
+  assert.equal(out[0].item.title, 'Kesariya');
+  assert.equal(out[0].where, '');
+  assert.equal(out[1].where, 'in the lyrics');
+});
+
+test('rank returns nothing for a blank query rather than everything', () => {
+  assert.deepEqual(rank('   ', [{ title: 'x' }], (s) => [{ text: s.title, where: '' }]), []);
 });

@@ -6,6 +6,7 @@ import { openSaved } from '@/lib/actions';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
 import PlaylistInput from '@/components/PlaylistInput';
+import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import { Pencil, Play, Trash } from '@/components/icons';
 
@@ -81,6 +82,10 @@ export default function LibrarySheet() {
         player the moment a playlist loads, so after the first visit the
         numbers would almost never be seen.
       */}
+      <div className="px-2 pt-1">
+        <SongSearch />
+      </div>
+
       <div className="px-1">
         <Stats />
       </div>

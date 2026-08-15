@@ -113,6 +113,13 @@ export const Trash = (p: Props) => (
   </Svg>
 );
 
+export const Search = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.2-4.2" />
+  </Svg>
+);
+
 export const Pencil = (p: Props) => (
   <Svg {...p}>
     <path d="M4 20h4L20 8a2.8 2.8 0 0 0-4-4L4 16v4Z" />

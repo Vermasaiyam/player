@@ -1046,6 +1046,60 @@ export function saveCurrentList(): void {
 }
 
 /**
+ * Plays a song found by searching, wherever it happens to live.
+ *
+ * If it is in the queue already, that is just a jump. Otherwise its playlist
+ * has to be reopened first, and the song is only playable once that list has
+ * arrived — so the wanted id is recorded and the reconcile subscription lands
+ * on it when the tracks appear. Loading the song on its own instead would play
+ * it, and silently throw away the playlist it came from.
+ */
+let wanted: { id: string; title: string } | null = null;
+
+export function openSong(song: { id: string; title: string; list: string }): void {
+  const state = usePlayer.getState();
+  state.set({ unlocked: true });
+
+  // By video where we have one, by title otherwise — an imported song has no
+  // video until it is played.
+  const matches = (t: Track) => (song.id ? t.id === song.id : t.title === song.title);
+  const here = state.tracks.findIndex(matches);
+  if (here >= 0) {
+    state.playAt(here);
+    state.set({ libraryOpen: false });
+    return;
+  }
+
+  const entry = state.library.find((l) => l.list === song.list);
+  if (!entry) {
+    // Its playlist is no longer kept. Play the song by itself rather than doing
+    // nothing, which is the one outcome nobody wants from a search — and only
+    // when there is a video to play; a title alone is not playable.
+    if (song.id) loadList(song.id, true);
+    state.set({ libraryOpen: false });
+    return;
+  }
+
+  wanted = { id: song.id, title: song.title };
+  openSaved(entry);
+  state.set({ libraryOpen: false });
+}
+
+/**
+ * Jumps to the song a search asked for, once its playlist has loaded. Returns
+ * true when it acted, so the caller knows the wait is over.
+ */
+export function claimWantedSong(): void {
+  if (!wanted) return;
+  const { id, title } = wanted;
+  const state = usePlayer.getState();
+  const at = state.tracks.findIndex((t) => (id ? t.id === id : t.title === title));
+  if (at < 0) return;
+  wanted = null;
+  state.playAt(at);
+}
+
+/**
  * Reopens something from the library. Each source needs a different door, and
  * the library used to send every one of them through `loadList` — which meant a
  * Spotify entry could be saved and then never opened again.
