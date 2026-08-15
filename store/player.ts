@@ -90,6 +90,17 @@ type State = {
   playerReady: boolean;
   /** First user gesture happened — browsers only allow audible playback after it. */
   unlocked: boolean;
+  /**
+   * This browser has successfully played something here before, on some earlier
+   * visit. Persisted, unlike `unlocked`, which is only ever true for the
+   * session in which the gesture happened.
+   *
+   * It is what makes a refresh resume ON ITS OWN. Without it a reload cued the
+   * track and waited: `unlocked` is false on a fresh page, so we never even
+   * ASKED the browser to play. Asking is free — a browser that refuses leaves
+   * everything exactly as it was, and the first tap still starts it.
+   */
+  everPlayed: boolean;
 
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
@@ -206,6 +217,7 @@ export const usePlayer = create<State & Actions>()(
       player: null,
       playerReady: false,
       unlocked: false,
+      everPlayed: false,
 
       status: 'idle',
       error: null,
@@ -640,6 +652,7 @@ export const usePlayer = create<State & Actions>()(
         // videoMode is deliberately NOT persisted: a revisit would open in
         // theater mode on a cued video, which is YouTube's own play button and
         // branding rather than this player's front door.
+        everPlayed: s.everPlayed,
         listId: s.listId,
         listTitle: s.listTitle,
         listArt: s.listArt,

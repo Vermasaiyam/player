@@ -170,7 +170,21 @@ export default function PlayerHost() {
         stalled?: boolean;
       } = {};
 
-      if (state === PLAYER_STATE.PLAYING && !playing) patch.playing = true;
+      if (state === PLAYER_STATE.PLAYING) {
+        if (!playing) patch.playing = true;
+        /**
+         * Recorded on PLAYING itself, NOT inside the `!playing` branch above.
+         * `toggle()` sets `playing` optimistically the moment the button is
+         * pressed, so by the time the player actually reports PLAYING the
+         * branch is already false and this never ran — the flag stayed off and
+         * a refresh never got its head start. Verified: it read `false` after a
+         * full song had played.
+         *
+         * From here because this is the one place that knows sound is genuinely
+         * coming out, rather than that somebody asked for it.
+         */
+        if (!usePlayer.getState().everPlayed) set({ everPlayed: true });
+      }
       if (playing && (state === PLAYER_STATE.PAUSED || state === PLAYER_STATE.ENDED)) {
         patch.playing = false;
       }

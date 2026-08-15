@@ -31,6 +31,54 @@ import type { ListedTrack } from '@/lib/ytlistParse';
  * not pay for an iframe it may never use.
  */
 
+/**
+ * HOW LONG THE PAGE HAS BEEN IN FRONT — and why a pause has to know.
+ *
+ * A page the browser puts to sleep (another tab, another app, a locked phone)
+ * does not stop receiving messages from the embed; it stops RUNNING them. They
+ * queue. So the video is suspended while nobody is looking, and the "I am
+ * paused" message is delivered in the first instant the page wakes up — by
+ * which time the page is visible and focused again, and looks for all the world
+ * like somebody who just pressed pause.
+ *
+ * Measured, with the page hidden, frozen and unfocused when the video stopped:
+ *
+ *   26198 state:PLAYING@0.63
+ *   28538 state:PAUSED@0.69     ← delivered 3ms after the page woke up
+ *   28541 pause:external@1      ← so it was recorded as the listener's pause
+ *
+ * and the music never came back, because nothing resumes what the listener is
+ * believed to have stopped on purpose. That is the "changed tab and the song
+ * stopped" report.
+ *
+ * `frontSince` closes it: a pause is only the listener's if the page has been
+ * in front for a moment already. Sampled from events rather than polled, and
+ * using the same "in front" test as the pause itself, so this can never
+ * disagree with it.
+ */
+let frontSince = 0;
+if (typeof document !== 'undefined') {
+  const sample = () => {
+    const front = !document.hidden && document.hasFocus();
+    if (!front) frontSince = 0;
+    else if (!frontSince) frontSince = Date.now();
+  };
+  sample();
+  document.addEventListener('visibilitychange', sample);
+  window.addEventListener('focus', sample);
+  window.addEventListener('blur', sample);
+  window.addEventListener('pageshow', sample);
+  // Fired when a frozen page is brought back — the exact case above.
+  window.addEventListener('resume', sample);
+}
+
+/**
+ * Long enough to cover a wake-up, short enough that nobody waits on it. A media
+ * key pressed inside this window of coming back is simply treated as the
+ * browser's pause and resumes, which is the harmless way to be wrong.
+ */
+const SETTLED_MS = 1500;
+
 let creating: Promise<void> | null = null;
 /** When the embed was last built, so a build that never reports ready can be retried. */
 let lastAttempt = 0;
@@ -451,9 +499,11 @@ function onStateChange(player: YT.Player, state: number): void {
      * `toggle()` records its own before the player has even reported back. Two
      * conditions narrow it to something the listener really did:
      *
-     *   - the page is IN FRONT. A pause while they are elsewhere is the browser
-     *     suspending a backgrounded page, and that must keep its intent or the
-     *     music never resumes when they come back.
+     *   - the page is IN FRONT, AND HAS BEEN FOR A MOMENT. A pause while they
+     *     are elsewhere is the browser suspending a backgrounded page, and that
+     *     must keep its intent or the music never resumes when they come back —
+     *     including the one that only arrives once the page is awake again. See
+     *     `frontSince`.
      *   - the state is PAUSED. A dropped stream lands in BUFFERING or UNSTARTED
      *     and those still get nudged, which is what recovery is for.
      */
@@ -461,7 +511,9 @@ function onStateChange(player: YT.Player, state: number): void {
       s.intent === 'play' &&
       typeof document !== 'undefined' &&
       !document.hidden &&
-      document.hasFocus();
+      document.hasFocus() &&
+      frontSince > 0 &&
+      Date.now() - frontSince >= SETTLED_MS;
 
     s.set({ playing: false, buffering: false, ...(outside ? { intent: 'pause' as const } : {}) });
     if (outside) record('pause:external', { at: Math.round(s.position) });
@@ -578,7 +630,15 @@ export function loadList(
   }
 
   const state = usePlayer.getState();
-  const shouldPlay = autoplay && state.unlocked;
+  /**
+   * `everPlayed` counts as well as `unlocked`, and that is what makes a refresh
+   * pick the music back up by itself. `unlocked` is false on every fresh page,
+   * so without this a reload only ever CUED the track — the browser was never
+   * asked. Asking costs nothing: one that refuses leaves the track cued exactly
+   * as before, the reconcile loop knows not to treat that as a stall, and the
+   * first tap anywhere starts it.
+   */
+  const shouldPlay = autoplay && (state.unlocked || state.everPlayed);
 
   state.set({
     status: 'loading',
