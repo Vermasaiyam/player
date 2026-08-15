@@ -377,7 +377,36 @@ function onStateChange(player: YT.Player, state: number): void {
     captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
   } else if (state === PLAYER_STATE.PAUSED) {
-    s.set({ playing: false, buffering: false });
+    /**
+     * A PAUSE NOBODY HERE ASKED FOR IS STILL THE LISTENER'S PAUSE.
+     *
+     * The media key on a keyboard (F8 on a Mac), a headset button and the
+     * pause button in YouTube's own overlay in theater mode all reach the video
+     * WITHOUT reaching us: the key is routed to whichever frame owns the
+     * playing media, which is the embed, not this page — so our media session
+     * handlers never fire and `intent` stayed `play`. Recovery, which exists to
+     * rescue a dropped stream, then correctly saw "the listener wants play, the
+     * player is paused" and started it again a second and a half later. Pausing
+     * and having the music come back on its own was that, every time.
+     *
+     * `intent` is still `play` here only when the pause came from outside —
+     * `toggle()` records its own before the player has even reported back. Two
+     * conditions narrow it to something the listener really did:
+     *
+     *   - the page is IN FRONT. A pause while they are elsewhere is the browser
+     *     suspending a backgrounded page, and that must keep its intent or the
+     *     music never resumes when they come back.
+     *   - the state is PAUSED. A dropped stream lands in BUFFERING or UNSTARTED
+     *     and those still get nudged, which is what recovery is for.
+     */
+    const outside =
+      s.intent === 'play' &&
+      typeof document !== 'undefined' &&
+      !document.hidden &&
+      document.hasFocus();
+
+    s.set({ playing: false, buffering: false, ...(outside ? { intent: 'pause' as const } : {}) });
+    if (outside) record('pause:external', { at: Math.round(s.position) });
   } else if (state === PLAYER_STATE.BUFFERING) {
     s.set({ buffering: true });
   } else if (state === PLAYER_STATE.ENDED) {
