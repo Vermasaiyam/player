@@ -31,7 +31,7 @@ export default function Hero() {
           महफ़िल
         </span>
         <span className="sr-only">
-          Mehfil — play any YouTube, YouTube Music or Spotify playlist without distractions
+          Mehfil — play any YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer playlist without distractions
         </span>
       </h1>
       <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.48em] text-cream-400">
@@ -52,7 +52,7 @@ export default function Hero() {
       </div>
 
       <p className="mt-4 text-[12px] leading-relaxed text-cream-600">
-        YouTube, YouTube Music or Spotify. Playlists, albums, or a single track.
+        YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer. Playlists, albums, or a single track.
       </p>
 
       <div className="mt-4 flex justify-center">

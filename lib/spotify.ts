@@ -10,7 +10,7 @@
  * `lib/resolve.ts`) and played through the same embed as everything else.
  */
 
-import { singleflight } from '@/lib/singleflight';
+import { singleflight } from './singleflight';
 
 export type SpotifyKind = 'playlist' | 'album' | 'track';
 export type SpotifyTrack = {

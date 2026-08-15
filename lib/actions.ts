@@ -5,7 +5,7 @@ import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
-import { PLATFORM_NAME, parseSource, type Platform } from '@/lib/importLinks';
+import { PLATFORM_NAME, parseSource, type Platform } from '@/lib/importParse';
 import { cacheGet, cacheSet } from '@/lib/trackCache';
 import { hydrateSpotifyArt } from '@/lib/spotifyArt';
 import {

@@ -185,25 +185,40 @@ export function explainBadLink(input: string): string {
 
   // Not a URL at all, and not a bare id either.
   if (!url || !url.hostname.includes('.')) {
-    return 'That does not look like a link. Copy your playlist link from YouTube, YouTube Music or Spotify, then paste it here.';
+    return 'That does not look like a link. Copy your playlist link from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer, then paste it here.';
   }
 
   const host = url.hostname.replace(/^www\./, '');
-
-  if (/(^|\.)spotify\.com$/.test(host)) {
-    return 'That is a Spotify link, but not to a playlist, album or song. In Spotify, tap Share and then Copy link.';
-  }
 
   if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host)) {
     // Right site, wrong page: a channel, a Shorts feed, search results, /feed/…
     return 'That is a YouTube link, but there is no playlist or video in it. Open the playlist itself, then copy the link.';
   }
 
-  if (/(^|\.)(music\.apple\.com|soundcloud\.com|jiosaavn\.com|gaana\.com|wynk\.in)$/.test(host)) {
-    return `Mehfil cannot open links from ${host} yet. Try a YouTube, YouTube Music or Spotify link.`;
+  /**
+   * The right service, the wrong page — an artist, a profile, a search. Named
+   * one by one rather than lumped together, because "that link is wrong" for a
+   * link to a site we DO support is the message that makes people give up.
+   *
+   * Kept in step with `parseSource` in `lib/importList.ts`: anything listed
+   * here reached this function only because the id in it did not parse.
+   */
+  const known = Object.entries({
+    'spotify.com': 'Spotify',
+    'music.apple.com': 'Apple Music',
+    'jiosaavn.com': 'JioSaavn',
+    'gaana.com': 'Gaana',
+    'deezer.com': 'Deezer',
+  }).find(([domain]) => host === domain || host.endsWith(`.${domain}`));
+  if (known) {
+    return `That is a ${known[1]} link, but not to a playlist, album or song. Open the playlist itself, tap Share, then Copy link.`;
   }
 
-  return `There is nothing to play at ${host}. Try a link from YouTube, YouTube Music or Spotify.`;
+  if (/(^|\.)(soundcloud\.com|wynk\.in|music\.amazon\.[a-z.]+|tidal\.com)$/.test(host)) {
+    return `Mehfil cannot open links from ${host} yet — they do not publish their playlists in a way anything but their own app can read. Try YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer.`;
+  }
+
+  return `There is nothing to play at ${host}. Try a link from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer.`;
 }
 
 export const PLAYER_STATE = {

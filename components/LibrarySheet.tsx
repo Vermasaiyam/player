@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer, type SavedList } from '@/store/player';
 import { openSaved } from '@/lib/actions';
+import { PLATFORM_NAME, parseSource } from '@/lib/importParse';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
 import PlaylistInput from '@/components/PlaylistInput';
@@ -141,10 +142,23 @@ export default function LibrarySheet() {
   );
 }
 
-const SOURCE: Record<string, string> = { spotify: 'Spotify', mix: 'Mix', youtube: 'YouTube' };
+const SOURCE: Record<string, string> = { mix: 'Mix', youtube: 'YouTube' };
+
+/**
+ * Which service a saved list came from. An import is stored as the link itself,
+ * so the name is read back out of it rather than kept twice — and `spotify` is
+ * the old tag for one, from when Spotify was the only source there was.
+ */
+function sourceName(entry: SavedList): string {
+  if (entry.source === 'import' || entry.source === 'spotify') {
+    const source = parseSource(entry.list);
+    return source ? PLATFORM_NAME[source.platform] : 'Imported';
+  }
+  return SOURCE[entry.source ?? 'youtube'];
+}
 
 function meta(entry: SavedList): string {
-  const bits = [entry.count ? `${entry.count} tracks` : null, SOURCE[entry.source ?? 'youtube']];
+  const bits = [entry.count ? `${entry.count} tracks` : null, sourceName(entry)];
   // Only worth saying once it means something — "played 1 time" is noise.
   if ((entry.plays ?? 0) > 1) bits.push(`played ${entry.plays} times`);
   return bits.filter(Boolean).join(' · ');

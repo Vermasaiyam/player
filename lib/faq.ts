@@ -3,7 +3,7 @@
  * loud — no jargon, and nothing about how any of it is built.
  *
  * Plain does not mean vague. Where the honest answer is a limitation (ads,
- * playlist size, Spotify, iPhones locking the screen) it is still said plainly,
+ * playlist size, imported songs, iPhones locking the screen) it is still said plainly,
  * because someone finding that out for themselves after ten minutes is worse
  * than reading it here.
  *
@@ -24,8 +24,8 @@ export const FAQS: Faq[] = [
     a: 'No, and we would rather say so than let you find out. Ads are YouTube’s decision, and Mehfil does not block them. Music playlists often play through without interruption, but that is not something we can promise.',
   },
   {
-    q: 'Can I listen to my Spotify playlists?',
-    a: 'Yes — though the music does not come from Spotify. Spotify only lets its own app play its songs, so Mehfil reads your playlist instead: the song names and the artists. Then it finds each song and plays it. You do not need a Spotify account and you do not have to sign in anywhere.',
+    q: 'Can I listen to my Spotify or Apple Music playlists?',
+    a: 'Yes — Spotify, Apple Music, JioSaavn, Gaana and Deezer, though the music does not come from any of them. Each of those only lets its own app play its songs, so Mehfil reads your playlist instead: the song names and the artists. Then it finds each song and plays it. You do not need an account on any of them and you do not have to sign in anywhere.',
   },
   {
     q: 'Will it keep playing when I lock my phone?',
@@ -33,7 +33,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Is there a limit to how many songs it will play?',
-    a: 'Up to 200 songs from a YouTube playlist, and 100 from a Spotify one. If your playlist is longer, Mehfil tells you rather than quietly leaving songs out.',
+    a: 'Up to 200 songs from a YouTube playlist. A playlist brought across from somewhere else is however long that service publishes in one go, which for most is the whole thing. If songs are left out, Mehfil says so rather than quietly dropping them.',
   },
   {
     q: 'Do the lyrics follow along with the song?',
@@ -41,7 +41,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'What kind of links can I paste?',
-    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and Spotify playlists, albums or single songs. YouTube Mixes work too: the embed refuses them, so Mehfil reads what is in the mix and plays it as its own queue. Your personal lists — Watch Later, Liked Videos — cannot be opened here, because they are private to your account, and Mehfil will say so if you paste one.',
+    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and playlists, albums or single songs from Spotify, Apple Music, JioSaavn, Gaana and Deezer. YouTube Mixes work too: the embed refuses them, so Mehfil reads what is in the mix and plays it as its own queue. Your personal lists — Watch Later, Liked Videos — cannot be opened here, because they are private to your account, and Mehfil will say so if you paste one.',
   },
   {
     q: 'Do I need an account? Does it cost anything?',

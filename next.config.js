@@ -41,7 +41,14 @@ const csp = [
   // next/font self-hosts, so no Google Fonts origin is needed.
   "font-src 'self' data:",
 
-  "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.scdn.co https://*.spotifycdn.com",
+  /**
+   * Cover art. Everything after the YouTube thumbnails is an imported list's
+   * artwork, one CDN per service — Spotify, Apple Music, JioSaavn, Gaana,
+   * Deezer. A host missing from here is not an error anyone sees: the picture
+   * simply never loads, and `components/Artwork.tsx` falls through to the next
+   * source.
+   */
+  "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://*.saavncdn.com https://*.gaanacdn.com https://*.dzcdn.net",
 
   `connect-src 'self' ${GOOGLE_ANALYTICS.join(' ')} https://*.googleapis.com https://firebaseinstallations.googleapis.com https://firebaselogging-pa.googleapis.com`,
 

@@ -8,7 +8,7 @@
 const CARDS: { title: string; body: string }[] = [
   {
     title: 'Your playlist, start to finish',
-    body: 'Paste a link from YouTube, YouTube Music or Spotify. It plays in order, all the way through — no suggestions, no thumbnails begging to be clicked, nothing pulling you off course.',
+    body: 'Paste a link from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer. It plays in order, all the way through — no suggestions, no thumbnails begging to be clicked, nothing pulling you off course.',
   },
   {
     title: 'One screen, and that is all',

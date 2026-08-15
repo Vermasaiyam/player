@@ -39,7 +39,7 @@ export type Track = {
 const LIBRARY_MAX = 60;
 
 export type SavedList = {
-  /** Stable key: a YouTube playlist id, a mix id, or a Spotify URL. */
+  /** Stable key: a YouTube playlist id, a mix id, or an imported list's URL. */
   list: string;
   /** The title the source gave it. */
   title: string;
@@ -53,10 +53,12 @@ export type SavedList = {
   /** Kept at the top on purpose. */
   pinned?: boolean;
   /**
-   * How to reopen it. A Spotify import is replayed from its URL and a mix from
-   * its seed video, so the id alone is not enough for either.
+   * How to reopen it. An import is replayed from its URL and a mix from its
+   * seed video, so the id alone is not enough for either. `spotify` is the old
+   * name for `import`, kept because libraries saved under it are still out
+   * there in people's browsers.
    */
-  source?: 'youtube' | 'spotify' | 'mix';
+  source?: 'youtube' | 'import' | 'spotify' | 'mix';
   /** The video a mix was built around. Only on mixes. */
   seed?: string;
 };

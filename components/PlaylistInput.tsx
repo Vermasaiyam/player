@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { loadImport, loadList } from '@/lib/actions';
-import { parseSource } from '@/lib/importLinks';
+import { parseSource } from '@/lib/importParse';
 import { usePlayer } from '@/store/player';
 import { Play, Spinner } from '@/components/icons';
 

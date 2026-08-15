@@ -597,7 +597,7 @@ export default function PlayerHost() {
           // The panel focuses its close button on open; land on the field after.
           window.setTimeout(() => {
             document
-              .querySelector<HTMLInputElement>('input[aria-label="YouTube playlist link"]')
+              .querySelector<HTMLInputElement>('input[aria-label="Playlist link"]')
               ?.focus();
           }, 90);
           return;

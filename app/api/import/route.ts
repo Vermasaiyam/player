@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withEncryptedResponse } from '@/lib/responseEncryption';
-import { PLATFORM_NAME, parseSource } from '@/lib/importLinks';
+import { PLATFORM_NAME, parseSource } from '@/lib/importParse';
 import { fetchList } from '@/lib/importList';
 
 /**

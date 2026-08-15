@@ -1,8 +1,9 @@
 # Mehfil — architecture and hard-won rules
 
-A Next.js 14 (App Router) music player. You paste a YouTube, YouTube Music or
-Spotify playlist link and it plays start to finish on one quiet screen. No
-account, no database, no server-side state.
+A Next.js 14 (App Router) music player. You paste a playlist link — YouTube,
+YouTube Music, Spotify, Apple Music, JioSaavn, Gaana or Deezer — and it plays
+start to finish on one quiet screen. No account, no database, no server-side
+state.
 
 Live: <https://mehfil-mu.vercel.app> · Repo: <https://github.com/Vermasaiyam/player>
 (default branch `main`).
@@ -20,9 +21,10 @@ Browser                                   Our server (Vercel, Node runtime)
 components/*  UI, reads the store         middleware.ts     per-IP rate limit
 store/player.ts  ONE zustand store        app/api/meta      video id → title
 lib/actions.ts   the playback engine      app/api/resolve   song name → video id
-  └─ YouTube IFrame embed (the audio)     app/api/spotify   playlist → song list
-public/sw.js     offline shell            app/api/spotify/art  track → cover
-lib/trackCache   localStorage cache       app/api/ytlist    playlist → video ids
+  └─ YouTube IFrame embed (the audio)     app/api/import    any other service:
+public/sw.js     offline shell                              playlist → song list
+lib/trackCache   localStorage cache       app/api/spotify/art  track → cover
+                                          app/api/ytlist    playlist → video ids
                                           app/api/lyrics    LRCLIB proxy
                                           app/api/enc/...   RSA public key
 ```
@@ -42,7 +44,7 @@ around it.
   owns the running order**. It advances itself. We cannot reorder it, add to it,
   or reliably learn when one song ends.
 - **`virtual`** — we own the queue. Each song is loaded by id, one at a time, and
-  `next`/`prev`/shuffle/repeat are all ours. A Spotify import is always virtual.
+  `next`/`prev`/shuffle/repeat are all ours. An import is always virtual.
 
 **Anything that changes the running order must switch to virtual first**, via
 `detachQueue()` — reordering, adding songs, repeat-one. `detachQueue` reloads the
@@ -106,8 +108,21 @@ some break silently**:
 - `lib/spotify.ts` — the embed page's `__NEXT_DATA__` → titles, artists, the list
   cover. Tried twice, a beat apart: a shared host gets refused sometimes.
 - `lib/spotifyArt.ts` + `/api/spotify/art` — per-track covers via public oEmbed.
-- Spotify audio is DRM-protected and **cannot** be played. Each song is matched to
-  a YouTube video instead.
+- `lib/importParse.ts` + `lib/importList.ts` — **every other service**, split the
+  same way `ytlistParse` is split from `ytlist`: the parsing has no imports and is
+  unit-tested, the fetching lives next door.
+  - Apple Music — the `serialized-server-data` blob on the catalogue page. The
+    slug in a link is decorative; only the id and the storefront are used.
+  - JioSaavn — `api.php?__call=webapi.get`, what their own web player calls.
+  - Gaana — `window.__PRELOADED_STATE__`, left in the page by their server render.
+  - Deezer — `api.deezer.com`, genuinely public and unauthenticated. It answers a
+    private or missing list with **200 and an `error` object**, which reads as a
+    successful empty playlist unless you look.
+  - Each of those pages carries recommendation rails BUILT FROM THE SAME SHAPES as
+    the track list, so every lookup addresses the track list directly rather than
+    walking for it — the same trap `findMix` exists for.
+- **No audio comes from any of them.** Spotify's is DRM-protected and the rest are
+  no different: each song is matched to a YouTube video instead.
 
 Every upstream call is wrapped in `singleflight` (one shared fetch per key) and
 answered with cache headers so the CDN absorbs repeats.
@@ -117,9 +132,10 @@ answered with cache headers so the CDN absorbs repeats.
 `lib/trackCache.ts` — bounded `localStorage`, coalesced writes, halves itself on
 a quota error. Kinds: `meta`, `resolve`, `lyrics`, `art`, `splist`.
 
-**`splist` (an imported Spotify list) is what makes a refresh reliable**: the page
-renders from cache first and only then asks Spotify again, so a refused upstream
-fetch is invisible instead of "could not read that Spotify link".
+**`splist` (an imported list, keyed `<platform>:<kind>:<id>`) is what makes a
+refresh reliable**: the page
+renders from cache first and only then asks the source again, so a refused
+upstream fetch is invisible instead of "could not read that link".
 
 **The audio itself is not cacheable.** It plays inside a cross-origin iframe, so
 the stream is not reachable from this origin — it cannot be intercepted, stored
@@ -152,7 +168,8 @@ Full setup instructions live in [README.md](README.md).
 ## 9. Testing and deployment
 
 - `npm test` — node's built-in runner over `lib/**/*.test.mts`. Covers the
-  parsers, the rate limiter, the greeting and the playlist reader. **Anything
+  parsers (`lib/import.test.mts` pins every imported service's shape), the rate
+  limiter, the greeting and the playlist reader. **Anything
   that parses hostile or third-party input belongs here**, and must be importable
   without browser globals (that is why `lib/ytlistParse.ts` is split from
   `lib/ytlist.ts`).

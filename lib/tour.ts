@@ -51,7 +51,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'paste',
     target: 'paste',
     title: 'Start with a link',
-    body: 'Paste a playlist link from YouTube, YouTube Music or Spotify. A single song works too. Then press Play, and it runs from the first track to the last.',
+    body: 'Paste a playlist link from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer. A single song works too. Then press Play, and it runs from the first track to the last.',
     place: 'bottom',
     before: closePanels,
   },

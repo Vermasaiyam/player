@@ -139,7 +139,7 @@ const structuredData = {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
       featureList: [
         'Play any public YouTube or YouTube Music playlist',
-        'Bring across a Spotify playlist, album or song',
+        'Bring across a playlist, album or song from Spotify, Apple Music, JioSaavn, Gaana or Deezer',
         'Lyrics that follow along with the music',
         'Watch the video, and change the speed or picture quality',
         'Keeps playing on your lock screen and in the background',
