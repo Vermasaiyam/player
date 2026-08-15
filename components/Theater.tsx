@@ -4,7 +4,19 @@ import { useEffect, useState, type RefObject } from 'react';
 import { usePlayer } from '@/store/player';
 import { clearList } from '@/lib/actions';
 import { canFullscreen, enterLandscape, exitLandscape, fullscreenElement } from '@/lib/fullscreen';
-import { Close, Expand, Headphones, List, Lyrics as LyricsIcon, Swap } from '@/components/icons';
+import { fmtTime } from '@/lib/format';
+import {
+  Close,
+  Expand,
+  Headphones,
+  List,
+  Lyrics as LyricsIcon,
+  Next,
+  Pause,
+  Play,
+  Prev,
+  Swap,
+} from '@/components/icons';
 import Settings from '@/components/Settings';
 import {
   BufferingBadge,
@@ -126,6 +138,78 @@ function FullScreenButton({ stage }: { stage: RefObject<HTMLDivElement> }) {
       {on ? <Close className="text-[0.8125rem] text-gold-400" /> : <Expand className="text-[0.875rem] text-gold-400" />}
       <span className="hidden sm:inline">{on ? 'Exit full screen' : 'Full screen'}</span>
     </button>
+  );
+}
+
+/**
+ * What theater shows once it has been scrolled past: the picture, small, still
+ * playing, with enough control not to have to scroll back up.
+ *
+ * Only the words and buttons live here — the video is the panel's own middle
+ * row, pinned beside this by <PlayerHost/>. Nothing about the embed moves, so
+ * nothing about it restarts.
+ */
+export function TheaterMiniChrome() {
+  const tracks = usePlayer((s) => s.tracks);
+  const index = usePlayer((s) => s.index);
+  const playing = usePlayer((s) => s.playing);
+  const position = usePlayer((s) => s.position);
+  const duration = usePlayer((s) => s.duration);
+  const seek = usePlayer((s) => s.seek);
+  const toggle = usePlayer((s) => s.toggle);
+  const next = usePlayer((s) => s.next);
+  const prev = usePlayer((s) => s.prev);
+  const track = tracks[index];
+  const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[0.8125rem] leading-tight text-cream-50">
+          {track?.title ?? 'Loading…'}
+        </p>
+        <p className="mt-0.5 truncate text-[0.6875rem] text-cream-600">
+          {track?.artist || `${index + 1} of ${tracks.length}`}
+        </p>
+        {/*
+          Drawn 2px tall and grabbed through a 16px invisible range laid over
+          it — a 2px target cannot be hit with a finger, and a line that fills
+          but refuses to be dragged reads as broken rather than as decoration.
+        */}
+        <div className="relative mt-1.5 h-[2px] w-full bg-white/[0.08]">
+          <div className="h-full bg-gold-400/70 transition-[width] duration-500 ease-linear" style={{ width: `${progress}%` }} />
+          <input
+            type="range"
+            min={0}
+            max={Math.max(duration, 1)}
+            step={1}
+            value={Math.min(position, duration || 0)}
+            onChange={(e) => seek(Number(e.target.value))}
+            disabled={!(duration > 0)}
+            aria-valuetext={duration > 0 ? `${fmtTime(position)} of ${fmtTime(duration)}` : 'Loading track length'}
+            {...labelled('Seek')}
+            className="absolute inset-x-0 -top-[7px] h-4 w-full cursor-pointer appearance-none bg-transparent opacity-0 disabled:cursor-default"
+          />
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-0.5">
+        <button type="button" onClick={prev} {...labelled('Previous track')} className="icon-btn h-9 w-9 text-[0.9375rem]">
+          <Prev />
+        </button>
+        <button
+          type="button"
+          onClick={toggle}
+          {...labelled(playing ? 'Pause' : 'Play')}
+          className="grid h-10 w-10 place-items-center rounded-full bg-cream-50 text-[0.875rem] text-ink-900 transition hover:bg-white active:scale-95"
+        >
+          {playing ? <Pause /> : <Play />}
+        </button>
+        <button type="button" onClick={next} {...labelled('Next track')} className="icon-btn h-9 w-9 text-[0.9375rem]">
+          <Next />
+        </button>
+      </div>
+    </div>
   );
 }
 
