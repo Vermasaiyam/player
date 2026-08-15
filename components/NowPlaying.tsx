@@ -37,7 +37,11 @@ export default function NowPlaying() {
   const query = encodeURIComponent(`${track.title ?? ''} ${track.artist ?? ''}`.trim());
 
   return (
-    <article className="mx-auto w-full max-w-[560px] animate-fade-up px-5 text-center sm:px-6">
+    <article
+      // Watched by <MiniPlayer/>: while this is on screen the bar stays away.
+      data-nowplaying
+      className="mx-auto w-full max-w-[560px] animate-fade-up px-5 text-center sm:px-6"
+    >
       {/* ── artwork ─────────────────────────────────────────────────────── */}
       <div
         data-tour="artwork"

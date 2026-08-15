@@ -10,6 +10,7 @@ import Queue from '@/components/Queue';
 import LibrarySheet from '@/components/LibrarySheet';
 import AuthSheet from '@/components/AuthSheet';
 import Toasts from '@/components/Toasts';
+import MiniPlayer from '@/components/MiniPlayer';
 import NetworkNote from '@/components/NetworkNote';
 import Lyrics from '@/components/Lyrics';
 import About from '@/components/About';
@@ -85,6 +86,7 @@ export default function Page() {
       <Queue />
       <LibrarySheet />
       <AuthSheet />
+      <MiniPlayer />
       <Toasts />
       <Lyrics />
     </main>

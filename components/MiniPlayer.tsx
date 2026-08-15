@@ -1,0 +1,135 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { usePlayer } from '@/store/player';
+import Artwork from '@/components/Artwork';
+import { Next, Pause, Play, Prev } from '@/components/icons';
+
+/**
+ * The bar that arrives when the real transport scrolls away.
+ *
+ * Anchored to the transport ITSELF with an IntersectionObserver, not to a
+ * scroll offset. A pixel threshold is wrong the moment anything above it
+ * changes height — a longer title, a wrapped artist line, a phone in landscape
+ * — and it has to be recomputed on every scroll event. This asks the browser
+ * one question once: is the real one still on screen? If it is, this stays out
+ * of the way.
+ *
+ * Bottom rather than top: it is where every player people already use puts it,
+ * and on a phone it is where the thumb already is. The top of the page is where
+ * the clock and the panels live, and a second bar there would fight them.
+ */
+export default function MiniPlayer() {
+  const tracks = usePlayer((s) => s.tracks);
+  const index = usePlayer((s) => s.index);
+  const playing = usePlayer((s) => s.playing);
+  const position = usePlayer((s) => s.position);
+  const duration = usePlayer((s) => s.duration);
+  const listArt = usePlayer((s) => s.listArt);
+  const videoMode = usePlayer((s) => s.videoMode);
+  const toggle = usePlayer((s) => s.toggle);
+  const next = usePlayer((s) => s.next);
+  const prev = usePlayer((s) => s.prev);
+
+  const [away, setAway] = useState(false);
+  const track = tracks[index];
+
+  useEffect(() => {
+    const target = document.querySelector('[data-nowplaying]');
+    if (!target) return;
+
+    /**
+     * `rootMargin` trims the bottom of the viewport so the bar appears while a
+     * sliver of the real transport is still visible, rather than at the exact
+     * moment it vanishes. Handing over a beat early reads as one control moving
+     * down the page; handing over exactly on the boundary reads as a flicker,
+     * and flickers at a boundary are what make sticky bars feel cheap.
+     */
+    const observer = new IntersectionObserver(
+      ([entry]) => setAway(!entry.isIntersecting),
+      { rootMargin: '0px 0px -96px 0px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+    // Re-observed when the queue appears or is cleared, since the element it
+    // watches only exists while something is loaded.
+  }, [tracks.length]);
+
+  // Theater already shows its own controls under the video, and a second set
+  // over the top of a film is noise.
+  const shown = away && !videoMode && Boolean(track);
+  const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
+
+  return (
+    <div
+      aria-hidden={!shown}
+      className={`fixed inset-x-0 bottom-0 z-40 transition-transform duration-300 ease-out ${
+        shown ? 'translate-y-0' : 'pointer-events-none translate-y-full'
+      }`}
+    >
+      {/*
+        `pb-[env(safe-area-inset-bottom)]` and nothing else at the bottom: on an
+        iPhone the home indicator sits over the last few millimetres, and a play
+        button underneath it cannot be pressed.
+      */}
+      <div className="glass mx-auto w-full border-t border-white/10 bg-ink-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+        {/* The progress line doubles as the seam between the page and the bar. */}
+        <div className="h-[2px] w-full bg-white/[0.06]">
+          <div
+            className="h-full bg-gold-400/70 transition-[width] duration-500 ease-linear"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
+        <div className="mx-auto flex max-w-4xl items-center gap-3 px-3 py-2.5 sm:px-5">
+          <Artwork
+            track={track ?? {}}
+            listArt={listArt}
+            width={40}
+            height={40}
+            className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
+            fallback={<span className="h-10 w-10 shrink-0 rounded-lg bg-white/[0.06] ring-1 ring-white/10" />}
+          />
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[0.8125rem] leading-tight text-cream-50">
+              {track?.title ?? 'Loading…'}
+            </p>
+            <p className="mt-0.5 truncate text-[0.6875rem] text-cream-600">
+              {track?.artist || `${index + 1} of ${tracks.length}`}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={prev}
+              aria-label="Previous track"
+              className="icon-btn hidden h-9 w-9 text-[0.9375rem] sm:grid"
+            >
+              <Prev />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={playing ? 'Pause' : 'Play'}
+              className="grid h-10 w-10 place-items-center rounded-full bg-cream-50 text-[0.875rem] text-ink-900 transition hover:bg-white active:scale-95"
+            >
+              {playing ? <Pause /> : <Play />}
+            </button>
+
+            <button
+              type="button"
+              onClick={next}
+              aria-label="Next track"
+              className="icon-btn h-9 w-9 text-[0.9375rem]"
+            >
+              <Next />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
