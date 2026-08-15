@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { usePlayer } from '@/store/player';
-import { loadList } from '@/lib/actions';
+import { useEffect, useRef, useState } from 'react';
+import { usePlayer, type SavedList } from '@/store/player';
+import { openSaved } from '@/lib/actions';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
 import PlaylistInput from '@/components/PlaylistInput';
-import { Play, Trash } from '@/components/icons';
+import { Pencil, Play, Trash } from '@/components/icons';
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'],
@@ -27,7 +27,9 @@ export default function LibrarySheet() {
   const library = usePlayer((s) => s.library);
   const stations = usePlayer((s) => s.stations);
   const listId = usePlayer((s) => s.listId);
+  const sourceUrl = usePlayer((s) => s.sourceUrl);
   const remove = usePlayer((s) => s.removeFromLibrary);
+  const rename = usePlayer((s) => s.renameList);
   const set = usePlayer((s) => s.set);
 
   /**
@@ -49,10 +51,17 @@ export default function LibrarySheet() {
     void fetchStations().then((rows) => rows.length && usePlayer.getState().set({ stations: rows }));
   }, [open]);
 
-  function play(list: string) {
-    set({ unlocked: true });
-    loadList(list, true);
-  }
+  /**
+   * Pinned first, then most recently played. Ordering by when something was
+   * SAVED put a playlist you open every day below one you tried once.
+   */
+  const ordered = [...library].sort(
+    (a, b) =>
+      Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+      (b.playedAt ?? b.savedAt) - (a.playedAt ?? a.savedAt),
+  );
+
+  const playing = (entry: SavedList) => entry.list === (sourceUrl ?? listId);
 
   return (
     <Sheet
@@ -74,27 +83,29 @@ export default function LibrarySheet() {
               title={station.title}
               meta={station.subtitle ?? 'Curated'}
               active={station.list === listId}
-              onPlay={() => play(station.list)}
+              onPlay={() => openSaved({ list: station.list, title: station.title, count: 0, savedAt: 0 })}
             />
           ))}
         </Section>
       )}
 
       <Section label={`Your playlists${library.length ? ` · ${library.length}` : ''}`}>
-        {library.length ? (
-          library.map((entry) => (
+        {ordered.length ? (
+          ordered.map((entry) => (
             <Row
               key={entry.list}
-              title={entry.title}
-              meta={`${entry.count} tracks`}
-              active={entry.list === listId}
-              onPlay={() => play(entry.list)}
+              title={entry.name || entry.title}
+              meta={meta(entry)}
+              active={playing(entry)}
+              pinned={entry.pinned}
+              onPlay={() => openSaved(entry)}
+              onRename={(name) => rename(entry.list, name)}
               onRemove={() => remove(entry.list)}
             />
           ))
         ) : (
           <p className="px-3 py-6 text-[12.5px] leading-relaxed text-cream-600">
-            Tap the heart while something is playing to keep it here.
+            Every playlist you open is kept here, so you never have to find the same link twice.
           </p>
         )}
       </Section>
@@ -115,6 +126,15 @@ export default function LibrarySheet() {
   );
 }
 
+const SOURCE: Record<string, string> = { spotify: 'Spotify', mix: 'Mix', youtube: 'YouTube' };
+
+function meta(entry: SavedList): string {
+  const bits = [entry.count ? `${entry.count} tracks` : null, SOURCE[entry.source ?? 'youtube']];
+  // Only worth saying once it means something — "played 1 time" is noise.
+  if ((entry.plays ?? 0) > 1) bits.push(`played ${entry.plays} times`);
+  return bits.filter(Boolean).join(' · ');
+}
+
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section className="mt-5">
@@ -130,15 +150,48 @@ function Row({
   title,
   meta,
   active,
+  pinned,
   onPlay,
+  onRename,
   onRemove,
 }: {
   title: string;
   meta: string;
   active: boolean;
+  pinned?: boolean;
   onPlay: () => void;
+  onRename?: (name: string) => void;
   onRemove?: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
+
+  if (editing && onRename) {
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onRename(new FormData(e.currentTarget).get('name') as string);
+          setEditing(false);
+        }}
+        className="flex items-center gap-2 rounded-2xl bg-white/[0.06] p-2"
+      >
+        <input
+          name="name"
+          defaultValue={title}
+          autoFocus
+          maxLength={80}
+          aria-label="Name for this playlist"
+          // Escape is how every rename anywhere is abandoned.
+          onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
+          className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1.5 text-[13px] text-cream-50 outline-none"
+        />
+        <button type="submit" className="pill shrink-0 !px-3 !py-1.5 !text-[11.5px]">
+          Save
+        </button>
+      </form>
+    );
+  }
+
   return (
     <div
       className={`group flex items-center gap-2 rounded-2xl p-2 transition ${
@@ -154,17 +207,31 @@ function Row({
           <Play />
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[13.5px] text-cream-50">{title}</span>
+          <span className="block truncate text-[13.5px] text-cream-50">
+            {pinned && <span aria-label="Pinned">★ </span>}
+            {title}
+          </span>
           <span className="mt-0.5 block truncate text-[11.5px] text-cream-600">{meta}</span>
         </span>
       </button>
+
+      {onRename && (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          aria-label={`Rename ${title}`}
+          className="icon-btn h-8 w-8 shrink-0 text-[13px] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+        >
+          <Pencil />
+        </button>
+      )}
 
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${title}`}
-          className="icon-btn h-8 w-8 shrink-0 text-[15px] opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+          className="icon-btn h-8 w-8 shrink-0 text-[15px] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
         >
           <Trash />
         </button>

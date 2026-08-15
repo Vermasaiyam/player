@@ -1,4 +1,4 @@
-import { usePlayer, type Track } from '@/store/player';
+import { usePlayer, type SavedList, type Track } from '@/store/player';
 import { fetchMeta } from '@/lib/meta';
 import { caps } from '@/lib/device';
 import { record, recordOurs, stateName } from '@/lib/diagnostics';
@@ -1004,15 +1004,61 @@ export function clearList(): void {
   logEvent('playlist_cleared');
 }
 
-/** Saves the currently loaded list so it survives a reload. */
+/**
+ * The identity of whatever is loaded, in the form the library stores.
+ *
+ * A YouTube playlist is its id, a Spotify import is its URL, and a mix needs
+ * the seed video as well as the id — reopening one without the seed is not
+ * possible. Returns null when there is nothing worth remembering.
+ */
+function currentEntry(): SavedList | null {
+  const { listId, listTitle, tracks, sourceUrl, mode } = usePlayer.getState();
+  const base = { title: listTitle || 'Untitled playlist', count: tracks.length, savedAt: Date.now() };
+
+  if (sourceUrl) return { ...base, list: sourceUrl, source: 'spotify' };
+  if (!listId) return null;
+  if (isMix(listId)) {
+    const seed = mixSeed(listId, tracks[0]?.id ?? null);
+    return seed ? { ...base, list: listId, source: 'mix', seed } : null;
+  }
+  // A virtual queue with no source URL is one we assembled here; it has no link
+  // to reopen, so there is nothing to keep.
+  return mode === 'virtual' ? null : { ...base, list: listId, source: 'youtube' };
+}
+
+/**
+ * Keeps the playlist that just opened, so nobody has to find the same link
+ * twice. Called on EVERY successful load rather than only when a heart is
+ * tapped — the commonest complaint was re-pasting the same link, and a history
+ * you have to remember to keep is not a history.
+ */
+export function rememberCurrentList(): void {
+  const entry = currentEntry();
+  if (entry) usePlayer.getState().rememberList(entry);
+}
+
+/** Pins the currently loaded list to the top of the library. */
 export function saveCurrentList(): void {
-  const { listId, listTitle, tracks, saveToLibrary } = usePlayer.getState();
-  if (!listId) return;
-  saveToLibrary({
-    list: listId,
-    title: listTitle || 'Untitled playlist',
-    count: tracks.length,
-    savedAt: Date.now(),
-  });
-  logEvent('playlist_save', { count: tracks.length });
+  const entry = currentEntry();
+  if (!entry) return;
+  usePlayer.getState().saveToLibrary(entry);
+  logEvent('playlist_save', { count: entry.count });
+}
+
+/**
+ * Reopens something from the library. Each source needs a different door, and
+ * the library used to send every one of them through `loadList` — which meant a
+ * Spotify entry could be saved and then never opened again.
+ */
+export function openSaved(entry: SavedList): void {
+  usePlayer.getState().set({ unlocked: true });
+  if (entry.source === 'spotify') {
+    void loadSpotify(entry.list, true);
+    return;
+  }
+  if (entry.source === 'mix' && entry.seed) {
+    loadList(`https://www.youtube.com/watch?v=${entry.seed}&list=${entry.list}`, true);
+    return;
+  }
+  loadList(entry.list, true);
 }

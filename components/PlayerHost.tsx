@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
-import { destroyPlayer, ensurePlayer, restoreSession, syncPlaylist } from '@/lib/actions';
+import { destroyPlayer, ensurePlayer, rememberCurrentList, restoreSession, syncPlaylist } from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
 import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
@@ -405,6 +405,23 @@ export default function PlayerHost() {
       window.removeEventListener('focus', onResume);
       window.removeEventListener('pageshow', onResume);
     };
+  }, []);
+
+  /**
+   * Remember every playlist that actually opens.
+   *
+   * Here rather than inside each loader, because the track count — the one
+   * detail worth showing in the library — only exists once the list has come
+   * back, and each source fills it in at a different moment.
+   */
+  useEffect(() => {
+    let last = '';
+    return usePlayer.subscribe((state) => {
+      const key = state.sourceUrl ?? state.listId ?? '';
+      if (!key || !state.tracks.length || key === last) return;
+      last = key;
+      rememberCurrentList();
+    });
   }, []);
 
   // ── a list that never reports back is a dead list ─────────────────────────

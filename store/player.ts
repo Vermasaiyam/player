@@ -34,13 +34,30 @@ export type Track = {
   art?: string;
 };
 
+/** How many playlists to keep. Beyond this the least recently played goes. */
+const LIBRARY_MAX = 60;
+
 export type SavedList = {
+  /** Stable key: a YouTube playlist id, a mix id, or a Spotify URL. */
   list: string;
+  /** The title the source gave it. */
   title: string;
+  /** What the listener chose to call it. Wins over `title` everywhere. */
+  name?: string;
   count: number;
   savedAt: number;
-  /** A Spotify import is replayed from its URL, not a YouTube list id. */
-  source?: 'youtube' | 'spotify';
+  /** When it was last opened, which is what the list is ordered by. */
+  playedAt?: number;
+  plays?: number;
+  /** Kept at the top on purpose. */
+  pinned?: boolean;
+  /**
+   * How to reopen it. A Spotify import is replayed from its URL and a mix from
+   * its seed video, so the id alone is not enough for either.
+   */
+  source?: 'youtube' | 'spotify' | 'mix';
+  /** The video a mix was built around. Only on mixes. */
+  seed?: string;
 };
 
 /**
@@ -148,6 +165,8 @@ type Actions = {
   setVideoSize: (size: VideoSize) => void;
 
   saveToLibrary: (entry: SavedList) => void;
+  rememberList: (entry: SavedList) => void;
+  renameList: (list: string, name: string) => void;
   removeFromLibrary: (list: string) => void;
 };
 
@@ -534,9 +553,37 @@ export const usePlayer = create<State & Actions>()(
         track('set_video_size', { size: videoSize });
       },
 
-      saveToLibrary: (entry) =>
+      saveToLibrary: (entry) => get().rememberList({ ...entry, pinned: true }),
+
+      /**
+       * Every playlist you open is kept, so nobody has to hunt down the same
+       * link twice. Reopening one MERGES rather than replaces: a name the
+       * listener typed, and the fact they pinned it, must survive the source
+       * handing back a different title or count later.
+       */
+      rememberList: (entry) => {
+        const existing = get().library.find((l) => l.list === entry.list);
+        const merged: SavedList = {
+          ...existing,
+          ...entry,
+          name: entry.name ?? existing?.name,
+          pinned: entry.pinned ?? existing?.pinned,
+          savedAt: existing?.savedAt ?? entry.savedAt,
+          playedAt: Date.now(),
+          plays: (existing?.plays ?? 0) + 1,
+        };
         set({
-          library: [entry, ...get().library.filter((l) => l.list !== entry.list)].slice(0, 40),
+          library: [merged, ...get().library.filter((l) => l.list !== entry.list)].slice(0, LIBRARY_MAX),
+        });
+      },
+
+      renameList: (list, name) =>
+        set({
+          library: get().library.map((l) =>
+            // An empty name is a request to go back to the source's own title,
+            // not a request to be called "".
+            l.list === list ? { ...l, name: name.trim() || undefined } : l,
+          ),
         }),
 
       removeFromLibrary: (list) => set({ library: get().library.filter((l) => l.list !== list) }),
