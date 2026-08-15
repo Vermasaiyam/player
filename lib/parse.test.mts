@@ -3,6 +3,7 @@ import test from 'node:test';
 import { cleanTitle, fmtTime, splitArtist } from './format.ts';
 import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
 import { greetingFor } from './greeting.ts';
+import { QUOTES, nextQuote } from './quotes.ts';
 import { findMix, parseListData, parseListPage } from './ytlistParse.ts';
 import { isMix, mixSeed } from './yt.ts';
 
@@ -348,4 +349,22 @@ test('findMix takes the mix and leaves the recommendations rail alone', () => {
 test('findMix returns nothing when there is no mix in the response', () => {
   assert.equal(findMix({ contents: { backgroundPromoRenderer: { title: 'gone' } } }, 0), null);
   assert.equal(findMix(null, 0), null);
+});
+
+test('nextQuote never hands back the quote already on screen', () => {
+  // Random genuinely repeats, and a repeat is exactly what the button exists to
+  // avoid — so every roll, at every position, must land somewhere else.
+  for (let at = 0; at < QUOTES.length; at++) {
+    for (const roll of [0, 0.25, 0.5, 0.75, 0.999999]) {
+      const next = nextQuote(at, roll);
+      assert.notEqual(next, at, `roll ${roll} at ${at} repeated`);
+      assert.ok(next >= 0 && next < QUOTES.length, `roll ${roll} at ${at} went out of range: ${next}`);
+    }
+  }
+});
+
+test('every quote has something to show', () => {
+  for (const q of QUOTES) assert.ok(q.text.trim().length > 0);
+  assert.ok(QUOTES.some((q) => q.hi), 'Hindi quotes are half the point');
+  assert.ok(QUOTES.some((q) => !q.hi));
 });

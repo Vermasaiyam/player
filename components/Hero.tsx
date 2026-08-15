@@ -3,6 +3,7 @@
 import { usePlayer } from '@/store/player';
 import Greeting from '@/components/Greeting';
 import PlaylistInput from '@/components/PlaylistInput';
+import Quote from '@/components/Quote';
 
 /** Shown until a list is loaded: wordmark, one input, nothing else. */
 export default function Hero() {
@@ -57,6 +58,8 @@ export default function Hero() {
           {error}
         </p>
       )}
+
+      <Quote />
     </div>
   );
 }
