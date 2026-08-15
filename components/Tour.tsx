@@ -28,6 +28,18 @@ const AUTO_MS = 7000; // long enough to actually read a step
 
 type Box = { top: number; left: number; width: number; height: number };
 
+/**
+ * What is on screen right now. The step and where it is pointing are ONE piece
+ * of state on purpose.
+ *
+ * They used to be two: the card read the current step, the spotlight read a box
+ * measured a beat later. So pressing Next rewrote the words instantly and only
+ * then slid the highlight across — the tour appeared to describe the wrong
+ * control for half a second. Measuring cannot happen sooner (a panel may still
+ * be opening), so the words wait for the measurement instead.
+ */
+type Frame = { step: TourStep; index: number; box: Box | null };
+
 export default function Tour() {
   const tourOpen = usePlayer((s) => s.tourOpen);
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
@@ -39,10 +51,14 @@ export default function Tour() {
 
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
-  const [box, setBox] = useState<Box | null>(null);
+  const [frame, setFrame] = useState<Frame | null>(null);
   const previous = useRef<TourStep | null>(null);
 
   const step = steps[Math.min(i, steps.length - 1)];
+
+  // The very first step has no previous position to be wrong about, so it shows
+  // at once rather than after a measurement nobody is waiting for.
+  const shown: Frame = frame ?? { step, index: i, box: null };
 
   const finish = useCallback(() => {
     previous.current?.after?.();
@@ -50,6 +66,7 @@ export default function Tour() {
     markTourSeen();
     setI(0);
     setAuto(true);
+    setFrame(null);
     set({ tourOpen: false });
   }, [set]);
 
@@ -65,6 +82,9 @@ export default function Tour() {
     let raf = 0;
     let cancelled = false;
 
+    // Words and highlight land together — see `Frame`.
+    const show = (box: Box | null) => setFrame({ step, index: i, box });
+
     /**
      * Measured after a beat, not immediately: `before` may have just opened a
      * panel that is still animating in, and measuring mid-transition puts the
@@ -73,12 +93,12 @@ export default function Tour() {
     const measure = () => {
       if (cancelled) return;
       if (!step.target) {
-        setBox(null);
+        show(null);
         return;
       }
       const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
       if (!el) {
-        setBox(null);
+        show(null);
         return;
       }
 
@@ -93,7 +113,7 @@ export default function Tour() {
         if (cancelled) return;
         const r = el.getBoundingClientRect();
         const pad = 8;
-        setBox({
+        show({
           top: r.top - pad,
           left: r.left - pad,
           width: r.width + pad * 2,
@@ -110,15 +130,25 @@ export default function Tour() {
     };
   }, [tourOpen, step, i]);
 
-  // Keep the spotlight glued to its target if the page moves under it.
+  /**
+   * Keep the spotlight glued to its target if the page moves under it — the
+   * target of the step ON SCREEN, not of the one still being measured. Following
+   * the pending step here would move the highlight ahead of the words again,
+   * which is the whole thing this is trying to avoid.
+   */
+  const showing = frame?.step;
   useEffect(() => {
-    if (!tourOpen || !step?.target) return;
+    if (!tourOpen || !showing?.target) return;
     const reposition = () => {
-      const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
+      const el = document.querySelector<HTMLElement>(`[data-tour="${showing.target}"]`);
       if (!el) return;
       const r = el.getBoundingClientRect();
       const pad = 8;
-      setBox({ top: r.top - pad, left: r.left - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+      setFrame((f) =>
+        f && f.step.id === showing.id
+          ? { ...f, box: { top: r.top - pad, left: r.left - pad, width: r.width + pad * 2, height: r.height + pad * 2 } }
+          : f,
+      );
     };
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, { passive: true });
@@ -126,14 +156,21 @@ export default function Tour() {
       window.removeEventListener('resize', reposition);
       window.removeEventListener('scroll', reposition);
     };
-  }, [tourOpen, step]);
+  }, [tourOpen, showing]);
+
+  /**
+   * Counted from the step being SHOWN, so a second press while one is still
+   * settling asks for the step after the visible one rather than skipping a step
+   * the listener never saw.
+   */
+  const at = frame ? frame.index : i;
 
   const next = useCallback(() => {
-    if (i >= steps.length - 1) finish();
-    else setI((n) => n + 1);
-  }, [i, steps.length, finish]);
+    if (at >= steps.length - 1) finish();
+    else setI(at + 1);
+  }, [at, steps.length, finish]);
 
-  const back = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
+  const back = useCallback(() => setI(Math.max(0, at - 1)), [at]);
 
   // Auto-advance, pausable. Restarts on every step so the timer is per step.
   useEffect(() => {
@@ -167,14 +204,14 @@ export default function Tour() {
         The spotlight. `pointer-events-none` lets clicks reach the highlighted
         control; the huge spread shadow is what darkens everything else.
       */}
-      {box ? (
+      {shown.box ? (
         <div
           className="pointer-events-none absolute rounded-2xl transition-all duration-500 ease-out"
           style={{
-            top: box.top,
-            left: box.left,
-            width: box.width,
-            height: box.height,
+            top: shown.box.top,
+            left: shown.box.left,
+            width: shown.box.width,
+            height: shown.box.height,
             boxShadow: '0 0 0 9999px rgba(4,5,8,0.82)',
             outline: '2px solid rgba(212,175,97,0.85)',
             outlineOffset: 2,
@@ -185,10 +222,10 @@ export default function Tour() {
       )}
 
       <TourCard
-        step={step}
-        index={i}
+        step={shown.step}
+        index={shown.index}
         total={steps.length}
-        box={box}
+        box={shown.box}
         auto={auto}
         onToggleAuto={() => setAuto((a) => !a)}
         onNext={next}
