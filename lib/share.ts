@@ -48,13 +48,28 @@ export function shareText(input: {
   song?: string;
   artist?: string;
   count?: number;
+  /**
+   * A line about music to open with, chosen fresh each time by the caller (see
+   * `shareQuote` in `lib/quotes.ts`). Passed in rather than picked here so this
+   * module keeps having no imports and one message stays one testable string.
+   */
+  quote?: string;
 }): Share {
   const { kind, url } = input;
+  /**
+   * The quote goes FIRST and the link LAST.
+   *
+   * A share is read in a chat, where the first line is all anyone sees before
+   * deciding to open it — and where a bare link with nothing above it reads
+   * like something forwarded by mistake. What it must never become is an
+   * advert: one line about music, one line about what this is, and the link.
+   */
+  const opener = input.quote ? `${input.quote}\n\n` : '';
 
   if (kind === 'app') {
     return {
       title: 'Mehfil',
-      text: 'Mehfil — paste any YouTube or Spotify playlist and it plays start to finish on one quiet screen. No account, no feed, no next-video roulette.',
+      text: `${opener}🎧 Mehfil — paste a playlist from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer and it plays start to finish on one quiet screen. No account, no feed, no next-video roulette.`,
       url,
     };
   }
@@ -63,7 +78,7 @@ export function shareText(input: {
     const who = input.artist ? ` by ${shortTitle(input.artist, 40)}` : '';
     return {
       title: shortTitle(input.song),
-      text: `${shortTitle(input.song)}${who} — playing on Mehfil. Open the link and it starts where I am.`,
+      text: `${opener}🎵 ${shortTitle(input.song)}${who} — playing on Mehfil. Open the link and it starts where I am.`,
       url,
     };
   }
@@ -72,7 +87,7 @@ export function shareText(input: {
   const songs = input.count && input.count > 0 ? ` · ${input.count} songs` : '';
   return {
     title: name,
-    text: `${name}${songs} — on Mehfil, start to finish, no feed and nothing asking to be clicked. Open the link and press play.`,
+    text: `${opener}🎶 ${name}${songs} — on Mehfil, start to finish, no feed and nothing asking to be clicked. Open the link and press play.`,
     url,
   };
 }

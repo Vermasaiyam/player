@@ -60,6 +60,20 @@ export const QUOTES: Quote[] = [
  * one-in-thirty-four chance every press is often enough to look broken to
  * someone pressing the button precisely because they want a different one.
  */
+/**
+ * One line for a shared message, in whichever language it happens to land in.
+ *
+ * Short ones only: a share is read in a chat, next to a link, and a paragraph
+ * of quotation there is something people scroll past. The attribution is kept
+ * where there is one — an unattributed line reads as something the sender made
+ * up, and half of these are famous.
+ */
+export function shareQuote(roll = Math.random()): string {
+  const short = QUOTES.filter((q) => q.text.length <= 78);
+  const pick = short[Math.min(short.length - 1, Math.floor(roll * short.length))];
+  return pick.who ? `“${pick.text}” — ${pick.who}` : `“${pick.text}”`;
+}
+
 export function nextQuote(previous: number, roll = Math.random()): number {
   if (QUOTES.length < 2) return 0;
   const among = Math.floor(roll * (QUOTES.length - 1));
