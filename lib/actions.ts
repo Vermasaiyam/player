@@ -245,8 +245,27 @@ export function ensurePlayer(): void {
   if (Date.now() - lastAttempt < GRACE_MS) return;
 
   const list = mode === 'virtual' ? null : listId;
-  const videoId = mode === 'virtual' ? (tracks[index]?.id ?? null) : null;
-  if (!list && !videoId) return; // nothing to build a player around
+  const current = mode === 'virtual' ? (tracks[index] ?? null) : null;
+  const videoId = current?.id ?? null;
+
+  if (!list && !videoId) {
+    /**
+     * AN IMPORTED QUEUE WHOSE CURRENT SONG HAS NO VIDEO YET.
+     *
+     * This is the state every Spotify list is in after a refresh: the songs are
+     * restored from cache as titles, and each one is matched to a YouTube video
+     * only when it is about to play. Nothing had played, so nothing is matched.
+     *
+     * With no id there was nothing to build an embed around, so this returned —
+     * and `playVirtual` bails when there is no player, so play, next and tapping
+     * a row in the queue were all dead, permanently, with no error. That is the
+     * "I refreshed and now the song will not play" report.
+     *
+     * The search has to happen before the embed can exist, so it is done here.
+     */
+    if (current && !current.missing) void rebuildAroundQuery(index, current);
+    return;
+  }
 
   if (mount && mount.tagName === 'IFRAME') {
     const fresh = document.createElement('div');
@@ -268,6 +287,37 @@ export function ensurePlayer(): void {
   }).catch(() => {
     /* the next tick tries again, once the grace period is up */
   });
+}
+
+/**
+ * Matches an unresolved track to a video, then builds the embed around it.
+ *
+ * Separate from `ensurePlayer` only because it has to await a ~1MB search page,
+ * and the reconcile loop that calls it runs every 500ms. The grace window is
+ * claimed BEFORE the await, or a slow search would be started ten times over.
+ */
+async function rebuildAroundQuery(index: number, entry: Track): Promise<void> {
+  lastAttempt = Date.now();
+
+  const query = entry.query ?? trackQuery(entry.title ?? '', entry.artist);
+  const id = query ? await resolveQuery(query) : null;
+
+  const state = usePlayer.getState();
+  // The listener may have skipped on, or another path may have built the embed
+  // while the search was in flight. Either way this attempt is stale.
+  if (state.index !== index || state.player) return;
+
+  if (!id) {
+    state.set({ tracks: state.tracks.map((t, i) => (i === index ? { ...t, missing: true } : t)) });
+    return;
+  }
+  state.set({ tracks: state.tracks.map((t, i) => (i === index ? { ...t, id } : t)) });
+
+  // Hand back to ensurePlayer now that there is something to build around, so
+  // the mount cleanup and the resume point live in exactly one place. The
+  // search WAS this cycle's attempt, so the grace window is released first.
+  lastAttempt = 0;
+  ensurePlayer();
 }
 
 /**
