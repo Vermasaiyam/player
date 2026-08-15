@@ -66,6 +66,7 @@ Each of these looks reasonable and is wrong. Do not reintroduce them.
 | Set `--sy` (scroll progress) on `:root` | Invalidates style for every node in the document, every frame of every scroll. Measured: 18 long tasks, 450ms worst frame. It lives on `.scene`. |
 | `index` as a playerVar | Not supported (only `cuePlaylist`/`loadPlaylist` take one). It was silently ignored and the resume opened at track 1. |
 | HTML5 drag-and-drop for the queue | Mouse-only; does nothing on a phone. Pointer Events + `touch-none`. |
+| Requiring a resolved video id before building the embed | An imported queue has none: songs are matched to videos at play time, so on arrival nothing is matched. `ensurePlayer` returned for want of an id, `playVirtual` returns for want of a player, and the two deadlocked — play, next and the queue rows all dead, silently. `ensurePlayer` resolves the current track first. |
 | A bare `.icon-btn { position: relative }` in `globals.css` | Ties with Tailwind's `.absolute` on specificity and, sitting later in the file, wins — so any positioned icon button silently reverts to `relative`. It cost two sessions: once in the hover-label rule, again in the `(pointer: coarse)` block, where it broke phones only. **Any global rule targeting a utility class must use `:where()`.** |
 | A `position: fixed` theater overlay | Forces a body scroll lock, which traps the reader on one screen. Theater is an ordinary block in normal flow. |
 
