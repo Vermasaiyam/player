@@ -16,6 +16,7 @@ import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
 import { readStats, type Stats } from '@/lib/stats';
 import { usePlayer, type SavedList } from '@/store/player';
 import { mergeLibraries, mergeTotals } from '@/lib/syncMerge';
+import { EMPTY_PUSHED, fingerprintList, planPush, type PushedState } from '@/lib/syncPlan';
 import { toast } from '@/lib/toast';
 
 /**
@@ -59,6 +60,34 @@ async function firestore() {
 const uid = (): string | null => usePlayer.getState().user?.uid ?? null;
 
 /**
+ * What has already been sent up, per account, kept on the device.
+ *
+ * Per account on purpose: signing into a different account on the same browser
+ * must not inherit the last one's idea of what the database already holds, or
+ * the new account would never receive the playlists it is missing.
+ */
+const pushedKey = (id: string) => `mehfil.pushed.${id}`;
+
+function readPushed(id: string): PushedState {
+  try {
+    const raw = localStorage.getItem(pushedKey(id));
+    if (!raw) return EMPTY_PUSHED;
+    const parsed = JSON.parse(raw) as PushedState;
+    return parsed?.lists ? parsed : EMPTY_PUSHED;
+  } catch {
+    return EMPTY_PUSHED;
+  }
+}
+
+function writePushed(id: string, state: PushedState): void {
+  try {
+    localStorage.setItem(pushedKey(id), JSON.stringify(state));
+  } catch {
+    /* storage full: the worst case is re-sending next time, not losing data */
+  }
+}
+
+/**
  * Pushes everything this device knows up to the account, merging rather than
  * replacing.
  *
@@ -67,41 +96,53 @@ const uid = (): string | null => usePlayer.getState().user?.uid ?? null;
  * so playlists are merged by key, keeping whichever copy was played most
  * recently, and the listener's own names always win over a source's title.
  */
-export async function pushEverything(): Promise<void> {
+export async function pushEverything(force = false): Promise<number> {
   const id = uid();
-  if (!firebaseEnabled || !id) return;
+  if (!firebaseEnabled || !id) return 0;
+
+  const { library } = usePlayer.getState();
+  const stats = readStats();
+  const pushed = readPushed(id);
+  const plan = planPush(library, stats as unknown as Record<string, unknown>, pushed, Date.now(), force);
+
+  /**
+   * The whole point: no round trip at all when nothing moved. A tab hidden and
+   * shown twenty times is one listener doing one thing, and the first version
+   * of this rewrote the entire library each time.
+   */
+  if (plan.writes === 0) return 0;
 
   try {
     const { mod, db } = await firestore();
-    const { library } = usePlayer.getState();
-    const stats = readStats();
-
-    /**
-     * Batched: one round trip per 500 operations rather than one per playlist.
-     * A library of sixty is a single batch.
-     */
     const batch = mod.writeBatch(db);
 
-    batch.set(
-      mod.doc(db, 'users', id),
-      {
-        profile: {
-          name: usePlayer.getState().user?.name ?? '',
-          email: usePlayer.getState().user?.email ?? '',
-          lastSeenAt: mod.serverTimestamp(),
+    if (plan.totals) {
+      batch.set(
+        mod.doc(db, 'users', id),
+        {
+          profile: {
+            name: usePlayer.getState().user?.name ?? '',
+            email: usePlayer.getState().user?.email ?? '',
+            lastSeenAt: mod.serverTimestamp(),
+          },
+          totals: plan.totals,
         },
-        totals: stats,
-      },
-      { merge: true },
-    );
+        { merge: true },
+      );
+    }
 
-    for (const entry of library) {
+    for (const entry of plan.lists) {
       batch.set(mod.doc(db, 'users', id, 'playlists', toDocId(entry.list)), entry, { merge: true });
     }
 
     await batch.commit();
+    // Only after it landed. Recording it first would mean a failed write was
+    // never retried, and the account would silently fall behind for good.
+    writePushed(id, plan.next);
+    return plan.writes;
   } catch {
     /* a failed sync is invisible by design — the device copy is untouched */
+    return 0;
   }
 }
 
@@ -130,7 +171,20 @@ export async function pullEverything(): Promise<{ playlists: number } | null> {
     }));
 
     const state = usePlayer.getState();
-    state.set({ library: mergeLibraries(state.library, remote) });
+    const merged = mergeLibraries(state.library, remote);
+    state.set({ library: merged });
+
+    /**
+     * What came back IS what the database holds, so record it as pushed —
+     * otherwise the merge that follows a pull looks like sixty local changes
+     * and sends the whole library straight back up again.
+     */
+    const pushed = readPushed(id);
+    writePushed(id, {
+      ...pushed,
+      lists: Object.fromEntries(remote.map((e) => [e.list, fingerprintList(e)])),
+      at: Date.now(),
+    });
 
     /**
      * Totals are taken as the HIGHER of the two, per field, rather than the
@@ -162,7 +216,7 @@ function writeTotals(merged: Stats): void {
  * is theirs, and tell them what arrived.
  */
 export async function syncOnSignIn(): Promise<void> {
-  await pushEverything();
+  await pushEverything(true);
   const pulled = await pullEverything();
   if (pulled && pulled.playlists > 0) {
     toast(
@@ -183,6 +237,8 @@ export async function syncOnSignIn(): Promise<void> {
 export function syncOnLeave(): () => void {
   const onHide = () => {
     if (document.visibilityState !== 'hidden') return;
+    // Not forced: `planPush` skips entirely when nothing changed, and rate
+    // limits the rest. Hiding a tab is not, by itself, news.
     void pushEverything();
   };
   document.addEventListener('visibilitychange', onHide);
@@ -197,10 +253,14 @@ export function syncOnLeave(): () => void {
  * private data sitting in plain sight.
  */
 export function clearLocalAfterSignOut(): void {
+  const id = uid();
   usePlayer.getState().set({ library: [] });
   try {
     localStorage.removeItem('mehfil.stats.v1');
     localStorage.removeItem('mehfil.songs.v1');
+    // The record of what was pushed goes too, or signing back in would think
+    // the database already has a library this device has just forgotten.
+    if (id) localStorage.removeItem(pushedKey(id));
   } catch {
     /* nothing to do */
   }

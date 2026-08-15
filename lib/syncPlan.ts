@@ -1,0 +1,135 @@
+/**
+ * Deciding what is actually worth writing.
+ *
+ * THE BUG THIS EXISTS TO PREVENT: the first version of `pushEverything` wrote
+ * the user document and EVERY playlist on every call, and it was called on
+ * every tab hide. With a library of sixty, switching tabs twenty times in one
+ * session was about 1,220 writes — six per cent of an entire day's free-tier
+ * allowance, for somebody who did nothing but change tabs.
+ *
+ * So nothing is written unless it has actually changed. Each playlist carries a
+ * fingerprint of its own contents; only the ones whose fingerprint moved are
+ * sent, and if nothing moved the whole round trip is skipped.
+ *
+ * No imports, so it can be unit-tested without Firebase or a browser.
+ */
+
+export type PlannableList = {
+  list: string;
+  title: string;
+  name?: string;
+  count: number;
+  savedAt: number;
+  playedAt?: number;
+  plays?: number;
+  pinned?: boolean;
+  source?: string;
+  seed?: string;
+};
+
+/** What was last sent up, kept on the device so a reload does not re-send it. */
+export type PushedState = {
+  /** list key → fingerprint of the version already in the database. */
+  lists: Record<string, string>;
+  totals: string;
+  at: number;
+};
+
+export const EMPTY_PUSHED: PushedState = { lists: {}, totals: '', at: 0 };
+
+/**
+ * A short, stable summary of the fields we actually store.
+ *
+ * `JSON.stringify` of the whole object would be unstable — key order is not
+ * guaranteed across the paths an entry can take through the app, and an
+ * incidental reorder would look like a change and cost a write.
+ */
+export function fingerprintList(entry: PlannableList): string {
+  return [
+    entry.title,
+    entry.name ?? '',
+    entry.count,
+    entry.playedAt ?? 0,
+    entry.plays ?? 0,
+    entry.pinned ? 1 : 0,
+    entry.source ?? '',
+    entry.seed ?? '',
+  ].join('');
+}
+
+export function fingerprintTotals(totals: Record<string, unknown>): string {
+  return [totals.songs, totals.seconds, totals.days, totals.lastDay].join('');
+}
+
+export type PushPlan = {
+  /** Only the playlists that differ from what the database already has. */
+  lists: PlannableList[];
+  /** Null when the totals are unchanged and must not be rewritten. */
+  totals: Record<string, unknown> | null;
+  /** What to record as pushed, once the write succeeds. */
+  next: PushedState;
+  /** Total documents this plan would write. */
+  writes: number;
+};
+
+/**
+ * How long between pushes, unless something forces one.
+ *
+ * A tab that is hidden and shown repeatedly is one listener doing one thing.
+ * Sign-in and sign-out pass `force`, because those genuinely must not wait.
+ */
+export const MIN_INTERVAL_MS = 60_000;
+
+export function planPush(
+  library: PlannableList[],
+  totals: Record<string, unknown>,
+  pushed: PushedState,
+  now: number,
+  force = false,
+): PushPlan {
+  const next: PushedState = { lists: {}, totals: pushed.totals, at: pushed.at };
+  const lists: PlannableList[] = [];
+
+  for (const entry of library) {
+    const print = fingerprintList(entry);
+    next.lists[entry.list] = print;
+    if (pushed.lists[entry.list] !== print) lists.push(entry);
+  }
+
+  const totalsPrint = fingerprintTotals(totals);
+  const totalsChanged = totalsPrint !== pushed.totals;
+  next.totals = totalsPrint;
+
+  const nothingChanged = lists.length === 0 && !totalsChanged;
+  const tooSoon = !force && now - pushed.at < MIN_INTERVAL_MS;
+
+  /**
+   * Nothing changed, or it is too soon — either way the plan is empty AND the
+   * recorded state is left exactly as it was. Advancing `at` on a skipped push
+   * would let a rapid series of hides starve a real change of ever going up.
+   */
+  if (nothingChanged || tooSoon) {
+    return { lists: [], totals: null, next: pushed, writes: 0 };
+  }
+
+  return {
+    lists,
+    totals: totalsChanged ? totals : null,
+    next: { ...next, at: now },
+    // The user document is one write, and only when the totals moved.
+    writes: lists.length + (totalsChanged ? 1 : 0),
+  };
+}
+
+/**
+ * Playlists in the database that are no longer on this device.
+ *
+ * Deliberately NOT deleted. A playlist missing here usually means this device
+ * simply has not seen it — a second laptop, or a library trimmed to its cap —
+ * and deleting on that basis would let one device quietly erase another's
+ * collection. Removal is only ever the listener's explicit act.
+ */
+export function orphans(pushed: PushedState, library: PlannableList[]): string[] {
+  const here = new Set(library.map((l) => l.list));
+  return Object.keys(pushed.lists).filter((key) => !here.has(key));
+}

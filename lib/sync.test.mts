@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mergeLibraries, mergeTotals, type MergeableList, type MergeableTotals } from './syncMerge.ts';
+import { EMPTY_PUSHED, MIN_INTERVAL_MS, orphans, planPush } from './syncPlan.ts';
 
 /**
  * Merging is the part of syncing that can silently destroy something a listener
@@ -101,4 +102,90 @@ test('an account with no totals yet leaves this device alone', () => {
 
 test('since is never zero, even when neither side has one', () => {
   assert.ok(mergeTotals(totals(), {}).since > 0);
+});
+
+// ── what actually gets written ──────────────────────────────────────────────
+
+
+const counts = (over = {}) => ({ songs: 5, seconds: 900, days: 2, lastDay: '2026-08-15', ...over });
+
+test('the first push sends everything, and records it', () => {
+  const lib = [list({ list: 'PL1' }), list({ list: 'PL2' })];
+  const plan = planPush(lib, counts(), EMPTY_PUSHED, 10_000, true);
+  assert.equal(plan.writes, 3, 'two playlists plus the user document');
+  assert.equal(plan.lists.length, 2);
+  assert.ok(plan.totals);
+});
+
+test('hiding the tab again writes NOTHING when nothing changed', () => {
+  /**
+   * The bug this test exists for: the first version rewrote the user document
+   * and every playlist on every tab hide. A library of sixty, hidden twenty
+   * times, was ~1,220 writes — six per cent of a day's free-tier allowance for
+   * a listener who only changed tabs.
+   */
+  const lib = Array.from({ length: 60 }, (_, i) => list({ list: `PL${i}` }));
+  const first = planPush(lib, counts(), EMPTY_PUSHED, 0, true);
+  assert.equal(first.writes, 61);
+
+  let pushed = first.next;
+  let total = 0;
+  for (let hide = 1; hide <= 20; hide++) {
+    const plan = planPush(lib, counts(), pushed, hide * 5_000, false);
+    total += plan.writes;
+    pushed = plan.next;
+  }
+  assert.equal(total, 0, 'twenty tab hides with no change must cost nothing');
+});
+
+test('only the playlist that changed is written', () => {
+  const lib = [list({ list: 'PL1' }), list({ list: 'PL2' }), list({ list: 'PL3' })];
+  const pushed = planPush(lib, counts(), EMPTY_PUSHED, 0, true).next;
+
+  const changed = [lib[0], { ...lib[1], name: 'Night drive' }, lib[2]];
+  const plan = planPush(changed, counts(), pushed, MIN_INTERVAL_MS + 1, false);
+  assert.equal(plan.lists.length, 1);
+  assert.equal(plan.lists[0].list, 'PL2');
+  assert.equal(plan.totals, null, 'unchanged totals are not rewritten');
+  assert.equal(plan.writes, 1);
+});
+
+test('a change inside the interval waits rather than being lost', () => {
+  const lib = [list({ list: 'PL1' })];
+  const pushed = planPush(lib, counts(), EMPTY_PUSHED, 0, true).next;
+
+  const changed = [{ ...lib[0], plays: 9 }];
+  const early = planPush(changed, counts(), pushed, 5_000, false);
+  assert.equal(early.writes, 0, 'too soon');
+  assert.deepEqual(early.next, pushed, 'a skipped push must not advance the clock');
+
+  // …and the same change still goes up once the interval has passed. Advancing
+  // `at` on the skipped push would have starved it forever under rapid hides.
+  const later = planPush(changed, counts(), early.next, MIN_INTERVAL_MS + 1, false);
+  assert.equal(later.writes, 1);
+});
+
+test('sign-in is never rate limited', () => {
+  const lib = [list({ list: 'PL1', name: 'x' })];
+  const pushed = planPush([list({ list: 'PL1' })], counts(), EMPTY_PUSHED, 0, true).next;
+  assert.equal(planPush(lib, counts(), pushed, 1, true).writes, 1);
+});
+
+test('listening alone costs exactly one write', () => {
+  const lib = [list({ list: 'PL1' })];
+  const pushed = planPush(lib, counts(), EMPTY_PUSHED, 0, true).next;
+  const plan = planPush(lib, counts({ songs: 6, seconds: 1200 }), pushed, MIN_INTERVAL_MS + 1, false);
+  assert.equal(plan.writes, 1, 'the user document only');
+  assert.equal(plan.lists.length, 0);
+});
+
+test('a playlist missing from this device is never deleted from the account', () => {
+  // It usually means another device has it, or the local cap trimmed it.
+  // Deleting on that basis would let one device erase another's collection.
+  const pushed = planPush(
+    [list({ list: 'PL1' }), list({ list: 'PL2' })], counts(), EMPTY_PUSHED, 0, true,
+  ).next;
+  assert.deepEqual(orphans(pushed, [list({ list: 'PL1' })]), ['PL2']);
+  const plan = planPush([list({ list: 'PL1' })], counts(), pushed, MIN_INTERVAL_MS + 1, false);
+  assert.equal(plan.writes, 0, 'and nothing is written to remove it');
 });
