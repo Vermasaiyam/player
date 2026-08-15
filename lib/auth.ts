@@ -25,18 +25,43 @@ type AuthModule = typeof import('firebase/auth');
 
 let authPromise: Promise<{ mod: AuthModule; auth: ReturnType<AuthModule['getAuth']> }> | null = null;
 
+/**
+ * Nothing in sign-in may hang silently.
+ *
+ * Every await below talks to a network the listener does not control, and a
+ * promise that never settles leaves the button spinning with no explanation —
+ * strictly worse than an error, because there is nothing to act on. So the
+ * whole thing is raced against a clock and a timeout is reported as one.
+ */
+const TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(work: Promise<T>): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject({ code: 'auth/network-request-failed' }), TIMEOUT_MS),
+    ),
+  ]);
+}
+
 async function auth() {
   if (!authPromise) {
     authPromise = (async () => {
       const mod = await import('firebase/auth');
       const instance = mod.getAuth(await firebaseApp());
       /**
-       * Local persistence, explicitly. The default already is, but a browser
-       * that refuses IndexedDB silently falls back to session-only — and being
-       * signed out by closing a tab is exactly the "log in again and again"
-       * complaint this is meant to end. Asked for, and allowed to fail.
+       * NOT awaited, and that is the point.
+       *
+       * `setPersistence` was awaited here to ask for local persistence
+       * explicitly. It is already the default, so the call bought nothing — and
+       * when it does not settle (a browser refusing IndexedDB will do exactly
+       * that) EVERY sign-in hangs forever with no error and no toast, because
+       * nothing downstream ever runs. Which is what production did.
+       *
+       * Asked for without being waited on: if it works, good; if it never
+       * answers, sign-in is unaffected.
        */
-      await mod.setPersistence(instance, mod.browserLocalPersistence).catch(() => {});
+      void mod.setPersistence(instance, mod.browserLocalPersistence).catch(() => {});
       return { mod, auth: instance };
     })();
   }
@@ -102,7 +127,7 @@ function welcome(account: Account, isNew: boolean): void {
 
 export async function signInWithGoogle(): Promise<boolean> {
   try {
-    const { mod, auth: instance } = await auth();
+    const { mod, auth: instance } = await withTimeout(auth());
     const provider = new mod.GoogleAuthProvider();
     // Always ask which account. Silently reusing the one Google happens to be
     // signed into is how people end up in the wrong account on a shared laptop.
@@ -113,6 +138,9 @@ export async function signInWithGoogle(): Promise<boolean> {
     welcome(toAccount(result.user), isNew);
     return true;
   } catch (error) {
+    // A failed setup must not be cached, or one bad attempt breaks sign-in for
+    // the rest of the session.
+    authPromise = null;
     if (!isCancelled(error)) toast(authMessage(error), 'bad');
     return false;
   }
@@ -120,11 +148,12 @@ export async function signInWithGoogle(): Promise<boolean> {
 
 export async function signUpWithEmail(email: string, password: string): Promise<boolean> {
   try {
-    const { mod, auth: instance } = await auth();
-    const result = await mod.createUserWithEmailAndPassword(instance, email.trim(), password);
+    const { mod, auth: instance } = await withTimeout(auth());
+    const result = await withTimeout(mod.createUserWithEmailAndPassword(instance, email.trim(), password));
     welcome(toAccount(result.user), true);
     return true;
   } catch (error) {
+    authPromise = null;
     toast(authMessage(error), 'bad');
     return false;
   }
@@ -132,11 +161,12 @@ export async function signUpWithEmail(email: string, password: string): Promise<
 
 export async function signInWithEmail(email: string, password: string): Promise<boolean> {
   try {
-    const { mod, auth: instance } = await auth();
-    const result = await mod.signInWithEmailAndPassword(instance, email.trim(), password);
+    const { mod, auth: instance } = await withTimeout(auth());
+    const result = await withTimeout(mod.signInWithEmailAndPassword(instance, email.trim(), password));
     welcome(toAccount(result.user), false);
     return true;
   } catch (error) {
+    authPromise = null;
     toast(authMessage(error), 'bad');
     return false;
   }
@@ -144,8 +174,8 @@ export async function signInWithEmail(email: string, password: string): Promise<
 
 export async function sendReset(email: string): Promise<boolean> {
   try {
-    const { mod, auth: instance } = await auth();
-    await mod.sendPasswordResetEmail(instance, email.trim());
+    const { mod, auth: instance } = await withTimeout(auth());
+    await withTimeout(mod.sendPasswordResetEmail(instance, email.trim()));
     /**
      * Said the same way whether or not the account exists — confirming which
      * emails are registered is exactly what Firebase avoids doing elsewhere,
@@ -154,6 +184,7 @@ export async function sendReset(email: string): Promise<boolean> {
     toast('If there is an account with that email, a reset link is on its way.', 'ok', 6000);
     return true;
   } catch (error) {
+    authPromise = null;
     toast(authMessage(error), 'bad');
     return false;
   }
