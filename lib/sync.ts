@@ -140,8 +140,14 @@ export async function pushEverything(force = false): Promise<number> {
     // never retried, and the account would silently fall behind for good.
     writePushed(id, plan.next);
     return plan.writes;
-  } catch {
-    /* a failed sync is invisible by design — the device copy is untouched */
+  } catch (error) {
+    /**
+     * Invisible to the listener by design — the device copy is untouched and
+     * nothing they can do would help. Not invisible to us: swallowing this
+     * completely is how a throw on the very first field hid a total sync
+     * failure for days.
+     */
+    console.warn('[mehfil] could not send your library to your account', error);
     return 0;
   }
 }
@@ -170,16 +176,33 @@ export async function pullEverything(): Promise<{ playlists: number } | null> {
       list: fromDocId(d.id),
     }));
 
+    const pushed = readPushed(id);
     const state = usePlayer.getState();
-    const merged = mergeLibraries(state.library, remote);
-    state.set({ library: merged });
+
+    /**
+     * THE ACCOUNT IS THE TRUTH — but only the first time it speaks on a device.
+     *
+     * Signing in for the first time here, into an account that already has a
+     * library, means the account's copy replaces whatever this browser was
+     * carrying as a guest. That is what makes signing in on a second phone show
+     * the same shelf as the first, rather than the union of everything either
+     * device has ever opened.
+     *
+     * On every later load it MERGES instead, and the difference matters: an
+     * already signed-in listener who opens a playlist and closes the tab before
+     * the next push is allowed to run would otherwise have it deleted by the
+     * pull on their own next visit. Replacing is a first-contact rule, not a
+     * standing one.
+     */
+    const firstContact = pushed.at === 0;
+    const library = firstContact && remote.length > 0 ? remote : mergeLibraries(state.library, remote);
+    state.set({ library });
 
     /**
      * What came back IS what the database holds, so record it as pushed —
      * otherwise the merge that follows a pull looks like sixty local changes
      * and sends the whole library straight back up again.
      */
-    const pushed = readPushed(id);
     writePushed(id, {
       ...pushed,
       lists: Object.fromEntries(remote.map((e) => [e.list, fingerprintList(e)])),
@@ -216,8 +239,22 @@ function writeTotals(merged: Stats): void {
  * is theirs, and tell them what arrived.
  */
 export async function syncOnSignIn(): Promise<void> {
-  await pushEverything(true);
+  /**
+   * READ BEFORE WRITING, which is the opposite of what this did.
+   *
+   * Pushing first meant a guest's playlists were already in the account by the
+   * time we looked, so "does this account have a library of its own?" could no
+   * longer be answered — and the answer is the whole rule. Reading first lets
+   * the account win when it has something to say, and lets a guest's shelf
+   * become the account's when it does not.
+   *
+   * The push that follows is then never wasted work: after a replace there is
+   * nothing to send, after an empty account there is the guest's whole library,
+   * and after a merge there is exactly the difference. `planPush` works all
+   * three out from the fingerprints the pull just recorded.
+   */
   const pulled = await pullEverything();
+  await pushEverything(true);
   if (pulled && pulled.playlists > 0) {
     toast(
       `${pulled.playlists} playlist${pulled.playlists === 1 ? '' : 's'} restored from your account.`,
