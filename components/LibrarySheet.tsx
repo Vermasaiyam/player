@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePlayer } from '@/store/player';
 import { loadList } from '@/lib/actions';
 import { fetchStations } from '@/lib/firebase';
@@ -30,10 +30,24 @@ export default function LibrarySheet() {
   const remove = usePlayer((s) => s.removeFromLibrary);
   const set = usePlayer((s) => s.set);
 
-  // Curated stations come from Firestore; absent config just means an empty list.
+  /**
+   * Curated stations come from Firestore — but only once this panel is opened.
+   *
+   * On mount it ran on EVERY page load, for everyone, whether or not they ever
+   * looked in here: Firestore's transport then opens a long-polling channel and
+   * keeps it alive, which was around twenty requests on the network tab before
+   * a note of music had played. Most visitors paste a link and never touch the
+   * library.
+   *
+   * `fetched` rather than `stations.length`, so an empty collection is asked for
+   * once and not on every open. Absent config just means an empty list.
+   */
+  const fetched = useRef(false);
   useEffect(() => {
+    if (!open || fetched.current) return;
+    fetched.current = true;
     void fetchStations().then((rows) => rows.length && usePlayer.getState().set({ stations: rows }));
-  }, []);
+  }, [open]);
 
   function play(list: string) {
     set({ unlocked: true });
