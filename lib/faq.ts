@@ -28,8 +28,8 @@ export const FAQS: Faq[] = [
     a: 'Yes — Spotify, Apple Music, JioSaavn, Gaana and Deezer, though the music does not come from any of them. Each of those only lets its own app play its songs, so Mehfil reads your playlist instead: the song names and the artists. Then it finds each song and plays it. You do not need an account on any of them and you do not have to sign in anywhere.',
   },
   {
-    q: 'Will it keep playing when I lock my phone?',
-    a: 'Yes. The song, the artwork and the play controls appear on your lock screen, and your headphone buttons work the way you would expect. Adding Mehfil to your home screen makes this the most reliable. On iPhones, Safari stops music when the screen locks — that is an Apple rule that no website can get around.',
+    q: 'Will it keep playing when I lock my phone or open another app?',
+    a: 'The song, the artwork and the play controls appear on your lock screen, and your headphone buttons work as you would expect. Being honest about the rest: on a phone, leaving Mehfil usually pauses the music. The browser stops the video the moment the page is out of sight, and no website can override that. Two things make it painless — press play on the lock screen or in the notification and it carries on while you are elsewhere, and coming back to Mehfil picks up at the exact second it stopped. Adding Mehfil to your home screen makes all of this more reliable, and on iPhones Safari is stricter still.',
   },
   {
     q: 'Is there a limit to how many songs it will play?',

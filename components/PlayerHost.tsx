@@ -601,8 +601,31 @@ export default function PlayerHost() {
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     const s = usePlayer.getState();
+    /**
+     * THE NOTIFICATION'S PLAY BUTTON IS THE WAY BACK FROM A BACKGROUNDED PHONE.
+     *
+     * Switching to another app pauses the video — the browser suspends the page
+     * and there is nothing a page can do about that. What it can do is make the
+     * one control still on screen work properly: tapping Play in the
+     * notification or on the lock screen runs this handler with a fresh user
+     * gesture, which is exactly what the browser wants before it will make a
+     * sound again.
+     *
+     * `ensurePlayer()` is called outright rather than left to the reconcile
+     * loop, because that loop is a timer, and a hidden page's timers are
+     * throttled to about once a minute. Waiting for it meant a Play button that
+     * did nothing for up to a minute, which reads as broken.
+     */
     const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
-      ['play', () => !usePlayer.getState().playing && s.toggle()],
+      [
+        'play',
+        () => {
+          const state = usePlayer.getState();
+          if (state.playing) return;
+          state.toggle();
+          if (!state.player) ensurePlayer();
+        },
+      ],
       ['pause', () => usePlayer.getState().playing && s.toggle()],
       ['stop', () => usePlayer.getState().playing && s.toggle()],
       ['nexttrack', () => s.next()],
