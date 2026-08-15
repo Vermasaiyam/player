@@ -607,8 +607,41 @@ function onStateChange(player: YT.Player, state: number): void {
       frontSince > 0 &&
       Date.now() - frontSince >= SETTLED_MS;
 
-    s.set({ playing: false, buffering: false, ...(outside ? { intent: 'pause' as const } : {}) });
-    if (outside) record('pause:external', { at: Math.round(s.position) });
+    s.set({ playing: false, buffering: false });
+
+    /**
+     * THE INTENT ONLY FLIPS IF THE PAUSE HOLDS.
+     *
+     * Flipping it in this event was almost right, and the miss cost a
+     * listener their whole session: loading a video can emit a 44ms transient
+     * — PLAYING, then PAUSED with duration 0, then UNSTARTED → BUFFERING →
+     * PLAYING — and that PAUSED, arriving with the page in front, was recorded
+     * as the listener pressing pause. From then on the app believed they chose
+     * silence: the next tab switch stayed paused, and nothing would resume it
+     * but a manual press. Seen in a phone trace, timestamps 8509→8553.
+     *
+     * A person's pause is still PAUSED a beat later; a load transition never
+     * is. So wait 300ms and read the player again. The media key keeps
+     * working: its pause holds, intent flips at +300ms, and recovery cannot
+     * misfire in that window — the nudge paths need intent 'play' plus more
+     * than a second of measured stalling before they touch anything.
+     */
+    if (outside) {
+      window.setTimeout(() => {
+        const now = usePlayer.getState();
+        if (now.intent !== 'play' || now.player !== player) return;
+        let still: number;
+        try {
+          still = player.getPlayerState();
+        } catch {
+          return;
+        }
+        if (still === PLAYER_STATE.PAUSED) {
+          now.set({ intent: 'pause' });
+          record('pause:external', { at: Math.round(now.position) });
+        }
+      }, 300);
+    }
 
     /**
      * RESUME HERE, IN THE EVENT — the recovery loop cannot do it on a phone.
