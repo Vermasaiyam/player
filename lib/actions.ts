@@ -1022,6 +1022,27 @@ export async function addToQueue(input: string): Promise<{ ok: boolean; added?: 
 
 function finishAdd(added: number): { ok: boolean; added?: number; error?: string } {
   if (!added) return { ok: false, error: 'Those songs are already in the queue.' };
+
+  /**
+   * NAME THE SONGS THAT JUST ARRIVED.
+   *
+   * A playlist read from its page gives ids and titles and no artist — the
+   * artist comes from oEmbed, which is what `hydrateTitles` fetches, and which
+   * only ever ran for the list the embed itself loaded. So merging a second
+   * playlist into the queue produced rows with a title and a dash where the
+   * artist should be, for good.
+   *
+   * Every track still missing one is asked for, not just the new ones: the same
+   * gap can be left behind by a hydration that was aborted when a list loaded
+   * on top of it, and asking again for a song we already know costs one cached
+   * lookup.
+   */
+  const pending = usePlayer
+    .getState()
+    .tracks.filter((t) => t.id && !t.artist)
+    .map((t) => t.id!);
+  if (pending.length) hydrateTitles(pending, null);
+
   logEvent('queue_add', { count: added });
   return { ok: true, added };
 }
