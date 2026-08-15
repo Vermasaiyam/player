@@ -45,9 +45,11 @@ export default function Hero() {
         <Greeting />
       </div>
 
-      {/* Mid-screen, above the fold, where it is actually read — it used to sit
-          under the numbers at the very bottom, which almost nobody scrolls to
-          before pasting a link. */}
+      {/* Mid-screen, above the fold, where it is actually read. THE ONLY ONE:
+          a second copy used to sit below the box as well, and since each picks
+          its own random line the page showed two quotes at once — an English
+          one above and a Hindi one below, looking like a bug rather than a
+          choice. One line, English or Hindi at random. */}
       <Quote />
 
       <div className="mt-7">
@@ -68,10 +70,6 @@ export default function Hero() {
           {error}
         </p>
       )}
-
-      {/* Below the box, deliberately. It is a grace note, not an instruction,
-          and reading it is never on the way to doing anything. */}
-      <Quote />
 
       <Stats />
     </div>
