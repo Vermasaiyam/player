@@ -5,6 +5,7 @@ import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt
 import { greetingFor } from './greeting.ts';
 import { QUOTES, nextQuote } from './quotes.ts';
 import { pickLyrics, songName } from './lyricsMatch.ts';
+import { humanTime } from './stats.ts';
 import { findMix, parseListData, parseListPage } from './ytlistParse.ts';
 import { isMix, mixSeed } from './yt.ts';
 
@@ -430,4 +431,14 @@ test('pickLyrics ignores entries with no lyrics in them at all', () => {
     { trackName: 'Kesariya', artistName: 'Pritam', duration: 268, syncedLyrics: '[00:01.00] a' },
   ];
   assert.ok(pickLyrics(candidates, 268, 'Kesariya | Pritam')?.syncedLyrics);
+});
+
+test('humanTime never says "0 hours 0 minutes"', () => {
+  assert.equal(humanTime(0), 'under a minute');
+  assert.equal(humanTime(59), 'under a minute');
+  assert.equal(humanTime(60), '1 minute');
+  assert.equal(humanTime(120), '2 minutes');
+  assert.equal(humanTime(3600), '1 hour');
+  assert.equal(humanTime(3660), '1 hour 1 minute');
+  assert.equal(humanTime(11_520), '3 hours 12 minutes');
 });

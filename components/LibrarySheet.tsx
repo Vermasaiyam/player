@@ -6,6 +6,7 @@ import { openSaved } from '@/lib/actions';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
 import PlaylistInput from '@/components/PlaylistInput';
+import Stats from '@/components/Stats';
 import { Pencil, Play, Trash } from '@/components/icons';
 
 const SHORTCUTS: [string, string][] = [
@@ -73,6 +74,15 @@ export default function LibrarySheet() {
     >
       <div className="px-2 pb-2">
         <PlaylistInput />
+      </div>
+
+      {/*
+        Also here, not only on the front page — the hero is replaced by the
+        player the moment a playlist loads, so after the first visit the
+        numbers would almost never be seen.
+      */}
+      <div className="px-1">
+        <Stats />
       </div>
 
       {stations.length > 0 && (

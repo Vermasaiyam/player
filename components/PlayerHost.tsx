@@ -7,6 +7,7 @@ import { applyCaps, watchConnection } from '@/lib/device';
 import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
+import { addSeconds, addSong } from '@/lib/stats';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import { TheaterControls, TheaterHeader } from '@/components/Theater';
 
@@ -88,6 +89,7 @@ export default function PlayerHost() {
   useEffect(() => {
     let stalledMs = 0;
     let nudges = 0;
+    let listened = 0;
 
     /**
      * Reads the truth back from the player instead of trusting our own flags.
@@ -166,6 +168,20 @@ export default function PlayerHost() {
         const at = player.getCurrentTime() || 0;
         if (Math.abs(at - position) > 0.25) patch.position = at;
         publishPosition(at, reportedDuration || duration);
+      }
+
+      /**
+       * Listening time, counted from ticks that actually played rather than
+       * from wall clock — a paused or buffering tab must not accrue hours.
+       * Banked and written every 15s, because this runs twice a second and
+       * localStorage is not free.
+       */
+      if (state === PLAYER_STATE.PLAYING) {
+        listened += TICK_MS / 1000;
+        if (listened >= 15) {
+          addSeconds(listened);
+          listened = 0;
+        }
       }
 
       /**
@@ -406,6 +422,23 @@ export default function PlayerHost() {
       window.removeEventListener('pageshow', onResume);
     };
   }, []);
+
+  /**
+   * A song counts as listened to after thirty seconds, not the moment it
+   * starts — otherwise skipping through a playlist looking for something
+   * inflates the number into meaninglessness.
+   */
+  useEffect(
+    () =>
+      usePlayer.subscribe((state) => {
+        const id = state.tracks[state.index]?.id;
+        if (!id || !state.playing || state.position < 30) return;
+        // addSong itself ignores a repeat of the song it counted last, which is
+        // what survives a reload part-way through a track.
+        addSong(id);
+      }),
+    [],
+  );
 
   /**
    * Remember every playlist that actually opens.

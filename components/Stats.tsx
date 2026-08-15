@@ -1,0 +1,57 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { usePlayer } from '@/store/player';
+import { humanTime, readStats, type Stats as Numbers } from '@/lib/stats';
+
+/**
+ * Your listening, in four numbers.
+ *
+ * These are YOURS, not the site's. There is no database here, so "12,438
+ * people listening" would have to be invented, and an invented number on a
+ * page that promises not to track you is worse than none. Everything below is
+ * read from this browser and has never left it.
+ *
+ * Hidden until there is something to show: a row of zeroes on a first visit is
+ * an empty dashboard, not a welcome.
+ */
+export default function Stats() {
+  const library = usePlayer((s) => s.library);
+  const [numbers, setNumbers] = useState<Numbers | null>(null);
+
+  useEffect(() => {
+    // Re-read rather than subscribe: the counters are written at most once
+    // every fifteen seconds, and this is a page nobody stares at.
+    const read = () => setNumbers(readStats());
+    read();
+    const id = window.setInterval(read, 20_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  if (!numbers || (!numbers.songs && !numbers.seconds && !library.length)) return null;
+
+  const cells: [string, string][] = [
+    ['Songs', String(numbers.songs)],
+    ['Listening', humanTime(numbers.seconds)],
+    ['Playlists', String(library.length)],
+    ['Days', String(Math.max(numbers.days, 1))],
+  ];
+
+  return (
+    <section className="animate-fade-up mt-8" aria-label="Your listening">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {cells.map(([label, value]) => (
+          <div key={label} className="glass rounded-2xl px-3 py-3 text-center">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cream-600">
+              {label}
+            </dt>
+            <dd className="mt-1 font-display text-[17px] leading-tight text-cream-100">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 px-1 text-[11px] leading-relaxed text-cream-600">
+        Counted on this device only. Nothing here has been sent anywhere.
+      </p>
+    </section>
+  );
+}
