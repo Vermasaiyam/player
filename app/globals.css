@@ -288,7 +288,16 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
    Icon buttons only. A pill already spells out what it does, and labelling the
    obvious is noise. */
 @media (hover: hover) and (pointer: fine) {
-  .icon-btn[aria-label] {
+  /**
+   * `:where()` on purpose — it contributes NOTHING to specificity.
+   *
+   * As a plain `.icon-btn[aria-label]` this rule scored higher than Tailwind's
+   * `.absolute`, so it overrode it: the queue's drag handle, which is absolutely
+   * placed on the right of its row, fell back to `relative` and landed under the
+   * row instead. Zero specificity means any positioning utility still wins, and
+   * the unpositioned majority get the anchor the tooltip needs.
+   */
+  :where(.icon-btn[aria-label]) {
     position: relative;
   }
 

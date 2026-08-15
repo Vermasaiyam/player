@@ -28,7 +28,7 @@ type Json = Record<string, unknown>;
 const PREFIX = 'mehfil:cache:';
 
 /** Per-kind ceilings, chosen by how big one entry is. */
-const LIMITS = { meta: 1200, resolve: 1200, lyrics: 120 } as const;
+const LIMITS = { meta: 1200, resolve: 1200, lyrics: 120, art: 600 } as const;
 
 export type CacheKind = keyof typeof LIMITS;
 
@@ -158,5 +158,6 @@ export function cacheStats(): Record<CacheKind, number> {
     meta: Object.keys(store('meta')).length,
     resolve: Object.keys(store('resolve')).length,
     lyrics: Object.keys(store('lyrics')).length,
+    art: Object.keys(store('art')).length,
   };
 }

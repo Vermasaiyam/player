@@ -41,7 +41,7 @@ const csp = [
   // next/font self-hosts, so no Google Fonts origin is needed.
   "font-src 'self' data:",
 
-  "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com",
+  "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.scdn.co https://*.spotifycdn.com",
 
   `connect-src 'self' ${GOOGLE_ANALYTICS.join(' ')} https://*.googleapis.com https://firebaseinstallations.googleapis.com https://firebaselogging-pa.googleapis.com`,
 

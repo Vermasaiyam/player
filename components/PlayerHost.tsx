@@ -296,8 +296,38 @@ export default function PlayerHost() {
     window.addEventListener('focus', onResume);
     window.addEventListener('pageshow', onResume);
 
+    /**
+     * THE ONE CASE `onResume` CANNOT FIX BY ITSELF: a discarded tab.
+     *
+     * Chrome throws background tabs out of memory when it is short of it (and
+     * Memory Saver does it deliberately). Coming back reloads the page from
+     * scratch — the song and the second are restored from storage, but the
+     * browser will not let anything play again without a fresh gesture, so
+     * `playVideo()` is refused and the transport sits there apparently dead.
+     *
+     * So the first touch ANYWHERE on the page counts as that gesture. Passive
+     * and capture-phase: it never blocks or alters the click the listener
+     * actually made, it just rides along with it.
+     */
+    const resumeOnGesture = () => {
+      const { player, intent, position, playing } = usePlayer.getState();
+      if (playing || intent !== 'play' || !player?.playVideo) return;
+      try {
+        if (position > 3 && (player.getCurrentTime?.() ?? 0) < 1) player.seekTo(position, true);
+        player.playVideo();
+        recordOurs('resume:gesture', { at: Math.round(position) });
+      } catch {
+        /* nothing to do */
+      }
+    };
+    const gestureOpts = { capture: true, passive: true } as const;
+    window.addEventListener('pointerdown', resumeOnGesture, gestureOpts);
+    window.addEventListener('keydown', resumeOnGesture, gestureOpts);
+
     return () => {
       window.clearInterval(id);
+      window.removeEventListener('pointerdown', resumeOnGesture, gestureOpts);
+      window.removeEventListener('keydown', resumeOnGesture, gestureOpts);
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('focus', onResume);
       window.removeEventListener('pageshow', onResume);

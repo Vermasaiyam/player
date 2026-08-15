@@ -25,6 +25,7 @@ export default function NowPlaying() {
   const index = usePlayer((s) => s.index);
   const listId = usePlayer((s) => s.listId);
   const listTitle = usePlayer((s) => s.listTitle);
+  const listArt = usePlayer((s) => s.listArt);
   const buffering = usePlayer((s) => s.buffering);
   const saved = usePlayer((s) => Boolean(listId && s.library.some((l) => l.list === listId)));
   const toggleVideoMode = usePlayer((s) => s.toggleVideoMode);
@@ -43,11 +44,14 @@ export default function NowPlaying() {
         className="art-3d relative mx-auto aspect-square w-[min(66vw,272px)] sm:w-[300px]"
       >
         <div className="ambient absolute -inset-6 rounded-[36px] bg-gold-500/10 blur-3xl" />
-        {track.id ? (
+        {track.id || ((track.art || listArt) && !track.missing) ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            key={track.id}
-            src={thumbUrl(track.id, caps().slowNetwork)}
+            key={track.id ?? track.art ?? 'list-cover'}
+            // The playlist's cover stands in while a Spotify track is still
+            // being matched — a picture that belongs to the music, rather than
+            // an empty square with a spinner on it.
+            src={track.id ? thumbUrl(track.id, caps().slowNetwork) : (track.art ?? listArt!)}
             alt=""
             width={320}
             height={320}

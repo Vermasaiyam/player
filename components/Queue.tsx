@@ -12,6 +12,7 @@ export default function Queue() {
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
   const listTitle = usePlayer((s) => s.listTitle);
+  const listArt = usePlayer((s) => s.listArt);
   const truncated = usePlayer((s) => s.truncated);
   const playing = usePlayer((s) => s.playing);
   const playAt = usePlayer((s) => s.playAt);
@@ -136,10 +137,13 @@ export default function Queue() {
                   )}
                 </span>
 
-                {t.id ? (
+                {/* The song's own thumbnail once it has been matched to a
+                    video; until then the playlist cover, which is the only
+                    picture a Spotify import comes with. */}
+                {t.id || t.art || listArt ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={thumbUrl(t.id, caps().slowNetwork)}
+                    src={t.id ? thumbUrl(t.id, caps().slowNetwork) : (t.art ?? listArt!)}
                     alt=""
                     width={56}
                     height={38}

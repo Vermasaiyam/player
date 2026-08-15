@@ -28,6 +28,10 @@ export type Track = {
   artist?: string;
   query?: string;
   missing?: boolean;
+  /** Spotify's id for the track, present only on an import. */
+  sid?: string;
+  /** That track's own cover, looked up after the list has loaded. */
+  art?: string;
 };
 
 export type SavedList = {
@@ -65,6 +69,11 @@ type State = {
 
   listId: string | null;
   listTitle: string;
+  /**
+   * The playlist's own cover, used for songs that have no picture of their own
+   * yet — Spotify imports, before each track has been matched to a video.
+   */
+  listArt: string | null;
   tracks: Track[];
   index: number;
   truncated: boolean;
@@ -150,6 +159,7 @@ export const usePlayer = create<State & Actions>()(
 
       listId: null,
       listTitle: '',
+      listArt: null,
       tracks: [],
       index: 0,
       truncated: false,
@@ -497,6 +507,7 @@ export const usePlayer = create<State & Actions>()(
         // branding rather than this player's front door.
         listId: s.listId,
         listTitle: s.listTitle,
+        listArt: s.listArt,
         // Where you were. Without these, reopening restored the playlist but
         // always from track 1 at 0:00 — the one thing every real player gets
         // right. Only meaningful for a YouTube list, which is all listId is.

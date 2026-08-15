@@ -6,6 +6,7 @@ import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { parseSpotify } from '@/lib/spotify';
+import { hydrateSpotifyArt } from '@/lib/spotifyArt';
 import {
   EMBED_TRACK_LIMIT,
   MOUNT_ID,
@@ -470,6 +471,7 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
     sourceUrl: input.trim(),
     listId: null,
     listTitle: '',
+    listArt: null,
     tracks: [],
     index: 0,
     position: 0,
@@ -483,7 +485,8 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
   const data = await apiFetch<{
     kind: string;
     title: string;
-    tracks: { title: string; artist: string; durationMs: number }[];
+    art?: string | null;
+    tracks: { title: string; artist: string; durationMs: number; sid?: string | null }[];
     error?: string;
   }>(`/api/spotify?url=${encodeURIComponent(input.trim())}`);
 
@@ -499,16 +502,22 @@ export async function loadSpotify(input: string, autoplay = true): Promise<{ ok:
     title: t.title,
     artist: t.artist,
     query: trackQuery(t.title, t.artist),
+    ...(t.sid ? { sid: t.sid } : {}),
   }));
 
   usePlayer.getState().set({
     status: 'ready',
     listTitle: data.title,
+    listArt: data.art ?? null,
     tracks,
     truncated: tracks.length >= 100,
   });
 
   logEvent('spotify_import', { kind: data.kind, count: tracks.length });
+
+  // Each song's own cover, in the background. Deliberately not awaited: the
+  // playlist is playable now and pictures can arrive while it plays.
+  void hydrateSpotifyArt();
   window.history.replaceState(
     null,
     '',
@@ -559,6 +568,7 @@ export function clearList(): void {
     sourceUrl: null,
     listId: null,
     listTitle: '',
+    listArt: null,
     tracks: [],
     index: 0,
     position: 0,

@@ -13,8 +13,27 @@
 import { singleflight } from '@/lib/singleflight';
 
 export type SpotifyKind = 'playlist' | 'album' | 'track';
-export type SpotifyTrack = { title: string; artist: string; durationMs: number };
-export type SpotifyList = { kind: SpotifyKind; title: string; tracks: SpotifyTrack[] };
+export type SpotifyTrack = {
+  title: string;
+  artist: string;
+  durationMs: number;
+  /** Spotify's own id for the track, used to look its cover up later. */
+  sid: string | null;
+};
+/**
+ * `art` is the playlist's own cover, not each song's.
+ *
+ * Spotify's embed payload carries artwork for the list and nothing per track,
+ * and a song only gets its own picture here once it has been matched to a video
+ * — which happens when it plays. Until then the cover stands in, so a freshly
+ * imported playlist reads as a playlist rather than a column of grey holes.
+ */
+export type SpotifyList = {
+  kind: SpotifyKind;
+  title: string;
+  art: string | null;
+  tracks: SpotifyTrack[];
+};
 
 const UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -43,8 +62,29 @@ type EmbedEntity = {
   title?: string;
   subtitle?: string;
   duration?: number;
-  trackList?: { title?: string; subtitle?: string; duration?: number }[];
+  coverArt?: { sources?: { url?: string; width?: number; height?: number }[] };
+  uri?: string;
+  trackList?: { title?: string; subtitle?: string; duration?: number; uri?: string }[];
 };
+
+/**
+ * The smallest cover at least 200px wide — big enough for a 56px row on a
+ * retina screen, and a fraction of the 640px original. Falls back to whatever
+ * is on offer if the shapes are unexpected.
+ */
+function pickCover(entity: EmbedEntity): string | null {
+  const sources = (entity.coverArt?.sources ?? []).filter((s) => typeof s.url === 'string');
+  if (!sources.length) return null;
+  const sorted = [...sources].sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
+  const chosen = sorted.find((s) => (s.width ?? 0) >= 200) ?? sorted[sorted.length - 1];
+  return chosen.url ?? null;
+}
+
+/** `spotify:track:<id>` → the id, and nothing else through. */
+export function trackId(uri: string | undefined): string | null {
+  const match = /^spotify:track:([A-Za-z0-9]{22})$/.exec(uri ?? '');
+  return match ? match[1] : null;
+}
 
 /** Bounded search for the entity blob, in case the page shape shifts. */
 function findEntity(node: unknown, depth = 0): EmbedEntity | null {
@@ -122,6 +162,7 @@ async function readEmbed(
       title: (t.title ?? '').trim(),
       artist: (t.subtitle ?? '').trim(),
       durationMs: typeof t.duration === 'number' ? t.duration : 0,
+      sid: trackId(t.uri),
     }))
     .filter((t) => t.title)
     .slice(0, limit);
@@ -132,9 +173,15 @@ async function readEmbed(
       title: entity.title.trim(),
       artist: (entity.subtitle ?? '').trim(),
       durationMs: entity.duration ?? 0,
+      sid: trackId(entity.uri),
     });
   }
   if (!tracks.length) return null;
 
-  return { kind, title: (entity.name ?? entity.title ?? 'Spotify playlist').trim(), tracks };
+  return {
+    kind,
+    title: (entity.name ?? entity.title ?? 'Spotify playlist').trim(),
+    art: pickCover(entity),
+    tracks,
+  };
 }
