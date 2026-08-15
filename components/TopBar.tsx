@@ -142,7 +142,12 @@ function Clock() {
     <div className="min-w-0 leading-none">
       <p className="font-display text-[2.125rem] tracking-tight text-cream-50 sm:text-[2.625rem]">
         {now
-          ? now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+          ? // `hour12` pinned: without it the format follows each device's own
+            // clock setting, so the same site read 8:41 pm on a laptop and
+            // 20:41 on a phone. The lowercase am/pm is part of the design.
+            now
+              .toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })
+              .toLowerCase()
           : ' '}
       </p>
       <p className="mt-2 truncate text-[0.625rem] font-medium uppercase tracking-[0.22em] text-cream-400">
