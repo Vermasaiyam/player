@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { Library, List } from '@/components/icons';
+import { Library, List, User } from '@/components/icons';
 import { tourSeen } from '@/lib/tour';
 
 export default function TopBar() {
@@ -42,6 +42,8 @@ export default function TopBar() {
           </svg>
           <span className="hidden sm:inline">Tour</span>
         </button>
+
+        <AccountButton />
 
         <button
           type="button"
@@ -136,5 +138,38 @@ function Clock() {
           : ' '}
       </p>
     </div>
+  );
+}
+
+/**
+ * Who you are, or an invitation to say so.
+ *
+ * Renders NOTHING until Firebase has finished restoring a session: showing
+ * "Sign in" for half a second to somebody already signed in is the kind of
+ * flicker that makes an app feel unreliable. A guest still gets the whole app —
+ * this is an offer, not a gate.
+ */
+function AccountButton() {
+  const user = usePlayer((s) => s.user);
+  const authReady = usePlayer((s) => s.authReady);
+  const set = usePlayer((s) => s.set);
+
+  if (!authReady) return null;
+
+  return (
+    <button
+      type="button"
+      className="pill"
+      onClick={() => set({ authOpen: true, libraryOpen: false, queueOpen: false })}
+      aria-label={user ? `Signed in as ${user.name}` : 'Sign in to Mehfil'}
+    >
+      {user?.photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={user.photo} alt="" width={18} height={18} className="h-[18px] w-[18px] rounded-full" />
+      ) : (
+        <User className="text-[15px] text-gold-400" />
+      )}
+      <span className="hidden sm:inline">{user ? user.name.split(' ')[0] : 'Sign in'}</span>
+    </button>
   );
 }

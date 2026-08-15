@@ -8,6 +8,8 @@ import Hero from '@/components/Hero';
 import NowPlaying from '@/components/NowPlaying';
 import Queue from '@/components/Queue';
 import LibrarySheet from '@/components/LibrarySheet';
+import AuthSheet from '@/components/AuthSheet';
+import Toasts from '@/components/Toasts';
 import NetworkNote from '@/components/NetworkNote';
 import Lyrics from '@/components/Lyrics';
 import About from '@/components/About';
@@ -59,6 +61,8 @@ export default function Page() {
       <Tour />
       <Queue />
       <LibrarySheet />
+      <AuthSheet />
+      <Toasts />
       <Lyrics />
     </main>
   );

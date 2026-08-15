@@ -8,6 +8,8 @@ import { pickLyrics, songName } from './lyricsMatch.ts';
 import { humanTime } from './stats.ts';
 import { fold, rank, score } from './fuzzy.ts';
 import { shareBlob, shareText, shortTitle } from './share.ts';
+import { authMessage, isCancelled } from './authErrors.ts';
+import { dismissToast, resetToasts, subscribeToasts, toast } from './toast.ts';
 import { findMix, parseListData, parseListPage } from './ytlistParse.ts';
 import { isMix, mixSeed } from './yt.ts';
 
@@ -541,4 +543,49 @@ test('a shared message reads properly on its own', () => {
   // The clipboard form must carry the link, since there is no share sheet to
   // attach it separately.
   assert.ok(shareBlob(list).includes('https://x/?list=PL1'));
+});
+
+test('auth errors are sentences, never Firebase codes', () => {
+  assert.match(authMessage({ code: 'auth/invalid-email' }), /email address/);
+  assert.match(authMessage({ code: 'auth/weak-password' }), /six characters/);
+  // A wrong password and an unknown account must read identically, or the form
+  // becomes a way to discover which emails are registered.
+  assert.equal(authMessage({ code: 'auth/wrong-password' }), authMessage({ code: 'auth/user-not-found' }));
+  // Closing the Google window is not an error and must say nothing at all.
+  assert.equal(authMessage({ code: 'auth/popup-closed-by-user' }), '');
+  assert.ok(isCancelled({ code: 'auth/cancelled-popup-request' }));
+  assert.ok(!isCancelled({ code: 'auth/invalid-email' }));
+  // Anything unknown still reads like English, and never leaks a raw code.
+  const unknown = authMessage({ code: 'auth/some-new-thing' });
+  assert.match(unknown, /some new thing/);
+  assert.doesNotMatch(unknown, /auth\//);
+  assert.match(authMessage(new Error('boom')), /try again/i);
+});
+
+test('toasts do not stack duplicates', () => {
+  resetToasts();
+  const seen = [];
+  subscribeToasts((t) => seen.push(t.length));
+  toast('Link copied');
+  toast('Link copied');
+  toast('Link copied');
+  const last = [];
+  subscribeToasts((t) => last.push(...t));
+  assert.equal(last.length, 1, 'the same message three times is still one toast');
+  resetToasts();
+});
+
+test('toasts keep at most three, newest kept', () => {
+  resetToasts();
+  let current = [];
+  subscribeToasts((t) => { current = t; });
+  const first = toast('one');
+  toast('two');
+  toast('three');
+  toast('four');
+  assert.equal(current.length, 3);
+  assert.deepEqual(current.map((t) => t.text), ['two', 'three', 'four']);
+  dismissToast(first);
+  assert.equal(current.length, 3, 'dismissing an already-dropped toast changes nothing');
+  resetToasts();
 });

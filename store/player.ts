@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { recordOurs } from '@/lib/diagnostics';
+import type { Account } from '@/lib/auth';
 import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
@@ -133,6 +134,20 @@ type State = {
   library: SavedList[];
   stations: Station[];
 
+  /**
+   * The signed-in account, or null for a guest. NEVER persisted here — Firebase
+   * owns the session and restores it itself, and a stale copy in our storage
+   * would show someone as signed in after their session had actually expired.
+   */
+  user: Account | null;
+  /**
+   * Firebase has finished restoring (or failing to restore) a session. Until
+   * then a guest and a returning user are indistinguishable, and showing
+   * "Sign in" to somebody already signed in is a flicker that reads as a bug.
+   */
+  authReady: boolean;
+  authOpen: boolean;
+
   queueOpen: boolean;
   libraryOpen: boolean;
   lyricsOpen: boolean;
@@ -208,6 +223,10 @@ export const usePlayer = create<State & Actions>()(
 
       library: [],
       stations: [],
+
+      user: null,
+      authReady: false,
+      authOpen: false,
 
       queueOpen: false,
       libraryOpen: false,

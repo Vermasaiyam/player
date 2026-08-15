@@ -113,6 +113,13 @@ export const Trash = (p: Props) => (
   </Svg>
 );
 
+export const User = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8" r="3.6" />
+    <path d="M4.8 20a7.2 7.2 0 0 1 14.4 0" />
+  </Svg>
+);
+
 export const Share = (p: Props) => (
   <Svg {...p}>
     <path d="M12 3v13M12 3 8 7M12 3l4 4M5 14v4.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V14" />

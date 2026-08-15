@@ -16,6 +16,7 @@ import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
 import { indexPlaylist } from '@/lib/songIndex';
+import { watchAuth } from '@/lib/auth';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import { TheaterControls, TheaterHeader } from '@/components/Theater';
 
@@ -67,6 +68,7 @@ export default function PlayerHost() {
     registerServiceWorker();
 
     installDiagnostics();
+    watchAuth();
 
     // Keep following the connection instead of trusting this one reading.
     const unwatch = watchConnection((next) => {

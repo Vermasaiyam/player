@@ -27,6 +27,11 @@ export const firebaseEnabled = Boolean(config.apiKey && config.projectId && conf
 
 let appPromise: Promise<FirebaseApp> | null = null;
 
+/** The shared app instance. Exported so auth can use the same one. */
+export function firebaseApp(): Promise<FirebaseApp> {
+  return app();
+}
+
 function app(): Promise<FirebaseApp> {
   if (!appPromise) {
     appPromise = import('firebase/app').then(({ getApps, initializeApp }) =>
