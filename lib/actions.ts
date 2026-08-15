@@ -56,12 +56,45 @@ import type { ListedTrack } from '@/lib/ytlistParse';
  * using the same "in front" test as the pause itself, so this can never
  * disagree with it.
  */
+/**
+ * THE TUG-OF-WAR WITH A PHONE, and why it must not be rationed too tightly.
+ *
+ * On Android, background playback of the embed IS a short fight: at each
+ * transition — screen locking, another app coming forward — the platform
+ * pauses the video, sometimes several times in a row, and answering every
+ * pause with play is what wins. A quota of "3 resumes per 30 seconds" (the
+ * first design here) lost that fight on a real phone: the platform pulled
+ * four times, our budget ran out, and the music stayed off — reported as
+ * "background play does not work at all".
+ *
+ * So the budget is per EPISODE, not per clock: `resumeStreak` counts pulls
+ * that have not yet won anything, and anything that marks a new episode or a
+ * win resets it —
+ *
+ *   - 5 seconds of uninterrupted playback: the fight was won, forget it
+ *   - a visibility or focus change: a new transition, a fresh fight
+ *
+ * A platform where pulling genuinely never works (iOS refuses programmatic
+ * play in the background, by policy) burns the streak once per transition —
+ * a handful of instantly-refused calls, costing nothing — and goes quiet
+ * until the lock-screen controls or a tap brings the music back.
+ *
+ * Declared before `sample()` below, which runs at module load and resets it:
+ * `let` after a use is not hoisted usefully, it is a ReferenceError that
+ * takes the whole bundle down.
+ */
+let resumeStreak = 0;
+let playingSince = 0;
+const RESUME_STREAK_MAX = 15;
+
 let frontSince = 0;
 if (typeof document !== 'undefined') {
   const sample = () => {
     const front = !document.hidden && document.hasFocus();
     if (!front) frontSince = 0;
     else if (!frontSince) frontSince = Date.now();
+    // Every transition is a new episode of the tug-of-war — see resumeStreak.
+    resumeStreak = 0;
   };
   sample();
   document.addEventListener('visibilitychange', sample);
@@ -84,13 +117,6 @@ let creating: Promise<void> | null = null;
 let lastAttempt = 0;
 let metaAbort: AbortController | null = null;
 let errorStreak = 0;
-/**
- * Pulls against a browser pausing us in the background — WHEN each happened,
- * not a count. A count reset by PLAYING would ping-pong forever against a
- * browser that lets each resume start and then pauses it again: every win
- * wiped the slate for the next loss. At most 3 in any 30 seconds, full stop.
- */
-let backgroundResumes: number[] = [];
 /**
  * NOTE: there is deliberately no quality control here any more.
  *
@@ -486,6 +512,7 @@ function onStateChange(player: YT.Player, state: number): void {
 
   if (state === PLAYER_STATE.PLAYING) {
     errorStreak = 0;
+    if (!playingSince) playingSince = Date.now();
     applyRate(player);
     captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
@@ -535,18 +562,17 @@ function onStateChange(player: YT.Player, state: number): void {
      * tick that would not come until the listener returned. This event is the
      * one thing the browser still delivers, so the resume lives in it.
      *
-     * Bounded, because it is a tug of war with the platform: where the browser
-     * allows background audio (Android Chrome does) one pull wins; where it is
-     * policy (iOS Safari refuses without a gesture) no number of pulls will,
-     * and fighting harder only drains the battery.
+     * Bounded per episode rather than per clock — see `resumeStreak` above for
+     * why a time-window quota lost this fight on a real phone.
      */
-    backgroundResumes = backgroundResumes.filter((t) => Date.now() - t < 30_000);
-    if (!outside && s.intent === 'play' && backgroundResumes.length < 3) {
-      backgroundResumes.push(Date.now());
+    if (playingSince && Date.now() - playingSince >= 5000) resumeStreak = 0;
+    playingSince = 0;
+    if (!outside && s.intent === 'play' && resumeStreak < RESUME_STREAK_MAX) {
+      resumeStreak += 1;
       try {
         player.playVideo();
         recordOurs('resume:background', {
-          attempt: backgroundResumes.length,
+          attempt: resumeStreak,
           at: Math.round(s.position),
         });
       } catch {
