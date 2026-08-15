@@ -1,5 +1,7 @@
 'use client';
 
+import ShareButton from '@/components/ShareButton';
+
 /**
  * Who made this, and how to reach them. Brand marks are inline paths rather
  * than an icon package — three SVGs are not worth a dependency, and this keeps
@@ -75,6 +77,17 @@ export default function Footer() {
   return (
     <footer className="relative z-10 mx-auto w-full max-w-4xl px-6 pb-12">
       <div className="hairline h-px w-full" />
+
+      {/* Sharing lives here rather than in the hero: offering to pass Mehfil on
+          before a single note has played was asking too early, and it was one
+          more thing standing between arriving and the paste box. */}
+      <div className="mt-6 flex justify-center">
+        <ShareButton
+          kind="app"
+          label="Share Mehfil"
+          className="pill inline-flex items-center !px-3.5 !py-1.5 !text-[0.71875rem] text-cream-300"
+        />
+      </div>
 
       <div className="mt-8 flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="text-center sm:text-left">

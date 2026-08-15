@@ -4,7 +4,6 @@ import { usePlayer } from '@/store/player';
 import Greeting from '@/components/Greeting';
 import PlaylistInput from '@/components/PlaylistInput';
 import Quote from '@/components/Quote';
-import ShareButton from '@/components/ShareButton';
 import Stats from '@/components/Stats';
 
 /** Shown until a list is loaded: wordmark, one input, nothing else. */
@@ -13,9 +12,13 @@ export default function Hero() {
 
   return (
     <div className="mx-auto w-full max-w-xl animate-fade-up px-6 text-center">
-      <p className="text-[0.625rem] font-medium uppercase tracking-[0.42em] text-gold-400/80">
-        A listening room
-      </p>
+      {/*
+        NOTE: there is no "A listening room" eyebrow above the wordmark any
+        more. Between it, the wordmark, the Latin "Mehfil", a greeting, a quote
+        and a tagline, six separate blocks of text stood between arriving and
+        the one box you came to use — and every one of them said some version of
+        "this is a nice place to listen". The page says it once now.
+      */}
 
       {/*
         The wordmark is the whole visual heading, but on its own it gives a
@@ -23,7 +26,7 @@ export default function Hero() {
         glyphs. The sr-only half names the page in words people search for.
         Both live inside the single h1 so the document keeps exactly one.
       */}
-      <h1 className="mt-6 text-[4rem] leading-[0.92] text-cream-50 sm:text-[5.375rem]">
+      <h1 className="text-[3.25rem] leading-[0.92] text-cream-50 sm:text-[5rem]">
         <span
           aria-hidden
           style={{ fontFamily: 'var(--font-devanagari), var(--font-display), serif' }}
@@ -47,32 +50,28 @@ export default function Hero() {
           before pasting a link. */}
       <Quote />
 
-      <p className="mx-auto mt-6 max-w-md text-balance text-[0.9375rem] leading-relaxed text-cream-200/80">
-        Bring your own playlist. It plays start to finish — no feed, no thumbnails begging
-        to be clicked, no next-video roulette.
-      </p>
-
-      <div className="mt-9">
+      <div className="mt-7">
         <PlaylistInput autoFocus />
       </div>
 
-      <p className="mt-4 text-[0.75rem] leading-relaxed text-cream-600">
-        YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer. Playlists, albums, or a single track.
+      {/* The tagline and the list of services used to be two paragraphs, one
+          above the box and one below. Together they are a single sentence: what
+          it does, and what it takes. Sharing moved to the footer — offering to
+          share an empty room, before a note has played, was asking too early. */}
+      <p className="mx-auto mt-3.5 max-w-sm text-balance text-[0.75rem] leading-relaxed text-cream-600">
+        Any playlist, album or track — YouTube, Spotify, Apple Music, JioSaavn, Gaana or
+        Deezer. It plays start to finish, with nothing asking to be clicked.
       </p>
-
-      <div className="mt-4 flex justify-center">
-        <ShareButton
-          kind="app"
-          label="Share Mehfil"
-          className="pill inline-flex items-center !px-3.5 !py-1.5 !text-[0.71875rem] text-cream-300"
-        />
-      </div>
 
       {error && (
         <p role="alert" className="mt-5 text-[0.78125rem] leading-relaxed text-red-300/90">
           {error}
         </p>
       )}
+
+      {/* Below the box, deliberately. It is a grace note, not an instruction,
+          and reading it is never on the way to doing anything. */}
+      <Quote />
 
       <Stats />
     </div>
