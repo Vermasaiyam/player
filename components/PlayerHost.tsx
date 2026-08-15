@@ -17,6 +17,7 @@ import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
+import { clearLocalAfterSignOut, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import { TheaterControls, TheaterHeader } from '@/components/Theater';
 
@@ -430,6 +431,31 @@ export default function PlayerHost() {
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('focus', onResume);
       window.removeEventListener('pageshow', onResume);
+    };
+  }, []);
+
+  /**
+   * Sync when the session changes, and once on the way out.
+   *
+   * Keyed on the uid rather than the user object: the object is replaced on
+   * every token refresh, and syncing on each of those would be a write for
+   * nothing. Signing OUT clears the device copy, or the next person to open
+   * this browser inherits the last one's playlists and history.
+   */
+  useEffect(() => {
+    let previous: string | null = null;
+    const stop = usePlayer.subscribe((state) => {
+      const id = state.user?.uid ?? null;
+      if (!state.authReady || id === previous) return;
+      const wasSignedIn = previous !== null;
+      previous = id;
+      if (id) void syncOnSignIn();
+      else if (wasSignedIn) clearLocalAfterSignOut();
+    });
+    const stopLeave = syncOnLeave();
+    return () => {
+      stop();
+      stopLeave();
     };
   }, []);
 
