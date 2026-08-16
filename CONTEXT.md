@@ -135,6 +135,10 @@ some break silently**:
   playlist.
 - `lib/ytmix.ts` — a MIX (`list=RD…`), from YouTube's internal `next` endpoint.
   The embed cannot play mixes at all, so they become a virtual queue.
+- `lib/ytchannelParse.ts` — a channel's `/playlists` page → every public
+  playlist on it. This is the **connector** (`components/Connectors.tsx`, in the
+  library panel): paste your channel link and your playlists come across. See
+  §5d for what it deliberately cannot do.
 - `lib/spotify.ts` — the embed page's `__NEXT_DATA__` → titles, artists, the list
   cover. Tried twice, a beat apart: a shared host gets refused sometimes.
 - `lib/spotifyArt.ts` + `/api/spotify/art` — per-track covers via public oEmbed.
@@ -156,6 +160,43 @@ some break silently**:
 
 Every upstream call is wrapped in `singleflight` (one shared fetch per key) and
 answered with cache headers so the CDN absorbs repeats.
+
+## 5d. The connectors, and why there is no OAuth
+
+`components/Connectors.tsx` → `/api/ytchannel` → `lib/ytchannel.ts`. Paste a
+YouTube channel link, get every **public** playlist on it, add them to the
+library — where the existing sync carries them to the account like anything else.
+
+What it cannot do, and why the gap is deliberate rather than unfinished:
+
+- **Liked Songs and private playlists are not on the page at all.** They belong
+  to the signed-in Google account, and reaching them needs the
+  `youtube.readonly` OAuth scope. Google classifies that as **sensitive**: a
+  public app must pass verification (privacy policy, verified homepage, demo
+  video, a review measured in weeks) before anybody but hand-added test users
+  can sign in. Half-shipping it would mean a connector that works for one
+  account.
+- **There is no Spotify equivalent, and it is not an oversight.** A Spotify
+  profile page carries no playlist data whatsoever — checked, the HTML has zero
+  playlist references, it is drawn client-side from their API. So Spotify is
+  OAuth or nothing, and a Spotify app is capped at **25 named users** until
+  Spotify grants a quota extension, which they review case by case. Note also
+  that Spotify could never supply audio: a connector would read track names and
+  match them to YouTube, which is exactly what pasting a Spotify link already
+  does.
+
+`channelPath()` in `lib/ytchannelParse.ts` is a **trust boundary** — what it
+returns is concatenated into a URL the SERVER fetches, so a loose parser here is
+request forgery. It is checked on both sides: in the browser for a useful error
+message (`apiFetch` collapses every non-2xx to `null`, so the route's own
+wording never reaches anyone), and again on the server, because a guard that
+only runs in the browser is not a guard.
+
+Imports go through `importLists()` in the store, never `rememberList()` in a
+loop: that one stamps `playedAt` and increments `plays`, so importing forty
+would claim you had just played all forty. `importLists` also only takes what
+fits under `LIBRARY_MAX` — an earlier version put the new ones first and sliced,
+which let a 200-playlist channel delete a library of pinned and renamed lists.
 
 ## 5b. Text size, and why every size is in `rem`
 

@@ -77,7 +77,13 @@ async function read(listId: string, limit: number): Promise<ListedTrack[]> {
   return tracks.slice(0, limit);
 }
 
-async function browse(continuation: string): Promise<unknown> {
+/**
+ * YouTube's own continuation endpoint, the one their web player calls for page
+ * 2 of anything. Exported because reading a channel's playlists pages the same
+ * way — one token at a time — and a second copy of this would be a second
+ * client version to keep in step.
+ */
+export async function browse(continuation: string): Promise<unknown> {
   try {
     const res = await fetch(BROWSE, {
       method: 'POST',

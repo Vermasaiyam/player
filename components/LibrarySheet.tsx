@@ -9,6 +9,7 @@ import Sheet from '@/components/Sheet';
 import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
+import Connectors from '@/components/Connectors';
 import { Pencil, Play, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 
@@ -105,6 +106,13 @@ export default function LibrarySheet() {
           ))}
         </Section>
       )}
+
+      {/* Above the library rather than below: its whole purpose is to fill an
+          empty library, and somebody arriving with nothing saved should not
+          have to scroll past the emptiness to find it. */}
+      <Section label="Bring your YouTube playlists">
+        <Connectors />
+      </Section>
 
       <Section label={`Your playlists${library.length ? ` · ${library.length}` : ''}`}>
         {ordered.length ? (

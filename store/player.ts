@@ -36,7 +36,7 @@ export type Track = {
 };
 
 /** How many playlists to keep. Beyond this the least recently played goes. */
-const LIBRARY_MAX = 60;
+export const LIBRARY_MAX = 60;
 
 /**
  * How much of a virtual queue is written to storage. Enough for the longest
@@ -218,6 +218,11 @@ type Actions = {
 
   saveToLibrary: (entry: SavedList) => void;
   rememberList: (entry: SavedList) => void;
+  /**
+   * Adds playlists in bulk without pretending they were played. Returns how
+   * many were new.
+   */
+  importLists: (entries: SavedList[]) => number;
   renameList: (list: string, name: string) => void;
   removeFromLibrary: (list: string) => void;
 };
@@ -644,6 +649,42 @@ export const usePlayer = create<State & Actions>()(
             l.list === list ? { ...l, name: name.trim() || undefined } : l,
           ),
         }),
+
+      /**
+       * Bringing a channel's playlists across.
+       *
+       * NOT `rememberList` in a loop, deliberately. That one exists for opening
+       * a playlist: it stamps `playedAt` and adds one to `plays`, so importing
+       * forty at once would claim you had just listened to all forty and shove
+       * everything you actually play to the bottom of the library. This adds
+       * what is missing and leaves anything already here completely alone —
+       * including the name you typed and whether you pinned it.
+       */
+      importLists: (entries) => {
+        const here = new Set(get().library.map((l) => l.list));
+        const fresh = entries.filter((e) => !here.has(e.list));
+        if (!fresh.length) return 0;
+
+        /**
+         * ONLY WHAT THERE IS ROOM FOR, and never at the expense of what is
+         * already saved.
+         *
+         * The first version put the new ones first and sliced the result to
+         * `LIBRARY_MAX`. Bringing across a channel with two hundred playlists
+         * then filled the entire library with them and DELETED everything that
+         * had been there — names people had typed, playlists they had pinned.
+         * A connector that empties your library to make room for itself is
+         * worse than one that stops early.
+         */
+        const room = Math.max(0, LIBRARY_MAX - here.size);
+        const taking = fresh.slice(0, room);
+        if (!taking.length) return 0;
+
+        set({ library: [...taking, ...get().library] });
+        // What actually landed, not what was offered — the caller says this
+        // number out loud, and it said "200 playlists added" while keeping 60.
+        return taking.length;
+      },
 
       removeFromLibrary: (list) => set({ library: get().library.filter((l) => l.list !== list) }),
     }),
