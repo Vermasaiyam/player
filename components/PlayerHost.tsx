@@ -937,10 +937,18 @@ export default function PlayerHost() {
              */
             'fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-white/10 bg-ink-900/95 px-3 py-2 shadow-lift backdrop-blur-xl pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5'
           : videoMode
-          ? // Fully opaque on purpose. A translucent backdrop let the listening
-            // screen bleed through and read as overlapping chrome — and
-            // `bg-ink-900/97` compiled to nothing at all, since 97 is not on
-            // Tailwind's opacity scale.
+          ? // TRANSPARENT — no background of its own, on purpose.
+            //
+            // It used to be an opaque `bg-ink-900` slab, from when the listening
+            // screen rendered BEHIND theater and the slab hid it. It no longer
+            // does: `app/page.tsx` skips that screen entirely in video mode
+            // (`{!videoMode && …}`), so the only thing the slab covered was the
+            // ambient <Backdrop/> — and covering it just here left a visible
+            // seam where the flat panel met the lit backdrop behind the top bar.
+            // With no background the one Backdrop runs unbroken top to bottom,
+            // exactly as it does in listening mode. The video is its own opaque
+            // black box and the controls sit in their glass card, so nothing
+            // here needs a slab to stay legible.
             /**
              * The explicit `grid-cols-[minmax(0,1fr)]` is load-bearing. Without
              * a declared column, the single implicit one is sized `auto`, which
@@ -966,7 +974,7 @@ export default function PlayerHost() {
              */
             // The landscape overrides buy back the vertical room the padding
             // and gaps take, which on a 390px-tall screen is most of it.
-            'relative z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-3 overflow-hidden bg-ink-900 p-3 shadow-lift sm:gap-4 sm:p-5 landscape:max-lg:gap-1.5 landscape:max-lg:p-2'
+            'relative z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-3 overflow-hidden p-3 sm:gap-4 sm:p-5 landscape:max-lg:gap-1.5 landscape:max-lg:p-2'
           : /**
              * FULL SIZE, INSIDE THE VIEWPORT, AND BEHIND THE BACKDROP.
              *
@@ -1002,7 +1010,21 @@ export default function PlayerHost() {
             videoMode
               ? `aspect-video overflow-hidden rounded-xl bg-black ring-1 ring-white/10 ${
                   pinned
-                    ? 'w-[104px] sm:w-[128px]'
+                    ? /**
+                       * `pointer-events-none` is the point of this line.
+                       *
+                       * YouTube draws its own chrome over the picture whenever
+                       * a pointer is on it — a big centre button and a "Watch
+                       * on YouTube" wordmark. That chrome does not scale down
+                       * with the box, so on a 104px thumbnail it covers the
+                       * whole frame and the bar looks broken.
+                       *
+                       * Nothing is lost by making it untouchable: every control
+                       * for this video is in the bar beside it, and a click on
+                       * the picture only ever toggled play — which the button
+                       * next to it does, without the branding.
+                       */
+                      'pointer-events-none w-[104px] sm:w-[128px]'
                     : `rounded-2xl shadow-art ${VIDEO_SIZE_CLASS[videoSize] ?? VIDEO_SIZE_CLASS.large}`
                 }`
               : ''
