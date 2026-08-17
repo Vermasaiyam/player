@@ -11,6 +11,7 @@
 
 import { firebaseApp, firebaseEnabled, track as logEvent } from '@/lib/firebase';
 import { authMessage, isCancelled } from '@/lib/authErrors';
+import { pushEverything } from '@/lib/sync';
 import { toast } from '@/lib/toast';
 import { usePlayer } from '@/store/player';
 
@@ -191,6 +192,18 @@ export async function sendReset(email: string): Promise<boolean> {
 }
 
 export async function signOutOfMehfil(): Promise<void> {
+  /**
+   * Send this session's last changes up BEFORE signing out, while the account is
+   * still ours to write to. Without this, a playlist saved or removed since the
+   * last push is lost on the way out — `syncOnLeave` only fires on tab-hide, and
+   * signing out is not that. Forced, because this is the final chance. A failed
+   * push must never trap someone signed in, so its error is swallowed.
+   */
+  try {
+    await pushEverything(true);
+  } catch {
+    /* the sign-out proceeds regardless */
+  }
   try {
     const { mod, auth: instance } = await auth();
     await mod.signOut(instance);
