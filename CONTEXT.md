@@ -198,6 +198,32 @@ would claim you had just played all forty. `importLists` also only takes what
 fits under `LIBRARY_MAX` — an earlier version put the new ones first and sliced,
 which let a 200-playlist channel delete a library of pinned and renamed lists.
 
+## 5e. Accounts & sync (`lib/sync.ts`, `lib/auth.ts`)
+
+Optional Firebase accounts (Google / email+password). The device is the source
+of truth; Firestore (`users/{uid}` totals + `users/{uid}/playlists`) is a
+replica. Writes are the scarce resource, so `planPush` only sends what actually
+changed. Wired in `PlayerHost.tsx` off the `uid`.
+
+Four sync moments:
+- **On sign-in** (`syncOnSignIn`): reads the account first, then decides —
+  account-empty adopts this browser, browser-empty adopts the account, an
+  already-linked browser merges silently. Only when **both** sides already hold
+  playlists on a **first** link is there no correct automatic answer, so it asks
+  once (keep both / account / this browser) via the `MergeChoice` dialog, which
+  registers itself through `setMergeChoicePrompt`. Null prompt ⇒ `merge`.
+- **On tab-hide** (`syncOnLeave`): pushes this browser's changes up. Not forced —
+  `planPush` skips when nothing moved.
+- **On sign-out** (`signOutOfMehfil`): pushes **before** signing out, while the
+  account is still writable, then `clearLocalAfterSignOut` wipes the device copy.
+- **Once a day** (`maybeDailySync`): opportunistic on open and on the tab
+  returning to the foreground (not a timer) — pulls other devices' changes so a
+  long-open or returning session catches up, at most one reconcile per day.
+
+The merge/plan primitives live apart and are unit-tested: `lib/syncMerge.ts`
+(`mergeLibraries`, `mergeTotals`) and `lib/syncPlan.ts` (`planPush`,
+`fingerprintList`).
+
 ## 5b. Text size, and why every size is in `rem`
 
 Type sizes across the app are `rem`, never `px`, and `html { font-size: calc(100%
