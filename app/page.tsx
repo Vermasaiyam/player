@@ -9,6 +9,7 @@ import NowPlaying from '@/components/NowPlaying';
 import Queue from '@/components/Queue';
 import LibrarySheet from '@/components/LibrarySheet';
 import AuthSheet from '@/components/AuthSheet';
+import MergeChoice from '@/components/MergeChoice';
 import Toasts from '@/components/Toasts';
 import MiniPlayer from '@/components/MiniPlayer';
 import NetworkNote from '@/components/NetworkNote';
@@ -90,6 +91,7 @@ export default function Page() {
       <Queue />
       <LibrarySheet />
       <AuthSheet />
+      <MergeChoice />
       <MiniPlayer />
       <Toasts />
       <Lyrics />

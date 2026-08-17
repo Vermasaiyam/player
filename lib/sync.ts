@@ -59,6 +59,23 @@ async function firestore() {
 
 const uid = (): string | null => usePlayer.getState().user?.uid ?? null;
 
+/** What to do when the browser and the account both already hold playlists. */
+export type MergeChoice = 'account' | 'device' | 'merge';
+
+/**
+ * A prompt the UI registers so sync can ASK, once, on a first sign-in where both
+ * sides have a library — sync itself has no way to draw a dialog. Null (no UI
+ * mounted, or a headless context) is treated as `merge`, the safe default that
+ * never loses anything.
+ */
+let mergeChoicePrompt:
+  | ((deviceCount: number, accountCount: number) => Promise<MergeChoice>)
+  | null = null;
+
+export function setMergeChoicePrompt(fn: typeof mergeChoicePrompt): void {
+  mergeChoicePrompt = fn;
+}
+
 /**
  * What has already been sent up, per account, kept on the device.
  *
@@ -234,34 +251,114 @@ function writeTotals(merged: Stats): void {
   }
 }
 
+/** One read of what the account holds, WITHOUT touching the device copy. */
+async function fetchRemote(): Promise<{ lists: SavedList[]; totals: Stats | null } | null> {
+  const id = uid();
+  if (!id) return null;
+  try {
+    const { mod, db } = await firestore();
+    const [userSnap, listSnap] = await Promise.all([
+      mod.getDoc(mod.doc(db, 'users', id)),
+      mod.getDocs(mod.collection(db, 'users', id, 'playlists')),
+    ]);
+    const lists: SavedList[] = listSnap.docs.map((d) => ({
+      ...(d.data() as SavedList),
+      list: fromDocId(d.id),
+    }));
+    const totals = (userSnap.data()?.totals ?? null) as Stats | null;
+    return { lists, totals };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Everything that happens when somebody signs in: take what is here, take what
- * is theirs, and tell them what arrived.
+ * Record "this is exactly what the database holds", so the next push does not
+ * mistake a freshly-adopted library for a stack of local changes and send it all
+ * straight back up.
+ */
+function recordPushed(id: string, lists: SavedList[]): void {
+  const pushed = readPushed(id);
+  writePushed(id, {
+    ...pushed,
+    lists: Object.fromEntries(lists.map((e) => [e.list, fingerprintList(e)])),
+    at: Date.now(),
+  });
+}
+
+/** Delete the account's playlists — used only for an explicit "keep this device". */
+async function deleteRemoteLists(id: string, lists: SavedList[]): Promise<void> {
+  if (lists.length === 0) return;
+  try {
+    const { mod, db } = await firestore();
+    const batch = mod.writeBatch(db);
+    for (const entry of lists) {
+      batch.delete(mod.doc(db, 'users', id, 'playlists', toDocId(entry.list)));
+    }
+    await batch.commit();
+  } catch (error) {
+    console.warn('[mehfil] could not clear account lists', error);
+  }
+}
+
+/**
+ * Everything that happens when somebody signs in.
+ *
+ * READ BEFORE WRITING: reading first lets the account win when it has something
+ * to say, and lets a guest's shelf become the account's when it does not. The
+ * four cases:
+ *  • account empty            → this browser's library becomes the account's.
+ *  • this browser empty       → the account's library lands here.
+ *  • already linked here      → merge silently (a list opened-then-closed before
+ *                               its push must not be deleted by the pull).
+ *  • BOTH have playlists, first time here → ASK once (keep both / account / this
+ *    browser). There is no correct automatic answer, so it is the listener's.
  */
 export async function syncOnSignIn(): Promise<void> {
-  /**
-   * READ BEFORE WRITING, which is the opposite of what this did.
-   *
-   * Pushing first meant a guest's playlists were already in the account by the
-   * time we looked, so "does this account have a library of its own?" could no
-   * longer be answered — and the answer is the whole rule. Reading first lets
-   * the account win when it has something to say, and lets a guest's shelf
-   * become the account's when it does not.
-   *
-   * The push that follows is then never wasted work: after a replace there is
-   * nothing to send, after an empty account there is the guest's whole library,
-   * and after a merge there is exactly the difference. `planPush` works all
-   * three out from the fingerprints the pull just recorded.
-   */
-  const pulled = await pullEverything();
-  await pushEverything(true);
-  if (pulled && pulled.playlists > 0) {
-    toast(
-      `${pulled.playlists} playlist${pulled.playlists === 1 ? '' : 's'} restored from your account.`,
-      'ok',
-      4500,
-    );
+  const id = uid();
+  if (!firebaseEnabled || !id) return;
+
+  const remote = await fetchRemote();
+  if (!remote) return;
+
+  const state = usePlayer.getState();
+  const local = state.library;
+  const firstContact = readPushed(id).at === 0;
+  const localHas = local.length > 0;
+  const remoteHas = remote.lists.length > 0;
+
+  let choice: MergeChoice;
+  if (!remoteHas) choice = 'device';
+  else if (!localHas) choice = 'account';
+  else if (!firstContact) choice = 'merge';
+  else choice = mergeChoicePrompt ? await mergeChoicePrompt(local.length, remote.lists.length) : 'merge';
+
+  const restored = (n: number) =>
+    toast(`${n} playlist${n === 1 ? '' : 's'} restored from your account.`, 'ok', 4500);
+
+  if (choice === 'account') {
+    // The browser shows the account, exactly. Device-only lists are set aside.
+    state.set({ library: remote.lists });
+    recordPushed(id, remote.lists);
+    if (remote.totals) writeTotals(mergeTotals(readStats(), remote.totals));
+    restored(remote.lists.length);
+    return;
   }
+
+  if (choice === 'device') {
+    // The account becomes this browser: wipe its lists, then send this one's.
+    await deleteRemoteLists(id, remote.lists);
+    writePushed(id, EMPTY_PUSHED); // force a full push next
+    await pushEverything(true);
+    return;
+  }
+
+  // merge — the union, keeping both sides.
+  state.set({ library: mergeLibraries(local, remote.lists) });
+  recordPushed(id, remote.lists);
+  if (remote.totals) writeTotals(mergeTotals(readStats(), remote.totals));
+  await pushEverything(true); // send the difference back up
+  if (remoteHas) restored(remote.lists.length);
 }
 
 /**
