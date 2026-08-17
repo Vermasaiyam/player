@@ -19,7 +19,7 @@ import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
-import { clearLocalAfterSignOut, syncOnLeave, syncOnSignIn } from '@/lib/sync';
+import { clearLocalAfterSignOut, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 
@@ -562,9 +562,17 @@ export default function PlayerHost() {
       else if (wasSignedIn) clearLocalAfterSignOut();
     });
     const stopLeave = syncOnLeave();
+    // A once-a-day reconcile: on open now, and each time the tab returns to the
+    // foreground (a laptop reopened next morning still catches up).
+    void maybeDailySync();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void maybeDailySync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       stop();
       stopLeave();
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 

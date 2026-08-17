@@ -282,6 +282,36 @@ export function syncOnLeave(): () => void {
   return () => document.removeEventListener('visibilitychange', onHide);
 }
 
+/** Remembers the last day a full reconcile ran, so it runs at most once a day. */
+const DAILY_KEY = 'mehfil.dailySync';
+
+/**
+ * A once-a-day reconcile, run opportunistically when the page is opened or
+ * brought to the foreground after `hour` o'clock — NOT a timer.
+ *
+ * `syncOnLeave` already sends this device's changes up on tab-hide; what a long-
+ * lived or returning session misses is the OTHER devices' changes, which only a
+ * pull brings. Doing it at most once a day keeps well inside the free tier (a
+ * pull is a handful of reads) while a laptop left open for a week still catches
+ * up. The push first is almost always a no-op (`planPush` skips when nothing
+ * moved); it is there so a day's local edits aren't held hostage to the pull.
+ */
+export async function maybeDailySync(hour = 3): Promise<void> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return;
+  try {
+    const last = Number(localStorage.getItem(DAILY_KEY) ?? 0);
+    const now = new Date();
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour).getTime();
+    if (now.getTime() < target || last >= target) return;
+    await pushEverything();
+    await pullEverything();
+    localStorage.setItem(DAILY_KEY, String(now.getTime()));
+  } catch {
+    /* a missed daily reconcile is harmless — the next open catches it */
+  }
+}
+
 /**
  * Signing out has to clear the device copy.
  *
@@ -295,6 +325,7 @@ export function clearLocalAfterSignOut(): void {
   try {
     localStorage.removeItem('mehfil.stats.v1');
     localStorage.removeItem('mehfil.songs.v1');
+    localStorage.removeItem(DAILY_KEY);
     // The record of what was pushed goes too, or signing back in would think
     // the database already has a library this device has just forgotten.
     if (id) localStorage.removeItem(pushedKey(id));
