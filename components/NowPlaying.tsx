@@ -44,38 +44,61 @@ export default function NowPlaying() {
       className="mx-auto w-full max-w-[560px] animate-fade-up px-5 text-center sm:px-6"
     >
       {/* ── artwork ─────────────────────────────────────────────────────── */}
+      {/*
+        THE 3D SCENE IS THE PICTURE ALONE. Everything drawn over it — the
+        buffering veil, the Watch video button — is a sibling of it, not a child.
+        See the note on the inner div.
+      */}
       <div
         data-tour="artwork"
-        className="art-3d relative mx-auto aspect-square w-[min(66vw,272px)] sm:w-[300px]"
+        className="relative mx-auto aspect-square w-[min(66vw,272px)] sm:w-[300px]"
       >
         <div className="ambient absolute -inset-6 rounded-[36px] bg-gold-500/10 blur-3xl" />
-        <Artwork
-          track={track}
-          listArt={listArt}
-          eager
-          width={320}
-          height={320}
-          className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
-          fallback={
-            /**
-             * Nothing to show. Two very different reasons, and a spinner for
-             * both meant an unmatchable Spotify track span forever with no
-             * explanation: `missing` is a final answer, not a pending one.
-             */
-            <div className="relative grid h-full w-full place-items-center gap-2 rounded-[26px] bg-white/[0.04] px-6 text-center ring-1 ring-white/10">
-              {track.missing ? (
-                <p className="text-[0.75rem] leading-relaxed text-cream-500">
-                  Could not find this song — moving on to the next one.
-                </p>
-              ) : (
-                <>
-                  <Spinner className="text-[1.625rem] text-cream-400" />
-                  <p className="text-[0.6875rem] text-cream-600">Finding this song…</p>
-                </>
-              )}
-            </div>
-          }
-        />
+        {/*
+          WHY THE PICTURE HAS A WRAPPER OF ITS OWN.
+
+          `.art-3d` is `perspective` + `transform-style: preserve-3d`, and on
+          hover the image lifts with `translateZ(40px)`. Inside a preserve-3d
+          parent, siblings are painted by their position in SPACE — not by DOM
+          order, and `z-index` does not enter into it. So an image at Z=40 was
+          drawn in front of a button sitting at Z=0, and hovering the artwork
+          swallowed the Watch video pill (and would have swallowed the buffering
+          spinner too). Lifting the button in Z as well would only move the
+          collision.
+
+          So the 3D context wraps nothing but the picture. The chrome lives
+          outside it, where ordinary stacking applies and nothing can lift over
+          it. `inset-0` on a square parent keeps the geometry exactly as it was.
+        */}
+        <div className="art-3d absolute inset-0">
+          <Artwork
+            track={track}
+            listArt={listArt}
+            eager
+            width={320}
+            height={320}
+            className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
+            fallback={
+              /**
+               * Nothing to show. Two very different reasons, and a spinner for
+               * both meant an unmatchable Spotify track span forever with no
+               * explanation: `missing` is a final answer, not a pending one.
+               */
+              <div className="relative grid h-full w-full place-items-center gap-2 rounded-[26px] bg-white/[0.04] px-6 text-center ring-1 ring-white/10">
+                {track.missing ? (
+                  <p className="text-[0.75rem] leading-relaxed text-cream-500">
+                    Could not find this song — moving on to the next one.
+                  </p>
+                ) : (
+                  <>
+                    <Spinner className="text-[1.625rem] text-cream-400" />
+                    <p className="text-[0.6875rem] text-cream-600">Finding this song…</p>
+                  </>
+                )}
+              </div>
+            }
+            />
+        </div>
 
         {buffering && (
           <span className="absolute inset-0 grid place-items-center rounded-[26px] bg-ink-900/45 text-cream-50">
