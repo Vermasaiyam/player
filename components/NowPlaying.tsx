@@ -1,7 +1,7 @@
 'use client';
 
 import { usePlayer } from '@/store/player';
-import { clearList, saveCurrentList } from '@/lib/actions';
+import { saveCurrentList } from '@/lib/actions';
 import ShareButton from '@/components/ShareButton';
 import {
   External,
@@ -170,7 +170,9 @@ export default function NowPlaying() {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={clearList}
+            // Open the library to pick another saved playlist or add one, rather
+            // than clearing back to an empty screen.
+            onClick={() => set({ libraryOpen: true })}
             {...labelled('Change playlist')}
             data-tour="change-list"
             className="icon-btn h-9 w-9 text-[1rem]"

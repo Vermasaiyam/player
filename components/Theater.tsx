@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type RefObject } from 'react';
 import { usePlayer } from '@/store/player';
-import { clearList } from '@/lib/actions';
 import { canFullscreen, enterLandscape, exitLandscape, fullscreenElement } from '@/lib/fullscreen';
 import { fmtTime } from '@/lib/format';
 import {
@@ -265,7 +264,9 @@ export function TheaterControls() {
           <Settings />
           <button
             type="button"
-            onClick={clearList}
+            // Open the library right here — pick another saved playlist or add
+            // one — instead of clearing back to an empty screen.
+            onClick={() => usePlayer.getState().set({ libraryOpen: true })}
             className="pill !py-1.5 !text-[0.71875rem]"
             aria-label="Change playlist"
           >
