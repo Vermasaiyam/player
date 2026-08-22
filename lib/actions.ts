@@ -344,6 +344,13 @@ type Initial = {
   index?: number;
   /** Seconds into that track to open at. Same. */
   startAt?: number;
+  /**
+   * Resume at EXACTLY [startAt], to the fraction of a second — used by the
+   * audio/video engine swap so the picture picks up precisely where the sound
+   * was. A plain restore instead nudges back a second (see the `start` var
+   * below), which feels right after a reload but drifts backward if you toggle.
+   */
+  exact?: boolean;
 };
 
 /**
@@ -398,8 +405,10 @@ async function createPlayer(initial: Initial): Promise<void> {
          * onReady instead, via cuePlaylist.
          */
         ...(initial.startAt && initial.startAt > 5
-          ? { start: Math.max(0, Math.floor(initial.startAt) - 1) }
-          : {}),
+          ? { start: Math.max(0, Math.floor(initial.startAt) - (initial.exact ? 0 : 1)) }
+          : initial.exact && initial.startAt
+            ? { start: Math.floor(initial.startAt) }
+            : {}),
       },
       events: {
         onReady: () => {
@@ -441,6 +450,15 @@ async function createPlayer(initial: Initial): Promise<void> {
             }
           }
 
+          // Land on the exact fraction of a second the sound was at — the
+          // `start` var only takes whole seconds, so the engine swap refines it.
+          if (initial.exact && initial.startAt && !initial.list) {
+            try {
+              player.seekTo(initial.startAt, true);
+            } catch {
+              /* seek before ready is retried by the reconcile loop */
+            }
+          }
           if (initial.autoplay) player.playVideo();
           syncPlaylist();
         },
@@ -502,13 +520,16 @@ function createAudioPlayer(initial: Initial): void {
   if (initial.videoId) {
     if (initial.autoplay) engine.loadVideoById(initial.videoId);
     else engine.cueVideoById(initial.videoId);
-    if (initial.startAt && initial.startAt > 5) {
+    // Exact for the engine swap (resume precisely where the video was); a plain
+    // restore nudges back a second, which feels right after a reload.
+    const resumeAt = initial.exact
+      ? initial.startAt ?? 0
+      : initial.startAt && initial.startAt > 5
+        ? Math.max(0, initial.startAt - 1)
+        : null;
+    if (resumeAt != null) {
       // Applied once the element can seek; a fresh src cannot yet.
-      engine.el.addEventListener(
-        'canplay',
-        () => engine.seekTo(Math.max(0, initial.startAt! - 1)),
-        { once: true },
-      );
+      engine.el.addEventListener('canplay', () => engine.seekTo(resumeAt), { once: true });
     }
   }
 }
@@ -540,6 +561,10 @@ export function syncEngineToMode(): void {
   // leave the engine as it is; the next track resolves normally.
   if (!list && !videoId) return;
 
+  // The LIVE time, read straight off the player rather than the ~2/s store
+  // position, so the new engine opens on the exact second the old one was at.
+  const at = player.getCurrentTime?.() || position;
+
   generation += 1;
   try {
     player.destroy?.();
@@ -564,7 +589,8 @@ export function syncEngineToMode(): void {
     videoId,
     autoplay: playing,
     index: list && index > 0 ? index : undefined,
-    startAt: position,
+    startAt: at,
+    exact: true,
   }).catch(() => {
     /* the reconcile loop rebuilds on the next tick if this attempt hangs */
   });
