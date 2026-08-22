@@ -1202,7 +1202,28 @@ export function restoreSession(): void {
     fromUrl && seed && params.get('list')
       ? `https://www.youtube.com/watch?v=${seed}&list=${params.get('list')}`
       : (fromUrl ?? saved.listId);
-  if (!wanted) return;
+  if (!wanted) {
+    /**
+     * NOTHING ASKED FOR, BUT EXACTLY ONE PLAYLIST SAVED — open it.
+     *
+     * The home has one thing to offer, so offer it rather than showing an empty
+     * landing with a single card to click. Cued, not forced: this runs before
+     * any gesture, so `unlocked` is deliberately left off (that is why openSaved
+     * is not used) — the list is dispatched exactly as reopening it would, and
+     * the first tap starts it. With two or more, the listener chooses.
+     */
+    if (saved.library.length === 1) {
+      const only = saved.library[0];
+      if (only.source === 'import' || only.source === 'spotify') {
+        void loadImport(only.list, true);
+      } else if (only.source === 'mix' && only.seed) {
+        loadList(`https://www.youtube.com/watch?v=${only.seed}&list=${only.list}`, true);
+      } else {
+        loadList(only.list, true);
+      }
+    }
+    return;
+  }
 
   /**
    * Pick up where this browser left off — the behaviour every real player has,
