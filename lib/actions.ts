@@ -5,7 +5,7 @@ import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
-import { PLATFORM_NAME, parseSource, type Platform } from '@/lib/importParse';
+import { PLATFORM_NAME, parseSource, unwrapSelfLink, type Platform } from '@/lib/importParse';
 import { trackLimit } from '@/lib/limits';
 import { cacheGet, cacheSet } from '@/lib/trackCache';
 import { hydrateSpotifyArt } from '@/lib/spotifyArt';
@@ -1709,7 +1709,9 @@ export async function loadImport(
  * while its contents arrive.
  */
 export async function addToQueue(input: string): Promise<{ ok: boolean; added?: number; error?: string }> {
-  const raw = input.trim();
+  // A Mehfil share link is unwrapped to the source it carries first, so adding
+  // one of our own links merges what it points to.
+  const raw = unwrapSelfLink(input.trim()) ?? input.trim();
   if (!raw) return { ok: false, error: 'Paste a link first.' };
   if (!usePlayer.getState().tracks.length) {
     return { ok: false, error: 'Nothing is playing yet — load a playlist first.' };

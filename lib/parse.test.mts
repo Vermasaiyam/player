@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanTitle, fmtTime, splitArtist } from './format.ts';
 import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
+import { unwrapSelfLink } from './importParse.ts';
 import { greetingFor } from './greeting.ts';
 import { QUOTES, nextQuote } from './quotes.ts';
 import { pickLyrics, songName } from './lyricsMatch.ts';
@@ -61,6 +62,31 @@ test('parseVideoId handles watch urls, short links and bare ids', () => {
   assert.equal(parseVideoId('https://www.youtube.com/embed/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
   assert.equal(parseVideoId('https://www.youtube.com/live/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
   assert.equal(parseVideoId('https://www.youtube.com/shorts/tooshort'), null);
+});
+
+test('unwrapSelfLink turns a Mehfil share link back into its source', () => {
+  // The exact WhatsApp-shared shape: our host + an ?im= Spotify playlist.
+  assert.equal(
+    unwrapSelfLink(
+      'https://mehfil-mu.vercel.app/?im=https%3A%2F%2Fopen.spotify.com%2Fplaylist%2F7jGqfbyLToA2UBoxHzBvkh%3Fsi%3Dx',
+    ),
+    'https://open.spotify.com/playlist/7jGqfbyLToA2UBoxHzBvkh?si=x',
+  );
+  // The old ?sp= form.
+  assert.equal(
+    unwrapSelfLink('https://mehfil.app/?sp=playlist/37i9dQ'),
+    'https://open.spotify.com/playlist/37i9dQ',
+  );
+  // A YouTube video/list wrapped in our link.
+  assert.equal(
+    unwrapSelfLink('https://mehfil.app/?v=dQw4w9WgXcQ&list=PL123'),
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123',
+  );
+  // A genuine YouTube link is left alone — loadList already handles it.
+  assert.equal(unwrapSelfLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123'), null);
+  // Not one of ours.
+  assert.equal(unwrapSelfLink('https://open.spotify.com/playlist/37i9dQ'), null);
+  assert.equal(unwrapSelfLink('not a url'), null);
 });
 
 test('cleanTitle strips the promo tax but never empties the title', () => {

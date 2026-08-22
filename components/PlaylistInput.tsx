@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { loadImport, loadList } from '@/lib/actions';
-import { parseSource } from '@/lib/importParse';
+import { parseSource, unwrapSelfLink } from '@/lib/importParse';
 import { usePlayer } from '@/store/player';
 import { Play, Spinner } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
@@ -24,12 +24,16 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
     if (!value.trim()) return;
     set({ unlocked: true });
 
+    // A Mehfil share link (…/?im=… or …/?list=…) is unwrapped to the source it
+    // carries first, so pasting one of our own links opens what it points to.
+    const target = unwrapSelfLink(value) ?? value;
+
     // Anything that is not YouTube takes the import path: read the song list,
     // then match each song to YouTube (none of those services' own audio can
     // be played here — Spotify's is DRM'd, and the rest are no different).
-    const result = parseSource(value)
-      ? await loadImport(value, true)
-      : loadList(value, true);
+    const result = parseSource(target)
+      ? await loadImport(target, true)
+      : loadList(target, true);
 
     if (!result.ok) {
       setError(result.error ?? 'Could not read that link.');

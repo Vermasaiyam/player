@@ -65,6 +65,43 @@ export const PLATFORM_NAME: Record<Platform, string> = {
  * expect must not leave here. `new URL()` silently strips tabs and newlines
  * while parsing, so a pasted string carrying CRLF arrives looking innocent.
  */
+/**
+ * A Mehfil share link → the source it wraps.
+ *
+ * We hand out links like `https://<our-host>/?im=<source>` (or the older
+ * `?sp=`), and `?v=`/`?list=` for YouTube. Opening the page with those works
+ * (restoreSession reads them), but PASTING one into the box did not — the
+ * parsers saw our host, not the inner link. This unwraps a self-link to the
+ * source URL the rest of the pipeline already understands; returns null for
+ * anything that is not one of ours (a genuine YouTube link is left alone, since
+ * loadList handles those directly).
+ */
+export function unwrapSelfLink(input: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(input.trim().slice(0, MAX_INPUT));
+  } catch {
+    return null;
+  }
+  const p = url.searchParams;
+
+  // An import/share link. `im` is the current form; `sp` is the old Spotify one.
+  const sp = p.get('sp');
+  const im = p.get('im') ?? (sp ? `https://open.spotify.com/${sp}` : null);
+  if (im) return im;
+
+  // `?v=`/`?list=` wrapped in one of OUR links — but never a real YouTube URL,
+  // which loadList already understands, so those pass straight through.
+  const host = url.hostname.replace(/^www\./, '');
+  if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host)) return null;
+  const list = p.get('list');
+  const v = p.get('v');
+  if (list && v) return `https://www.youtube.com/watch?v=${v}&list=${list}`;
+  if (list) return `https://www.youtube.com/playlist?list=${list}`;
+  if (v) return `https://www.youtube.com/watch?v=${v}`;
+  return null;
+}
+
 export function parseSource(input: string): Source | null {
   const raw = input.trim().slice(0, MAX_INPUT);
   if (!raw) return null;
