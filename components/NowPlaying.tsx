@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { saveCurrentList } from '@/lib/actions';
 import ShareButton from '@/components/ShareButton';
@@ -34,6 +35,18 @@ export default function NowPlaying() {
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const backgroundUnavailable = usePlayer((s) => s.backgroundUnavailable);
   const set = usePlayer((s) => s.set);
+
+  // Only phones freeze a backgrounded tab — on a laptop the embed keeps playing
+  // with another window in front, so the "won't background" note would be wrong
+  // there. `(hover: none) and (pointer: coarse)` is the touch-phone/tablet test.
+  const [onPhone, setOnPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: none) and (pointer: coarse)');
+    const read = () => setOnPhone(mq.matches);
+    read();
+    mq.addEventListener('change', read);
+    return () => mq.removeEventListener('change', read);
+  }, []);
 
   const track = tracks[index];
   const liked = usePlayer((s) => Boolean(track?.id && s.songs[track.id]?.l != null));
@@ -137,7 +150,7 @@ export default function NowPlaying() {
             {track.artist}
           </p>
         )}
-        {backgroundUnavailable && (
+        {backgroundUnavailable && onPhone && (
           <p className="mx-auto mt-3 max-w-xs text-balance text-[0.6875rem] leading-relaxed text-cream-500">
             This song isn&rsquo;t on JioSaavn, so it&rsquo;s playing as a video — it won&rsquo;t keep
             playing when you leave the app or lock your screen.
