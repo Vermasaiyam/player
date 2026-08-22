@@ -55,9 +55,16 @@ function useAudioEngine(): boolean {
  */
 function streamUrl(videoId: string): string {
   const t = usePlayer.getState().tracks.find((x) => x.id === videoId);
-  const q = t ? (t.query ?? trackQuery(t.title ?? '', t.artist)) : '';
   const v = `v=${encodeURIComponent(videoId)}`;
-  return q ? `/api/stream?q=${encodeURIComponent(q)}&${v}` : `/api/stream?${v}`;
+  // The song NAME (and artist, to disambiguate covers/remixes) so /api/stream
+  // can find it on JioSaavn. Prefer the clean title/artist; fall back to the
+  // stored query string when that is all we have (an unmatched import entry).
+  const title = t?.title ?? '';
+  const artist = t?.artist ?? '';
+  const q = title || t?.query || '';
+  if (!q) return `/api/stream?${v}`;
+  const a = artist ? `&a=${encodeURIComponent(artist)}` : '';
+  return `/api/stream?q=${encodeURIComponent(q)}${a}&${v}`;
 }
 
 /**

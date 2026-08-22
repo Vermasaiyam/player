@@ -1,5 +1,6 @@
-import { desEcbDecrypt } from '@/lib/des';
-import { singleflight } from '@/lib/singleflight';
+import { desEcbDecrypt } from './des';
+import { singleflight } from './singleflight';
+import { clean, pickBest, type SaavnSong } from './saavnMatch';
 
 /**
  * A song name → a direct, playable audio URL from JioSaavn's own catalogue.
@@ -13,34 +14,33 @@ import { singleflight } from '@/lib/singleflight';
  * straight through `<audio>` (and so, in the background) on any network.
  *
  * Server-only: JioSaavn's endpoint sends no CORS headers, so a browser cannot
- * call it, and the DES step (lib/des) belongs on the server anyway.
+ * call it, and the DES step (lib/des) belongs on the server anyway. The match
+ * scorer lives in lib/saavnMatch so it can be unit-tested on its own.
  *
  * Catalogue is Indian-music-heavy — a miss is normal and the caller falls back
  * to YouTube. Audio only.
  */
 
 const SEARCH =
-  'https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=4&p=1&q=';
+  'https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=6&p=1&q=';
 
 // JioSaavn encrypts every media URL with single DES-ECB under this fixed,
 // public key (the same one their own web player uses).
 const DES_KEY = Buffer.from('38346591', 'utf8');
 
-type SaavnSong = {
-  title?: string;
-  more_info?: { encrypted_media_url?: string; '320kbps'?: string | boolean };
-};
-
 /**
- * Best direct audio URL for [query] (a song name, optionally + artist), or null
- * when JioSaavn has no match / the request failed. Coalesced so a shared
- * playlist's simultaneous plays of the same track make one upstream call.
+ * Best direct audio URL for a song, or null when JioSaavn has no confident
+ * match / the request failed (caller then falls back to YouTube). [title] may be
+ * a messy YouTube-style title; [artist] disambiguates covers and remixes.
+ * Coalesced so a shared playlist's simultaneous plays of one track make one
+ * upstream call.
  */
-export async function resolveSaavn(query: string): Promise<string | null> {
-  const q = clean(query);
-  if (!q) return null;
+export async function resolveSaavn(title: string, artist?: string): Promise<string | null> {
+  const wantTitle = clean(title);
+  if (!wantTitle) return null;
+  const q = artist ? `${wantTitle} ${artist}` : wantTitle;
   return singleflight(`saavn:${q.toLowerCase()}`, async () => {
-    let song: SaavnSong | undefined;
+    let results: SaavnSong[];
     try {
       const res = await fetch(SEARCH + encodeURIComponent(q), {
         headers: { Accept: 'application/json' },
@@ -49,13 +49,15 @@ export async function resolveSaavn(query: string): Promise<string | null> {
       });
       if (!res.ok) return null;
       const body = (await res.json()) as { results?: SaavnSong[] };
-      song = body.results?.[0];
+      results = body.results ?? [];
     } catch {
       return null;
     }
-    const enc = song?.more_info?.encrypted_media_url;
-    if (!enc) return null;
+    const song = pickBest(results, wantTitle, artist);
+    if (!song) return null;
 
+    const enc = song.more_info?.encrypted_media_url;
+    if (!enc) return null;
     let url: string;
     try {
       url = desEcbDecrypt(DES_KEY, Buffer.from(enc, 'base64')).toString('utf8');
@@ -65,23 +67,7 @@ export async function resolveSaavn(query: string): Promise<string | null> {
     if (!/^https:\/\/\S+\.mp4$/.test(url)) return null; // not the shape we expect
 
     // URLs come back as _96; upgrade when the song offers 320 kbps.
-    const has320 = song?.more_info?.['320kbps'] === true || song?.more_info?.['320kbps'] === 'true';
+    const has320 = song.more_info?.['320kbps'] === true || song.more_info?.['320kbps'] === 'true';
     return has320 ? url.replace('_96.mp4', '_320.mp4') : url;
   });
-}
-
-/**
- * Trim a messy, YouTube-style title into a clean search query: drop
- * "(Official Video)", "Lyrical", everything after a | / [ separator. The queue
- * usually passes "title artist", which JioSaavn matches well.
- */
-function clean(raw: string): string {
-  let t = raw.slice(0, 200);
-  const cut = t.search(/[|(\[]/);
-  if (cut > 3) t = t.slice(0, cut);
-  t = t.replace(
-    /\b(full video song|full video|video song|official video|official audio|official music video|lyrical video|lyric video|lyrical|official|video|audio|song|hd|4k)\b/gi,
-    ' ',
-  );
-  return t.replace(/\s+/g, ' ').trim();
 }

@@ -33,10 +33,11 @@ const REDIRECT = { status: 302 as const, headers: { 'Cache-Control': 'private, m
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
 
-  // ── Primary: JioSaavn by song name ──
+  // ── Primary: JioSaavn by song name (+ artist to disambiguate) ──
   const q = (params.get('q') ?? '').slice(0, 200).trim();
+  const a = (params.get('a') ?? '').slice(0, 120).trim();
   if (q) {
-    const url = await resolveSaavn(q);
+    const url = await resolveSaavn(q, a || undefined);
     if (url) return NextResponse.redirect(url, REDIRECT);
     // A miss is normal (song not in JioSaavn's catalogue); fall through to any
     // configured YouTube extractor below before giving up.
