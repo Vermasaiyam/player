@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test \"lib/**/*.test.mts\""
+    "test": "node --test \"lib/**/*.test.mts\"",
+    "accuracy": "node tools/accuracy/run.ts",
+    "accuracy:one": "node tools/accuracy/one.ts"
   },
   "dependencies": {
     "firebase": "^11.1.0",

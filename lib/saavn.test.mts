@@ -100,3 +100,76 @@ test('a genuinely short song still wins when it is the only match', () => {
   const results = [timed('Interlude', 'Some Artist', 50)];
   assert.equal(pickBest(results, 'Interlude', 'Some Artist')?.title, 'Interlude');
 });
+
+/**
+ * The rest of these come from `npm run accuracy`, which runs this scorer
+ * against live JioSaavn over an 89-song corpus (tools/accuracy). Each one is a
+ * real result set that was picked wrongly, reduced to the hits that mattered.
+ */
+
+test('a cover does not stand in for an artist the catalogue lacks', () => {
+  // Adele is not on JioSaavn. Every hit is a filler cover with her exact title,
+  // and three of them are truncated files. Nothing is the right answer here —
+  // the caller falls back to YouTube, which has the real recording.
+  const results = [
+    timed('Someone Like You', 'Nicola Farina', 280),
+    timed('Someone Like You', 'Danielle Sanders', 285),
+    timed('Someone Like You', 'Flor Soto', 284),
+  ];
+  assert.equal(pickBest(results, 'Someone Like You', 'Adele'), undefined);
+});
+
+test('a pasted YouTube title still finds the song', () => {
+  // "Kesariya - Brahmastra | Ranbir Kapoor | …" cleans down to two words. The
+  // right hit is far too long to clear the length ratio and used to score
+  // under the bar on word overlap alone, so this resolved to nothing.
+  const results = [
+    timed('Kesariya', 'Arijit Singh', 268),
+    timed('Kesariya Rangu', 'Someone', 278),
+    timed('Kesariya (Dance Mix)', 'Someone', 197),
+    timed('Kesariya Audio Teaser (From &quot;Brahmastra&quot;)', 'Arijit Singh', 44),
+    timed('Kesariya (From &quot;Brahmastra&quot;)', 'Arijit Singh', 268),
+  ];
+  const best = pickBest(results, 'Kesariya - Brahmastra', undefined);
+  assert.match(best?.title ?? '', /From/);
+});
+
+test('the same song spelled without the space is the same song', () => {
+  // JioSaavn writes "Buttabomma"; Spotify writes "Butta Bomma". Word by word
+  // those share nothing, and nothing shared is not a match.
+  const results = [timed('Buttabomma', 'Armaan Malik', 198)];
+  assert.equal(pickBest(results, 'Butta Bomma', 'Armaan Malik')?.title, 'Buttabomma');
+});
+
+test('the right artist alone is not a match', () => {
+  // "Neene Modalu Sonu Nigam" returned "Falak Dekhun" — a different song that
+  // happens to be his. The artist bonus on its own cleared the bar.
+  const results = [timed('Falak Dekhun (Sonu Nigam)', 'Sonu Nigam', 313)];
+  assert.equal(pickBest(results, 'Neene Modalu', 'Sonu Nigam'), undefined);
+});
+
+test('a variant word inside an ordinary word is not a variant', () => {
+  // 'live' sits inside "Alive" and 'mix' inside "Mixtape". Matched as bare
+  // substrings these penalised the very song that was asked for.
+  const results = [timed('Alive', 'Some Artist', 210)];
+  assert.equal(pickBest(results, 'Alive', 'Some Artist')?.title, 'Alive');
+});
+
+test('asking for a variant gets you the variant', () => {
+  const results = [
+    timed('Tere Vaaste (From &quot;Zara Hatke Zara Bachke&quot;)', 'Varun Jain', 189),
+    timed('Tere Vaaste - Unplugged', 'Varun Jain', 55),
+  ];
+  const best = pickBest(results, 'Tere Vaaste Unplugged', 'Varun Jain');
+  assert.match(best?.title ?? '', /Unplugged/);
+});
+
+test('when every hit is a variant, none of them is the song', () => {
+  // The original is simply not in the catalogue. A LoFi cut is not a
+  // substitute for it — YouTube has the real one.
+  const results = [
+    timed('Amake Amar Moto Thakte Dao - LoFi', 'Anupam Roy', 141),
+    timed('Amake Amar Moto Thakte Dao - Cover', 'Anupam Roy', 204),
+  ];
+  assert.equal(pickBest(results, 'Amake Amar Moto Thakte Dao', 'Anupam Roy'), undefined);
+});

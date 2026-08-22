@@ -1,0 +1,447 @@
+[
+ {
+  "lang": "hindi",
+  "t": "Kesariya",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "hindi",
+  "t": "Tum Hi Ho",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "hindi",
+  "t": "Channa Mereya",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "hindi",
+  "t": "Apna Bana Le",
+  "a": "Arijit Singh, Sachin-Jigar"
+ },
+ {
+  "lang": "hindi",
+  "t": "Chaleya",
+  "a": "Arijit Singh, Shilpa Rao"
+ },
+ {
+  "lang": "hindi",
+  "t": "Tere Vaaste (From \"Zara Hatke Zara Bachke\")",
+  "a": "Varun Jain, Sachin-Jigar, Shadab Faridi, Altamash Faridi"
+ },
+ {
+  "lang": "hindi",
+  "t": "Jhoome Jo Pathaan",
+  "a": "Arijit Singh, Sukriti Kakar"
+ },
+ {
+  "lang": "hindi",
+  "t": "Kal Ho Naa Ho",
+  "a": "Sonu Nigam"
+ },
+ {
+  "lang": "hindi",
+  "t": "Tujh Mein Rab Dikhta Hai",
+  "a": "Roop Kumar Rathod"
+ },
+ {
+  "lang": "hindi",
+  "t": "Ae Dil Hai Mushkil",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "hindi",
+  "t": "Ilahi",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "hindi",
+  "t": "Agar Tum Saath Ho",
+  "a": "Alka Yagnik, Arijit Singh"
+ },
+ {
+  "lang": "hindi-old",
+  "t": "Lag Ja Gale",
+  "a": "Lata Mangeshkar"
+ },
+ {
+  "lang": "hindi-old",
+  "t": "Yeh Sham Mastani",
+  "a": "Kishore Kumar"
+ },
+ {
+  "lang": "hindi-old",
+  "t": "Pal Pal Dil Ke Paas",
+  "a": "Kishore Kumar"
+ },
+ {
+  "lang": "english",
+  "t": "Shape of You",
+  "a": "Ed Sheeran"
+ },
+ {
+  "lang": "english",
+  "t": "Blinding Lights",
+  "a": "The Weeknd"
+ },
+ {
+  "lang": "english",
+  "t": "Someone Like You",
+  "a": "Adele"
+ },
+ {
+  "lang": "english",
+  "t": "Bohemian Rhapsody",
+  "a": "Queen"
+ },
+ {
+  "lang": "english",
+  "t": "Perfect",
+  "a": "Ed Sheeran"
+ },
+ {
+  "lang": "english",
+  "t": "Levitating",
+  "a": "Dua Lipa"
+ },
+ {
+  "lang": "english",
+  "t": "As It Was",
+  "a": "Harry Styles"
+ },
+ {
+  "lang": "english",
+  "t": "Believer",
+  "a": "Imagine Dragons"
+ },
+ {
+  "lang": "english",
+  "t": "Faded",
+  "a": "Alan Walker"
+ },
+ {
+  "lang": "english",
+  "t": "Let Her Go",
+  "a": "Passenger"
+ },
+ {
+  "lang": "english",
+  "t": "Counting Stars",
+  "a": "OneRepublic"
+ },
+ {
+  "lang": "english",
+  "t": "Stay",
+  "a": "The Kid LAROI, Justin Bieber"
+ },
+ {
+  "lang": "punjabi",
+  "t": "Brown Munde",
+  "a": "AP Dhillon, Gurinder Gill"
+ },
+ {
+  "lang": "punjabi",
+  "t": "Excuses",
+  "a": "AP Dhillon, Gurinder Gill"
+ },
+ {
+  "lang": "punjabi",
+  "t": "295",
+  "a": "Sidhu Moose Wala"
+ },
+ {
+  "lang": "punjabi",
+  "t": "Lehanga",
+  "a": "Jass Manak"
+ },
+ {
+  "lang": "punjabi",
+  "t": "Laung Laachi",
+  "a": "Mannat Noor"
+ },
+ {
+  "lang": "punjabi",
+  "t": "Obsessed",
+  "a": "Riar Saab, Abhijay Sharma"
+ },
+ {
+  "lang": "tamil",
+  "t": "Why This Kolaveri Di",
+  "a": "Dhanush"
+ },
+ {
+  "lang": "tamil",
+  "t": "Rowdy Baby",
+  "a": "Dhanush, Dhee"
+ },
+ {
+  "lang": "tamil",
+  "t": "Vaathi Coming",
+  "a": "Anirudh Ravichander"
+ },
+ {
+  "lang": "tamil",
+  "t": "Arabic Kuthu",
+  "a": "Anirudh Ravichander, Jonita Gandhi"
+ },
+ {
+  "lang": "telugu",
+  "t": "Butta Bomma",
+  "a": "Armaan Malik"
+ },
+ {
+  "lang": "telugu",
+  "t": "Samajavaragamana",
+  "a": "Sid Sriram"
+ },
+ {
+  "lang": "telugu",
+  "t": "Naatu Naatu",
+  "a": "Rahul Sipligunj, Kaala Bhairava"
+ },
+ {
+  "lang": "telugu",
+  "t": "Oo Antava Oo Oo Antava",
+  "a": "Indravathi Chauhan"
+ },
+ {
+  "lang": "bengali",
+  "t": "Tumi Jake Bhalobasho",
+  "a": "Iman Chakraborty"
+ },
+ {
+  "lang": "bengali",
+  "t": "Amake Amar Moto Thakte Dao",
+  "a": "Anupam Roy"
+ },
+ {
+  "lang": "marathi",
+  "t": "Zingaat",
+  "a": "Ajay-Atul"
+ },
+ {
+  "lang": "marathi",
+  "t": "Apsara Aali",
+  "a": "Ajay-Atul"
+ },
+ {
+  "lang": "kannada",
+  "t": "Belageddu",
+  "a": "Vijay Prakash"
+ },
+ {
+  "lang": "malayalam",
+  "t": "Jimikki Kammal",
+  "a": "Vineeth Sreenivasan"
+ },
+ {
+  "lang": "messy-yt",
+  "t": "Kesariya - Brahmastra | Ranbir Kapoor | Alia Bhatt | Pritam | Arijit Singh | Amitabh B (Official Video)",
+  "a": ""
+ },
+ {
+  "lang": "messy-yt",
+  "t": "Apna Bana Le - Full Video | Bhediya | Varun Dhawan, Kriti Sanon | Sachin-Jigar, Arijit Singh",
+  "a": ""
+ },
+ {
+  "lang": "messy-yt",
+  "t": "Shape of You (Official Music Video)",
+  "a": "Ed Sheeran"
+ },
+ {
+  "lang": "messy-yt",
+  "t": "Tum Hi Ho [Lyrical Video] Aashiqui 2",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "trap-oneword",
+  "t": "War",
+  "a": "Vishal-Shekhar"
+ },
+ {
+  "lang": "trap-title",
+  "t": "Kabir Singh",
+  "a": ""
+ },
+ {
+  "lang": "trap-remix",
+  "t": "Kesariya (Lofi Mix)",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "trap-nonsong",
+  "t": "Best War Movie Dunkirk Christopher Nolan Explained",
+  "a": "Cinema Darshan"
+ },
+ {
+  "lang": "english-thin",
+  "t": "Weightless",
+  "a": "Marconi Union"
+ },
+ {
+  "lang": "english",
+  "t": "Yellow",
+  "a": "Coldplay"
+ },
+ {
+  "lang": "english",
+  "t": "Numb",
+  "a": "Linkin Park"
+ },
+ {
+  "lang": "hindi",
+  "t": "Raabta",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "west-trap",
+  "t": "Love Story",
+  "a": "Taylor Swift"
+ },
+ {
+  "lang": "west-trap",
+  "t": "bad guy",
+  "a": "Billie Eilish"
+ },
+ {
+  "lang": "west-trap",
+  "t": "Lose Yourself",
+  "a": "Eminem"
+ },
+ {
+  "lang": "west-trap",
+  "t": "Billie Jean",
+  "a": "Michael Jackson"
+ },
+ {
+  "lang": "west-trap",
+  "t": "Fix You",
+  "a": "Coldplay"
+ },
+ {
+  "lang": "west-trap",
+  "t": "Hotel California",
+  "a": "Eagles"
+ },
+ {
+  "lang": "west-trap",
+  "t": "Wonderwall",
+  "a": "Oasis"
+ },
+ {
+  "lang": "hindi",
+  "t": "Bekhayali",
+  "a": "Sachet Tandon"
+ },
+ {
+  "lang": "hindi",
+  "t": "Tera Ban Jaunga",
+  "a": "Akhil Sachdeva, Tulsi Kumar"
+ },
+ {
+  "lang": "hindi",
+  "t": "Kaise Hua",
+  "a": "Vishal Mishra"
+ },
+ {
+  "lang": "hindi",
+  "t": "Dil Diyan Gallan",
+  "a": "Atif Aslam"
+ },
+ {
+  "lang": "hindi",
+  "t": "Malang",
+  "a": "Ved Sharma"
+ },
+ {
+  "lang": "hindi",
+  "t": "Bulleya",
+  "a": "Amit Mishra, Shilpa Rao"
+ },
+ {
+  "lang": "hindi",
+  "t": "Galliyan",
+  "a": "Ankit Tiwari"
+ },
+ {
+  "lang": "hindi",
+  "t": "Shayad",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "hindi",
+  "t": "Manike",
+  "a": "Yohani, Jubin Nautiyal"
+ },
+ {
+  "lang": "punct",
+  "t": "Rock & Roll Soniye",
+  "a": "Alisha Chinai, Shankar Mahadevan"
+ },
+ {
+  "lang": "punct",
+  "t": "O Saki Saki",
+  "a": "Neha Kakkar, Tulsi Kumar, B Praak"
+ },
+ {
+  "lang": "punct",
+  "t": "Ghungroo",
+  "a": "Arijit Singh, Shilpa Rao"
+ },
+ {
+  "lang": "punct",
+  "t": "Don't Stop Believin'",
+  "a": "Journey"
+ },
+ {
+  "lang": "tamil",
+  "t": "Enna Solla",
+  "a": "Anirudh Ravichander"
+ },
+ {
+  "lang": "telugu",
+  "t": "Inkem Inkem Inkem Kaavaale",
+  "a": "Sid Sriram"
+ },
+ {
+  "lang": "malayalam",
+  "t": "Manikya Malaraya Poovi",
+  "a": "Vineeth Sreenivasan"
+ },
+ {
+  "lang": "kannada",
+  "t": "Neene Modalu",
+  "a": "Sonu Nigam"
+ },
+ {
+  "lang": "marathi",
+  "t": "Sairat Zaala Ji",
+  "a": "Ajay Gogavale"
+ },
+ {
+  "lang": "bengali",
+  "t": "Bojhena Se Bojhena",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "gujarati",
+  "t": "Kem Cho",
+  "a": "Ikka, Jyotica Tangri"
+ },
+ {
+  "lang": "wants-variant",
+  "t": "Tere Vaaste Unplugged",
+  "a": "Varun Jain"
+ },
+ {
+  "lang": "wants-variant",
+  "t": "Tum Hi Ho (Acoustic)",
+  "a": "Arijit Singh"
+ },
+ {
+  "lang": "trap-artistonly",
+  "t": "Neene Modalu",
+  "a": "Sonu Nigam"
+ }
+]

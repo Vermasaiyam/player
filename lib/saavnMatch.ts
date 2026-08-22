@@ -12,6 +12,8 @@ export type SaavnSong = {
     '320kbps'?: string | boolean;
     /** Seconds, as a string. JioSaavn reports this honestly, even for snippets. */
     duration?: string | number;
+    /** The full credit line: composers and singers together, comma separated. */
+    music?: string;
     artistMap?: { primary_artists?: { name?: string }[] };
   };
 };
@@ -38,6 +40,37 @@ const VARIANTS = [
   'recreated', 'revisited', 'version', 'jhankar', 'snippet', 'teaser', 'duet',
 ];
 
+/**
+ * Whole words only. As bare substrings these were landing inside ordinary
+ * titles — 'live' inside "Alive", 'mix' inside "Mixtape" — and quietly
+ * penalising the very song that was asked for.
+ */
+const VARIANT_RE = new RegExp(`\\b(${VARIANTS.join('|')})\\b`);
+
+/**
+ * Big enough to REJECT, not merely to demote. A variant of the right song
+ * outscores nothing at all, so a small penalty still played the LoFi cut when
+ * the original was missing from the catalogue. At this weight a variant only
+ * survives when the wanted title asked for one — otherwise the pick falls
+ * through to YouTube, which does have the original.
+ *
+ * 9 and not 8 because it has to outweigh the containment bonus plus an artist
+ * match (7 + 5) and still land under MIN_SCORE. At 8 a LoFi cut scored exactly
+ * 4.0 and squeaked through.
+ */
+const VARIANT_PENALTY = 9;
+
+/**
+ * A wrong-artist hit is a cover. Measured over a 59-song corpus, 54 of the 55
+ * correct picks agreed with the requested artist and the single disagreement
+ * was the bug this exists to stop: "Someone Like You" resolving to a filler
+ * cover because Adele is not in JioSaavn's catalogue at all. Weighted to
+ * overcome an exact title match, since an exact title is exactly what a cover
+ * has. Only applied when the hit actually carries artist data — with nothing
+ * to compare, silence is not evidence.
+ */
+const ARTIST_MISMATCH_PENALTY = 7;
+
 /** Below this, a hit is a teaser or an interlude rather than the track. */
 const SNIPPET_SECONDS = 90;
 
@@ -62,28 +95,70 @@ export function pickBest(
   results.forEach((r, i) => {
     if (!r.more_info?.encrypted_media_url) return; // unplayable, skip
     const rt = norm(r.title ?? '');
-    let score = -i * 0.5; // gentle nudge toward JioSaavn's own ranking
 
     // The shorter of the two as a fraction of the longer — so a one-word hit
     // like "War" being a substring of a long Short title does NOT count as a
     // match (it used to score +6 and play a wrong song).
     const ratio = Math.min(rt.length, wt.length) / Math.max(rt.length, wt.length, 1);
-    if (rt === wt) score += 10;
-    else if ((rt.includes(wt) || wt.includes(rt)) && ratio >= 0.5) score += 6;
+    const rtTokens = rt.split(' ').filter(Boolean);
+    const rtSet = new Set(rtTokens);
+    /**
+     * Every word of the wanted title present in the hit's. This is what makes a
+     * pasted YouTube title work: "Kesariya - Brahmastra" against JioSaavn's
+     * "Kesariya (From \"Brahmastra\")" is far too long a hit to clear the length
+     * ratio below, and used to score 2.5 on word overlap alone — under the bar,
+     * so a perfectly good match resolved to nothing.
+     *
+     * Two words minimum. On a one-word title this would fire for any hit
+     * containing that word, which is how "War" became a song from the film War.
+     */
+    const covers = wtTokens.size >= 2 && [...wtTokens].every((t) => rtSet.has(t));
+    /**
+     * Word breaks are not reliable across transliterations: JioSaavn spells the
+     * Telugu hit "Buttabomma" and Spotify spells it "Butta Bomma". Compared word
+     * by word those share nothing at all, which under the rule below is not a
+     * match — so the space is taken out of both before the comparison.
+     */
+    const squashed = rt.replace(/ /g, '') === wt.replace(/ /g, '');
+    let titleScore: number;
+    if (rt === wt || squashed) titleScore = 10;
+    else if (covers) titleScore = 7;
+    else if ((rt.includes(wt) || wt.includes(rt)) && ratio >= 0.5) titleScore = 6;
     else {
-      const rtTokens = rt.split(' ').filter(Boolean);
       const shared = rtTokens.filter((t) => wtTokens.has(t)).length;
-      score += (shared / Math.max(wtTokens.size, 1)) * 5;
+      titleScore = (shared / Math.max(wtTokens.size, 1)) * 5;
     }
 
+    /**
+     * No agreement on the title at all is not a match, whatever else lines up.
+     * The artist bonus alone clears MIN_SCORE, so searching "Neene Modalu Sonu
+     * Nigam" returned "Falak Dekhun" — a completely different song that happens
+     * to be sung by Sonu Nigam. A hit has to share at least one word of the
+     * title to be in the running.
+     */
+    if (titleScore <= 0) return;
+
+    let score = titleScore - i * 0.5; // gentle nudge toward JioSaavn's own ranking
+
     if (wa) {
+      /**
+       * primary_artists and the subtitle only — deliberately NOT
+       * `more_info.music`, which is the composer credit and still names the
+       * original artist on a cover. Widening to it matched all 55 corpus picks
+       * including the cover, which is another way of saying it matches
+       * everything and distinguishes nothing.
+       */
       const ra = norm(
         (r.more_info?.artistMap?.primary_artists ?? []).map((a) => a.name ?? '').join(' ') ||
           r.subtitle ||
           '',
       );
       const waTokens = wa.split(' ').filter(Boolean);
-      if (waTokens.some((t) => t.length > 2 && ra.includes(t))) score += 5;
+      if (ra) {
+        score += waTokens.some((t) => t.length > 2 && ra.includes(t))
+          ? 5
+          : -ARTIST_MISMATCH_PENALTY;
+      }
     }
 
     /**
@@ -96,9 +171,7 @@ export function pickBest(
      * here the variant beats the real song, and an import plays a 55-second
      * unplugged cut of a three-minute track.
      */
-    for (const junk of VARIANTS) {
-      if (rt.includes(junk) && !wt.includes(junk)) score -= 4;
-    }
+    if (VARIANT_RE.test(rt) && !VARIANT_RE.test(wt)) score -= VARIANT_PENALTY;
 
     /**
      * A snippet is not the song. JioSaavn carries genuine sub-minute cuts —
@@ -124,6 +197,9 @@ export function pickBest(
 /** Lowercase, strip punctuation/diacritics to bare words for comparison. */
 export function norm(s: string): string {
   return s
+    // JioSaavn ships titles HTML-escaped: `Tere Vaaste (From &quot;Zara…`.
+    // Left alone, `&quot;` becomes a stray 'quot' token in every comparison.
+    .replace(/&(?:quot|apos|amp|lt|gt|nbsp|#0?39);/g, ' ')
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '') // combining diacritical marks
     .toLowerCase()
