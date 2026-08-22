@@ -9,6 +9,7 @@ import {
   rememberCurrentList,
   restoreSession,
   retryUnplayable,
+  syncEngineToMode,
   syncPlaylist,
 } from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
@@ -202,6 +203,40 @@ export default function PlayerHost() {
       style.paddingBottom = '';
     };
   }, [pinned]);
+
+  /**
+   * THE VIDEO / BACKGROUND HANDOFF.
+   *
+   * Two rules, both what the listener asked for:
+   *  - Whenever video mode turns on or off, rebuild onto the right engine —
+   *    the YouTube iframe for the picture, the JioSaavn `<audio>` for the
+   *    background. Catches every source of the toggle (the button, the `v`
+   *    key, Escape). A no-op without a stream backend.
+   *  - Backgrounding the app in video mode (locking the phone, switching apps)
+   *    drops out of Theater to the audio engine, which is the only thing that
+   *    keeps playing with the screen off. Only when an audio engine is there
+   *    to hand off to, so a plain YouTube listener's theater is left alone.
+   */
+  useEffect(() => {
+    let last = usePlayer.getState().videoMode;
+    const stop = usePlayer.subscribe((state) => {
+      if (state.videoMode === last) return;
+      last = state.videoMode;
+      syncEngineToMode();
+    });
+    const onHide = () => {
+      if (document.visibilityState !== 'hidden') return;
+      const s = usePlayer.getState();
+      if (s.videoMode && process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' && s.mode === 'virtual') {
+        s.toggleVideoMode();
+      }
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, []);
 
   // ── boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {

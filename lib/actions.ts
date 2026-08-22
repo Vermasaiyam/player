@@ -42,6 +42,20 @@ function useAudioEngine(): boolean {
   return (
     process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
     typeof document !== 'undefined' &&
+    usePlayer.getState().mode === 'virtual' &&
+    // Video mode must use the YouTube iframe: the audio engine has no picture
+    // (a black theater), and its JioSaavn match can differ from the video the
+    // title names. On the embed the sound comes from the same video you watch,
+    // so the picture and the song always agree.
+    !usePlayer.getState().videoMode
+  );
+}
+
+/** Is a background-capable audio engine even available for this queue? */
+function audioEngineAvailable(): boolean {
+  return (
+    process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
+    typeof document !== 'undefined' &&
     usePlayer.getState().mode === 'virtual'
   );
 }
@@ -497,6 +511,63 @@ function createAudioPlayer(initial: Initial): void {
       );
     }
   }
+}
+
+/**
+ * Rebuilds the player when the engine the current mode wants differs from the
+ * one that is live — the video/background handoff.
+ *
+ * Entering Theater needs the YouTube iframe (the audio engine shows a black
+ * box and can play a different match than the title); leaving it goes back to
+ * the background-capable JioSaavn `<audio>` engine. Playback resumes at the
+ * same track and second, and only if it was already playing — a rebuild is
+ * never a reason to start sound the listener had paused.
+ *
+ * A no-op unless an audio engine is actually available (STREAM_ENABLED + a
+ * virtual queue) and the wanted engine really has changed, so a plain
+ * YouTube-playlist listener with no stream backend never rebuilds anything.
+ */
+export function syncEngineToMode(): void {
+  const { player, mode, tracks, index, listId, position, playing } = usePlayer.getState();
+  if (!player || !audioEngineAvailable()) return;
+
+  const wantAudio = useAudioEngine();
+  if (wantAudio === isAudioEngine(player)) return; // already the right engine
+
+  const list = mode === 'virtual' ? null : listId;
+  const videoId = mode === 'virtual' ? (tracks[index]?.id ?? null) : null;
+  // Nothing to rebuild around (an imported song not yet matched to a video) —
+  // leave the engine as it is; the next track resolves normally.
+  if (!list && !videoId) return;
+
+  generation += 1;
+  try {
+    player.destroy?.();
+  } catch {
+    /* an object whose iframe/element has already gone */
+  }
+  const mount = document.getElementById(MOUNT_ID);
+  // Leaving the embed: the API turned our mount div into an iframe — put a
+  // fresh div back for the next build. (The audio engine's own <audio> was
+  // already removed by destroy(), and its mount div stays.)
+  if (mount && mount.tagName === 'IFRAME') {
+    const fresh = document.createElement('div');
+    fresh.id = MOUNT_ID;
+    mount.replaceWith(fresh);
+  }
+  creating = null;
+  lastAttempt = Date.now();
+  usePlayer.getState().set({ player: null, playerReady: false, engine: 'yt' });
+
+  void createPlayer({
+    list,
+    videoId,
+    autoplay: playing,
+    index: list && index > 0 ? index : undefined,
+    startAt: position,
+  }).catch(() => {
+    /* the reconcile loop rebuilds on the next tick if this attempt hangs */
+  });
 }
 
 /**
