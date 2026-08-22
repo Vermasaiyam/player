@@ -107,10 +107,10 @@ export const metadata: Metadata = {
 
   category: 'music',
   /**
-   * Two marks on purpose. The ornate arch is the brand and carries every size a
-   * launcher or a share card shows; below ~48px its outline and waveform turn
-   * to mush, so the tab favicon is the flat geometric M instead — same gold on
-   * the same ink, legible at 16px, which is the only thing that matters there.
+   * One mark at every size — the arch, from the tab favicon up to the installed
+   * app. The small sizes are cropped to the mark and pushed out to fill the
+   * tile, because at 16px the artwork's own margin is pixels the arch cannot
+   * spare; `.ico` first so browsers that only ask for /favicon.ico still get it.
    */
   icons: {
     icon: [
