@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
+import { clearList } from '@/lib/actions';
 import Artwork from '@/components/Artwork';
 import { fmtTime } from '@/lib/format';
 import { Next, Pause, Play, Prev } from '@/components/icons';
@@ -36,6 +37,33 @@ export default function MiniPlayer() {
 
   const [away, setAway] = useState(false);
   const track = tracks[index];
+
+  /**
+   * SWIPE THE BAR AWAY TO STOP AND CLEAR.
+   *
+   * Dragging it left or right past a threshold clears the queue — the bar goes,
+   * and with it the now-playing highlight everywhere else. Started only off the
+   * bar itself, never a button or the scrubber, so the controls keep working.
+   */
+  const [dragX, setDragX] = useState(0);
+  const dragFrom = useRef<number | null>(null);
+  const DISMISS = 110;
+  const onPointerDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button, input, a')) return;
+    dragFrom.current = e.clientX;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (dragFrom.current == null) return;
+    setDragX(e.clientX - dragFrom.current);
+  };
+  const onPointerUp = () => {
+    if (dragFrom.current == null) return;
+    const dx = dragX;
+    dragFrom.current = null;
+    setDragX(0);
+    if (Math.abs(dx) > DISMISS) clearList();
+  };
 
   useEffect(() => {
     const target = document.querySelector('[data-nowplaying]');
@@ -108,7 +136,18 @@ export default function MiniPlayer() {
         iPhone the home indicator sits over the last few millimetres, and a play
         button underneath it cannot be pressed.
       */}
-      <div className="glass mx-auto w-full border-t border-white/10 bg-ink-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        style={{
+          transform: dragX ? `translateX(${dragX}px)` : undefined,
+          opacity: dragX ? Math.max(0.3, 1 - Math.abs(dragX) / 260) : undefined,
+          transition: dragX ? 'none' : 'transform 200ms ease, opacity 200ms ease',
+          touchAction: 'pan-y',
+        }}
+        className="glass mx-auto w-full border-t border-white/10 bg-ink-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
         {/*
           The progress line doubles as the seam between the page and the bar —
           and as the scrubber.
