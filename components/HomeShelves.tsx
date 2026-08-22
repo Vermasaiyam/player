@@ -3,7 +3,7 @@
 import { likedSongs, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { openSaved, openSong } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
-import { Heart, Play } from '@/components/icons';
+import { Heart, Pause, Play } from '@/components/icons';
 
 /**
  * A cover for a saved playlist. Nothing stores one — a SavedList is just a name
@@ -26,6 +26,14 @@ function playlistArt(list: SavedList, firstVideo: Map<string, string>): string |
 export default function HomeShelves() {
   const library = usePlayer((s) => s.library);
   const songs = usePlayer((s) => s.songs);
+  // What is playing now, so the active playlist and song read as active
+  // everywhere — a pause icon on the running one, a highlight on the rest.
+  const playing = usePlayer((s) => s.playing);
+  const listId = usePlayer((s) => s.listId);
+  const sourceUrl = usePlayer((s) => s.sourceUrl);
+  const currentId = usePlayer((s) => s.tracks[s.index]?.id);
+  const toggle = usePlayer((s) => s.toggle);
+  const isActiveList = (key: string) => key === listId || key === sourceUrl;
 
   const playlists = [...library].sort(
     (a, b) =>
@@ -50,15 +58,22 @@ export default function HomeShelves() {
         <Shelf title="Your playlists">
           {playlists.map((l) => {
             const art = playlistArt(l, firstVideo);
+            const active = isActiveList(l.list);
             return (
             <button
               key={l.list}
               type="button"
-              onClick={() => openSaved(l)}
+              // The running playlist toggles play/pause; any other opens.
+              onClick={() => (active ? toggle() : openSaved(l))}
+              aria-current={active ? 'true' : undefined}
               className="group w-32 shrink-0 text-left"
             >
-              <span className="relative grid aspect-square w-32 place-items-center overflow-hidden rounded-2xl bg-white/[0.06] ring-1 ring-white/10 transition group-hover:bg-white/[0.1]">
-                {art ? (
+              <span
+                className={`relative grid aspect-square w-32 place-items-center overflow-hidden rounded-2xl bg-white/[0.06] ring-1 transition group-hover:bg-white/[0.1] ${
+                  active ? 'ring-2 ring-gold-400' : 'ring-white/10'
+                }`}
+              >
+                {art && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={art}
@@ -66,12 +81,25 @@ export default function HomeShelves() {
                     loading="lazy"
                     className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-[1.03]"
                   />
-                ) : (
-                  <Play className="text-[1.4rem] text-cream-300" />
                 )}
+                {/* The running playlist shows Pause; everything else shows Play,
+                    over a scrim when there is cover art so it stays legible. */}
+                <span
+                  className={`relative grid h-9 w-9 place-items-center rounded-full ${
+                    art ? 'bg-ink-900/55 backdrop-blur-sm' : ''
+                  } ${active ? 'text-gold-400' : 'text-cream-100'} ${
+                    art && !active ? 'opacity-0 transition group-hover:opacity-100' : ''
+                  }`}
+                >
+                  {active && playing ? (
+                    <Pause className="text-[1.1rem]" />
+                  ) : (
+                    <Play className="text-[1.1rem]" />
+                  )}
+                </span>
                 {l.pinned && <span className="absolute right-2 top-2 text-[0.7rem] text-gold-400 drop-shadow">★</span>}
               </span>
-              <span className="mt-2 block truncate text-[0.8125rem] text-cream-100">
+              <span className={`mt-2 block truncate text-[0.8125rem] ${active ? 'text-gold-400' : 'text-cream-100'}`}>
                 {l.name || l.title}
               </span>
               <span className="block truncate text-[0.6875rem] text-cream-600">
@@ -86,7 +114,7 @@ export default function HomeShelves() {
       {liked.length > 0 && (
         <Shelf title="Liked songs" icon={<Heart className="fill-current text-[0.8125rem] text-gold-400" />}>
           {liked.map((s) => (
-            <SongCard key={s.v} song={s} />
+            <SongCard key={s.v} song={s} active={s.v === currentId} playing={playing} onToggle={toggle} />
           ))}
         </Shelf>
       )}
@@ -94,7 +122,7 @@ export default function HomeShelves() {
       {recent.length > 0 && (
         <Shelf title="Recently played">
           {recent.map((s) => (
-            <SongCard key={s.v} song={s} />
+            <SongCard key={s.v} song={s} active={s.v === currentId} playing={playing} onToggle={toggle} />
           ))}
         </Shelf>
       )}
@@ -117,15 +145,32 @@ function Shelf({ title, icon, children }: { title: string; icon?: React.ReactNod
   );
 }
 
-function SongCard({ song }: { song: SongEntry }) {
+function SongCard({
+  song,
+  active,
+  playing,
+  onToggle,
+}: {
+  song: SongEntry;
+  active: boolean;
+  playing: boolean;
+  onToggle: () => void;
+}) {
   const art = song.u || `https://i.ytimg.com/vi/${song.v}/mqdefault.jpg`;
   return (
     <button
       type="button"
-      onClick={() => openSong({ id: song.v, title: song.t, list: '' })}
+      // The playing song toggles play/pause; any other starts from here (which
+      // opens its own playlist, so the songs around it play on in sequence).
+      onClick={() => (active ? onToggle() : openSong({ id: song.v, title: song.t, list: '' }))}
+      aria-current={active ? 'true' : undefined}
       className="group w-32 shrink-0 text-left"
     >
-      <span className="block aspect-square w-32 overflow-hidden rounded-2xl bg-white/[0.06] ring-1 ring-white/10">
+      <span
+        className={`relative block aspect-square w-32 overflow-hidden rounded-2xl bg-white/[0.06] ring-1 ${
+          active ? 'ring-2 ring-gold-400' : 'ring-white/10'
+        }`}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={art}
@@ -133,8 +178,20 @@ function SongCard({ song }: { song: SongEntry }) {
           loading="lazy"
           className="h-full w-full object-cover transition group-hover:scale-[1.03]"
         />
+        {/* Pause on the playing song; a Play appears on hover for the rest. */}
+        <span
+          className={`absolute inset-0 grid place-items-center ${
+            active ? 'bg-ink-900/45' : 'bg-ink-900/0 opacity-0 transition group-hover:bg-ink-900/35 group-hover:opacity-100'
+          }`}
+        >
+          <span className={`grid h-9 w-9 place-items-center rounded-full ${active ? 'text-gold-400' : 'text-cream-50'}`}>
+            {active && playing ? <Pause className="text-[1.1rem]" /> : <Play className="text-[1.1rem]" />}
+          </span>
+        </span>
       </span>
-      <span className="mt-2 block truncate text-[0.8125rem] text-cream-100">{song.t}</span>
+      <span className={`mt-2 block truncate text-[0.8125rem] ${active ? 'text-gold-400' : 'text-cream-100'}`}>
+        {song.t}
+      </span>
       {song.a && <span className="block truncate text-[0.6875rem] text-cream-600">{song.a}</span>}
     </button>
   );

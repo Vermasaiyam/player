@@ -16,7 +16,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
-import { Heart, Pencil, Play, Star, Trash } from '@/components/icons';
+import { Heart, Pause, Pencil, Play, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 
 const SHORTCUTS: [string, string][] = [
@@ -78,6 +78,11 @@ export default function LibrarySheet() {
   );
 
   const playing = (entry: SavedList) => entry.list === (sourceUrl ?? listId);
+  // Whether sound is actually coming out, and which song — so the active row
+  // shows a Pause and tapping it toggles, matching the queue and home shelves.
+  const isPlaying = usePlayer((s) => s.playing);
+  const currentId = usePlayer((s) => s.tracks[s.index]?.id);
+  const toggle = usePlayer((s) => s.toggle);
 
   return (
     <Sheet
@@ -111,8 +116,10 @@ export default function LibrarySheet() {
               key={station.list}
               title={station.title}
               meta={station.subtitle ?? 'Curated'}
-              active={station.list === listId}
+              active={station.list === (sourceUrl ?? listId)}
+              isPlaying={isPlaying}
               onPlay={() => openSaved({ list: station.list, title: station.title, count: 0, savedAt: 0 })}
+              onToggle={toggle}
             />
           ))}
         </Section>
@@ -133,8 +140,10 @@ export default function LibrarySheet() {
               title={entry.name || entry.title}
               meta={meta(entry)}
               active={playing(entry)}
+              isPlaying={isPlaying}
               pinned={entry.pinned}
               onPlay={() => openSaved(entry)}
+              onToggle={toggle}
               onTogglePin={() => togglePin(entry.list)}
               onRename={(name) => rename(entry.list, name)}
               onRemove={() => remove(entry.list)}
@@ -154,7 +163,10 @@ export default function LibrarySheet() {
               key={s.v}
               song={s}
               liked
+              active={s.v === currentId}
+              isPlaying={isPlaying}
               onPlay={() => openSong({ id: s.v, title: s.t, list: '' })}
+              onToggle={toggle}
               onToggleLike={() => toggleLikeSong({ id: s.v, title: s.t, artist: s.a, art: s.u })}
             />
           ))}
@@ -168,7 +180,10 @@ export default function LibrarySheet() {
               key={s.v}
               song={s}
               liked={s.l != null}
+              active={s.v === currentId}
+              isPlaying={isPlaying}
               onPlay={() => openSong({ id: s.v, title: s.t, list: '' })}
+              onToggle={toggle}
               onToggleLike={() => toggleLikeSong({ id: s.v, title: s.t, artist: s.a, art: s.u })}
             />
           ))}
@@ -275,8 +290,10 @@ function Row({
   title,
   meta,
   active,
+  isPlaying,
   pinned,
   onPlay,
+  onToggle,
   onTogglePin,
   onRename,
   onRemove,
@@ -284,8 +301,10 @@ function Row({
   title: string;
   meta: string;
   active: boolean;
+  isPlaying?: boolean;
   pinned?: boolean;
   onPlay: () => void;
+  onToggle?: () => void;
   onTogglePin?: () => void;
   onRename?: (name: string) => void;
   onRemove?: () => void;
@@ -325,13 +344,17 @@ function Row({
         active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
       }`}
     >
-      <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      <button
+        type="button"
+        onClick={() => (active && onToggle ? onToggle() : onPlay())}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      >
         <span
           className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[0.75rem] ${
             active ? 'bg-gold-400 text-ink-900' : 'bg-white/[0.06] text-cream-200'
           }`}
         >
-          <Play />
+          {active && isPlaying ? <Pause /> : <Play />}
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[0.84375rem] text-cream-50">{title}</span>
@@ -387,24 +410,45 @@ function Row({
 function SongRow({
   song,
   liked,
+  active,
+  isPlaying,
   onPlay,
+  onToggle,
   onToggleLike,
 }: {
   song: SongEntry;
   liked: boolean;
+  active?: boolean;
+  isPlaying?: boolean;
   onPlay: () => void;
+  onToggle?: () => void;
   onToggleLike: () => void;
 }) {
   const art = song.u || `https://i.ytimg.com/vi/${song.v}/mqdefault.jpg`;
   return (
-    <div className="group flex items-center gap-2 rounded-2xl p-2 transition hover:bg-white/[0.05]">
-      <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+    <div
+      className={`group flex items-center gap-2 rounded-2xl p-2 transition ${
+        active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => (active && onToggle ? onToggle() : onPlay())}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      >
+        <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={art} alt="" loading="lazy" className="h-full w-full object-cover" />
+          {active && (
+            <span className="absolute inset-0 grid place-items-center bg-ink-900/45 text-gold-400">
+              {isPlaying ? <Pause className="text-[0.9rem]" /> : <Play className="text-[0.9rem]" />}
+            </span>
+          )}
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[0.84375rem] text-cream-50">{song.t}</span>
+          <span className={`block truncate text-[0.84375rem] ${active ? 'text-gold-400' : 'text-cream-50'}`}>
+            {song.t}
+          </span>
           {song.a && (
             <span className="mt-0.5 block truncate text-[0.71875rem] text-cream-600">{song.a}</span>
           )}
