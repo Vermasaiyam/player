@@ -20,8 +20,8 @@ import { addSeconds, addSong } from '@/lib/stats';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
 import { clearLocalAfterSignOut, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
-import { labelled } from '@/lib/labelled';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
+import { VideoTapLayer } from '@/components/VideoTapLayer';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 
 /**
@@ -1119,14 +1119,7 @@ export default function PlayerHost() {
         z-10), so the buttons still get their own taps; above the film, so
         everywhere else toggles.
       */}
-      {immersive && (
-        <button
-          type="button"
-          onClick={() => setChrome((on) => !on)}
-          className="absolute inset-0 z-[5] cursor-default"
-          {...labelled(chrome ? 'Hide the controls' : 'Show the controls')}
-        />
-      )}
+      {immersive && <VideoTapLayer onTap={() => setChrome((on) => !on)} />}
 
       {/*
         `contents` when upright, so the wrapper vanishes for layout and the
@@ -1190,12 +1183,19 @@ export default function PlayerHost() {
                        * next to it does, without the branding.
                        */
                       'pointer-events-none w-[104px] sm:w-[128px]'
-                    : `rounded-2xl shadow-art ${VIDEO_SIZE_CLASS[videoSize] ?? VIDEO_SIZE_CLASS.large}`
+                    : // `relative` anchors the tap layer below, which covers the
+                      // iframe so YouTube's own play button and video-title
+                      // wordmark never surface (they appear the instant a pointer
+                      // reaches the embed) — and adds double-tap-to-seek.
+                      `relative rounded-2xl shadow-art ${VIDEO_SIZE_CLASS[videoSize] ?? VIDEO_SIZE_CLASS.large}`
                 }`
               : ''
           }
         >
           <div id={MOUNT_ID} />
+          {videoMode && !immersive && !pinned && (
+            <VideoTapLayer onTap={() => usePlayer.getState().toggle()} />
+          )}
         </div>
       </div>
 
