@@ -106,7 +106,21 @@ export const metadata: Metadata = {
   },
 
   category: 'music',
-  icons: { icon: '/icon.svg', apple: '/icon.svg' },
+  /**
+   * Two marks on purpose. The ornate arch is the brand and carries every size a
+   * launcher or a share card shows; below ~48px its outline and waveform turn
+   * to mush, so the tab favicon is the flat geometric M instead — same gold on
+   * the same ink, legible at 16px, which is the only thing that matters there.
+   */
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+      { url: '/icon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/icon-192.png', type: 'image/png', sizes: '192x192' },
+      { url: '/icon-512.png', type: 'image/png', sizes: '512x512' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', type: 'image/png', sizes: '180x180' }],
+  },
 };
 
 /**
