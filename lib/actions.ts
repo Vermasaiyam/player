@@ -374,7 +374,7 @@ async function createPlayer(initial: Initial): Promise<void> {
     const mount = document.getElementById(MOUNT_ID);
     if (!mount) throw new Error('Player mount is missing.');
 
-    const { volume, muted, shuffle, repeat } = usePlayer.getState();
+    const { volume, muted, shuffle, repeat, rate } = usePlayer.getState();
 
     const player = new YT.Player(mount, {
       host: 'https://www.youtube-nocookie.com',
@@ -430,6 +430,16 @@ async function createPlayer(initial: Initial): Promise<void> {
           if (muted) player.mute();
           player.setShuffle(shuffle);
           player.setLoop(repeat === 'all');
+          // Re-apply the chosen speed. A rebuilt embed (e.g. switching into
+          // video mode) starts at 1x otherwise, so the video ignored the rate
+          // the listener had set.
+          if (rate !== 1) {
+            try {
+              player.setPlaybackRate(rate);
+            } catch {
+              /* an unsupported rate on this video — the UI still reads right */
+            }
+          }
           /**
            * Reopening part-way through a playlist. `cuePlaylist` is the only
            * API that takes an index, and it cues rather than plays — which is
