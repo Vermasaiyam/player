@@ -529,7 +529,19 @@ function createAudioPlayer(initial: Initial): void {
         : null;
     if (resumeAt != null) {
       // Applied once the element can seek; a fresh src cannot yet.
-      engine.el.addEventListener('canplay', () => engine.seekTo(resumeAt), { once: true });
+      engine.el.addEventListener(
+        'canplay',
+        () => {
+          // The JioSaavn audio can be SHORTER than the YouTube video we came
+          // from. Seeking to or past its end fires `ended`, which advances the
+          // virtual queue — so the audio comes back playing the NEXT song. Clamp
+          // the resume safely inside this track's own length.
+          const d = engine.el.duration;
+          const safe = Number.isFinite(d) && d > 0 ? Math.min(resumeAt, d - 1) : resumeAt;
+          engine.seekTo(Math.max(0, safe));
+        },
+        { once: true },
+      );
     }
   }
 }
