@@ -14,7 +14,7 @@
 
 import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
 import { readStats, type Stats } from '@/lib/stats';
-import { usePlayer, type SavedList } from '@/store/player';
+import { usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { mergeLibraries, mergeTotals } from '@/lib/syncMerge';
 import { EMPTY_PUSHED, fingerprintList, planPush, type PushedState } from '@/lib/syncPlan';
 import { toast } from '@/lib/toast';
@@ -302,6 +302,56 @@ async function deleteRemoteLists(id: string, lists: SavedList[]): Promise<void> 
 }
 
 /**
+ * SONGS — play history + liked, synced as ONE document (`users/{uid}/data/songs`),
+ * the exact shape and location the mobile app uses, so the two share a listening
+ * history and Liked Songs across devices. Merging is a pure union (newest play
+ * wins, a like on either device sticks — see the store's `mergeSongs`), so unlike
+ * the library it needs no "account vs device" choice.
+ */
+const songsPushedKey = (id: string) => `mehfil.songs.pushed.${id}`;
+
+function songsFingerprint(entries: SongEntry[]): string {
+  return entries
+    .map((e) => `${e.v}:${e.p ?? 0}:${e.l ?? 0}`)
+    .sort()
+    .join('|');
+}
+
+export async function pushSongs(force = false): Promise<boolean> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return false;
+  const entries = Object.values(usePlayer.getState().songs);
+  const print = songsFingerprint(entries);
+  try {
+    if (!force && localStorage.getItem(songsPushedKey(id)) === print) return false; // unchanged
+    const { mod, db } = await firestore();
+    await mod.setDoc(mod.doc(db, 'users', id, 'data', 'songs'), {
+      entries,
+      updatedAt: mod.serverTimestamp(),
+    });
+    localStorage.setItem(songsPushedKey(id), print);
+    return true;
+  } catch (error) {
+    console.warn('[mehfil] could not send your songs to your account', error);
+    return false;
+  }
+}
+
+export async function pullSongs(): Promise<void> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return;
+  try {
+    const { mod, db } = await firestore();
+    const snap = await mod.getDoc(mod.doc(db, 'users', id, 'data', 'songs'));
+    const raw = snap.data()?.entries;
+    if (!Array.isArray(raw)) return;
+    usePlayer.getState().mergeSongs(raw as SongEntry[]);
+  } catch (error) {
+    console.warn('[mehfil] could not read your account songs', error);
+  }
+}
+
+/**
  * Everything that happens when somebody signs in.
  *
  * READ BEFORE WRITING: reading first lets the account win when it has something
@@ -317,6 +367,11 @@ async function deleteRemoteLists(id: string, lists: SavedList[]): Promise<void> 
 export async function syncOnSignIn(): Promise<void> {
   const id = uid();
   if (!firebaseEnabled || !id) return;
+
+  // Songs are a pure union and independent of the library merge choice, so
+  // reconcile them up front — this device keeps whatever the account already has.
+  await pullSongs();
+  await pushSongs(true);
 
   const remote = await fetchRemote();
   if (!remote) return;
@@ -374,6 +429,7 @@ export function syncOnLeave(): () => void {
     // Not forced: `planPush` skips entirely when nothing changed, and rate
     // limits the rest. Hiding a tab is not, by itself, news.
     void pushEverything();
+    void pushSongs(); // skips itself when the fingerprint is unchanged
   };
   document.addEventListener('visibilitychange', onHide);
   return () => document.removeEventListener('visibilitychange', onHide);
@@ -403,6 +459,8 @@ export async function maybeDailySync(hour = 3): Promise<void> {
     if (now.getTime() < target || last >= target) return;
     await pushEverything();
     await pullEverything();
+    await pushSongs();
+    await pullSongs();
     localStorage.setItem(DAILY_KEY, String(now.getTime()));
   } catch {
     /* a missed daily reconcile is harmless — the next open catches it */
@@ -418,14 +476,15 @@ export async function maybeDailySync(hour = 3): Promise<void> {
  */
 export function clearLocalAfterSignOut(): void {
   const id = uid();
-  usePlayer.getState().set({ library: [] });
+  usePlayer.getState().set({ library: [], songs: {} });
   try {
     localStorage.removeItem('mehfil.stats.v1');
     localStorage.removeItem('mehfil.songs.v1');
     localStorage.removeItem(DAILY_KEY);
-    // The record of what was pushed goes too, or signing back in would think
-    // the database already has a library this device has just forgotten.
+    // The records of what was pushed go too, or signing back in would think the
+    // database already has a library / songs this device has just forgotten.
     if (id) localStorage.removeItem(pushedKey(id));
+    if (id) localStorage.removeItem(songsPushedKey(id));
   } catch {
     /* nothing to do */
   }

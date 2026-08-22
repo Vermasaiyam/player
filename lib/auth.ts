@@ -11,7 +11,7 @@
 
 import { firebaseApp, firebaseEnabled, track as logEvent } from '@/lib/firebase';
 import { authMessage, isCancelled } from '@/lib/authErrors';
-import { pushEverything } from '@/lib/sync';
+import { pushEverything, pushSongs } from '@/lib/sync';
 import { toast } from '@/lib/toast';
 import { usePlayer } from '@/store/player';
 
@@ -201,6 +201,7 @@ export async function signOutOfMehfil(): Promise<void> {
    */
   try {
     await pushEverything(true);
+    await pushSongs(true);
   } catch {
     /* the sign-out proceeds regardless */
   }

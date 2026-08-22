@@ -35,6 +35,53 @@ export type Track = {
   art?: string;
 };
 
+/**
+ * One song this browser knows personally: played at least once (history), liked,
+ * or both — keyed by video id so the two share one store. The compact keys
+ * (`v/t/a/u/p/l`) match the app's `SongEntry` byte-for-byte so both sync through
+ * the same `users/{uid}/data/songs` document.
+ */
+export type SongEntry = {
+  /** videoId */ v: string;
+  /** title */ t: string;
+  /** artist */ a?: string;
+  /** artUrl */ u?: string;
+  /** playedAt (ms) — present for a history entry */ p?: number;
+  /** likedAt (ms) — present for a liked song */ l?: number;
+};
+
+/** Newest-first liked songs. */
+export function likedSongs(songs: Record<string, SongEntry>): SongEntry[] {
+  return Object.values(songs)
+    .filter((e) => e.l != null)
+    .sort((a, b) => (b.l ?? 0) - (a.l ?? 0));
+}
+
+/** Newest-first play history (songs actually played). */
+export function recentSongs(songs: Record<string, SongEntry>): SongEntry[] {
+  return Object.values(songs)
+    .filter((e) => e.p != null)
+    .sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
+}
+
+/** The later of two optional timestamps (for merging two devices' songs). */
+function newer(a?: number, b?: number): number | undefined {
+  if (a == null) return b;
+  if (b == null) return a;
+  return a > b ? a : b;
+}
+
+/** History cap; liked songs are never evicted. Matches the app. */
+const SONGS_HISTORY_MAX = 500;
+
+/** Keep every liked song and the most-recent [SONGS_HISTORY_MAX] played ones. */
+function trimSongs(songs: Record<string, SongEntry>): Record<string, SongEntry> {
+  const keep: Record<string, SongEntry> = {};
+  for (const e of Object.values(songs)) if (e.l != null) keep[e.v] = e;
+  for (const e of recentSongs(songs).slice(0, SONGS_HISTORY_MAX)) keep[e.v] = e;
+  return keep;
+}
+
 /** How many playlists to keep. Beyond this the least recently played goes. */
 export const LIBRARY_MAX = 60;
 
@@ -169,6 +216,8 @@ type State = {
   textScale: number;
 
   library: SavedList[];
+  /** Personal song store: play history + liked songs, keyed by video id. */
+  songs: Record<string, SongEntry>;
   stations: Station[];
 
   /**
@@ -227,6 +276,13 @@ type Actions = {
   /** Pin a playlist to the top of the library, or unpin it. */
   togglePin: (list: string) => void;
   removeFromLibrary: (list: string) => void;
+
+  /** Record a play (de-duped by song, bumps its date) — feeds history. */
+  recordPlay: (track: Track) => void;
+  /** Like an unliked song / unlike a liked one. Returns the new liked state. */
+  toggleLikeSong: (track: Track) => boolean;
+  /** Fold another device's songs in (newest play wins, a like on either sticks). */
+  mergeSongs: (remote: SongEntry[]) => void;
 };
 
 export const usePlayer = create<State & Actions>()(
@@ -269,6 +325,7 @@ export const usePlayer = create<State & Actions>()(
       textScale: 1,
 
       library: [],
+      songs: {},
       stations: [],
 
       user: null,
@@ -659,6 +716,59 @@ export const usePlayer = create<State & Actions>()(
           ),
         }),
 
+      recordPlay: (track) => {
+        const id = track.id;
+        if (!id) return;
+        const cur = get().songs;
+        const existing = cur[id];
+        const entry: SongEntry = {
+          v: id,
+          t: existing?.t || track.title || 'Unknown',
+          a: track.artist ?? existing?.a,
+          u: track.art ?? existing?.u,
+          p: Date.now(),
+          l: existing?.l,
+        };
+        set({ songs: trimSongs({ ...cur, [id]: entry }) });
+      },
+
+      toggleLikeSong: (track) => {
+        const id = track.id;
+        if (!id) return false;
+        const cur = get().songs;
+        const existing = cur[id];
+        const nowLiked = existing?.l == null;
+        const entry: SongEntry = {
+          v: id,
+          t: existing?.t || track.title || 'Unknown',
+          a: track.artist ?? existing?.a,
+          u: track.art ?? existing?.u,
+          p: existing?.p,
+          l: nowLiked ? Date.now() : undefined,
+        };
+        set({ songs: trimSongs({ ...cur, [id]: entry }) });
+        return nowLiked;
+      },
+
+      mergeSongs: (remote) => {
+        const cur = { ...get().songs };
+        for (const r of remote) {
+          if (!r.v) continue;
+          const local = cur[r.v];
+          cur[r.v] = local
+            ? {
+                v: r.v,
+                t: local.t || r.t,
+                a: local.a ?? r.a,
+                u: local.u ?? r.u,
+                p: newer(local.p, r.p),
+                l: newer(local.l, r.l),
+              }
+            : r;
+        }
+        set({ songs: trimSongs(cur) });
+      },
+
       /**
        * Bringing a channel's playlists across.
        *
@@ -704,6 +814,7 @@ export const usePlayer = create<State & Actions>()(
       skipHydration: true,
       partialize: (s) => ({
         library: s.library,
+        songs: s.songs,
         volume: s.volume,
         muted: s.muted,
         shuffle: s.shuffle,

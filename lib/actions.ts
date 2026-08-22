@@ -129,6 +129,8 @@ function streamUrl(videoId: string): string {
  */
 let resumeStreak = 0;
 let playingSince = 0;
+/** The last song id written to play history, so a resume/seek does not rewrite it. */
+let lastRecordedId = '';
 const RESUME_STREAK_MAX = 15;
 
 let frontSince = 0;
@@ -676,6 +678,13 @@ function onStateChange(player: YT.Player, state: number): void {
     applyRate(player);
     captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
+    // Record the play once per track — feeds "Recently played". De-duped in the
+    // store, but the id guard keeps a resume/seek from rewriting it each time.
+    const nowPlaying = s.tracks[s.index];
+    if (nowPlaying?.id && nowPlaying.id !== lastRecordedId) {
+      lastRecordedId = nowPlaying.id;
+      s.recordPlay(nowPlaying);
+    }
   } else if (state === PLAYER_STATE.PAUSED) {
     /**
      * A PAUSE NOBODY HERE ASKED FOR IS STILL THE LISTENER'S PAUSE.
