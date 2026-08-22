@@ -23,6 +23,7 @@ import {
 } from '@/lib/yt';
 import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
+import { SAFE_MODE } from '@/lib/safeMode';
 
 /**
  * BACKGROUND PLAYBACK ON A PHONE lives or dies on which player is used.
@@ -40,6 +41,7 @@ import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
  */
 function useAudioEngine(): boolean {
   return (
+    !SAFE_MODE &&
     process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
     typeof document !== 'undefined' &&
     usePlayer.getState().mode === 'virtual' &&
@@ -54,6 +56,7 @@ function useAudioEngine(): boolean {
 /** Is a background-capable audio engine even available for this queue? */
 function audioEngineAvailable(): boolean {
   return (
+    !SAFE_MODE &&
     process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
     typeof document !== 'undefined' &&
     usePlayer.getState().mode === 'virtual'
@@ -1556,6 +1559,15 @@ export async function loadImport(
   /** Only passed when reopening the list this browser was last playing. */
   resume?: Resume,
 ): Promise<{ ok: boolean; error?: string }> {
+  // Compliance mode disables the third-party importers (Spotify/Apple/Deezer/
+  // Gaana), which read those services' pages. YouTube playlists are unaffected —
+  // they play through YouTube's own embed, not this path.
+  if (SAFE_MODE) {
+    const msg = 'Importing from other services is turned off here. Paste a YouTube link instead.';
+    usePlayer.getState().set({ status: 'error', error: msg });
+    return { ok: false, error: msg };
+  }
+
   const parsed = parseSource(input);
   if (!parsed) {
     return {

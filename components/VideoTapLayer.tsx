@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
+import { SAFE_MODE } from '@/lib/safeMode';
 
 /**
  * A transparent layer over the theater video. It exists for two reasons:
@@ -26,7 +27,7 @@ export function VideoTapLayer({ onTap, step = 10 }: { onTap?: () => void; step?:
     <div className="absolute inset-0 z-[5] flex">
       <Half dir={-1} step={step} onTap={onTap} />
       <Half dir={1} step={step} onTap={onTap} />
-      {!playing && (
+      {!playing && !SAFE_MODE && (
         <span className="pointer-events-none absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-cream-50">
           <svg viewBox="0 0 24 24" className="h-7 w-7 translate-x-[1px]" fill="currentColor" aria-hidden>
             <path d="M8 5v14l11-7z" />

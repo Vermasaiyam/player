@@ -239,13 +239,17 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
   width: 100% !important;
   height: 100% !important;
   border: 0;
-  /* Hide YouTube's own chrome — the title/channel bar along the top and the
-     YouTube wordmark bottom-right — which the embed shows however we set
-     modestbranding/controls and which is not ours to style. Scaling the frame
-     up a touch pushes those top/bottom strips outside the overflow-hidden
-     stage, so only the picture shows. The cost is a ~9% zoom into the video,
-     which for a music video is unnoticeable. (Pairs with the tap layer, which
-     already keeps the pointer off the embed so hover chrome never appears.) */
+}
+
+/* Hide YouTube's own chrome — the title/channel bar along the top and the
+   YouTube wordmark bottom-right — which the embed shows however we set
+   modestbranding/controls and which is not ours to style. Scaling the frame up
+   a touch pushes those top/bottom strips outside the overflow-hidden stage, so
+   only the picture shows. The cost is a ~9% zoom into the video, unnoticeable
+   for a music video. Gated on `data-clean`, which PlayerHost drops in
+   compliance mode (NEXT_PUBLIC_SAFE_MODE) so the plain player shows its
+   branding as YouTube intends. */
+[data-video][data-clean] #mehfil-player-mount {
   transform: scale(1.18);
   transform-origin: center center;
 }

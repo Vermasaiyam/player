@@ -15,6 +15,7 @@ import {
 import { applyCaps, watchConnection } from '@/lib/device';
 import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
 import { keepAudible } from '@/lib/keepAudible';
+import { SAFE_MODE } from '@/lib/safeMode';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
@@ -1036,6 +1037,9 @@ export default function PlayerHost() {
     <div
       ref={stage}
       data-video={videoMode ? '' : undefined}
+      // Present unless compliance mode: gates the branding-hiding zoom in
+      // globals.css, so a SAFE_MODE deployment shows YouTube's plain player.
+      data-clean={SAFE_MODE ? undefined : ''}
       aria-hidden={!videoMode}
       className={
         immersive

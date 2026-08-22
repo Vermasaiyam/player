@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { resolveSaavn } from '@/lib/saavn';
+import { SAFE_MODE } from '@/lib/safeMode';
 
 /**
  * A song → a real, directly-playable audio URL.
@@ -31,6 +32,13 @@ const API_KEY = process.env.STREAM_API_KEY; // optional, if the instance require
 const REDIRECT = { status: 302 as const, headers: { 'Cache-Control': 'private, max-age=60' } };
 
 export async function GET(request: Request) {
+  // Compliance mode: resolve nothing. The client already stays on the YouTube
+  // embed (see useAudioEngine), so this is only ever hit by a stale request —
+  // answer 501 ("streaming not configured"), which it treats as "use the embed".
+  if (SAFE_MODE) {
+    return NextResponse.json({ error: 'streaming disabled' }, { status: 501 });
+  }
+
   const params = new URL(request.url).searchParams;
 
   // ── Primary: JioSaavn by song name (+ artist to disambiguate) ──
