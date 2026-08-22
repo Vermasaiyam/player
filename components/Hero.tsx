@@ -2,6 +2,7 @@
 
 import { usePlayer } from '@/store/player';
 import Greeting from '@/components/Greeting';
+import HomeShelves from '@/components/HomeShelves';
 import PlaylistInput from '@/components/PlaylistInput';
 import Quote from '@/components/Quote';
 import Stats from '@/components/Stats';
@@ -72,6 +73,10 @@ export default function Hero() {
       )}
 
       <Stats />
+
+      {/* Your playlists / liked / recently played — hidden until there is
+          something to show, so a first visit still sees the clean landing. */}
+      <HomeShelves />
     </div>
   );
 }

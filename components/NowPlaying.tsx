@@ -6,6 +6,7 @@ import ShareButton from '@/components/ShareButton';
 import {
   External,
   Heart,
+  Library,
   Lyrics as LyricsIcon,
   Screen,
   Spinner,
@@ -30,9 +31,11 @@ export default function NowPlaying() {
   const buffering = usePlayer((s) => s.buffering);
   const saved = usePlayer((s) => Boolean(listId && s.library.some((l) => l.list === listId)));
   const toggleVideoMode = usePlayer((s) => s.toggleVideoMode);
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const set = usePlayer((s) => s.set);
 
   const track = tracks[index];
+  const liked = usePlayer((s) => Boolean(track?.id && s.songs[track.id]?.l != null));
   if (!track) return null;
 
   const query = encodeURIComponent(`${track.title ?? ''} ${track.artist ?? ''}`.trim());
@@ -174,14 +177,25 @@ export default function NowPlaying() {
           >
             <Swap />
           </button>
+          {track.id && (
+            <button
+              type="button"
+              onClick={() => toggleLikeSong(track)}
+              aria-pressed={liked}
+              {...labelled(liked ? 'Remove from Liked Songs' : 'Add to Liked Songs')}
+              className={`icon-btn h-9 w-9 text-[1rem] ${liked ? 'text-gold-400' : ''}`}
+            >
+              <Heart className={liked ? 'fill-current' : ''} />
+            </button>
+          )}
           {listId && (
             <button
               type="button"
               onClick={saveCurrentList}
-              {...labelled(saved ? 'Saved to library' : 'Save to library')}
+              {...labelled(saved ? 'Playlist saved to library' : 'Save playlist to library')}
               className={`icon-btn h-9 w-9 text-[1rem] ${saved ? 'text-gold-400' : ''}`}
             >
-              <Heart className={saved ? 'fill-current' : ''} />
+              <Library />
             </button>
           )}
           {/* Sharing what is playing is the commonest reason to reach for this row. */}
