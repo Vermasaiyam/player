@@ -34,7 +34,18 @@ import { labelled } from '@/lib/labelled';
  * ended up sitting over each other.)
  */
 
-export function TheaterHeader({ stage }: { stage?: RefObject<HTMLDivElement> }) {
+export function TheaterHeader({
+  stage,
+  onExit,
+}: {
+  stage?: RefObject<HTMLDivElement>;
+  /**
+   * Only passed when the panel has filled a sideways phone. Nothing in the app
+   * can un-rotate a handset, so that state needs a door — without one, turning
+   * the phone would be a one-way trip into a screen with no page behind it.
+   */
+  onExit?: () => void;
+}) {
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
   const listTitle = usePlayer((s) => s.listTitle);
@@ -58,7 +69,33 @@ export function TheaterHeader({ stage }: { stage?: RefObject<HTMLDivElement> }) 
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        {stage && <FullScreenButton stage={stage} />}
+        {/*
+          Instead of the fullscreen button, never alongside it. Sideways the
+          screen is already full, so offering to fill it again is a control that
+          cannot do anything — and two buttons that both look like "fullscreen"
+          is worse than one that plainly says how to get out.
+
+          `exitLandscape` as well as the state change, in case this got here
+          through the real Fullscreen API on a device that has it: leaving our
+          layout while the browser stayed fullscreen would look like the button
+          had failed.
+        */}
+        {onExit ? (
+          <button
+            type="button"
+            className="pill !py-1.5 !text-[0.71875rem]"
+            onClick={() => {
+              void exitLandscape();
+              onExit();
+            }}
+            {...labelled('Exit full screen')}
+          >
+            <Close className="text-[0.875rem] text-gold-400" />
+            <span className="hidden sm:inline">Exit full screen</span>
+          </button>
+        ) : (
+          stage && <FullScreenButton stage={stage} />
+        )}
         <button
           type="button"
           className="pill !py-1.5 !text-[0.71875rem]"

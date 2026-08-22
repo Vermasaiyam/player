@@ -97,9 +97,55 @@ export default function PlayerHost() {
   const [pinned, setPinned] = useState(false);
   const [reserve, setReserve] = useState(0);
 
+  /**
+   * A PHONE TURNED SIDEWAYS WITH A VIDEO ON IS A FULL SCREEN, NOT A PAGE.
+   *
+   * Rotating used to leave theater as an ordinary block in the flow, so the
+   * page scrolled and the panel handed over to the mini bar — a strip of video
+   * at the bottom of a landscape screen, with the rest of the site above it.
+   * Nobody rotates a phone to read a page; they rotate it to watch, and every
+   * player people already use answers that by filling the screen.
+   *
+   * The Fullscreen API is deliberately NOT used for this. It needs a user
+   * gesture (a rotation is not one), iOS Safari does not implement it on
+   * ordinary elements at all, and the button in the theater header already
+   * offers it to the devices that do. Covering the viewport in CSS works
+   * everywhere and needs nobody's permission.
+   *
+   * `max-width: 1023px` rather than a height test, to match the
+   * `landscape:max-lg:` rules the header and controls already size themselves
+   * with — a laptop in landscape is not what this is about.
+   */
+  const [sideways, setSideways] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(orientation: landscape) and (max-width: 1023px)');
+    const read = () => setSideways(query.matches);
+    read();
+    query.addEventListener('change', read);
+    return () => query.removeEventListener('change', read);
+  }, []);
+
+  /**
+   * The way out. Nothing here can un-rotate the phone, so filling the screen on
+   * rotation has to come with an explicit escape or it is a trap: somebody who
+   * wants the page back while still sideways would have no move left. Pressing
+   * it drops to the ordinary theater panel, with the page beneath it again.
+   *
+   * Reset whenever the phone comes back upright or theater is left, so the
+   * choice applies to this sideways spell and not for ever.
+   */
+  const [escaped, setEscaped] = useState(false);
+  useEffect(() => {
+    if (!sideways || !videoMode) setEscaped(false);
+  }, [sideways, videoMode]);
+
+  const immersive = videoMode && sideways && !escaped;
+
   useEffect(() => {
     const el = slot.current;
-    if (!el || !videoMode) {
+    // Sideways, the panel IS the screen — there is nothing for a bar to hand
+    // over to, and watching it scroll away is the bug being fixed.
+    if (!el || !videoMode || immersive) {
       setPinned(false);
       return;
     }
@@ -110,19 +156,22 @@ export default function PlayerHost() {
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [videoMode]);
+  }, [videoMode, immersive]);
 
   // The height to hold open, measured while the panel is still in place — and
   // kept up to date, since the video size setting changes it.
   useEffect(() => {
     const el = stage.current;
-    if (!el || !videoMode || pinned) return;
+    // Measured only while the panel is actually in the flow — pinned or
+    // immersive it has left, and its own size then says nothing about the room
+    // it used to take.
+    if (!el || !videoMode || pinned || immersive) return;
     const read = () => setReserve(el.offsetHeight);
     read();
     const observer = new ResizeObserver(read);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [videoMode, pinned, videoSize]);
+  }, [videoMode, pinned, immersive, videoSize]);
 
   // Room at the end of the page, the same as <MiniPlayer/> does for its own
   // bar: this one is `fixed` too, so nothing in the document knows it is there
@@ -926,13 +975,36 @@ export default function PlayerHost() {
    * same reconciliation slot.
    */
   return (
-    <div ref={slot} style={pinned ? { height: reserve } : undefined}>
+    <div ref={slot} style={pinned || immersive ? { height: reserve } : undefined}>
     <div
       ref={stage}
       data-video={videoMode ? '' : undefined}
       aria-hidden={!videoMode}
       className={
-        pinned
+        immersive
+          ? /**
+             * SIDEWAYS: THE PANEL IS THE SCREEN.
+             *
+             * `fixed`, which the rest of theater deliberately is not — see
+             * CONTEXT.md §3. That rule exists because a fixed theater in
+             * PORTRAIT covered the page and forced a body scroll lock, trapping
+             * the reader on one screen. Rotated, being the whole screen is the
+             * entire point and there is nothing else to scroll to; no scroll
+             * lock is taken, and the exit button in the header is the way back.
+             *
+             * Opaque ground, unlike the in-flow panel: that one has no
+             * background so the single <Backdrop/> runs unbroken behind it,
+             * whereas this has to cover the page rather than sit on it.
+             *
+             * NOT the three-row stack the upright panel uses. Measured on an
+             * 844x390 screen, a header row and a controls row left the picture
+             * 169px of the 390 — a small video with furniture around it, which
+             * is the opposite of what rotating a phone is for. So the film takes
+             * the whole surface and the chrome floats over it, the way every
+             * player people already use handles a full screen.
+             */
+            'fixed inset-0 z-50 overflow-hidden bg-ink-900'
+          : pinned
           ? /**
              * The same panel, pinned and redrawn as a bar. NOT a different
              * component: the iframe has to stay in the node it was built in,
@@ -1010,14 +1082,46 @@ export default function PlayerHost() {
       // mode simply omits it.
       style={videoMode ? undefined : { left: 0, bottom: 0 }}
     >
-      {videoMode && !pinned ? <TheaterHeader stage={stage} /> : null}
+      {/*
+        `contents` when upright, so the wrapper vanishes for layout and the
+        header is the grid's own first row exactly as before. Sideways it
+        becomes a floating band, with a gradient so a title stays readable over
+        a bright frame, and side padding that clears a rotated phone's notch.
+      */}
+      {videoMode && !pinned ? (
+        <div
+          className={
+            immersive
+              ? 'absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-ink-900/90 via-ink-900/50 to-transparent pb-8 pt-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]'
+              : 'contents'
+          }
+        >
+          <TheaterHeader stage={stage} onExit={immersive ? () => setEscaped(true) : undefined} />
+        </div>
+      ) : null}
 
-      <div className={videoMode ? (pinned ? 'shrink-0' : 'flex min-h-0 items-center justify-center') : ''}>
+      <div
+        className={
+          videoMode
+            ? pinned
+              ? 'shrink-0'
+              : immersive
+                ? 'absolute inset-0 flex items-center justify-center'
+                : 'flex min-h-0 items-center justify-center'
+            : ''
+        }
+      >
         <div
           className={
             videoMode
               ? `aspect-video overflow-hidden rounded-xl bg-black ring-1 ring-white/10 ${
-                  pinned
+                  immersive
+                    ? // Height-led, capped in width: the picture takes the whole
+                      // middle row, and `max-w-full` pulls it back in on a screen
+                      // too narrow for 16:9 at that height rather than letting it
+                      // run off the sides.
+                      'h-full w-auto max-h-full max-w-full'
+                    : pinned
                     ? /**
                        * `pointer-events-none` is the point of this line.
                        *
@@ -1042,7 +1146,21 @@ export default function PlayerHost() {
         </div>
       </div>
 
-      {videoMode ? pinned ? <TheaterMiniChrome /> : <TheaterControls /> : null}
+      {videoMode ? (
+        pinned ? (
+          <TheaterMiniChrome />
+        ) : (
+          <div
+            className={
+              immersive
+                ? 'absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-ink-900/90 via-ink-900/50 to-transparent px-2 pt-8 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]'
+                : 'contents'
+            }
+          >
+            <TheaterControls />
+          </div>
+        )
+      ) : null}
     </div>
     </div>
   );
