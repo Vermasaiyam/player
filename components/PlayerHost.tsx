@@ -20,6 +20,7 @@ import { addSeconds, addSong } from '@/lib/stats';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
 import { clearLocalAfterSignOut, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
+import { labelled } from '@/lib/labelled';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 
@@ -140,6 +141,22 @@ export default function PlayerHost() {
   }, [sideways, videoMode]);
 
   const immersive = videoMode && sideways && !escaped;
+
+  /**
+   * Tap the picture to put the chrome away, tap again to bring it back — what
+   * every full-screen player does, and the only way to actually SEE a film on a
+   * 390px-tall screen once a title bar and a control card are floating over it.
+   *
+   * No auto-hide timer. Controls that vanish on their own are their own
+   * complaint, and a tap is unambiguous.
+   *
+   * Always back on when the screen is left, so nobody rotates in later and
+   * finds a video with no visible way out.
+   */
+  const [chrome, setChrome] = useState(true);
+  useEffect(() => {
+    if (!immersive) setChrome(true);
+  }, [immersive]);
 
   useEffect(() => {
     const el = slot.current;
@@ -1083,6 +1100,29 @@ export default function PlayerHost() {
       style={videoMode ? undefined : { left: 0, bottom: 0 }}
     >
       {/*
+        THE TAP TARGET, and the reason the picture is `pointer-events-none`.
+        
+        Two problems with one answer. YouTube paints its own play/pause button
+        and wordmark over the frame the instant a pointer touches it, and that
+        chrome is not ours to style or suppress — the only way to stop it is to
+        keep the pointer off the embed entirely. But the picture is also the
+        thing you tap to hide the controls.
+        
+        So the embed never receives the tap: this transparent layer sits over it
+        and takes them instead. Below the chrome in the stack (z-5 against
+        z-10), so the buttons still get their own taps; above the film, so
+        everywhere else toggles.
+      */}
+      {immersive && (
+        <button
+          type="button"
+          onClick={() => setChrome((on) => !on)}
+          className="absolute inset-0 z-[5] cursor-default"
+          {...labelled(chrome ? 'Hide the controls' : 'Show the controls')}
+        />
+      )}
+
+      {/*
         `contents` when upright, so the wrapper vanishes for layout and the
         header is the grid's own first row exactly as before. Sideways it
         becomes a floating band, with a gradient so a title stays readable over
@@ -1092,7 +1132,9 @@ export default function PlayerHost() {
         <div
           className={
             immersive
-              ? 'absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-ink-900/90 via-ink-900/50 to-transparent pb-8 pt-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]'
+              ? `absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-ink-900/90 via-ink-900/50 to-transparent pb-8 pt-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] transition-opacity duration-200 ${
+                  chrome ? 'opacity-100' : 'pointer-events-none opacity-0'
+                }`
               : 'contents'
           }
         >
@@ -1120,7 +1162,12 @@ export default function PlayerHost() {
                       // middle row, and `max-w-full` pulls it back in on a screen
                       // too narrow for 16:9 at that height rather than letting it
                       // run off the sides.
-                      'h-full w-auto max-h-full max-w-full'
+                      //
+                      // `pointer-events-none` for the same reason as the mini
+                      // bar: a pointer on the embed summons YouTube's own
+                      // play/pause button and wordmark over the frame. The
+                      // transparent layer above takes every tap instead.
+                      'pointer-events-none h-full w-auto max-h-full max-w-full'
                     : pinned
                     ? /**
                        * `pointer-events-none` is the point of this line.
@@ -1153,7 +1200,9 @@ export default function PlayerHost() {
           <div
             className={
               immersive
-                ? 'absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-ink-900/90 via-ink-900/50 to-transparent px-2 pt-8 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]'
+                ? `absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-ink-900/90 via-ink-900/50 to-transparent px-2 pt-8 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] transition-opacity duration-200 ${
+                    chrome ? 'opacity-100' : 'pointer-events-none opacity-0'
+                  }`
                 : 'contents'
             }
           >
