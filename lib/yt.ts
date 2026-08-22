@@ -155,6 +155,13 @@ export function parseVideoId(input: string): string | null {
       return VIDEO_ID.test(id) ? id : null;
     }
 
+    // Path-based ids: a Short (`/shorts/<id>`), the embed/old watch paths
+    // (`/embed/<id>`, `/v/<id>`) and a premiere (`/live/<id>`). YouTube hands
+    // these out as readily as `/watch?v=` now — a Shorts link carried no `v=`,
+    // so it was rejected as "not a link".
+    const byPath = url.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/);
+    if (byPath) return byPath[1];
+
     const v = url.searchParams.get('v')?.trim();
     return v && VIDEO_ID.test(v) ? v : null;
   } catch {

@@ -56,6 +56,11 @@ test('parseVideoId handles watch urls, short links and bare ids', () => {
   assert.equal(parseVideoId('https://youtu.be/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
   assert.equal(parseVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
   assert.equal(parseVideoId('https://youtube.com/watch?v=short'), null);
+  // Shorts, embed and premiere/live paths — no ?v=, so these used to be rejected.
+  assert.equal(parseVideoId('https://www.youtube.com/shorts/y5o6X2EE8L4'), 'y5o6X2EE8L4');
+  assert.equal(parseVideoId('https://www.youtube.com/embed/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(parseVideoId('https://www.youtube.com/live/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(parseVideoId('https://www.youtube.com/shorts/tooshort'), null);
 });
 
 test('cleanTitle strips the promo tax but never empties the title', () => {
