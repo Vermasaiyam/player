@@ -15,9 +15,21 @@ export type SaavnSong = {
 };
 
 /**
+ * A hit must clear this to be accepted. Below it, the wanted title barely
+ * relates to any result — as happens for a YouTube Short or a non-song video —
+ * and returning the top hit anyway plays a COMPLETELY WRONG song. Returning
+ * nothing instead lets the caller fall back to YouTube, which plays the actual
+ * audio. An exact title (+10) or a substring match (+6) clears it easily; only
+ * a genuine 80%+ word overlap does on tokens alone — so real songs pass and
+ * unrelated ones do not.
+ */
+const MIN_SCORE = 4;
+
+/**
  * Choose the result that best matches the wanted title (and artist), so a cover,
  * remix or a same-titled different song does not win just for ranking first.
- * Returns the top playable hit as a last resort when nothing scores.
+ * Returns undefined when nothing matches with confidence — the caller then falls
+ * back to YouTube rather than playing a wrong song.
  */
 export function pickBest(
   results: SaavnSong[],
@@ -36,8 +48,12 @@ export function pickBest(
     const rt = norm(r.title ?? '');
     let score = -i * 0.5; // gentle nudge toward JioSaavn's own ranking
 
+    // The shorter of the two as a fraction of the longer — so a one-word hit
+    // like "War" being a substring of a long Short title does NOT count as a
+    // match (it used to score +6 and play a wrong song).
+    const ratio = Math.min(rt.length, wt.length) / Math.max(rt.length, wt.length, 1);
     if (rt === wt) score += 10;
-    else if (rt.includes(wt) || wt.includes(rt)) score += 6;
+    else if ((rt.includes(wt) || wt.includes(rt)) && ratio >= 0.5) score += 6;
     else {
       const rtTokens = rt.split(' ').filter(Boolean);
       const shared = rtTokens.filter((t) => wtTokens.has(t)).length;
@@ -66,7 +82,8 @@ export function pickBest(
     }
   });
 
-  return best ?? results.find((r) => r.more_info?.encrypted_media_url);
+  // Only a confident match — otherwise nothing, so the caller uses YouTube.
+  return bestScore >= MIN_SCORE ? best : undefined;
 }
 
 /** Lowercase, strip punctuation/diacritics to bare words for comparison. */

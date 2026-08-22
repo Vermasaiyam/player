@@ -44,10 +44,14 @@ test('skips a hit with no playable media', () => {
   assert.equal(best?.more_info?.encrypted_media_url, 'yes');
 });
 
-test('falls back to the first playable hit when nothing matches well', () => {
+test('returns nothing when no hit matches well (so the caller uses YouTube)', () => {
+  // A YouTube Short's title matches no real song — playing the top hit anyway
+  // was a completely wrong song. Nothing should come back.
   const results = [song('Totally Different Song', 'Someone Else')];
-  const best = pickBest(results, 'Nothing Like It', 'Nobody');
-  assert.equal(best?.title, 'Totally Different Song');
+  assert.equal(pickBest(results, 'Nothing Like It', 'Nobody'), undefined);
+  // And a non-song title (a Short's caption) yields nothing, not a bogus hit.
+  const shorts = [song('War', 'Vishal-Shekhar'), song('Movie Song', 'Someone')];
+  assert.equal(pickBest(shorts, 'Best War Movie Dunkirk Christopher Nolan', 'Cinema Darshan'), undefined);
 });
 
 test('empty results yield nothing', () => {
