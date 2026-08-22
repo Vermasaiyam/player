@@ -23,6 +23,7 @@ import {
 } from '@/lib/yt';
 import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
+import { unplayableAction } from '@/lib/backgroundSkip';
 import { SAFE_MODE } from '@/lib/safeMode';
 
 /**
@@ -1085,6 +1086,30 @@ function onError(code: number): void {
       status: 'error',
       error: 'That one will not play here. It may be private, taken down, or unavailable in your country.',
     });
+    return;
+  }
+
+  /**
+   * BEHIND A LOCKED PHONE, KEEP THE MUSIC GOING.
+   *
+   * The retry ladder below is right in front of the listener and wrong behind
+   * them — see lib/backgroundSkip for the whole argument. Pass over what cannot
+   * play here and move on, one sweep of the queue at most.
+   */
+  const action = unplayableAction({
+    hidden: typeof document !== 'undefined' && document.hidden,
+    backgroundEngine: isAudioEngine(player),
+    queueLength: tracks.length,
+    streak: errorStreak + 1,
+  });
+  if (action !== 'retry') {
+    errorStreak += 1;
+    record('player:background-skip', { streak: errorStreak, action });
+    if (action === 'stop') {
+      set({ playing: false, error: 'Nothing in this list would play — stopped here.' });
+      return;
+    }
+    window.setTimeout(usePlayer.getState().next, 500);
     return;
   }
 
