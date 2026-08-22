@@ -100,7 +100,10 @@ const csp = [
 
   // Playback, and the sign-in helper frames. Everything else is same-origin.
   `frame-src ${YT.join(' ')} ${FIREBASE_AUTH_FRAMES.join(' ')}`.trim(),
-  `media-src 'self' blob: ${YT.join(' ')} ${STREAM_ORIGIN}`.trim(),
+  // `*.saavncdn.com` is where JioSaavn serves the actual audio the `<audio>`
+  // engine plays (via a 302 from /api/stream); without it the element is
+  // blocked and every JioSaavn track fails silently.
+  `media-src 'self' blob: ${YT.join(' ')} https://*.saavncdn.com ${STREAM_ORIGIN}`.trim(),
 
   "worker-src 'self' blob:",
   "manifest-src 'self'",

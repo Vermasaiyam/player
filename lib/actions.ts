@@ -46,9 +46,18 @@ function useAudioEngine(): boolean {
   );
 }
 
-/** The same-origin route that resolves a video id to a playable audio URL. */
+/**
+ * The same-origin route that resolves a track to a playable audio URL. We pass
+ * the song NAME (`q`) so `/api/stream` can find it on JioSaavn — which needs no
+ * video id and gives a direct, background-capable URL — and keep the video id
+ * (`v`) as the fallback for a configured YouTube extractor. The name is looked
+ * up from the queue by id, since the engine only hands us the id it is loading.
+ */
 function streamUrl(videoId: string): string {
-  return `/api/stream?v=${encodeURIComponent(videoId)}`;
+  const t = usePlayer.getState().tracks.find((x) => x.id === videoId);
+  const q = t ? (t.query ?? trackQuery(t.title ?? '', t.artist)) : '';
+  const v = `v=${encodeURIComponent(videoId)}`;
+  return q ? `/api/stream?q=${encodeURIComponent(q)}&${v}` : `/api/stream?${v}`;
 }
 
 /**

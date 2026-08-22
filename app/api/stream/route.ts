@@ -1,25 +1,25 @@
 import { NextResponse } from 'next/server';
+import { resolveSaavn } from '@/lib/saavn';
 
 /**
- * A YouTube video id → a real, directly-playable audio URL.
+ * A song → a real, directly-playable audio URL.
  *
  * This is the one piece that makes background playback on a phone possible: the
  * app plays the URL this returns through a plain `<audio>` element, which a
  * phone keeps running with the screen off, instead of through YouTube's embed,
  * which does not. See lib/audioEngine.
  *
- * WHERE THE AUDIO COMES FROM, and the line this respects. This route does not
- * extract anything itself and contains no YouTube-specific logic. It forwards
- * the request to a SELF-HOSTED extraction service — cobalt
- * (github.com/imputnet/cobalt) — that the operator deploys and points at with
- * `STREAM_ENDPOINT`. The operator owns that service, the Terms-of-Service
- * decision that comes with running it, and the bandwidth. With the env var
- * unset this route is off and returns 501, and the app falls back to the embed.
+ * WHERE THE AUDIO COMES FROM. Given a song name (`?q=`), it resolves a direct
+ * `aac.saavncdn.com` URL from JioSaavn's catalogue (lib/saavn) and redirects to
+ * it — the primary path, needing no service to run and no video id. If that
+ * misses and a self-hosted cobalt extractor is configured (`STREAM_ENDPOINT`),
+ * it falls back to extracting the YouTube id (`?v=`). With neither available it
+ * answers 404 (JioSaavn miss) or 501 (nothing configured), which the client
+ * treats as "this track is unplayable here" and skips.
  *
- * It redirects (302) to the service's own tunnel URL rather than piping the
- * bytes, so the audio streams phone-to-service directly and none of it crosses
- * this serverless function — which has neither the timeout budget nor the
- * bandwidth allowance to relay audio for every listener.
+ * It redirects (302) rather than piping the bytes, so the audio streams
+ * phone-to-source directly and none of it crosses this serverless function —
+ * which has neither the timeout budget nor the bandwidth to relay every listener.
  */
 
 export const runtime = 'nodejs';
@@ -27,14 +27,33 @@ export const runtime = 'nodejs';
 const ENDPOINT = process.env.STREAM_ENDPOINT; // e.g. https://cobalt.example.com
 const API_KEY = process.env.STREAM_API_KEY; // optional, if the instance requires one
 
+// A short-lived redirect: reusable for a moment, never cached as permanent.
+const REDIRECT = { status: 302 as const, headers: { 'Cache-Control': 'private, max-age=60' } };
+
 export async function GET(request: Request) {
-  if (!ENDPOINT) {
-    // Off by design: no extraction service configured. The client treats this
-    // as "use the embed", so it is a normal state, not an error worth logging.
-    return NextResponse.json({ error: 'streaming not configured' }, { status: 501 });
+  const params = new URL(request.url).searchParams;
+
+  // ── Primary: JioSaavn by song name ──
+  const q = (params.get('q') ?? '').slice(0, 200).trim();
+  if (q) {
+    const url = await resolveSaavn(q);
+    if (url) return NextResponse.redirect(url, REDIRECT);
+    // A miss is normal (song not in JioSaavn's catalogue); fall through to any
+    // configured YouTube extractor below before giving up.
   }
 
-  const id = new URL(request.url).searchParams.get('v') ?? '';
+  // ── Fallback: self-hosted cobalt extractor, by YouTube video id ──
+  if (!ENDPOINT) {
+    // Nothing configured. If JioSaavn was tried and missed, this track has no
+    // audio here (404); otherwise streaming is simply off (501). Both are
+    // normal states the client treats as "use the embed / skip".
+    return NextResponse.json(
+      { error: q ? 'no audio for this track' : 'streaming not configured' },
+      { status: q ? 404 : 501 },
+    );
+  }
+
+  const id = params.get('v') ?? '';
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) {
     return NextResponse.json({ error: 'a valid video id is required' }, { status: 400 });
   }
