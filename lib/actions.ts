@@ -24,7 +24,6 @@ import {
 import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
 import { SAFE_MODE } from '@/lib/safeMode';
-import { toast } from '@/lib/toast';
 
 /**
  * BACKGROUND PLAYBACK ON A PHONE lives or dies on which player is used.
@@ -1052,7 +1051,6 @@ function onError(code: number): void {
    */
   if (isAudioEngine(player) && mode === 'virtual' && tracks.length === 1 && tracks[0]?.id) {
     const id = tracks[0].id!;
-    toast("This song isn't on JioSaavn — playing the video. It won't keep playing in the background.", 'info', 5000);
     generation += 1;
     try {
       player?.destroy?.();
@@ -1067,7 +1065,17 @@ function onError(code: number): void {
     }
     creating = null;
     lastAttempt = Date.now();
-    set({ player: null, playerReady: false, engine: 'yt', mode: 'yt', status: 'ready', error: null });
+    set({
+      player: null,
+      playerReady: false,
+      engine: 'yt',
+      mode: 'yt',
+      status: 'ready',
+      error: null,
+      // A persistent line under the title — a toast would be gone before it was
+      // read. Cleared when the next song or list loads.
+      backgroundUnavailable: true,
+    });
     void createPlayer({ list: null, videoId: id, autoplay: true }).catch(() => {});
     return;
   }
@@ -1163,6 +1171,7 @@ export function loadList(
     // keeps it going in the background and puts controls on the lock screen. With
     // no backend it falls straight back to the embed, exactly as before.
     mode: list ? 'yt' : 'virtual',
+    backgroundUnavailable: false,
     sourceUrl: null,
     listId: list,
     listTitle: '',
@@ -1422,6 +1431,7 @@ async function loadMix(
     status: 'loading',
     error: null,
     mode: 'virtual',
+    backgroundUnavailable: false,
     sourceUrl: null,
     listId,
     listTitle: 'YouTube Mix',
@@ -1617,6 +1627,7 @@ export async function loadImport(
     status: 'loading',
     error: null,
     mode: 'virtual',
+    backgroundUnavailable: false,
     sourceUrl: input.trim(),
     listId: null,
     listTitle: '',
@@ -1810,6 +1821,7 @@ export function clearList(): void {
     status: 'idle',
     error: null,
     mode: 'yt',
+    backgroundUnavailable: false,
     sourceUrl: null,
     listId: null,
     listTitle: '',

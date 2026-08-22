@@ -198,6 +198,14 @@ type State = {
   videoMode: boolean;
 
   /**
+   * True when the current song was not on JioSaavn and is playing through the
+   * YouTube embed instead — which will not continue in the background. Shown as
+   * a quiet line under the title (a toast would vanish before it was read).
+   * Cleared whenever a new song or list loads.
+   */
+  backgroundUnavailable: boolean;
+
+  /**
    * Playback rate. Audio and video come from the same element, so they can
    * never drift apart. `rates` is what the player will actually accept — read
    * from it rather than assumed, so the UI can't offer a rate that gets
@@ -318,6 +326,7 @@ export const usePlayer = create<State & Actions>()(
       shuffle: false,
       repeat: 'all',
       videoMode: false,
+      backgroundUnavailable: false,
 
       rate: 1,
       rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],

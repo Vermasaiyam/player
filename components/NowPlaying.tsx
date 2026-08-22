@@ -32,6 +32,7 @@ export default function NowPlaying() {
   const saved = usePlayer((s) => Boolean(listId && s.library.some((l) => l.list === listId)));
   const toggleVideoMode = usePlayer((s) => s.toggleVideoMode);
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+  const backgroundUnavailable = usePlayer((s) => s.backgroundUnavailable);
   const set = usePlayer((s) => s.set);
 
   const track = tracks[index];
@@ -134,6 +135,12 @@ export default function NowPlaying() {
         {track.artist && (
           <p className="mt-2.5 text-[0.8125rem] font-medium uppercase tracking-[0.2em] text-cream-400">
             {track.artist}
+          </p>
+        )}
+        {backgroundUnavailable && (
+          <p className="mx-auto mt-3 max-w-xs text-balance text-[0.6875rem] leading-relaxed text-cream-500">
+            This song isn&rsquo;t on JioSaavn, so it&rsquo;s playing as a video — it won&rsquo;t keep
+            playing when you leave the app or lock your screen.
           </p>
         )}
       </div>
