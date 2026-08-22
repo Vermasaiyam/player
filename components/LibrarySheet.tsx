@@ -1,8 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { usePlayer, type SavedList } from '@/store/player';
-import { openSaved } from '@/lib/actions';
+import {
+  likedSongs,
+  recentSongs,
+  usePlayer,
+  type SavedList,
+  type SongEntry,
+} from '@/store/player';
+import { openSaved, openSong } from '@/lib/actions';
 import { PLATFORM_NAME, parseSource } from '@/lib/importParse';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
@@ -10,7 +16,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
-import { Pencil, Play, Star, Trash } from '@/components/icons';
+import { Heart, Pencil, Play, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 
 const SHORTCUTS: [string, string][] = [
@@ -36,6 +42,10 @@ export default function LibrarySheet() {
   const remove = usePlayer((s) => s.removeFromLibrary);
   const rename = usePlayer((s) => s.renameList);
   const togglePin = usePlayer((s) => s.togglePin);
+  const songs = usePlayer((s) => s.songs);
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+  const liked = likedSongs(songs);
+  const recent = recentSongs(songs).slice(0, 50);
   const set = usePlayer((s) => s.set);
 
   /**
@@ -136,6 +146,34 @@ export default function LibrarySheet() {
           </p>
         )}
       </Section>
+
+      {liked.length > 0 && (
+        <Section label={`Liked songs · ${liked.length}`}>
+          {liked.map((s) => (
+            <SongRow
+              key={s.v}
+              song={s}
+              liked
+              onPlay={() => openSong({ id: s.v, title: s.t, list: '' })}
+              onToggleLike={() => toggleLikeSong({ id: s.v, title: s.t, artist: s.a, art: s.u })}
+            />
+          ))}
+        </Section>
+      )}
+
+      {recent.length > 0 && (
+        <Section label="Recently played">
+          {recent.map((s) => (
+            <SongRow
+              key={s.v}
+              song={s}
+              liked={s.l != null}
+              onPlay={() => openSong({ id: s.v, title: s.t, list: '' })}
+              onToggleLike={() => toggleLikeSong({ id: s.v, title: s.t, artist: s.a, art: s.u })}
+            />
+          ))}
+        </Section>
+      )}
 
       <Section label="Text size">
         <TextSize />
@@ -338,6 +376,51 @@ function Row({
           <Trash />
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * A single liked/recently-played song: art, title, artist, and a heart to
+ * like/unlike. Tapping the row plays the song on its own.
+ */
+function SongRow({
+  song,
+  liked,
+  onPlay,
+  onToggleLike,
+}: {
+  song: SongEntry;
+  liked: boolean;
+  onPlay: () => void;
+  onToggleLike: () => void;
+}) {
+  const art = song.u || `https://i.ytimg.com/vi/${song.v}/mqdefault.jpg`;
+  return (
+    <div className="group flex items-center gap-2 rounded-2xl p-2 transition hover:bg-white/[0.05]">
+      <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={art} alt="" loading="lazy" className="h-full w-full object-cover" />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[0.84375rem] text-cream-50">{song.t}</span>
+          {song.a && (
+            <span className="mt-0.5 block truncate text-[0.71875rem] text-cream-600">{song.a}</span>
+          )}
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={onToggleLike}
+        aria-pressed={liked}
+        {...labelled(liked ? `Remove ${song.t} from Liked Songs` : `Add ${song.t} to Liked Songs`)}
+        className={`icon-btn h-8 w-8 shrink-0 text-[0.9375rem] focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 ${
+          liked ? 'text-gold-400 opacity-100' : 'opacity-0'
+        }`}
+      >
+        <Heart className={liked ? 'fill-current' : ''} />
+      </button>
     </div>
   );
 }
