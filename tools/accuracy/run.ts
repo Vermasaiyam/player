@@ -26,20 +26,27 @@ type Row = Case & {
   pickedArtist: string;
   declared: number;
   real: number;
+  url?: string | null;
   flags: string[];
   alternatives: string[];
 };
 
-async function realSeconds(song: SaavnSong): Promise<number> {
+/** The URL the app would actually play, exactly as lib/saavn.ts builds it. */
+function mediaUrl(song: SaavnSong): string | null {
   const enc = song.more_info?.encrypted_media_url;
-  if (!enc) return 0;
+  if (!enc) return null;
   let url: string;
   try {
     url = desEcbDecrypt(KEY, Buffer.from(enc, 'base64')).toString('utf8');
-  } catch { return -1; }
+  } catch { return null; }
   const has320 = song.more_info?.['320kbps'] === true || song.more_info?.['320kbps'] === 'true';
-  const br = has320 ? 320 : 96;
-  if (has320) url = url.replace('_96.mp4', '_320.mp4');
+  return has320 ? url.replace('_96.mp4', '_320.mp4') : url;
+}
+
+async function realSeconds(song: SaavnSong): Promise<number> {
+  const url = mediaUrl(song);
+  if (!url) return -1;
+  const br = url.includes('_320.mp4') ? 320 : 96;
   try {
     const h = await fetch(url, { method: 'HEAD', signal: S() });
     const len = Number(h.headers.get('content-length') || 0);
@@ -67,13 +74,14 @@ async function run(c: Case): Promise<Row> {
   if (!song) {
     // Not automatically wrong: nothing confident means the caller uses YouTube.
     flags.push(results.length ? 'NO-PICK' : 'NO-RESULTS');
-    return { ...c, query, picked: null, pickedArtist: '', declared: 0, real: 0, flags, alternatives };
+    return { ...c, query, picked: null, pickedArtist: '', declared: 0, real: 0, url: null, flags, alternatives };
   }
 
   const title = String(song.title ?? '').replace(/&quot;/g, '"');
   const artist = (song.more_info?.artistMap?.primary_artists ?? []).map((x) => x.name).join(', ');
   const declared = Number(song.more_info?.duration ?? 0);
   const real = await realSeconds(song);
+  const url = mediaUrl(song);
 
   const nt = norm(title);
   const nw = norm(wantTitle);
@@ -103,7 +111,7 @@ async function run(c: Case): Promise<Row> {
     if (naTokens.length && !naTokens.some((w) => narrow.includes(w))) flags.push('ARTIST-MISS-NARROW');
     if (naTokens.length && !naTokens.some((w) => wide.includes(w))) flags.push('ARTIST-MISS-WIDE');
   }
-  return { ...c, query, picked: title, pickedArtist: artist, declared, real, flags, alternatives };
+  return { ...c, query, picked: title, pickedArtist: artist, declared, real, url, flags, alternatives };
 }
 
 const cases: Case[] = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url), 'utf8'));
