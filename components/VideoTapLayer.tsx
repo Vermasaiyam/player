@@ -17,10 +17,22 @@ import { usePlayer } from '@/store/player';
  *    single tap calls [onTap] (toggle play, or hide the chrome in fullscreen).
  */
 export function VideoTapLayer({ onTap, step = 10 }: { onTap?: () => void; step?: number }) {
+  // YouTube paints a big play/pause button in the dead centre whenever the
+  // video is paused. The scale-clip that hides its title/logo cannot reach the
+  // centre, so a matching disc is laid over it while paused — our own, clean,
+  // and pointer-transparent so the taps below still work.
+  const playing = usePlayer((s) => s.playing);
   return (
     <div className="absolute inset-0 z-[5] flex">
       <Half dir={-1} step={step} onTap={onTap} />
       <Half dir={1} step={step} onTap={onTap} />
+      {!playing && (
+        <span className="pointer-events-none absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-cream-50">
+          <svg viewBox="0 0 24 24" className="h-7 w-7 translate-x-[1px]" fill="currentColor" aria-hidden>
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </span>
+      )}
     </div>
   );
 }
