@@ -24,6 +24,7 @@ import {
 import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
 import { SAFE_MODE } from '@/lib/safeMode';
+import { toast } from '@/lib/toast';
 
 /**
  * BACKGROUND PLAYBACK ON A PHONE lives or dies on which player is used.
@@ -1038,9 +1039,38 @@ function adoptGoodResolve(player: YT.Player): void {
 
 function onError(code: number): void {
   // 2 bad id · 5 html5 · 100 removed · 101/150 embedding disabled.
-  const { tracks, set } = usePlayer.getState();
+  const { tracks, set, player, mode } = usePlayer.getState();
   record('player:error', { code, streak: errorStreak });
   logEvent('player_error', { code, streak: errorStreak });
+
+  /**
+   * A SINGLE SONG THE AUDIO ENGINE COULD NOT PLAY — almost always a JioSaavn
+   * miss (the song is not in their catalogue). There is nothing to skip to, so
+   * fall back to the YouTube embed, which plays it. It will not continue in the
+   * background there, so say so once. (A multi-track queue keeps its skip
+   * behaviour — this only fires for a one-song queue.)
+   */
+  if (isAudioEngine(player) && mode === 'virtual' && tracks.length === 1 && tracks[0]?.id) {
+    const id = tracks[0].id!;
+    toast("This song isn't on JioSaavn — playing the video. It won't keep playing in the background.", 'info', 5000);
+    generation += 1;
+    try {
+      player?.destroy?.();
+    } catch {
+      /* element already gone */
+    }
+    const mount = document.getElementById(MOUNT_ID);
+    if (mount && mount.tagName === 'IFRAME') {
+      const fresh = document.createElement('div');
+      fresh.id = MOUNT_ID;
+      mount.replaceWith(fresh);
+    }
+    creating = null;
+    lastAttempt = Date.now();
+    set({ player: null, playerReady: false, engine: 'yt', mode: 'yt', status: 'ready', error: null });
+    void createPlayer({ list: null, videoId: id, autoplay: true }).catch(() => {});
+    return;
+  }
 
   if (!tracks.length) {
     set({
@@ -1127,7 +1157,12 @@ export function loadList(
   state.set({
     status: 'loading',
     error: null,
-    mode: 'yt',
+    // A YouTube PLAYLIST stays on the embed (it owns its own running order). A
+    // single video becomes a one-track VIRTUAL queue, so — when a stream backend
+    // is configured — it plays through the JioSaavn audio engine, which is what
+    // keeps it going in the background and puts controls on the lock screen. With
+    // no backend it falls straight back to the embed, exactly as before.
+    mode: list ? 'yt' : 'virtual',
     sourceUrl: null,
     listId: list,
     listTitle: '',
