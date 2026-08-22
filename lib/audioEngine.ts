@@ -61,21 +61,65 @@ export function createAudioEngine(opts: Options) {
    */
   let wantId = '';
   let started = false;
+  /**
+   * Network retries spent on the CURRENT track, reset the moment sound comes
+   * out again. A phone on a weak signal drops packets mid-song; the browser
+   * fires `error` with MEDIA_ERR_NETWORK and, left alone, the queue treats that
+   * as an unplayable track and skips — the song stopping in the middle. So a
+   * network (or transient decode) error reloads the SAME track and resumes from
+   * where it stopped, giving up only after it truly cannot come back.
+   */
+  let retries = 0;
+  const MAX_RETRIES = 4;
 
   const emit = (code: number) => opts.onState(code);
 
-  el.addEventListener('playing', () => emit(PLAYER_STATE.PLAYING));
+  el.addEventListener('playing', () => {
+    retries = 0; // sound is out — the network is back
+    emit(PLAYER_STATE.PLAYING);
+  });
   el.addEventListener('pause', () => {
     // The pause the element fires as it ends is not a real pause — ENDED covers
     // it, and forwarding both makes the queue think the listener stopped.
     if (!el.ended) emit(PLAYER_STATE.PAUSED);
   });
+  // `waiting` (ran out of buffer) and `stalled` (fetch produced nothing) both
+  // mean "wait, do not skip" — surface them as buffering so the UI shows a
+  // spinner rather than a dead play button, and the element resumes itself.
   el.addEventListener('waiting', () => emit(PLAYER_STATE.BUFFERING));
+  el.addEventListener('stalled', () => emit(PLAYER_STATE.BUFFERING));
   el.addEventListener('ended', () => emit(PLAYER_STATE.ENDED));
   el.addEventListener('error', () => {
-    // 2 (network) / 3 (decode) / 4 (src not supported) → treat as "unplayable",
-    // the same bucket the embed's 150 lands in, so the queue's retry/skip path
-    // handles it identically.
+    const code = el.error?.code;
+    // MEDIA_ERR_NETWORK (2) and MEDIA_ERR_DECODE (3) are the recoverable ones —
+    // a blip, not a bad file. Reload the same track (which also re-resolves a
+    // fresh CDN URL, curing an expired one) and resume from the same second.
+    // MEDIA_ERR_SRC_NOT_SUPPORTED (4) is a genuinely unplayable source; give up
+    // straight away rather than reload a URL that will never work.
+    const recoverable = code === 2 || code === 3;
+    if (recoverable && currentId && wantId === currentId && retries < MAX_RETRIES) {
+      retries += 1;
+      const resumeAt = el.currentTime || 0;
+      emit(PLAYER_STATE.BUFFERING);
+      el.src = opts.streamUrl(currentId);
+      el.load();
+      const onReady = () => {
+        el.removeEventListener('canplay', onReady);
+        if (wantId !== currentId) return; // skipped away while retrying
+        if (resumeAt > 0) {
+          try {
+            el.currentTime = resumeAt;
+          } catch {
+            /* not seekable yet; playback just starts from the top of the retry */
+          }
+        }
+        void el.play().catch(() => {});
+      };
+      el.addEventListener('canplay', onReady);
+      return;
+    }
+    // Out of retries or an unplayable source → the same bucket the embed's 150
+    // lands in, so the queue's retry/skip path handles it identically.
     opts.onError(150);
   });
 
@@ -83,6 +127,7 @@ export function createAudioEngine(opts: Options) {
     wantId = id;
     currentId = id;
     started = false;
+    retries = 0;
     emit(PLAYER_STATE.BUFFERING);
     el.src = opts.streamUrl(id);
     el.load();
