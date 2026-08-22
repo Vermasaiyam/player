@@ -18,20 +18,29 @@ import { SAFE_MODE } from '@/lib/safeMode';
  *    single tap calls [onTap] (toggle play, or hide the chrome in fullscreen).
  */
 export function VideoTapLayer({ onTap, step = 10 }: { onTap?: () => void; step?: number }) {
-  // YouTube paints a big play/pause button in the dead centre whenever the
-  // video is paused. The scale-clip that hides its title/logo cannot reach the
-  // centre, so a matching disc is laid over it while paused — our own, clean,
-  // and pointer-transparent so the taps below still work.
+  // WHY A FULL COVER WHEN PAUSED, not just a small mask.
+  //
+  // YouTube's embed cannot be told to hide its own chrome. When the video is
+  // paused OR still loading it throws up the whole set at once — the title and
+  // channel along the top, a big play button dead centre, the YouTube wordmark
+  // bottom-right — and on a PHONE all of it is larger, so clipping the edges
+  // (globals.css) never reaches it. The one thing that reliably hides every
+  // piece on every screen is to paint over the whole frame while it is not
+  // playing, with our own clean play button. Once it plays, YouTube hides its
+  // own chrome and the cover lifts. Pointer-transparent, so a tap still falls
+  // through to the halves below (which resume playback).
   const playing = usePlayer((s) => s.playing);
   return (
     <div className="absolute inset-0 z-[5] flex">
       <Half dir={-1} step={step} onTap={onTap} />
       <Half dir={1} step={step} onTap={onTap} />
       {!playing && !SAFE_MODE && (
-        <span className="pointer-events-none absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-cream-50">
-          <svg viewBox="0 0 24 24" className="h-7 w-7 translate-x-[1px]" fill="currentColor" aria-hidden>
-            <path d="M8 5v14l11-7z" />
-          </svg>
+        <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-white/10 text-cream-50 ring-1 ring-white/15">
+            <svg viewBox="0 0 24 24" className="h-7 w-7 translate-x-[1px]" fill="currentColor" aria-hidden>
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </span>
         </span>
       )}
     </div>

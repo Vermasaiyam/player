@@ -239,6 +239,12 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
   width: 100% !important;
   height: 100% !important;
   border: 0;
+  /* The embed must never receive a tap. YouTube surfaces its title bar, play
+     button and wordmark the instant a pointer touches it — and on a phone a tap
+     reached it through the overlay before. The VideoTapLayer above handles every
+     tap (play/pause and double-tap-seek), so nothing is lost by making the frame
+     itself inert. */
+  pointer-events: none;
 }
 
 /* Hide YouTube's own chrome — the title/channel bar along the top and the
