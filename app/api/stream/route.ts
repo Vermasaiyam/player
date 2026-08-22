@@ -25,6 +25,22 @@ import { SAFE_MODE } from '@/lib/safeMode';
 
 export const runtime = 'nodejs';
 
+/**
+ * Runs from Mumbai.
+ *
+ * JioSaavn licenses its INTERNATIONAL catalogue for India only. Asked from a
+ * US region it answers with nothing for Ed Sheeran, The Weeknd, Adele, Queen —
+ * measured, 22 of 22 Western tracks in tools/accuracy missed from the default
+ * region and every Indian-language one resolved identically. Those 22 then
+ * fell back to the YouTube embed, which on a phone means no background
+ * playback: the whole point of resolving a direct audio URL.
+ *
+ * Only this route moves. It is the only caller of lib/saavn, it does no
+ * database work, and it answers with a 302 rather than the bytes, so the extra
+ * hop costs one redirect and never touches the audio stream itself.
+ */
+export const preferredRegion = 'bom1';
+
 const ENDPOINT = process.env.STREAM_ENDPOINT; // e.g. https://cobalt.example.com
 const API_KEY = process.env.STREAM_API_KEY; // optional, if the instance requires one
 
