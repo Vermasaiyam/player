@@ -1020,7 +1020,13 @@ export default function PlayerHost() {
              * the whole surface and the chrome floats over it, the way every
              * player people already use handles a full screen.
              */
-            'fixed inset-0 z-50 overflow-hidden bg-ink-900'
+            // `z-30`, and the number is load-bearing: high enough to cover
+            // the page (content z-10, top bar z-20), low enough to stay UNDER
+            // the sheets at z-40. At z-50 it sat over them, so Lyrics and Queue
+            // opened behind the film — the tap registered, the panel slid in,
+            // and nobody could see any of it. The mini bar is the only other
+            // thing at z-40 and it is suppressed here anyway.
+            'fixed inset-0 z-30 overflow-hidden bg-ink-900'
           : pinned
           ? /**
              * The same panel, pinned and redrawn as a bar. NOT a different
