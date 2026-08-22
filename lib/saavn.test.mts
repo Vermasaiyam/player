@@ -57,3 +57,46 @@ test('returns nothing when no hit matches well (so the caller uses YouTube)', ()
 test('empty results yield nothing', () => {
   assert.equal(pickBest([], 'x', 'y'), undefined);
 });
+
+/**
+ * Regression: a Spotify import of "Tere Vaaste" played 55 seconds and stopped.
+ *
+ * These are the real hits JioSaavn returns for that query, in its own order.
+ * "Unplugged" beat the actual song by half a point — its shorter title earned
+ * the substring bonus that the full official title, with its "(From …)" tail,
+ * was too long to qualify for.
+ */
+const timed = (title: string, primary: string, duration: number) => {
+  const s = song(title, primary) as ReturnType<typeof song> & {
+    more_info: { duration?: number };
+  };
+  s.more_info.duration = duration;
+  return s;
+};
+
+test('a short unplugged cut does not beat the full track', () => {
+  const results = [
+    timed('Tere Vaaste (From &quot;Zara Hatke Zara Bachke&quot;)', 'Varun Jain', 189),
+    timed('Tere Vaaste - Unplugged', 'Varun Jain', 55),
+    timed('Tere Vaaste - Akbar Sami Techno Mix', 'Varun Jain', 295),
+    timed('Tere Vaaste - Chill Lofi', 'Varun Jain', 157),
+    timed('Tere Vaaste - Jhankar Beats', 'Varun Jain', 189),
+    timed('Tere Vaaste - Club Mix', 'Varun Jain', 169),
+  ];
+  const best = pickBest(results, 'Tere Vaaste', 'Varun Jain, Sachin-Jigar');
+  assert.match(best?.title ?? '', /Zara Hatke/);
+});
+
+test('a snippet loses to the full track even when nothing in its title says so', () => {
+  const results = [
+    timed('Kesariya', 'Arijit Singh', 41), // ranked first, but 41 seconds
+    timed('Kesariya', 'Arijit Singh', 268),
+  ];
+  assert.equal(pickBest(results, 'Kesariya', 'Arijit Singh')?.more_info?.duration, 268);
+});
+
+test('a genuinely short song still wins when it is the only match', () => {
+  // An album interlude is honestly 50 seconds. The penalty must not bury it.
+  const results = [timed('Interlude', 'Some Artist', 50)];
+  assert.equal(pickBest(results, 'Interlude', 'Some Artist')?.title, 'Interlude');
+});

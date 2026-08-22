@@ -10,6 +10,8 @@ export type SaavnSong = {
   more_info?: {
     encrypted_media_url?: string;
     '320kbps'?: string | boolean;
+    /** Seconds, as a string. JioSaavn reports this honestly, even for snippets. */
+    duration?: string | number;
     artistMap?: { primary_artists?: { name?: string }[] };
   };
 };
@@ -24,6 +26,20 @@ export type SaavnSong = {
  * unrelated ones do not.
  */
 const MIN_SCORE = 4;
+
+/**
+ * Titles that mean "a different recording of this song". Matched as plain
+ * substrings against the normalised title, so 'mix' also covers 'Club Mix' and
+ * 'Techno Mix', and 'remix' is kept separately only for readability.
+ */
+const VARIANTS = [
+  'remix', 'mix', 'lofi', 'lo fi', 'cover', 'karaoke', 'instrumental', 'live', 'reverb',
+  'slowed', 'sped up', 'mashup', '8d', 'chipmunk', 'unplugged', 'acoustic', 'reprise',
+  'recreated', 'revisited', 'version', 'jhankar', 'snippet', 'teaser', 'duet',
+];
+
+/** Below this, a hit is a teaser or an interlude rather than the track. */
+const SNIPPET_SECONDS = 90;
 
 /**
  * Choose the result that best matches the wanted title (and artist), so a cover,
@@ -70,11 +86,30 @@ export function pickBest(
       if (waTokens.some((t) => t.length > 2 && ra.includes(t))) score += 5;
     }
 
-    // Penalise variants unless the wanted title actually asked for them.
-    for (const junk of ['remix', 'lofi', 'lo fi', 'cover', 'karaoke', 'instrumental',
-      'live', 'reverb', 'slowed', 'sped up', 'mashup', '8d', 'chipmunk']) {
+    /**
+     * Penalise variants unless the wanted title actually asked for them.
+     *
+     * This list is load-bearing, not decoration. A variant's title is SHORTER
+     * than the real thing's ("Tere Vaaste - Unplugged" against "Tere Vaaste
+     * (From \"Zara Hatke Zara Bachke\")"), which wins it the substring bonus the
+     * full official title is too long to qualify for — so without a penalty
+     * here the variant beats the real song, and an import plays a 55-second
+     * unplugged cut of a three-minute track.
+     */
+    for (const junk of VARIANTS) {
       if (rt.includes(junk) && !wt.includes(junk)) score -= 4;
     }
+
+    /**
+     * A snippet is not the song. JioSaavn carries genuine sub-minute cuts —
+     * unplugged teasers, interludes, promos — and reports their length
+     * truthfully, so length alone catches the ones whose titles do not say what
+     * they are. A penalty rather than a filter, because a handful of real songs
+     * (album interludes) are honestly this short and should still win when
+     * nothing else matches.
+     */
+    const seconds = Number(r.more_info?.duration ?? 0);
+    if (seconds > 0 && seconds < SNIPPET_SECONDS) score -= 5;
 
     if (score > bestScore) {
       bestScore = score;
