@@ -10,7 +10,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
-import { Pencil, Play, Trash } from '@/components/icons';
+import { Pencil, Play, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 
 const SHORTCUTS: [string, string][] = [
@@ -35,6 +35,7 @@ export default function LibrarySheet() {
   const sourceUrl = usePlayer((s) => s.sourceUrl);
   const remove = usePlayer((s) => s.removeFromLibrary);
   const rename = usePlayer((s) => s.renameList);
+  const togglePin = usePlayer((s) => s.togglePin);
   const set = usePlayer((s) => s.set);
 
   /**
@@ -124,6 +125,7 @@ export default function LibrarySheet() {
               active={playing(entry)}
               pinned={entry.pinned}
               onPlay={() => openSaved(entry)}
+              onTogglePin={() => togglePin(entry.list)}
               onRename={(name) => rename(entry.list, name)}
               onRemove={() => remove(entry.list)}
             />
@@ -237,6 +239,7 @@ function Row({
   active,
   pinned,
   onPlay,
+  onTogglePin,
   onRename,
   onRemove,
 }: {
@@ -245,6 +248,7 @@ function Row({
   active: boolean;
   pinned?: boolean;
   onPlay: () => void;
+  onTogglePin?: () => void;
   onRename?: (name: string) => void;
   onRemove?: () => void;
 }) {
@@ -292,13 +296,26 @@ function Row({
           <Play />
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[0.84375rem] text-cream-50">
-            {pinned && <span aria-label="Pinned">★ </span>}
-            {title}
-          </span>
+          <span className="block truncate text-[0.84375rem] text-cream-50">{title}</span>
           <span className="mt-0.5 block truncate text-[0.71875rem] text-cream-600">{meta}</span>
         </span>
       </button>
+
+      {onTogglePin && (
+        // A pinned row keeps its star lit and visible; an unpinned one shows the
+        // outline star on hover/focus like the other row actions.
+        <button
+          type="button"
+          onClick={onTogglePin}
+          aria-pressed={pinned}
+          {...labelled(pinned ? `Unpin ${title}` : `Pin ${title} to the top`)}
+          className={`icon-btn h-8 w-8 shrink-0 text-[0.8125rem] focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 ${
+            pinned ? 'text-gold-400 opacity-100' : 'opacity-0'
+          }`}
+        >
+          <Star className={pinned ? 'fill-current' : ''} />
+        </button>
+      )}
 
       {onRename && (
         <button

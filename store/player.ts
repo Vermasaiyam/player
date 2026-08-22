@@ -224,6 +224,8 @@ type Actions = {
    */
   importLists: (entries: SavedList[]) => number;
   renameList: (list: string, name: string) => void;
+  /** Pin a playlist to the top of the library, or unpin it. */
+  togglePin: (list: string) => void;
   removeFromLibrary: (list: string) => void;
 };
 
@@ -647,6 +649,13 @@ export const usePlayer = create<State & Actions>()(
             // An empty name is a request to go back to the source's own title,
             // not a request to be called "".
             l.list === list ? { ...l, name: name.trim() || undefined } : l,
+          ),
+        }),
+
+      togglePin: (list) =>
+        set({
+          library: get().library.map((l) =>
+            l.list === list ? { ...l, pinned: !l.pinned } : l,
           ),
         }),
 

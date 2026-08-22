@@ -152,6 +152,13 @@ export const Heart = (p: Props) => (
   </Svg>
 );
 
+// Pin/unpin a playlist. Outline by default; add `fill-current` when pinned.
+export const Star = (p: Props) => (
+  <Svg {...p}>
+    <path d="M12 3.5l2.6 5.27 5.82.85-4.21 4.1.99 5.8L12 17.77l-5.2 2.75.99-5.8L3.58 9.62l5.82-.85L12 3.5Z" />
+  </Svg>
+);
+
 export const Gauge = (p: Props) => (
   <Svg {...p}>
     <path d="M4.2 17a8.5 8.5 0 1 1 15.6 0" />
