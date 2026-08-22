@@ -668,7 +668,12 @@ export default function PlayerHost() {
   useEffect(() => {
     let last = false;
     return usePlayer.subscribe((state) => {
-      const want = state.intent === 'play';
+      // Only the iframe needs this. The audio engine plays a same-origin
+      // `<audio>` element, so the page is already genuinely audible — the tone
+      // would be a second, competing audio source that steals the OS media
+      // session from the element (no lock-screen / notification controls) and
+      // burns battery for nothing.
+      const want = state.intent === 'play' && state.engine !== 'audio';
       if (want === last) return;
       last = want;
       keepAudible(want);
