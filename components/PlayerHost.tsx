@@ -824,24 +824,44 @@ export default function PlayerHost() {
         if (unchanged) return;
 
         navigator.mediaSession.playbackState = state.playing ? 'playing' : 'paused';
-        // No id yet means a Spotify import still being matched — there is no
-        // artwork to publish until then.
-        if (!now?.id) return;
+        if (!now) return;
+
+        /**
+         * PUBLISHED EVEN BEFORE THE SONG HAS A VIDEO ID.
+         *
+         * An imported track is matched to YouTube only as the queue reaches it,
+         * and this used to return early until that happened — so the lock
+         * screen kept whatever was there before: the previous song, or another
+         * app's session entirely, with no title and no artwork. The name and
+         * the artist are known from the moment the list loads; only the picture
+         * has to wait, and it arrives on the next pass, because the id changing
+         * is itself what wakes this up.
+         */
         const videoId = now.id;
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: now.title ?? 'Loading…',
+          title: now.title ?? now.query ?? 'Loading…',
           artist: now.artist ?? state.listTitle,
           album: state.listTitle || 'Mehfil',
-          artwork: [
-            { src: thumbUrl(videoId, true), sizes: '120x90', type: 'image/jpeg' },
-            { src: thumbUrl(videoId), sizes: '320x180', type: 'image/jpeg' },
-            {
-              src: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-              sizes: '480x360',
-              type: 'image/jpeg',
-            },
-          ],
+          artwork: videoId
+            ? [
+                { src: thumbUrl(videoId, true), sizes: '120x90', type: 'image/jpeg' },
+                { src: thumbUrl(videoId), sizes: '320x180', type: 'image/jpeg' },
+                {
+                  src: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+                  sizes: '480x360',
+                  type: 'image/jpeg',
+                },
+              ]
+            : [],
         });
+
+        /**
+         * And the timeline with it. Position state is otherwise only refreshed
+         * by the progress tick, which does not run until the new track reports
+         * a length — so between songs the lock screen showed the PREVIOUS
+         * song's scrubber, running past its own end.
+         */
+        if (now.seconds) publishPosition(0, now.seconds);
       }),
     [],
   );
@@ -1313,8 +1333,11 @@ function publishPosition(position: number, duration: number) {
   try {
     navigator.mediaSession.setPositionState({
       duration,
-      position: Math.min(position, duration),
-      playbackRate: 1,
+      position: Math.max(0, Math.min(position, duration)),
+      // The rate the listener actually chose. Hard-coded to 1, the lock
+      // screen's scrubber crept out of step with the song the moment anybody
+      // used the speed control — and stayed wrong for the rest of the track.
+      playbackRate: usePlayer.getState().rate || 1,
     });
   } catch {
     /* Firefox throws on some combinations */
