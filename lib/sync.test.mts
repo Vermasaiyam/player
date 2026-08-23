@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mergeLibraries, mergeTotals, type MergeableList, type MergeableTotals } from './syncMerge.ts';
-import { EMPTY_PUSHED, MIN_INTERVAL_MS, orphans, planPush } from './syncPlan.ts';
+import { EMPTY_PUSHED, MIN_INTERVAL_MS, fingerprintList, orphans, planPush } from './syncPlan.ts';
 
 /**
  * Merging is the part of syncing that can silently destroy something a listener
@@ -213,4 +213,86 @@ test('a playlist nobody renamed carries no undefined fields up', () => {
   );
   assert.equal('name' in sent, false, 'an absent name is absent, not undefined');
   assert.equal(sent.list, 'PL1', 'and the real fields still go');
+});
+
+/**
+ * A playlist the listener builds is the first kind whose CONTENTS live on the
+ * list itself, so the fingerprint has to notice them changing or an added song
+ * would never reach the account.
+ */
+test('a list fingerprint changes when its songs do', () => {
+  const base = { list: 'own:1', title: 'Evening', count: 1, savedAt: 1, source: 'own' };
+  const one = fingerprintList({ ...base, tracks: [{ id: 'a', title: 'A' }] });
+  const swapped = fingerprintList({ ...base, tracks: [{ id: 'b', title: 'B' }] });
+  assert.notEqual(one, swapped, 'a swapped song must not look identical');
+
+  const two = fingerprintList({ ...base, count: 2, tracks: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }] });
+  assert.notEqual(one, two);
+
+  // Order is part of a playlist, so reordering is a change worth sending.
+  const reordered = fingerprintList({ ...base, count: 2, tracks: [{ id: 'b', title: 'B' }, { id: 'a', title: 'A' }] });
+  assert.notEqual(two, reordered);
+
+  // And the same songs are the same fingerprint, or every sync would rewrite
+  // every playlist for ever.
+  assert.equal(one, fingerprintList({ ...base, tracks: [{ id: 'a', title: 'A' }] }));
+});
+
+test('the fingerprint stays short however long the playlist', () => {
+  // It is kept on the device for every list; the songs themselves would be
+  // kilobytes of localStorage per playlist.
+  const tracks = Array.from({ length: 500 }, (_, i) => ({ id: `video${i}`, title: `A song called ${i}` }));
+  const print = fingerprintList({ list: 'own:1', title: 'Long', count: 500, savedAt: 1, tracks });
+  assert.ok(print.length < 80, `fingerprint was ${print.length} characters`);
+});
+
+/**
+ * Merging a playlist the listener BUILT is the one place syncing can quietly
+ * throw away something they made, so it gets its own tests.
+ */
+const own = (playedAt: number, tracks: { id?: string; title?: string; artist?: string }[]) =>
+  ({ list: 'own:1', title: 'Evening', count: tracks.length, savedAt: 1, playedAt, source: 'own', tracks }) as MergeableList;
+
+test('a song added on one device is not lost to the other merely playing', () => {
+  // The laptop added a third song. The phone then PLAYED the list, which makes
+  // its copy "newer" by every other rule here — and would have replaced the
+  // laptop's songs with its own two.
+  const laptop = own(10, [{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+  const phone = own(20, [{ id: 'a' }, { id: 'b' }]);
+  const [merged] = mergeLibraries([laptop], [phone]);
+  assert.deepEqual(merged.tracks?.map((t) => t.id), ['a', 'b', 'c']);
+});
+
+test('both devices adding keeps both songs', () => {
+  const laptop = own(10, [{ id: 'a' }, { id: 'x' }]);
+  const phone = own(20, [{ id: 'a' }, { id: 'y' }]);
+  const [merged] = mergeLibraries([laptop], [phone]);
+  // Newer copy's order first, then what only the other had.
+  assert.deepEqual(merged.tracks?.map((t) => t.id), ['a', 'y', 'x']);
+});
+
+test('the same song on both sides is not doubled by merging', () => {
+  // One device knows the video id, the other only ever had the name — which is
+  // exactly what happens when a song is added from an import on one device and
+  // from a queue on the other.
+  const laptop = own(10, [{ title: 'Kesariya', artist: 'Arijit Singh' }]);
+  const phone = own(20, [{ id: 'abc', title: 'Kesariya', artist: 'Arijit Singh' }]);
+  const [merged] = mergeLibraries([laptop], [phone]);
+  assert.equal(merged.tracks?.length, 1);
+});
+
+test('a cover is not swallowed as a duplicate of the song it covers', () => {
+  const laptop = own(10, [{ title: 'Kesariya', artist: 'Someone Else' }]);
+  const phone = own(20, [{ title: 'Kesariya', artist: 'Arijit Singh' }]);
+  const [merged] = mergeLibraries([laptop], [phone]);
+  assert.equal(merged.tracks?.length, 2);
+});
+
+test('lists with no songs of their own are untouched by any of this', () => {
+  // Every other kind of playlist is a reference to something fetched when it
+  // opens. Adding a `tracks: []` to those would be a change to sync for ever.
+  const a = { list: 'PL1', title: 'A', count: 5, savedAt: 1, playedAt: 10 } as MergeableList;
+  const b = { list: 'PL1', title: 'A', count: 5, savedAt: 1, playedAt: 20 } as MergeableList;
+  const [merged] = mergeLibraries([a], [b]);
+  assert.ok(!('tracks' in merged), 'no tracks key should appear');
 });

@@ -18,6 +18,8 @@ export type MergeableList = {
   pinned?: boolean;
   source?: string;
   seed?: string;
+  /** Only on a playlist the listener built: the songs themselves. */
+  tracks?: { id?: string; title?: string; artist?: string }[];
 };
 
 export type MergeableTotals = {
@@ -28,6 +30,30 @@ export type MergeableTotals = {
   lastSong: string;
   since: number;
 };
+
+/**
+ * The same song, however it reached each device — by video id where both know
+ * it, else by title and artist with the punctuation taken out. Mirrors
+ * `sameSong` in lib/ownLists, which cannot be imported: this module is
+ * deliberately import-free so it can be tested without the app.
+ */
+type MergeTrack = NonNullable<MergeableList['tracks']>[number];
+
+function sameTrack(a: MergeTrack, b: MergeTrack): boolean {
+  if (a.id && b.id) return a.id === b.id;
+  const bare = (v?: string) => (v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const title = bare(a.title);
+  if (!title || title !== bare(b.title)) return false;
+  const aa = bare(a.artist);
+  const ba = bare(b.artist);
+  return !aa || !ba || aa === ba;
+}
+
+function unionTracks(newer: MergeTrack[] | undefined, older: MergeTrack[] | undefined): MergeTrack[] {
+  const out = [...(newer ?? [])];
+  for (const t of older ?? []) if (!out.some((x) => sameTrack(x, t))) out.push(t);
+  return out;
+}
 
 /** Playlists from both sides, most recently played copy of each winning. */
 export function mergeLibraries<T extends MergeableList>(local: T[], remote: T[]): T[] {
@@ -46,6 +72,24 @@ export function mergeLibraries<T extends MergeableList>(local: T[], remote: T[])
     byKey.set(entry.list, {
       ...older,
       ...newer,
+      /**
+       * SONGS ARE UNIONED, NOT REPLACED.
+       *
+       * Everything else here is decided by which copy was played most
+       * recently, and for a playlist the listener BUILDS that rule loses their
+       * work: adding a song does not touch `playedAt`, so a phone that merely
+       * played the list counts as newer than a laptop that added to it, and
+       * the addition disappears on the next sync with nothing to show it ever
+       * existed.
+       *
+       * So both sides' songs are kept — the newer copy's order, with anything
+       * only the older copy has appended. The honest cost: a song removed on
+       * one device comes back until the other has synced. That is visible and
+       * undone with one tap; a silently lost addition is neither.
+       */
+      ...(newer.tracks || older.tracks
+        ? { tracks: unionTracks(newer.tracks, older.tracks) }
+        : {}),
       // A name the listener typed is never dropped because the other copy did
       // not have one, and pinning on either device counts as pinned.
       name: newer.name ?? older.name,

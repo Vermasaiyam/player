@@ -5,6 +5,7 @@ import type { Account } from '@/lib/auth';
 import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
+import { addToOwn, newOwnList, removeFromOwn } from '@/lib/ownLists';
 
 /**
  * A queue entry. `id` is absent for a Spotify import until that track has been
@@ -98,6 +99,21 @@ export const LIBRARY_MAX = 60;
  */
 const PERSIST_TRACK_MAX = 1000;
 
+/**
+ * A song sitting on a playlist the listener built. Enough to play it and to
+ * draw it, so opening one of these fetches nothing.
+ */
+export type OwnTrack = {
+  /** The video id, once known. Absent for an import entry not yet matched. */
+  id?: string;
+  title: string;
+  artist?: string;
+  /** Its own cover, where the source gave one. */
+  art?: string;
+  /** How long it runs, so the audio picked for it can be checked. */
+  seconds?: number;
+};
+
 export type SavedList = {
   /** Stable key: a YouTube playlist id, a mix id, or an imported list's URL. */
   list: string;
@@ -118,9 +134,16 @@ export type SavedList = {
    * name for `import`, kept because libraries saved under it are still out
    * there in people's browsers.
    */
-  source?: 'youtube' | 'import' | 'spotify' | 'mix';
+  source?: 'youtube' | 'import' | 'spotify' | 'mix' | 'own';
   /** The video a mix was built around. Only on mixes. */
   seed?: string;
+  /**
+   * The songs themselves — ONLY on a list the listener built (`source: 'own'`).
+   * Every other kind is a reference to something that lives elsewhere and is
+   * fetched when it opens; this kind IS the songs, which is why they travel
+   * with it into storage and into the account.
+   */
+  tracks?: OwnTrack[];
 };
 
 /**
@@ -292,6 +315,16 @@ type Actions = {
    */
   importLists: (entries: SavedList[]) => number;
   renameList: (list: string, name: string) => void;
+
+  /**
+   * Playlists the listener builds themselves. These live in the same library as
+   * every other kind — see lib/ownLists for why — so renaming, pinning and
+   * removing them already work through the actions above.
+   */
+  createOwnList: (name: string) => string;
+  /** Add a song, refusing one that is already there. Says which happened. */
+  addToOwnList: (list: string, track: OwnTrack) => 'added' | 'duplicate' | 'full';
+  removeFromOwnList: (list: string, track: OwnTrack) => void;
   /** Pin a playlist to the top of the library, or unpin it. */
   togglePin: (list: string) => void;
   removeFromLibrary: (list: string) => void;
@@ -720,6 +753,26 @@ export const usePlayer = create<State & Actions>()(
           library: [merged, ...get().library.filter((l) => l.list !== entry.list)].slice(0, LIBRARY_MAX),
         });
       },
+
+      createOwnList: (name) => {
+        const entry = newOwnList(name);
+        set({ library: [entry, ...get().library].slice(0, LIBRARY_MAX) });
+        return entry.list;
+      },
+
+      addToOwnList: (list, track) => {
+        const entry = get().library.find((l) => l.list === list);
+        if (!entry) return 'full';
+        const { list: next, outcome } = addToOwn(entry, track);
+        if (outcome !== 'added') return outcome;
+        set({ library: get().library.map((l) => (l.list === list ? next : l)) });
+        return outcome;
+      },
+
+      removeFromOwnList: (list, track) =>
+        set({
+          library: get().library.map((l) => (l.list === list ? removeFromOwn(l, track) : l)),
+        }),
 
       renameList: (list, name) =>
         set({

@@ -1704,6 +1704,22 @@ async function startImportedList(
     `${window.location.pathname}?im=${encodeURIComponent(sourceUrl)}`,
   );
 
+  await beginVirtualQueue(tracks, autoplay, resume);
+}
+
+/**
+ * Getting a virtual queue actually playing: warm the next few searches, then
+ * start — building an embed around the first track when there is not one yet.
+ *
+ * Split out of `startImportedList` so a playlist the listener built themselves
+ * begins exactly the same way. The only thing that differed between them was
+ * the address bar, which is the caller's business.
+ */
+async function beginVirtualQueue(
+  tracks: Track[],
+  autoplay: boolean,
+  resume?: Resume,
+): Promise<void> {
   // Warm tracks 2-4 only. Batching track 1 in here would make the first play
   // wait on every search in the batch, since each one is a ~1MB page fetch
   // resolved sequentially server-side.
@@ -2087,8 +2103,58 @@ export function claimWantedSong(): void {
  * the library used to send every one of them through `loadList` — which meant a
  * Spotify entry could be saved and then never opened again.
  */
+/**
+ * Opens a playlist the listener built themselves.
+ *
+ * Nothing is fetched: the songs travel WITH the list, which is the whole point
+ * of this kind. Entries added before their video was known carry only a title
+ * and an artist, and those resolve the same way an import's do, as the queue
+ * reaches them.
+ *
+ * The address bar is cleared rather than given a link. Every other kind of list
+ * can be reopened from its source by anybody; this one exists only in this
+ * library, so a URL claiming to be it would open nothing for whoever followed
+ * it — and would reopen the wrong thing on a reload here.
+ */
+export async function openOwnList(entry: SavedList): Promise<void> {
+  const own = entry.tracks ?? [];
+  const tracks: Track[] = own.map((t) => ({
+    ...(t.id ? { id: t.id } : {}),
+    title: t.title,
+    ...(t.artist ? { artist: t.artist } : {}),
+    ...(t.art ? { art: t.art } : {}),
+    ...(t.seconds ? { seconds: t.seconds } : {}),
+    query: trackQuery(t.title, t.artist),
+  }));
+
+  window.history.replaceState(null, '', window.location.pathname);
+  usePlayer.getState().set({
+    status: 'ready',
+    mode: 'virtual',
+    listId: entry.list,
+    listTitle: entry.name || entry.title,
+    listArt: null,
+    sourceUrl: null,
+    tracks,
+    index: 0,
+    position: 0,
+    truncated: false,
+    error: null,
+    backgroundUnavailable: false,
+    intent: 'play',
+  });
+  usePlayer.getState().rememberList(entry);
+  logEvent('open_own_list', { count: tracks.length });
+  if (!tracks.length) return;
+  await beginVirtualQueue(tracks, true);
+}
+
 export function openSaved(entry: SavedList): void {
   usePlayer.getState().set({ unlocked: true });
+  if (entry.source === 'own') {
+    void openOwnList(entry);
+    return;
+  }
   // `spotify` is what an import was called when Spotify was the only one there
   // was; libraries saved back then still carry it.
   if (entry.source === 'import' || entry.source === 'spotify') {

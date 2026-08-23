@@ -25,6 +25,8 @@ export type PlannableList = {
   pinned?: boolean;
   source?: string;
   seed?: string;
+  /** Only on a playlist the listener built: the songs themselves. */
+  tracks?: { id?: string; title?: string }[];
 };
 
 /** What was last sent up, kept on the device so a reload does not re-send it. */
@@ -44,6 +46,26 @@ export const EMPTY_PUSHED: PushedState = { lists: {}, totals: '', at: 0 };
  * guaranteed across the paths an entry can take through the app, and an
  * incidental reorder would look like a change and cost a write.
  */
+/**
+ * A 32-bit hash of the songs on a playlist the listener built.
+ *
+ * Their contents have to count, or adding a song would never reach the account:
+ * the length alone misses a swap, a reorder, and a remove-then-add. But a
+ * fingerprint is KEPT on the device for every list, so it cannot be the songs
+ * themselves — five hundred of them would be kilobytes of localStorage per
+ * playlist, for a string nobody ever reads.
+ */
+function hashTracks(tracks: PlannableList['tracks']): string {
+  if (!tracks?.length) return '';
+  let h = 0;
+  for (const t of tracks) {
+    for (const ch of `${t.id ?? ''}${t.title ?? ''}|`) {
+      h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+    }
+  }
+  return `${tracks.length}.${(h >>> 0).toString(36)}`;
+}
+
 export function fingerprintList(entry: PlannableList): string {
   return [
     entry.title,
@@ -54,6 +76,7 @@ export function fingerprintList(entry: PlannableList): string {
     entry.pinned ? 1 : 0,
     entry.source ?? '',
     entry.seed ?? '',
+    hashTracks(entry.tracks),
   ].join('');
 }
 
