@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { streamQuery } from './streamQuery.ts';
+
+test('an imported track sends its artist — that is a real credit', () => {
+  const url = streamQuery({ videoId: 'abc', title: 'Kesariya', artist: 'Arijit Singh', imported: true });
+  assert.match(url, /[?&]a=Arijit%20Singh/);
+});
+
+test('a YouTube track sends no artist — that is the uploader, not the singer', () => {
+  // The regression this exists to stop: "T-Series" matches no credit on
+  // JioSaavn, the artist-mismatch penalty then rejected every candidate, and
+  // the whole playlist skipped through itself playing nothing.
+  const url = streamQuery({ videoId: 'abc', title: 'Kesariya', artist: 'T-Series', imported: false });
+  assert.ok(!url.includes('a='), url);
+  assert.match(url, /q=Kesariya/);
+});
+
+test('the stored query stands in when a title was never resolved', () => {
+  const url = streamQuery({ videoId: 'abc', query: 'kesariya arijit', imported: true });
+  assert.match(url, /q=kesariya%20arijit/);
+});
+
+test('with nothing to search for, the video id is all there is', () => {
+  assert.equal(streamQuery({ videoId: 'abc', imported: true }), '/api/stream?v=abc');
+});
+
+test('an imported track with no artist simply omits it', () => {
+  const url = streamQuery({ videoId: 'abc', title: 'Kesariya', imported: true });
+  assert.ok(!url.includes('a='), url);
+});

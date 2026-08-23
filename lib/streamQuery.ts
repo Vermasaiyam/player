@@ -1,0 +1,42 @@
+/**
+ * Building the `/api/stream` query for a track — and the one field that must
+ * not be sent blind.
+ *
+ * `Track.artist` means two different things depending on where the queue came
+ * from, and the difference is not visible in the value:
+ *
+ *   - an IMPORT (Spotify, Apple, JioSaavn) carries a real credit —
+ *     "Arijit Singh", "Varun Jain, Sachin-Jigar"
+ *   - a YOUTUBE playlist carries the UPLOADER'S CHANNEL, because that is all
+ *     oEmbed and `getVideoData` return — "T-Series", "Sony Music India", "YRF"
+ *
+ * A channel name matches no credit JioSaavn holds, so once the scorer began
+ * treating an artist mismatch as evidence of a cover, every track of every
+ * YouTube playlist scored below the bar, resolved to nothing, and was skipped —
+ * the whole list silently thumbnail-cycling through its retry ladder and
+ * playing nothing at all.
+ *
+ * So the artist is sent only when it is known to BE an artist. `sourceUrl` is
+ * exactly that flag: it holds the import's URL and is null for everything that
+ * came from YouTube. It is persisted with the queue, so lists saved before this
+ * are read correctly too.
+ *
+ * Losing the artist on a YouTube list costs only the cover protection, and the
+ * title still has to match. Sending a channel name cost the entire list.
+ */
+
+export function streamQuery(t: {
+  videoId: string;
+  title?: string;
+  artist?: string;
+  /** The stored search string, all an unmatched import entry has. */
+  query?: string;
+  /** The queue came from an import, so `artist` is a credit and not a channel. */
+  imported: boolean;
+}): string {
+  const v = `v=${encodeURIComponent(t.videoId)}`;
+  const q = t.title || t.query || '';
+  if (!q) return `/api/stream?${v}`;
+  const a = t.imported && t.artist ? `&a=${encodeURIComponent(t.artist)}` : '';
+  return `/api/stream?q=${encodeURIComponent(q)}${a}&${v}`;
+}

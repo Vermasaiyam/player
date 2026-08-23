@@ -24,6 +24,7 @@ import {
 import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
 import { unplayableAction } from '@/lib/backgroundSkip';
+import { streamQuery } from '@/lib/streamQuery';
 import { SAFE_MODE } from '@/lib/safeMode';
 
 /**
@@ -72,17 +73,17 @@ function audioEngineAvailable(): boolean {
  * up from the queue by id, since the engine only hands us the id it is loading.
  */
 function streamUrl(videoId: string): string {
-  const t = usePlayer.getState().tracks.find((x) => x.id === videoId);
-  const v = `v=${encodeURIComponent(videoId)}`;
-  // The song NAME (and artist, to disambiguate covers/remixes) so /api/stream
-  // can find it on JioSaavn. Prefer the clean title/artist; fall back to the
-  // stored query string when that is all we have (an unmatched import entry).
-  const title = t?.title ?? '';
-  const artist = t?.artist ?? '';
-  const q = title || t?.query || '';
-  if (!q) return `/api/stream?${v}`;
-  const a = artist ? `&a=${encodeURIComponent(artist)}` : '';
-  return `/api/stream?q=${encodeURIComponent(q)}${a}&${v}`;
+  const s = usePlayer.getState();
+  const t = s.tracks.find((x) => x.id === videoId);
+  return streamQuery({
+    videoId,
+    title: t?.title,
+    artist: t?.artist,
+    query: t?.query,
+    // Set only by an import, and persisted with the queue — see lib/streamQuery
+    // for why sending a YouTube channel name as the artist broke whole lists.
+    imported: Boolean(s.sourceUrl),
+  });
 }
 
 /**
