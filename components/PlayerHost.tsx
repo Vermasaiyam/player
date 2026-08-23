@@ -700,8 +700,12 @@ export default function PlayerHost() {
    * holds it counts as silent to the browser — so a phone freezes it in the
    * background and the music stops, with the video reset to 0:00. A tone far
    * below anything anyone can hear keeps the page itself audible, which is what
-   * the browser's own rule for "do not freeze this" is based on. See
-   * lib/keepAudible.ts for the measurements.
+   * the browser's own rule for "do not freeze this" is based on.
+   *
+   * The tone plays from a real <audio> element, and that is also what puts the
+   * media keys and the lock screen in this page's hands rather than the
+   * iframe's — the handlers above are only reached if this page owns a player
+   * the browser considers controllable. See lib/keepAudible.ts for both.
    *
    * Follows `intent`, NOT `playing` — and the difference is a phone's lock
    * screen. Locking pauses the video, the PAUSED event set `playing` to false,
@@ -720,10 +724,9 @@ export default function PlayerHost() {
     let last = false;
     return usePlayer.subscribe((state) => {
       // Only the iframe needs this. The audio engine plays a same-origin
-      // `<audio>` element, so the page is already genuinely audible — the tone
-      // would be a second, competing audio source that steals the OS media
-      // session from the element (no lock-screen / notification controls) and
-      // burns battery for nothing.
+      // `<audio>` element, so the page is already audible AND already owns the
+      // media session — a second element would compete with it for both, and
+      // burn battery for nothing.
       const want = state.intent === 'play' && state.engine !== 'audio';
       if (want === last) return;
       last = want;
