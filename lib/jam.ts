@@ -96,15 +96,29 @@ export function jamTarget(t: JamTimeline, serverNowMs: number): number {
 }
 
 /**
- * How far out a device may be before it is worth correcting.
+ * CATCHING UP WITHOUT ANYONE HEARING IT.
  *
- * Not as tight as it could be, deliberately. A seek is audible — a stutter, and
- * on the embed a re-buffer — so correcting a 200ms error makes the room sound
- * worse than the error did. Anything under this is inside the spread you get
- * from three devices decoding three streams anyway; past it, one device is
- * playing a different part of the song and that is the thing being fixed.
+ * Seeking to fix drift was the wrong instrument. A seek is a stutter and, on
+ * the embed, a re-buffer — so the threshold had to be loose enough that the
+ * cure was rarer than the disease, and 1.2s of loose is a flange in a room with
+ * two devices in it. It sounded exactly as bad as being out of sync, which is
+ * the thing it was supposed to fix.
+ *
+ * So small errors are corrected by SPEED instead. Three percent is inaudible —
+ * far under the ~6% where anyone hears a pitch change, and both players hold
+ * pitch anyway — and a device 300ms out closes that in ten seconds without a
+ * single break in the sound. A seek is kept for the case it is actually right
+ * for: an error so large the device is somewhere else in the song entirely.
+ *
+ * Two thresholds, not one, because a single one oscillates: start correcting at
+ * START, stop at STOP, and in between leave it alone.
  */
-export const JAM_DRIFT = 1.2;
+export const JAM_NUDGE_START = 0.25;
+export const JAM_NUDGE_STOP = 0.06;
+export const JAM_NUDGE = 0.03;
+
+/** Past this the device is somewhere else in the song; speed cannot fix that. */
+export const JAM_SEEK = 0.9;
 
 /**
  * A device that is buffering is not behind, it is stopped — and it will be
@@ -117,15 +131,28 @@ export const JAM_SETTLE_MS = 2500;
 export type JamFollow = {
   /** Load this video: the room is on a different song. */
   load: string | null;
-  /** Seek here: same song, too far out of step. */
+  /** Seek here: same song, but somewhere else in it. */
   seekTo: number | null;
   /** Start or stop, when the room disagrees with this device. */
   setPlaying: boolean | null;
-  /** Match the room's speed, or the drift comes straight back. */
-  setRate: number | null;
+  /**
+   * What the player should actually RUN at — the room's speed, times a few
+   * percent while this device closes a gap. Never the room's setting on its
+   * own, and never written back to the room: a nudge is this device catching
+   * up, not a decision anybody made.
+   */
+  playerRate: number | null;
+  /** Whether this device is mid-catch-up, to be handed back next time. */
+  nudging: boolean;
 };
 
-export const JAM_NOTHING: JamFollow = { load: null, seekTo: null, setPlaying: null, setRate: null };
+export const JAM_NOTHING: JamFollow = {
+  load: null,
+  seekTo: null,
+  setPlaying: null,
+  playerRate: null,
+  nudging: false,
+};
 
 /**
  * What this device has to do to be in the room — the whole follower, as one
@@ -136,15 +163,22 @@ export const JAM_NOTHING: JamFollow = { load: null, seekTo: null, setPlaying: nu
  * seeks again, which never settles. See JAM_SETTLE_MS.
  */
 export function jamFollow(o: {
-  local: { videoId: string | null; position: number; playing: boolean; rate: number; buffering?: boolean };
+  local: {
+    videoId: string | null;
+    position: number;
+    playing: boolean;
+    rate: number;
+    buffering?: boolean;
+  };
   remote: JamTimeline;
   serverNowMs: number;
   correctedAgoMs?: number;
-  drift?: number;
+  /** Whether the last call left this device catching up. */
+  nudging?: boolean;
 }): JamFollow {
   const { local, remote, serverNowMs } = o;
-  const drift = o.drift ?? JAM_DRIFT;
   const settled = (o.correctedAgoMs ?? Infinity) >= JAM_SETTLE_MS;
+  const roomRate = remote.rate || 1;
 
   // Nothing is playing in the room yet — a jam that has just been made.
   if (!remote.videoId) return JAM_NOTHING;
@@ -154,18 +188,43 @@ export function jamFollow(o: {
   // A different song: everything else follows from the load, and asking for a
   // seek on a video that is about to be replaced is a wasted round trip.
   if (local.videoId !== remote.videoId) {
-    return { load: remote.videoId, seekTo: target, setPlaying: remote.playing, setRate: remote.rate };
+    return {
+      load: remote.videoId,
+      seekTo: target,
+      setPlaying: remote.playing,
+      playerRate: roomRate,
+      nudging: false,
+    };
   }
 
   const out: JamFollow = { ...JAM_NOTHING };
   if (local.playing !== remote.playing) out.setPlaying = remote.playing;
-  if (Math.abs((local.rate || 1) - (remote.rate || 1)) > 0.001) out.setRate = remote.rate;
 
-  // Drift is only meaningful against a player that is actually running: a
-  // buffering one is stopped, and its position is where it will resume.
-  if (settled && !local.buffering && Math.abs(local.position - target) > drift) {
-    out.seekTo = target;
+  /**
+   * Drift is only meaningful against a player that is actually running. A
+   * buffering one is stopped, and a paused room is not drifting at all — both
+   * are put back exactly on the room's speed so nothing is left running fast.
+   */
+  if (!remote.playing || local.buffering || !settled) {
+    if (Math.abs((local.rate || 1) - roomRate) > 0.001) out.playerRate = roomRate;
+    return out;
   }
+
+  const drift = local.position - target; // positive: this device is ahead
+  const size = Math.abs(drift);
+
+  if (size > JAM_SEEK) {
+    out.seekTo = target;
+    out.playerRate = roomRate;
+    return out;
+  }
+
+  // Hysteresis: start correcting at START, stop at STOP, leave it alone between
+  // — one threshold would switch on and off around its own boundary for ever.
+  const nudging = o.nudging ? size > JAM_NUDGE_STOP : size > JAM_NUDGE_START;
+  out.nudging = nudging;
+  const wanted = nudging ? roomRate * (drift > 0 ? 1 - JAM_NUDGE : 1 + JAM_NUDGE) : roomRate;
+  if (Math.abs((local.rate || 1) - wanted) > 0.001) out.playerRate = wanted;
   return out;
 }
 

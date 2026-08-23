@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   JAM_ALPHABET,
   JAM_CODE_LENGTH,
-  JAM_DRIFT,
+  JAM_NUDGE,
+  JAM_NUDGE_START,
+  JAM_SEEK,
   JAM_SETTLE_MS,
   canControl,
   jamChanged,
@@ -77,24 +79,68 @@ test('a device on another song loads it and lands at the right second', () => {
   assert.equal(f.setPlaying, true);
 });
 
-test('small drift is left alone, because the correction is louder than the error', () => {
+test('a device already in step is left completely alone', () => {
   const f = jamFollow({
-    local: { videoId: 'abc', position: 30.5, playing: true, rate: 1 },
+    local: { videoId: 'abc', position: 30.05, playing: true, rate: 1 },
     remote: line(),
     serverNowMs: 1_000_000,
   });
-  assert.equal(f.seekTo, null);
-  assert.equal(f.load, null);
-  assert.ok(0.5 < JAM_DRIFT);
+  assert.deepEqual(f, {
+    load: null, seekTo: null, setPlaying: null, playerRate: null, nudging: false,
+  });
 });
 
-test('real drift is corrected', () => {
+test('a small gap is closed by SPEED, and never by a seek', () => {
+  // Behind by 300ms: a seek here would be a stutter to fix something nobody
+  // could point at. Three percent closes it in ten seconds, silently.
+  const behind = jamFollow({
+    local: { videoId: 'abc', position: 29.7, playing: true, rate: 1 },
+    remote: line(),
+    serverNowMs: 1_000_000,
+  });
+  assert.equal(behind.seekTo, null, 'no stutter');
+  assert.equal(behind.playerRate, 1 + JAM_NUDGE, 'faster, to catch up');
+  assert.equal(behind.nudging, true);
+
+  const ahead = jamFollow({
+    local: { videoId: 'abc', position: 30.3, playing: true, rate: 1 },
+    remote: line(),
+    serverNowMs: 1_000_000,
+  });
+  assert.equal(ahead.playerRate, 1 - JAM_NUDGE, 'slower, to be caught');
+  assert.ok(0.3 > JAM_NUDGE_START && 0.3 < JAM_SEEK);
+});
+
+test('the nudge keeps going below the start line, and stops at the stop line', () => {
+  // One threshold would switch on and off around its own boundary for ever.
+  const stillGoing = jamFollow({
+    local: { videoId: 'abc', position: 29.85, playing: true, rate: 1.03 },
+    remote: line(),
+    serverNowMs: 1_000_000,
+    nudging: true,
+  });
+  assert.equal(stillGoing.nudging, true, '150ms out is under START but over STOP');
+  assert.equal(stillGoing.playerRate, null, 'already at the right speed, nothing to say');
+
+  const done = jamFollow({
+    local: { videoId: 'abc', position: 29.98, playing: true, rate: 1.03 },
+    remote: line(),
+    serverNowMs: 1_000_000,
+    nudging: true,
+  });
+  assert.equal(done.nudging, false);
+  assert.equal(done.playerRate, 1, 'and back to the room speed, not left running fast');
+});
+
+test('a gap too big for speed is seeked, and the speed put back', () => {
   const f = jamFollow({
-    local: { videoId: 'abc', position: 22, playing: true, rate: 1 },
+    local: { videoId: 'abc', position: 22, playing: true, rate: 1.03 },
     remote: line(),
     serverNowMs: 1_000_000,
   });
   assert.equal(f.seekTo, 30);
+  assert.equal(f.playerRate, 1, 'never left mid-nudge after a seek');
+  assert.ok(8 > JAM_SEEK);
 });
 
 test('a device that just corrected is not corrected again', () => {
@@ -118,9 +164,20 @@ test('a buffering device is stopped, not behind', () => {
     serverNowMs: 1_000_000,
   });
   assert.equal(f.seekTo, null, 'seeking mid-buffer only makes it buffer again');
+  assert.equal(f.nudging, false, 'and there is nothing to speed up');
 });
 
-test('play, pause and speed follow the room', () => {
+test('a paused room leaves nobody running fast', () => {
+  const f = jamFollow({
+    local: { videoId: 'abc', position: 40, playing: false, rate: 1.03 },
+    remote: line({ playing: false }),
+    serverNowMs: 1_999_999,
+  });
+  assert.equal(f.seekTo, null, 'a paused room is not drifting');
+  assert.equal(f.playerRate, 1, 'and the nudge is taken off');
+});
+
+test('play, pause and the room speed are followed', () => {
   const paused = jamFollow({
     local: { videoId: 'abc', position: 30, playing: true, rate: 1 },
     remote: line({ playing: false }),
@@ -133,7 +190,7 @@ test('play, pause and speed follow the room', () => {
     remote: line({ rate: 1.5 }),
     serverNowMs: 1_000_000,
   });
-  assert.equal(faster.setRate, 1.5);
+  assert.equal(faster.playerRate, 1.5);
 });
 
 test('a jam with nothing playing asks for nothing', () => {
@@ -142,7 +199,9 @@ test('a jam with nothing playing asks for nothing', () => {
     remote: line({ videoId: null }),
     serverNowMs: 1_000_000,
   });
-  assert.deepEqual(f, { load: null, seekTo: null, setPlaying: null, setRate: null });
+  assert.equal(f.load, null);
+  assert.equal(f.seekTo, null);
+  assert.equal(f.setPlaying, null);
 });
 
 test('only real changes are published — position alone is not one', () => {

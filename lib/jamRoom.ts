@@ -87,19 +87,40 @@ function measureClock(): Promise<void> {
   return measuring;
 }
 
+/**
+ * THREE SAMPLES, AND THE FASTEST ONE WINS.
+ *
+ * A single round trip puts the answer in the middle of the two local readings,
+ * which is only right if the request and the reply took the same time. They
+ * rarely do, and on a phone one of them can be several times the other — so a
+ * single sample can be a hundred milliseconds out, and every device being a
+ * hundred out in a different direction is what a room full of flanging is.
+ *
+ * The shortest round trip has the least room in it to be lopsided, so it is
+ * the best estimate available. Three is enough to skip a bad one and cheap
+ * enough not to matter; this runs once.
+ */
 async function measure(): Promise<void> {
   try {
     const { mod, db } = await firestore();
     const uid = usePlayer.getState().user?.uid;
     if (!uid) return;
     const ref = mod.doc(db, ROOMS, '_clock', 'pings', uid);
-    const before = Date.now();
-    await mod.setDoc(ref, { at: mod.serverTimestamp() });
-    const snap = await mod.getDocFromServer(ref);
-    const after = Date.now();
-    const at = snap.data()?.at;
-    const server = at && typeof at.toMillis === 'function' ? (at.toMillis() as number) : 0;
-    if (server > 0) offset = server - (before + after) / 2;
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const before = Date.now();
+      await mod.setDoc(ref, { at: mod.serverTimestamp() });
+      const snap = await mod.getDocFromServer(ref);
+      const after = Date.now();
+      const at = snap.data()?.at;
+      const server = at && typeof at.toMillis === 'function' ? (at.toMillis() as number) : 0;
+      const trip = after - before;
+      if (server > 0 && trip < best) {
+        best = trip;
+        offset = server - (before + after) / 2;
+      }
+    }
+    if (best === Infinity) measuring = null;
   } catch {
     // Offline, or the rules refused the ping. Zero offset is the safe default,
     // and a retry is allowed: the next join measures again rather than being

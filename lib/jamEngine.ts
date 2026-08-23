@@ -37,6 +37,7 @@ let remote: JamTimeline | null = null;
 let published: JamTimeline | null = null;
 let followedAt = 0;
 let correctedAt = 0;
+let nudging = false;
 
 function local() {
   const s = usePlayer.getState();
@@ -72,19 +73,34 @@ function follow(): void {
     remote,
     serverNowMs: serverNow(),
     correctedAgoMs: Date.now() - correctedAt,
+    nudging,
   });
+  nudging = plan.nudging;
 
   if (plan.load) {
     followedAt = Date.now();
     correctedAt = Date.now();
     // A guest plays the room's song and nothing else — the jam broadcasts what
-    // is playing, not a queue, so there is no list to open here. Their own
-    // queue is left exactly as it was for when they leave.
+    // is playing, not a queue, so there is no list to open here.
     loadList(plan.load, plan.setPlaying !== false, { index: 0, startAt: plan.seekTo ?? 0 });
     return;
   }
 
-  if (plan.setRate != null) me.state.setRate(plan.setRate);
+  /**
+   * STRAIGHT ONTO THE PLAYER, never through `setRate`.
+   *
+   * A catch-up nudge is this device closing a gap, not a speed anybody chose.
+   * Through the store it would light up the Speed control at 1.03x, persist to
+   * the next session, and — worse — be published back to the room as the
+   * room's new speed, which every other device would then match, and chase.
+   */
+  if (plan.playerRate != null) {
+    try {
+      me.state.player?.setPlaybackRate?.(plan.playerRate);
+    } catch {
+      /* a player mid-rebuild; the next tick asks again */
+    }
+  }
   if (plan.seekTo != null) {
     correctedAt = Date.now();
     followedAt = Date.now();
@@ -139,6 +155,7 @@ export function startJamEngine(): () => void {
   let stopWatch: (() => void) | null = null;
   let stopMembers: (() => void) | null = null;
   let timer: number | null = null;
+  let onVisible: (() => void) | null = null;
   let code: string | null = null;
 
   const leave = () => {
@@ -152,8 +169,14 @@ export function startJamEngine(): () => void {
     stopMembers = null;
     if (timer !== null) window.clearInterval(timer);
     timer = null;
+    if (onVisible) {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      onVisible = null;
+    }
     remote = null;
     published = null;
+    nudging = false;
     code = null;
     usePlayer.getState().set({ jamMembers: [], jamApproved: false });
   };
@@ -255,6 +278,20 @@ export function startJamEngine(): () => void {
     });
 
     timer = window.setInterval(follow, TICK_MS);
+
+    /**
+     * COMING BACK IS THE MOMENT IT MATTERS MOST.
+     *
+     * A hidden tab's timers are throttled to about once a minute, so the tick
+     * above is no use to a device that has just been woken — and that device is
+     * the one furthest out, because a foreground-only song went silent while it
+     * was away. Ask immediately instead of up to a minute later.
+     */
+    onVisible = () => {
+      if (!document.hidden) follow();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
   };
 
   let last: string | null = null;

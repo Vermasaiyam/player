@@ -90,6 +90,17 @@ export function refreshBackgroundNotice(): void {
  */
 export function handOffToBackground(): void {
   const s = usePlayer.getState();
+  /**
+   * NOT IN A JAM. The room decides what plays, and this device leaving the
+   * screen is not the room's business.
+   *
+   * Skipping here would be a device quietly playing a different song from
+   * everyone else — and on a device that can drive the room, it would move
+   * everybody along because one person locked their phone. A foreground-only
+   * song simply goes quiet on that device and picks the room back up, at the
+   * right second, when it comes back. Said on screen rather than acted on.
+   */
+  if (s.jam) return;
   if (s.intent !== 'play' || s.mode !== 'virtual' || !audioEngineAvailable()) return;
   if (!foregroundOnly(s.tracks[s.index]?.id)) return;
   const at = s.tracks.findIndex((t, i) => i > s.index && t.id && !embedOnly.has(t.id) && !t.missing);
@@ -1246,7 +1257,10 @@ function onError(code: number): void {
    * play here and move on, one sweep of the queue at most.
    */
   const action = unplayableAction({
-    hidden: typeof document !== 'undefined' && document.hidden,
+    // In a jam, never: passing over a track is choosing a different song from
+    // the rest of the room, and the room's song is not this device's to change.
+    // It waits, and the timeline puts it back in step when it can play again.
+    hidden: typeof document !== 'undefined' && document.hidden && !usePlayer.getState().jam,
     backgroundEngine: isAudioEngine(player),
     queueLength: tracks.length,
     streak: errorStreak + 1,
