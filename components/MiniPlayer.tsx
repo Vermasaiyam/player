@@ -155,17 +155,16 @@ export default function MiniPlayer() {
   // Theater already shows its own controls under the video, and a second set
   // over the top of a film is noise.
   /**
-   * Up when nothing on screen is already showing the song — and that is the
-   * whole rule now.
+   * Up whenever the full player is not on screen — and always, for the whole of
+   * home.
    *
-   * It used to be forced up for the whole of home, from when home had no
-   * transport on it at all. Home now opens with the playing list and its own
-   * now-playing card, so that rule put a bar at the bottom saying exactly what
-   * the card above it said. The card carries `data-nowplaying`, so the
-   * observer above covers home like anywhere else, and scrolling past it still
-   * brings the bar up.
+   * Home has its own now-playing shelf, so for a moment this was left to the
+   * observer like everywhere else. Wrong: home is where you go to look for
+   * something else, the shelf scrolls away within a screen of it, and the bar
+   * is the only transport there is. Asked for explicitly, and it is the right
+   * call — the shelf is a list to pick from, not a transport.
    */
-  const shown = away && !videoMode && Boolean(track);
+  const shown = (away || homeOpen) && !videoMode && Boolean(track);
   const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
   /**
