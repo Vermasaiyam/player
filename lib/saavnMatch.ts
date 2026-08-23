@@ -291,6 +291,26 @@ export function norm(s: string): string {
 }
 
 /**
+ * A YouTube Short, which is never a song JioSaavn has.
+ *
+ * Shorts are vertical clips under a minute — a dance, a joke, a snippet of
+ * somebody else's record — and a music catalogue has none of them. Searching
+ * for one is a round trip that cannot succeed, and it happens before the video
+ * can start, so it is time the listener spends looking at a stalled player.
+ * Skipping it sends them straight to the video, which is the only thing that
+ * was ever going to play.
+ *
+ * The `#` is required. Matching a bare "short" or "shorts" would catch real
+ * titles — a song called "Short Story", a channel with Shorts in its name — and
+ * the cost of being wrong is asymmetric: a false positive quietly loses that
+ * song its background playback, while a false negative only wastes the round
+ * trip this exists to save.
+ */
+export function isShort(title: string): boolean {
+  return /#\s?(?:yt)?shorts?\b/i.test(title);
+}
+
+/**
  * Trim a messy, YouTube-style title into a clean search query: drop
  * "(Official Video)", "Lyrical", everything after a | / [ separator.
  */

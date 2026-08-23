@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clean, pickBest } from './saavnMatch.ts';
+import { clean, isShort, pickBest } from './saavnMatch.ts';
 
 /**
  * The match scorer decides which JioSaavn hit actually plays. Getting it wrong
@@ -249,4 +249,26 @@ test('a hit whose every word is in the query is a match', () => {
   const results = [timed('Tera Hone Laga Hoon', 'Atif Aslam', 265)];
   const best = pickBest(results, 'Tera Hone Laga Hoon - Ajab Prem Ki Ghazab Kahani', undefined);
   assert.equal(best?.title, 'Tera Hone Laga Hoon');
+});
+
+/**
+ * A Short is never in a music catalogue, and the search for one runs BEFORE
+ * the video can start — so it is time spent looking at a stalled player for an
+ * answer that cannot come.
+ */
+test('a Short is recognised and never searched for', () => {
+  assert.ok(isShort('Cute dog dancing #shorts'));
+  assert.ok(isShort('Kesariya dance #Shorts #viral'));
+  assert.ok(isShort('trend #ytshorts'));
+  assert.ok(isShort('one more #short'));
+  assert.ok(isShort('spaced # shorts'));
+});
+
+test('the hash is required, so real titles are not mistaken for Shorts', () => {
+  // Being wrong here is asymmetric: a false positive quietly costs that song
+  // its background playback, a false negative only wastes one round trip.
+  assert.ok(!isShort('Short Story'));
+  assert.ok(!isShort('The Shorts — a song about summer'));
+  assert.ok(!isShort('Kesariya (Lyrical) | Brahmastra'));
+  assert.ok(!isShort('Shortsighted'));
 });

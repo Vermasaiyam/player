@@ -1,6 +1,6 @@
 import { desEcbDecrypt } from './des';
 import { singleflight } from './singleflight';
-import { clean, pickBest, type SaavnSong } from './saavnMatch';
+import { clean, isShort, pickBest, type SaavnSong } from './saavnMatch';
 
 /**
  * A song name → a direct, playable audio URL from JioSaavn's own catalogue.
@@ -41,6 +41,9 @@ export async function resolveSaavn(
   /** The video's length in seconds, so a cover of the right name loses. */
   seconds?: number,
 ): Promise<string | null> {
+  // A Short is never in a music catalogue, so the search cannot succeed —
+  // and it runs before the video can start. See isShort.
+  if (isShort(title)) return null;
   const wantTitle = clean(title);
   if (!wantTitle) return null;
   const q = artist ? `${wantTitle} ${artist}` : wantTitle;
