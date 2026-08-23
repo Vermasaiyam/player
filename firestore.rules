@@ -89,44 +89,97 @@ service cloud.firestore {
      *
      * A jam document is a timeline, not anything about a person: what is
      * playing, how far in, and from when. Anyone signed in may READ one,
-     * because reading is how you join and the code IS the secret — six
-     * characters from a 29-letter alphabet, never listed anywhere, and worth
-     * exactly one room of music to guess.
+     * because reading it is how you find out whose room it is before asking to
+     * join, and the code IS the secret — six characters from a 29-letter
+     * alphabet, never listed anywhere.
      *
-     * WRITING IS THE WHOLE POINT OF THESE RULES. `open` is the host's switch
-     * for whether guests may change the music, and a switch enforced only in
-     * the app is not a switch — anyone could write the document directly. So
-     * the rule is the enforcement: with `open` false only the host may touch
-     * the timeline, and `host` and `open` themselves are the host's alone
-     * either way, or a guest could simply open the room and then drive it.
+     * BEING IN THE ROOM IS THE HOST'S DECISION. There is no way to prove a
+     * device is nearby — a browser cannot see the devices around it at all —
+     * so a join is a request with a name on it, and the host says yes. That is
+     * enforced here and not only in the app: a membership the client alone
+     * checks is not a membership.
+     *
+     * WRITING IS THE POINT OF THE REST. `open` is the host's switch for whether
+     * guests may change the music, and a switch the app alone enforces is not a
+     * switch — anyone could write the document directly. So with `open` false
+     * only the host may touch the timeline; `host`, `open` and `createdAt` are
+     * the host's either way, or a guest could open the room and then drive it.
      */
     match /jams/{code} {
       function room() { return resource.data; }
-      function mine() { return request.auth != null && request.auth.uid == room().host; }
+      function me() { return request.auth.uid; }
+      function isHost() { return request.auth != null && me() == room().host; }
+
+      function inRoom() {
+        return request.auth != null
+          && exists(/databases/$(database)/documents/jams/$(code)/members/$(me()))
+          && get(/databases/$(database)/documents/jams/$(code)/members/$(me())).data.approved == true;
+      }
+
+      /**
+       * A room stops working after twelve hours. Not a security boundary — the
+       * host approving every join is that — but a link pasted into a group chat
+       * outlives the evening it was for, and a room nobody can rejoin tomorrow
+       * is one fewer thing to remember to end.
+       */
+      function fresh() {
+        return room().createdAt is timestamp
+          && room().createdAt > request.time - duration.value(12, 'h');
+      }
 
       allow read: if request.auth != null;
 
-      // Starting one: you can only ever create your own, never in someone
-      // else's name, and it begins stopped with nothing playing.
+      // Starting one: only ever your own, never in someone else's name, and it
+      // begins stopped with nothing playing.
       allow create: if request.auth != null
-        && request.resource.data.host == request.auth.uid
-        && request.resource.data.open is bool;
+        && request.resource.data.host == me()
+        && request.resource.data.open is bool
+        && request.resource.data.createdAt == request.time;
 
-      // The host's switch and the room's ownership are the host's alone.
       allow update: if request.auth != null
+        && fresh()
         && request.resource.data.host == room().host
-        && (request.resource.data.open == room().open || mine())
-        && (mine() || room().open == true)
-        && request.resource.data.updatedBy == request.auth.uid;
+        && request.resource.data.createdAt == room().createdAt
+        && request.resource.data.updatedBy == me()
+        && (
+             isHost()
+             || (room().open == true && inRoom() && request.resource.data.open == room().open)
+           );
 
-      // Ending it is the host's, and it is how everyone else finds out.
-      allow delete: if mine();
+      // Ending it is the host's, and its disappearance is how everyone else
+      // finds out — every guest is watching this one document.
+      allow delete: if isHost();
+
+      /**
+       * Who is in the room, and who is asking to be.
+       *
+       * A guest writes exactly one row, their own, and cannot write
+       * `approved: true` into it — that word is the host's alone. Anyone may
+       * delete their own row, which is what leaving is; the host may delete
+       * anyone's, which is both declining and removing.
+       */
+      match /members/{uid} {
+        function hostOf() {
+          return request.auth != null
+            && get(/databases/$(database)/documents/jams/$(code)).data.host == request.auth.uid;
+        }
+
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.approved == false
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 80;
+        allow update: if hostOf();
+        allow delete: if hostOf() || (request.auth != null && request.auth.uid == uid);
+      }
     }
 
     /**
      * The clock ping each device writes once to measure its offset from the
-     * server. Its own document, its own account, and nothing to read but the
-     * timestamp it just wrote.
+     * server — the shared clock a jam's timeline is written on. Its own
+     * document, its own account, and nothing to read but the timestamp it just
+     * wrote.
      */
     match /jams/_clock/pings/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;

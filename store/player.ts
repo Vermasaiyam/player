@@ -261,6 +261,14 @@ type State = {
   jamOpen: boolean;
   /** A code from a `?jam=` link, waiting for the person to accept it. */
   jamInvite: string | null;
+  /** Everyone in the room, and everyone asking to be. Host's view. */
+  jamMembers: { uid: string; name: string; approved: boolean }[];
+  /**
+   * The host has let this device in. Until then it is in the room's list and
+   * hearing nothing: see the note on JamMember for why a person decides this
+   * and not a distance.
+   */
+  jamApproved: boolean;
 
   rates: number[];
   /**
@@ -408,6 +416,8 @@ export const usePlayer = create<State & Actions>()(
       jam: null,
       jamOpen: false,
       jamInvite: null,
+      jamMembers: [],
+      jamApproved: false,
       rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
       rateChangedAt: 0,
       videoSize: 'large',

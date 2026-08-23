@@ -23,6 +23,28 @@ export type JamRoom = {
   open: boolean;
 };
 
+/**
+ * Somebody asking to be let in, or already in.
+ *
+ * THIS IS THE ANSWER TO "WHAT IF THEY ARE NOT IN THE ROOM?".
+ *
+ * A browser cannot see the devices around it, so there is no way to PROVE
+ * somebody is nearby — and every technical stand-in is worse than the problem.
+ * Location needs a permission for something nobody would grant it for, and
+ * would still refuse the friend on the far side of a thick wall. A code that
+ * expires narrows the window without ever answering the question.
+ *
+ * The host can see the room. So they decide: a join is a request with a name on
+ * it, and it plays nothing until they accept it. Someone who found the link is
+ * a line on the host's screen, not a device that is suddenly in the music.
+ */
+export type JamMember = {
+  uid: string;
+  name: string;
+  /** The host has let them in. Until then they are only asking. */
+  approved: boolean;
+};
+
 const ROOMS = 'jams';
 
 // ── the shared clock ────────────────────────────────────────────────────────
@@ -217,5 +239,79 @@ export async function endJam(code: string): Promise<void> {
     await mod.deleteDoc(mod.doc(db, ROOMS, code));
   } catch {
     /* a guest leaving simply stops listening; the room is not theirs to end */
+  }
+}
+
+// ── who is in the room ──────────────────────────────────────────────────────
+
+/**
+ * Ask to be let in. Writes only a name and `approved: false` — the rules refuse
+ * anything else, so nobody can approve themselves on the way in.
+ */
+export async function askToJoin(code: string): Promise<boolean> {
+  if (!firebaseEnabled) return false;
+  const user = usePlayer.getState().user;
+  if (!user) return false;
+  try {
+    const { mod, db } = await firestore();
+    await mod.setDoc(mod.doc(db, ROOMS, code, 'members', user.uid), {
+      name: user.name,
+      approved: false,
+      at: mod.serverTimestamp(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Everyone in the room, and everyone asking. Live. */
+export async function watchMembers(
+  code: string,
+  onMembers: (members: JamMember[]) => void,
+): Promise<() => void> {
+  if (!firebaseEnabled) return () => {};
+  const { mod, db } = await firestore();
+  return mod.onSnapshot(
+    mod.collection(db, ROOMS, code, 'members'),
+    (snap) => {
+      const members: JamMember[] = [];
+      snap.forEach((d) => {
+        const data = d.data() as Record<string, unknown>;
+        members.push({
+          uid: d.id,
+          name: typeof data.name === 'string' ? data.name : 'Someone',
+          approved: data.approved === true,
+        });
+      });
+      onMembers(members);
+    },
+    () => {
+      /* a dropped listener is not an emptied room */
+    },
+  );
+}
+
+/** The host's decision. Declining removes the row, which is the whole answer. */
+export async function decideMember(code: string, uid: string, letIn: boolean): Promise<void> {
+  if (!firebaseEnabled) return;
+  try {
+    const { mod, db } = await firestore();
+    const ref = mod.doc(db, ROOMS, code, 'members', uid);
+    if (letIn) await mod.updateDoc(ref, { approved: true });
+    else await mod.deleteDoc(ref);
+  } catch {
+    /* only the host may, and only the host is offered it */
+  }
+}
+
+/** Take yourself out of the room. Also what a declined guest is left with. */
+export async function dropMember(code: string, uid: string): Promise<void> {
+  if (!firebaseEnabled) return;
+  try {
+    const { mod, db } = await firestore();
+    await mod.deleteDoc(mod.doc(db, ROOMS, code, 'members', uid));
+  } catch {
+    /* already gone, or offline */
   }
 }

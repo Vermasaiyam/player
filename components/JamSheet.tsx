@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { usePlayer } from '@/store/player';
 import Sheet from '@/components/Sheet';
 import { canControl, readJamCode } from '@/lib/jam';
-import { createJam, endJam, findJam, setJamOpen } from '@/lib/jamRoom';
+import { createJam, decideMember, endJam, findJam, setJamOpen } from '@/lib/jamRoom';
 import { SITE_URL } from '@/lib/site';
 import { toast } from '@/lib/toast';
 import { Check, Headphones, Share, Spinner, Swap } from '@/components/icons';
@@ -227,6 +227,7 @@ function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
       subtitle={host ? 'Your room' : `${jam.hostName}'s room`}
     >
       <div className="px-2 pb-2 pt-1">
+        <Waiting />
         <p className="text-[0.71875rem] text-cream-400">Room code</p>
         <p className="mt-1 font-mono text-[1.75rem] tracking-[0.3em] text-gold-400">{jam.code}</p>
 
@@ -239,6 +240,8 @@ function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
             {host ? 'End the jam' : 'Leave'}
           </button>
         </div>
+
+        <Members host={host} code={jam.code} />
 
         {host ? (
           <button
@@ -276,5 +279,97 @@ function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
         )}
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * Who is in the room, and who is asking.
+ *
+ * THE HOST DECIDES, and this is where. A browser cannot see the devices around
+ * it — Web Bluetooth can connect to a chosen device but cannot advertise or
+ * scan for one, so there is no proximity to test even in principle. Every
+ * stand-in is worse than the problem: location is a permission nobody would
+ * grant for this and still refuses the friend through a thick wall.
+ *
+ * So a join is a request with a name on it and it plays nothing until the host
+ * says yes. Somebody who found the link is a line on this list, not a device
+ * that is suddenly in the music.
+ */
+function Waiting() {
+  const approved = usePlayer((s) => s.jamApproved);
+  const jam = usePlayer((s) => s.jam);
+  if (approved || !jam) return null;
+  return (
+    <p className="mb-4 flex items-start gap-2 rounded-2xl border border-gold-400/30 bg-gold-400/[0.06] p-3 text-[0.75rem] leading-relaxed text-cream-200">
+      <Spinner />
+      Waiting for {jam.hostName} to let you in. Nothing plays until they do.
+    </p>
+  );
+}
+
+function Members({ host, code }: { host: boolean; code: string }) {
+  const members = usePlayer((s) => s.jamMembers);
+  const approved = members.filter((m) => m.approved);
+  const waiting = members.filter((m) => !m.approved);
+
+  return (
+    <section className="mt-6 border-t border-white/10 pt-5">
+      {host && waiting.length > 0 && (
+        <>
+          <p className="text-[0.71875rem] text-cream-400">
+            {waiting.length === 1 ? 'Someone wants in' : `${waiting.length} want in`}
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {waiting.map((m) => (
+              <li key={m.uid} className="flex items-center gap-2 rounded-xl bg-white/[0.04] p-2">
+                <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-cream-100">{m.name}</span>
+                <button
+                  type="button"
+                  onClick={() => void decideMember(code, m.uid, true)}
+                  className="rounded-lg bg-gold-400 px-2.5 py-1 text-[0.71875rem] font-semibold text-ink-900"
+                >
+                  Let in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void decideMember(code, m.uid, false)}
+                  className="rounded-lg bg-white/[0.06] px-2.5 py-1 text-[0.71875rem] text-cream-200"
+                >
+                  No
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <p className={`text-[0.71875rem] text-cream-400 ${host && waiting.length > 0 ? 'mt-4' : ''}`}>
+        In the room
+      </p>
+      <ul className="mt-2 space-y-1">
+        <li className="text-[0.8125rem] text-cream-200">
+          {host ? 'You' : 'The host'} · started it
+        </li>
+        {approved.map((m) => (
+          <li key={m.uid} className="flex items-center gap-2 text-[0.8125rem] text-cream-200">
+            <span className="min-w-0 flex-1 truncate">{m.name}</span>
+            {host && (
+              <button
+                type="button"
+                onClick={() => void decideMember(code, m.uid, false)}
+                className="text-[0.71875rem] text-cream-500 hover:text-cream-200"
+              >
+                Remove
+              </button>
+            )}
+          </li>
+        ))}
+        {approved.length === 0 && (
+          <li className="text-[0.75rem] text-cream-600">
+            Nobody else yet — read the code out.
+          </li>
+        )}
+      </ul>
+    </section>
   );
 }

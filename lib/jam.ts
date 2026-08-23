@@ -29,7 +29,7 @@
  * someone who is dancing. Every pair those characters could be confused for is
  * one wrong room.
  */
-export const JAM_ALPHABET = 'ACDEFGHJKLMNPQRSTUVWXYZ23456790'.replace('0', '');
+export const JAM_ALPHABET = 'ACDEFGHJKLMNPQRSTUVWXYZ2345679';
 export const JAM_CODE_LENGTH = 6;
 
 /** A code from a random source. Injected so the shape can be tested. */

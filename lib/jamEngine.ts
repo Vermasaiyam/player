@@ -24,7 +24,7 @@ import {
   jamFollow,
   type JamTimeline,
 } from '@/lib/jam';
-import { publishJam, serverNow, watchJam } from '@/lib/jamRoom';
+import { askToJoin, dropMember, publishJam, serverNow, watchJam, watchMembers } from '@/lib/jamRoom';
 import { loadList } from '@/lib/actions';
 import { usePlayer } from '@/store/player';
 import { toast } from '@/lib/toast';
@@ -53,6 +53,10 @@ function local() {
 
 function follow(): void {
   if (!remote) return;
+  // Not let in yet. The room's timeline is readable — the code is the secret —
+  // but hearing it before the host has said yes is exactly what the approval
+  // is for.
+  if (!usePlayer.getState().jamApproved) return;
   const me = local();
   const plan = jamFollow({
     local: me,
@@ -114,22 +118,64 @@ function publish(): void {
  */
 export function startJamEngine(): () => void {
   let stopWatch: (() => void) | null = null;
+  let stopMembers: (() => void) | null = null;
   let timer: number | null = null;
   let code: string | null = null;
 
   const leave = () => {
+    // Take our row out of the room on the way, so a host is not left looking at
+    // somebody who has gone.
+    const uid = usePlayer.getState().user?.uid;
+    if (code && uid) void dropMember(code, uid);
     stopWatch?.();
+    stopMembers?.();
     stopWatch = null;
+    stopMembers = null;
     if (timer !== null) window.clearInterval(timer);
     timer = null;
     remote = null;
     published = null;
     code = null;
+    usePlayer.getState().set({ jamMembers: [], jamApproved: false });
   };
 
-  const enter = (jam: { code: string }) => {
+  const enter = (jam: { code: string; host: string }) => {
     code = jam.code;
     const uid = usePlayer.getState().user?.uid ?? null;
+    const host = jam.host === uid;
+
+    /**
+     * The host is in their own room already. Everyone else ASKS, and hears
+     * nothing until they are let in — see JamMember in lib/jamRoom for why a
+     * person decides this rather than a distance.
+     */
+    usePlayer.getState().set({ jamApproved: host, jamMembers: [] });
+    if (!host) void askToJoin(jam.code);
+
+    void watchMembers(jam.code, (members) => {
+      if (usePlayer.getState().jam?.code !== jam.code) return;
+      const mine = members.find((m) => m.uid === uid);
+      const approved = host || mine?.approved === true;
+      const state = usePlayer.getState();
+      if (state.jamApproved !== approved) {
+        // Being let in is the moment the music should start, so catch up now
+        // rather than on the next tick.
+        state.set({ jamApproved: approved });
+        if (approved) follow();
+      }
+      state.set({ jamMembers: members });
+      /**
+       * The host declined, or removed them later: the row is gone. Say so and
+       * leave, rather than sitting in a room that is not listening.
+       */
+      if (!host && !mine && state.jam?.code === jam.code) {
+        state.set({ jam: null });
+        toast('The host did not let you into that jam.', 'bad');
+      }
+    }).then((stop) => {
+      if (usePlayer.getState().jam?.code === jam.code) stopMembers = stop;
+      else stop();
+    });
     void watchJam(
       jam.code,
       (doc) => {
