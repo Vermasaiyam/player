@@ -132,3 +132,21 @@ export function watchConnection(onChange?: (caps: Caps) => void): () => void {
   conn.addEventListener('change', handler);
   return () => conn.removeEventListener('change', handler);
 }
+
+/**
+ * A browser that freezes a backgrounded tab — phone or tablet.
+ *
+ * This is the whole reason the audio engine exists. A laptop keeps the YouTube
+ * embed playing behind another window, so there it needs neither the engine nor
+ * the skipping that goes with a JioSaavn miss; the embed always has the song.
+ *
+ * Same test `<NowPlaying/>` uses to decide whether the "won't play in the
+ * background" line is even true. Read live rather than cached: a tablet
+ * switching between touch and a keyboard case changes the answer.
+ */
+export function touchDevice(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(hover: none) and (pointer: coarse)').matches
+  );
+}

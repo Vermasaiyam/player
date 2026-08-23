@@ -61,9 +61,16 @@ that plays.
   play a `mode: 'yt'` playlist, and the fallback for everything.
 - **`audio`** — a plain `<audio>` element wrapped to mimic the embed's interface
   (`lib/audioEngine.ts`), playing a real audio URL from `/api/stream`. Selected
-  ONLY when the operator has set `NEXT_PUBLIC_STREAM_ENABLED=1` **and** the queue
-  is `mode: 'virtual'` (imports and mixes). Chosen in `useAudioEngine()` in
-  `lib/actions.ts`; built by `createAudioPlayer` instead of `createPlayer`.
+  ONLY when the operator has set `NEXT_PUBLIC_STREAM_ENABLED=1`, the queue is
+  `mode: 'virtual'` (imports and mixes), **and the browser is a touch device**
+  (`touchDevice()` — `(hover: none) and (pointer: coarse)`). Chosen in
+  `useAudioEngine()` in `lib/actions.ts`; built by `createAudioPlayer` instead
+  of `createPlayer`.
+- **Never on a laptop.** Desktop browsers keep an iframe playing behind another
+  window, so the embed already survives the background there. The engine bought
+  nothing and cost real songs: a JioSaavn miss turned into a skip as soon as the
+  tab was hidden. A laptop is the embed and nothing else, and never calls
+  `/api/stream`.
 
 Why it exists: the embed refuses background music on phones (Premium, enforced
 in their player). A real `<audio>` element does not — the phone keeps it playing

@@ -1,6 +1,6 @@
 import { usePlayer, type SavedList, type Track } from '@/store/player';
 import { fetchMeta } from '@/lib/meta';
-import { caps } from '@/lib/device';
+import { caps, touchDevice } from '@/lib/device';
 import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
@@ -101,10 +101,7 @@ function useAudioEngine(): boolean {
   const s = usePlayer.getState();
   if (s.mode === 'virtual' && embedOnly.has(s.tracks[s.index]?.id ?? '')) return false;
   return (
-    !SAFE_MODE &&
-    process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
-    typeof document !== 'undefined' &&
-    usePlayer.getState().mode === 'virtual' &&
+    audioEngineAvailable() &&
     // Video mode must use the YouTube iframe: the audio engine has no picture
     // (a black theater), and its JioSaavn match can differ from the video the
     // title names. On the embed the sound comes from the same video you watch,
@@ -113,12 +110,26 @@ function useAudioEngine(): boolean {
   );
 }
 
-/** Is a background-capable audio engine even available for this queue? */
+/**
+ * Is a background-capable audio engine even available for this queue?
+ *
+ * ON A LAPTOP IT IS NOT NEEDED, AND ASKING FOR IT MADE THINGS WORSE.
+ *
+ * Desktop browsers keep an iframe playing behind another window, so the embed
+ * already survives the background there — it did before this engine existed.
+ * With the engine on, a song JioSaavn does not have became a SKIP the moment
+ * the tab was hidden (see the background-skip branch in `onError`), so songs
+ * that used to play fine in a background tab stopped playing at all.
+ *
+ * Off here, a laptop is the YouTube embed and nothing else: every song plays,
+ * background included, and no laptop ever calls `/api/stream`.
+ */
 function audioEngineAvailable(): boolean {
   return (
     !SAFE_MODE &&
     process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
     typeof document !== 'undefined' &&
+    touchDevice() &&
     usePlayer.getState().mode === 'virtual'
   );
 }
