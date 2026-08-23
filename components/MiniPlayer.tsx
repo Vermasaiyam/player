@@ -40,6 +40,25 @@ export default function MiniPlayer() {
   const track = tracks[index];
 
   /**
+   * Back to the song, full screen.
+   *
+   * Two things stand between the bar and the player, and both have to go: home
+   * may be open in the player's place, and the page may simply be scrolled past
+   * it. Leaving home first, then scrolling on the next frame — the player is
+   * not in the document until that state has rendered.
+   */
+  const openSong = () => {
+    if (dragged.current) {
+      dragged.current = false; // that was a swipe, not a tap
+      return;
+    }
+    usePlayer.setState({ homeOpen: false, queueOpen: false, libraryOpen: false });
+    requestAnimationFrame(() => {
+      document.getElementById('player')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  };
+
+  /**
    * SWIPE THE BAR AWAY TO STOP AND CLEAR.
    *
    * Dragging it left or right past a threshold clears the queue — the bar goes,
@@ -48,15 +67,27 @@ export default function MiniPlayer() {
    */
   const [dragX, setDragX] = useState(0);
   const dragFrom = useRef<number | null>(null);
+  /**
+   * Whether the pointer actually moved. The bar is now tappable to reopen the
+   * song, and without this every swipe would ALSO fire that tap on release —
+   * dismissing the queue and opening the player in the same gesture.
+   */
+  const dragged = useRef(false);
   const DISMISS = 110;
   const onPointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('button, input, a')) return;
+    // The transport and the scrubber are excluded so their own gestures work.
+    // The title block is NOT: it fills most of the bar, and refusing to start a
+    // swipe there would leave almost nowhere to swipe from.
+    if ((e.target as HTMLElement).closest('input, a, button:not([data-open])')) return;
+    dragged.current = false;
     dragFrom.current = e.clientX;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (dragFrom.current == null) return;
-    setDragX(e.clientX - dragFrom.current);
+    const dx = e.clientX - dragFrom.current;
+    if (Math.abs(dx) > 6) dragged.current = true;
+    setDragX(dx);
   };
   const onPointerUp = () => {
     if (dragFrom.current == null) return;
@@ -183,23 +214,37 @@ export default function MiniPlayer() {
         </div>
 
         <div className="mx-auto flex max-w-4xl items-center gap-3 px-3 py-2.5 sm:px-5">
-          <Artwork
-            track={track ?? {}}
-            listArt={listArt}
-            width={40}
-            height={40}
-            className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
-            fallback={<span className="h-10 w-10 shrink-0 rounded-lg bg-white/[0.06] ring-1 ring-white/10" />}
-          />
+          {/*
+            The picture and the words are one big button back to the song —
+            what tapping the bar does in every player people already use. It is
+            excluded from the swipe guard above rather than from the swipe
+            itself, so the bar can still be thrown off the screen from here.
+          */}
+          <button
+            type="button"
+            data-open
+            onClick={openSong}
+            {...labelled('Back to the song')}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left transition hover:opacity-90"
+          >
+            <Artwork
+              track={track ?? {}}
+              listArt={listArt}
+              width={40}
+              height={40}
+              className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
+              fallback={<span className="h-10 w-10 shrink-0 rounded-lg bg-white/[0.06] ring-1 ring-white/10" />}
+            />
 
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[0.8125rem] leading-tight text-cream-50">
-              {track?.title ?? 'Loading…'}
-            </p>
-            <p className="mt-0.5 truncate text-[0.6875rem] text-cream-600">
-              {track?.artist || `${index + 1} of ${tracks.length}`}
-            </p>
-          </div>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[0.8125rem] leading-tight text-cream-50">
+                {track?.title ?? 'Loading…'}
+              </span>
+              <span className="mt-0.5 block truncate text-[0.6875rem] text-cream-600">
+                {track?.artist || `${index + 1} of ${tracks.length}`}
+              </span>
+            </span>
+          </button>
 
           <div className="flex shrink-0 items-center gap-0.5">
             <button
