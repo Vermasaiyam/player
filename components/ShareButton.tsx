@@ -51,6 +51,22 @@ export default function ShareButton({
     });
 
     /**
+     * THE LINK GOES IN THE TEXT, AND `url` IS NOT SENT AT ALL.
+     *
+     * `navigator.share` takes title, text and url as three separate fields, and
+     * it is up to the receiving app which of them it uses. WhatsApp — and most
+     * of the chat apps anyone actually shares to — take the text and drop the
+     * url, so the message arrived as a quote and a description with nothing to
+     * open. That is the whole share, gone, and the sheet reports success.
+     *
+     * Sending one field cannot be misread. `shareBlob` is the same string the
+     * clipboard path already used, so both routes now send the same message,
+     * and omitting `url` is what stops the link appearing twice in the apps
+     * that do honour both.
+     */
+    const payload = { title: share.title, text: shareBlob(share) };
+
+    /**
      * NOTHING MAY BE AWAITED BEFORE `navigator.share`.
      *
      * iOS only allows the sheet to open while the tap that asked for it is
@@ -59,7 +75,7 @@ export default function ShareButton({
      */
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        await navigator.share(share);
+        await navigator.share(payload);
         logEvent('share', { kind, how: 'system' });
         return;
       } catch (error) {
@@ -71,7 +87,7 @@ export default function ShareButton({
       }
     }
 
-    if (await copy(shareBlob(share))) {
+    if (await copy(payload.text)) {
       toast('Link and message copied');
       logEvent('share', { kind, how: 'clipboard' });
       return;
