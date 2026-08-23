@@ -59,8 +59,72 @@ function clientIp(request: NextRequest): string {
   return request.headers.get('x-real-ip') ?? 'unknown';
 }
 
+/**
+ * ORIGIN LOCK (opt-in via API_LOCK_ENABLED=1).
+ *
+ * Turns away anything that isn't our own website or our own app, so nobody can
+ * point their own front-end at these routes or script them from a shell.
+ *
+ *  • Our web page  → `Sec-Fetch-Site: same-origin|same-site`. The browser sets
+ *    this and it's a forbidden header, so page JS can't forge it — a cross-site
+ *    fetch gets `cross-site` and is refused. Origin/Referer host-match is the
+ *    fallback for browsers too old to send Sec-Fetch-Site (Safari < 16.4).
+ *  • Our native app → the shared `X-Mehfil-Key`, compiled into the build
+ *    (`--dart-define=MEHFIL_API_KEY`), checked against APP_API_KEY.
+ *
+ * ponytail: the Origin/Referer fallback and the shared key are both spoofable by
+ * a determined attacker (curl can set any Origin; the key is extractable from
+ * the APK). This stops other *sites* embedding the API and casual scripting —
+ * the ceiling. Upgrade path for true attestation: Firebase App Check.
+ *
+ * OFF by default so already-installed apps (which don't send the key yet) keep
+ * working — flip API_LOCK_ENABLED=1 only once a keyed app build is live.
+ *
+ * `/api/stream` stays open: the media player follows its 302 directly and can't
+ * carry the key. It's a thin per-video proxy, not the valuable read/import APIs.
+ */
+const LOCK_ON = process.env.API_LOCK_ENABLED === '1';
+const APP_KEY = process.env.APP_API_KEY;
+const OPEN_PATHS = ['/api/stream'];
+
+function hostOf(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    return new URL(value).host;
+  } catch {
+    return null;
+  }
+}
+
+function fromOwnClient(request: NextRequest): boolean {
+  // Our own app, by shared key.
+  if (APP_KEY && request.headers.get('x-mehfil-key') === APP_KEY) return true;
+
+  // Our own web page. Unspoofable by fetch(): same-origin/same-site came from us.
+  const secSite = request.headers.get('sec-fetch-site');
+  if (secSite === 'same-origin' || secSite === 'same-site') return true;
+
+  // Only when the browser sent no Sec-Fetch-Site at all: Origin/Referer must
+  // point at the very host serving this request. (`none` = direct navigation,
+  // deliberately not allowed through.)
+  if (secSite === null) {
+    const host = request.headers.get('host');
+    const src = hostOf(request.headers.get('origin')) ?? hostOf(request.headers.get('referer'));
+    if (host && src && src === host) return true;
+  }
+  return false;
+}
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (LOCK_ON && !OPEN_PATHS.some((p) => pathname.startsWith(p)) && !fromOwnClient(request)) {
+    return NextResponse.json(
+      { success: false, code: 'FORBIDDEN', message: 'Not allowed.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+
   const limit = limitFor(pathname);
 
   // Date.now() is the only clock available on the edge runtime, and a bucket
