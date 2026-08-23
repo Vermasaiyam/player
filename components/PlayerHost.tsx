@@ -26,6 +26,7 @@ import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
 import { clearLocalAfterSignOut, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
+import Artwork from '@/components/Artwork';
 import { VideoTapLayer } from '@/components/VideoTapLayer';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 
@@ -75,6 +76,13 @@ const VIDEO_SIZE_CLASS: Record<string, string> = {
 export default function PlayerHost() {
   const videoMode = usePlayer((s) => s.videoMode);
   const videoSize = usePlayer((s) => s.videoSize);
+  /**
+   * For the cover over the picture — see the note beside it in the stage. Only
+   * read while `videoMode`, but hooks cannot be conditional.
+   */
+  const playing = usePlayer((s) => s.playing);
+  const current = usePlayer((s) => s.tracks[s.index]);
+  const coverArt = usePlayer((s) => s.listArt);
   /**
    * What goes fullscreen — the theater panel, never the iframe. Fullscreening
    * the embed hands the whole screen to YouTube's own chrome and branding,
@@ -1265,7 +1273,7 @@ export default function PlayerHost() {
         <div
           className={
             videoMode
-              ? `aspect-video overflow-hidden rounded-xl bg-black ring-1 ring-white/10 ${
+              ? `relative aspect-video overflow-hidden rounded-xl bg-black ring-1 ring-white/10 ${
                   immersive
                     ? // Height-led, capped in width: the picture takes the whole
                       // middle row, and `max-w-full` pulls it back in on a screen
@@ -1303,6 +1311,35 @@ export default function PlayerHost() {
           }
         >
           <div id={MOUNT_ID} />
+          {/*
+            YOUTUBE'S OWN PLAY BUTTON AND WORDMARK, COVERED.
+
+            A paused or cued embed paints a large play button, the video's
+            title and a "YouTube" wordmark across the frame. `controls: 0` and
+            `pointer-events-none` deal with the chrome that hover summons;
+            neither touches this one, and there is no player parameter that
+            does — it is a condition of using the embed at all. In the pinned
+            mini bar, where the frame is 104px wide, that chrome does not scale
+            down with it and covers the picture completely.
+
+            So the picture is covered while it is not playing: the song's own
+            artwork, the same source and order the rest of the app draws. It
+            leaves on the first frame of playback, which is the only time
+            anyone wants to see the video anyway.
+          */}
+          {videoMode && !playing && current && (
+            <div className="pointer-events-none absolute inset-0 z-[2] overflow-hidden bg-ink-900">
+              <Artwork
+                track={current}
+                listArt={coverArt}
+                className="h-full w-full object-cover"
+                width={480}
+                height={270}
+                eager
+                fallback={<div className="h-full w-full bg-ink-800" />}
+              />
+            </div>
+          )}
           {videoMode && !immersive && !pinned && (
             <VideoTapLayer onTap={() => usePlayer.getState().toggle()} />
           )}
