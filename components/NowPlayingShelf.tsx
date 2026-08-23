@@ -21,7 +21,20 @@ import { SHOWN, windowStart } from '@/lib/nowPlayingWindow';
  */
 
 
-export default function NowPlayingShelf() {
+export default function NowPlayingShelf({
+  /**
+   * Every track, not the six-row window.
+   *
+   * Home is a page of shelves and a long queue would bury them, so there it
+   * stays a window onto where you are. Under the player there is nothing to
+   * bury and the question is a different one — "what did I just paste?" — which
+   * only the whole list answers.
+   *
+   * ponytail: no virtualisation. A few hundred rows of lazy-loaded thumbnails
+   * is fine; reach for a windowing library only if a real queue makes it slow.
+   */
+  full = false,
+}: { full?: boolean } = {}) {
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
   const playing = usePlayer((s) => s.playing);
@@ -34,25 +47,29 @@ export default function NowPlayingShelf() {
   if (!tracks.length) return null;
 
   // Starts at the song playing, not at track one — see windowStart.
-  const from = windowStart(index, tracks.length);
-  const window = tracks.slice(from, from + SHOWN);
+  const from = full ? 0 : windowStart(index, tracks.length);
+  const window = full ? tracks : tracks.slice(from, from + SHOWN);
   const rest = tracks.length - (from + window.length);
 
   return (
-    // `data-nowplaying`, the same mark the full player carries: <MiniPlayer/>
-    // stays away while ANY of them is on screen. Home shows the song too, so a
-    // bar saying the same thing at the bottom is the same thing twice.
-    <section data-nowplaying className="mx-auto mt-10 w-full max-w-3xl px-1 text-left">
+    <section className="mx-auto mt-10 w-full max-w-3xl px-1 text-left">
       <h2 className="mb-3 flex items-center gap-1.5 px-1 text-[0.8125rem] font-medium uppercase tracking-[0.16em] text-cream-400">
         <span className="eq flex h-[11px] items-end gap-[2px]" aria-hidden>
           <span />
           <span />
           <span />
         </span>
-        Now playing
+        {full ? 'This playlist' : 'Now playing'}
       </h2>
 
       <div className="rounded-3xl bg-white/[0.03] p-2 ring-1 ring-white/10">
+        {/*
+          No `data-nowplaying` here, unlike the full player. The bar is wanted
+          for the whole of home, and under the player this list can run the
+          height of the page — a mark on either would keep the bar away exactly
+          where it is most useful. <NowPlaying/> carries the mark; that card
+          scrolling off is the handover.
+        */}
         <div className="flex items-center gap-2 px-2 pb-1 pt-1">
           <p className="min-w-0 flex-1 truncate text-[0.8125rem] text-cream-200">
             {listTitle || 'This queue'}

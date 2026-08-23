@@ -7,6 +7,7 @@ import PlayerHost from '@/components/PlayerHost';
 import TopBar from '@/components/TopBar';
 import Hero from '@/components/Hero';
 import NowPlaying from '@/components/NowPlaying';
+import NowPlayingShelf from '@/components/NowPlayingShelf';
 import Queue from '@/components/Queue';
 import LibrarySheet from '@/components/LibrarySheet';
 import AddToPlaylist from '@/components/AddToPlaylist';
@@ -84,6 +85,21 @@ export default function Page() {
           className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 outline-none sm:py-12"
         >
           {hasTracks && !homeOpen ? <NowPlaying /> : <Hero />}
+        </div>
+      )}
+
+      {/*
+        THE LIST YOU JUST PASTED, under the song that started from it.
+
+        Pasting a playlist played its first track and showed nothing else: the
+        queue was there, but only behind a button, so what you got back for a
+        25-song link was one song and no evidence of the other 24. This is the
+        whole thing, in order, with the playing one marked — and every row taps
+        to play. The queue panel still owns reordering; this is the read.
+      */}
+      {!videoMode && hasTracks && !homeOpen && (
+        <div className="relative z-10 px-5 pb-4">
+          <NowPlayingShelf full />
         </div>
       )}
 
