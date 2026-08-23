@@ -253,8 +253,15 @@ export function TheaterControls() {
   return (
     <div className="mx-auto w-full max-w-3xl">
       {/* Tighter on a sideways phone, where every row of padding is a row the
-          picture does not get. */}
-      <div className="glass-strong rounded-2xl px-4 py-3.5 shadow-lift sm:px-6 landscape:max-lg:py-2">
+          picture does not get.
+
+          `relative z-20` is for the settings popover, which opens UPWARDS from
+          this card and so reaches over the video above it. `backdrop-filter`
+          makes this card its own stacking context, which trapped the popover's
+          own z-50 inside it — the panel came out behind the picture and was
+          cut off along the video's bottom edge, taking the whole Speed section
+          with it. Lifting the card lifts everything it contains. */}
+      <div className="glass-strong relative z-20 rounded-2xl px-4 py-3.5 shadow-lift sm:px-6 landscape:max-lg:py-2">
         <ProgressRow compact />
         <div className="mt-2.5">
           <TransportRow size="sm" />
