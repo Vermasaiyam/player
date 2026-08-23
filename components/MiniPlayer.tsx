@@ -151,6 +151,14 @@ export default function MiniPlayer() {
     // actually covers. Padding the BODY did nothing — the page scrolls inside
     // its own container, not the body — which is why this targets the thing
     // being hidden rather than the thing doing the scrolling.
+    /**
+     * Also published as a variable on the root, so anything else that ends at
+     * the bottom of the screen can clear the bar too. A bottom sheet's last row
+     * sat under it and could not be scrolled to — the same fault as the
+     * footer's, in a place padding the footer cannot reach.
+     */
+    document.documentElement.style.setProperty('--mini-bar', shown ? '5.5rem' : '0px');
+
     const footer = document.querySelector('footer');
     if (!footer) return;
     const style = (footer as HTMLElement).style;

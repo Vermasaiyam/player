@@ -73,7 +73,9 @@ export default function Sheet({
 
         <div className="h-px shrink-0 hairline" />
 
-        <div className="mask-fade-b min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 pt-3">
+        {/* The bar's height as well as the usual space, so the last row can
+            always be scrolled clear of it. `--mini-bar` is 0 when it is down. */}
+        <div className="mask-fade-b min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(1.5rem+var(--mini-bar,0px))]">
           {children}
         </div>
       </section>
