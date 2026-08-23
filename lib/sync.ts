@@ -32,7 +32,12 @@ type Db = Awaited<ReturnType<typeof import('firebase/firestore')['getFirestore']
 
 let dbPromise: Promise<{ mod: typeof import('firebase/firestore'); db: Db }> | null = null;
 
-async function firestore() {
+/**
+ * Exported so `lib/jamRoom` shares this instance rather than starting a second
+ * one — `initializeFirestore` throws on the second call, and the fallback path
+ * would silently lose the offline cache for whichever got there second.
+ */
+export async function firestore() {
   if (!dbPromise) {
     dbPromise = (async () => {
       const mod = await import('firebase/firestore');

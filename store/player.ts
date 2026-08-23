@@ -251,6 +251,17 @@ type State = {
    * silently ignored.
    */
   rate: number;
+  /**
+   * The jam this device is in, or null. Transient on purpose: a reload is how
+   * somebody leaves a room they no longer want to be in, and silently rejoining
+   * one after closing the tab is the wrong default for something everybody else
+   * in the room can hear.
+   */
+  jam: { code: string; host: string; hostName: string; open: boolean } | null;
+  jamOpen: boolean;
+  /** A code from a `?jam=` link, waiting for the person to accept it. */
+  jamInvite: string | null;
+
   rates: number[];
   /**
    * When the speed was last changed. Transient, and read by the PAUSED handler
@@ -386,6 +397,9 @@ export const usePlayer = create<State & Actions>()(
       backgroundUnavailable: false,
 
       rate: 1,
+      jam: null,
+      jamOpen: false,
+      jamInvite: null,
       rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
       rateChangedAt: 0,
       videoSize: 'large',

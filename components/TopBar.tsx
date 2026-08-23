@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { Home, Library, List, User } from '@/components/icons';
+import { Headphones, Home, Library, List, User } from '@/components/icons';
 import { tourSeen } from '@/lib/tour';
 import { labelled } from '@/lib/labelled';
 
@@ -83,6 +83,7 @@ export default function TopBar() {
           </button>
         )}
 
+        <JamButton />
         <AccountButton />
 
         <button
@@ -199,6 +200,26 @@ function Clock() {
  * flicker that makes an app feel unreliable. A guest still gets the whole app —
  * this is an offer, not a gate.
  */
+function JamButton() {
+  const jam = usePlayer((s) => s.jam);
+  const set = usePlayer((s) => s.set);
+  return (
+    <button
+      type="button"
+      className="pill"
+      aria-pressed={Boolean(jam)}
+      {...labelled(jam ? `In a jam — code ${jam.code}` : 'Start or join a jam')}
+      onClick={() => set({ jamOpen: true, libraryOpen: false, queueOpen: false })}
+    >
+      <Headphones className={`text-[0.9375rem] ${jam ? 'text-gold-400' : 'text-cream-400'}`} />
+      {/* The code, not the word, once there is one: it is the thing being read
+          out across the room, and hunting for it inside a sheet is the moment
+          somebody gives up on the feature. */}
+      <span className="hidden sm:inline">{jam ? jam.code : 'Jam'}</span>
+    </button>
+  );
+}
+
 function AccountButton() {
   const user = usePlayer((s) => s.user);
   /**

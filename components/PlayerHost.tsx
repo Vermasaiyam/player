@@ -17,6 +17,7 @@ import {
 } from '@/lib/actions';
 import { applyCaps, watchConnection } from '@/lib/device';
 import { installDiagnostics, record, recordOurs, stateName as PLAYER_STATE_NAME } from '@/lib/diagnostics';
+import { startJamEngine } from '@/lib/jamEngine';
 import { keepAudible } from '@/lib/keepAudible';
 import { SAFE_MODE } from '@/lib/safeMode';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
@@ -271,6 +272,11 @@ export default function PlayerHost() {
       document.removeEventListener('visibilitychange', onHide);
     };
   }, []);
+
+  /**
+   * The jam follower. Idle — one store subscription — until a room is joined.
+   */
+  useEffect(() => startJamEngine(), []);
 
   // ── boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {

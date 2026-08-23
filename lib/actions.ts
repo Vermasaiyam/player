@@ -24,6 +24,7 @@ import {
 import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
 import { unplayableAction } from '@/lib/backgroundSkip';
+import { jamFromUrl } from '@/lib/jam';
 import { streamQuery } from '@/lib/streamQuery';
 import { SAFE_MODE } from '@/lib/safeMode';
 
@@ -1417,6 +1418,25 @@ export function restoreSession(): void {
   const params = new URLSearchParams(window.location.search);
 
   const saved = usePlayer.getState();
+
+  /**
+   * A JAM LINK OVERRIDES EVERYTHING BELOW, because it is not a request to play
+   * something — it is a request to join a room that is already playing.
+   *
+   * Whatever this browser was last listening to is left exactly where it was;
+   * the room's timeline arrives in a moment and takes over from there, and
+   * leaving the jam gives the queue back untouched. Restoring the old list
+   * first would mean two songs starting, one of them about to be interrupted.
+   *
+   * The sheet is opened rather than the room joined outright: joining is
+   * audible on every other device in it, and doing that to somebody who
+   * followed a link out of curiosity is not ours to decide.
+   */
+  const jam = jamFromUrl(window.location.href);
+  if (jam) {
+    usePlayer.getState().set({ jamOpen: true, jamInvite: jam });
+    return;
+  }
 
   /**
    * A QUEUE THAT IS NO LONGER ANY ONE PLAYLIST comes back from storage, not

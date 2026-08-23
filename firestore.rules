@@ -84,6 +84,54 @@ service cloud.firestore {
            );
     }
 
+    /**
+     * JAMS — a room several devices play from together.
+     *
+     * A jam document is a timeline, not anything about a person: what is
+     * playing, how far in, and from when. Anyone signed in may READ one,
+     * because reading is how you join and the code IS the secret — six
+     * characters from a 29-letter alphabet, never listed anywhere, and worth
+     * exactly one room of music to guess.
+     *
+     * WRITING IS THE WHOLE POINT OF THESE RULES. `open` is the host's switch
+     * for whether guests may change the music, and a switch enforced only in
+     * the app is not a switch — anyone could write the document directly. So
+     * the rule is the enforcement: with `open` false only the host may touch
+     * the timeline, and `host` and `open` themselves are the host's alone
+     * either way, or a guest could simply open the room and then drive it.
+     */
+    match /jams/{code} {
+      function room() { return resource.data; }
+      function mine() { return request.auth != null && request.auth.uid == room().host; }
+
+      allow read: if request.auth != null;
+
+      // Starting one: you can only ever create your own, never in someone
+      // else's name, and it begins stopped with nothing playing.
+      allow create: if request.auth != null
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.open is bool;
+
+      // The host's switch and the room's ownership are the host's alone.
+      allow update: if request.auth != null
+        && request.resource.data.host == room().host
+        && (request.resource.data.open == room().open || mine())
+        && (mine() || room().open == true)
+        && request.resource.data.updatedBy == request.auth.uid;
+
+      // Ending it is the host's, and it is how everyone else finds out.
+      allow delete: if mine();
+    }
+
+    /**
+     * The clock ping each device writes once to measure its offset from the
+     * server. Its own document, its own account, and nothing to read but the
+     * timestamp it just wrote.
+     */
+    match /jams/_clock/pings/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Anything not named above is closed. New collections must be opened
     // deliberately, with their own checks, rather than inheriting a wildcard.
     match /{document=**} {
