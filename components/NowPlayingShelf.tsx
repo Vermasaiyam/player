@@ -39,7 +39,10 @@ export default function NowPlayingShelf() {
   const rest = tracks.length - (from + window.length);
 
   return (
-    <section className="mx-auto mt-10 w-full max-w-3xl px-1 text-left">
+    // `data-nowplaying`, the same mark the full player carries: <MiniPlayer/>
+    // stays away while ANY of them is on screen. Home shows the song too, so a
+    // bar saying the same thing at the bottom is the same thing twice.
+    <section data-nowplaying className="mx-auto mt-10 w-full max-w-3xl px-1 text-left">
       <h2 className="mb-3 flex items-center gap-1.5 px-1 text-[0.8125rem] font-medium uppercase tracking-[0.16em] text-cream-400">
         <span className="eq flex h-[11px] items-end gap-[2px]" aria-hidden>
           <span />

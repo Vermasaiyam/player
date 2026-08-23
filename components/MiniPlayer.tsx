@@ -98,8 +98,19 @@ export default function MiniPlayer() {
   };
 
   useEffect(() => {
-    const target = document.querySelector('[data-nowplaying]');
-    if (!target) return;
+    /**
+     * EVERY place that shows the current song, not just the full player: home
+     * has its own now-playing card, and the bar must stay away while that one
+     * is on screen too.
+     */
+    const targets = Array.from(document.querySelectorAll('[data-nowplaying]'));
+    // Nothing on the page is showing the song, so the bar is the only thing
+     // that can. (Home used to be handled by forcing the bar up whenever it was
+     // open, which is what put a bar under a card that already said the same.)
+    if (!targets.length) {
+      setAway(true);
+      return;
+    }
 
     /**
      * `rootMargin` trims the bottom of the viewport so the bar appears while a
@@ -108,11 +119,18 @@ export default function MiniPlayer() {
      * down the page; handing over exactly on the boundary reads as a flicker,
      * and flickers at a boundary are what make sticky bars feel cheap.
      */
+    const visible = new Set<Element>();
     const observer = new IntersectionObserver(
-      ([entry]) => setAway(!entry.isIntersecting),
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target);
+          else visible.delete(entry.target);
+        }
+        setAway(visible.size === 0);
+      },
       { rootMargin: '0px 0px -96px 0px' },
     );
-    observer.observe(target);
+    for (const target of targets) observer.observe(target);
     return () => observer.disconnect();
     /**
      * Re-observed when the queue appears or is cleared, since the element it
@@ -123,7 +141,7 @@ export default function MiniPlayer() {
      * Coming back to the song did not re-run it, so `away` was stuck false and
      * the bar never reappeared on scroll again for the rest of the session.
      */
-  }, [tracks.length, homeOpen]);
+  }, [tracks.length, homeOpen, videoMode]);
 
   /**
    * ROOM AT THE END OF THE PAGE, on the body itself.
@@ -137,11 +155,17 @@ export default function MiniPlayer() {
   // Theater already shows its own controls under the video, and a second set
   // over the top of a film is noise.
   /**
-   * Always up while home is being browsed: the real transport is not on the
-   * page at all then, so without this there is nothing playing anywhere you
-   * can see, and no way back to the song but the header.
+   * Up when nothing on screen is already showing the song — and that is the
+   * whole rule now.
+   *
+   * It used to be forced up for the whole of home, from when home had no
+   * transport on it at all. Home now opens with the playing list and its own
+   * now-playing card, so that rule put a bar at the bottom saying exactly what
+   * the card above it said. The card carries `data-nowplaying`, so the
+   * observer above covers home like anywhere else, and scrolling past it still
+   * brings the bar up.
    */
-  const shown = (away || homeOpen) && !videoMode && Boolean(track);
+  const shown = away && !videoMode && Boolean(track);
   const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
   /**
