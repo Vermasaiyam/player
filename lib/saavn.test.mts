@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clean, isShort, pickBest, titleSides } from './saavnMatch.ts';
+import { clean, isShort, namesTheFilm, pickBest, titleSides } from './saavnMatch.ts';
 
 /**
  * The match scorer decides which JioSaavn hit actually plays. Getting it wrong
@@ -296,4 +296,47 @@ test('nothing worth splitting comes back empty', () => {
     [],
     'a string of credits is a guess not worth the round trips',
   );
+});
+
+/**
+ * A film cut is shorter than its album track, and the two are the same
+ * recording. Length alone cannot tell that from a cover; the film name can.
+ */
+const filmSong = (title: string, album: string, duration: number) =>
+  ({ title, more_info: { album, duration: String(duration), encrypted_media_url: 'x' } }) as never;
+
+test('the film being named is what tells an edit from a cover', () => {
+  // "Bulleya | Full Song | Sultan": 186s on screen, 373s on the album. The
+  // same official recording, cut down for the sequence — and a cover does not
+  // come from the same soundtrack.
+  const song = filmSong('Bulleya', 'Sultan', 373);
+  assert.equal(namesTheFilm(song, 'Bulleya | Full Song | Sultan | Salman Khan', 'Bulleya'), true);
+});
+
+test('an unrelated soundtrack is not evidence', () => {
+  // The album has to be named IN the video title. Another film's Bulleya is
+  // exactly the wrong-song case this whole check exists to catch.
+  const song = filmSong('Bulleya', 'Ae Dil Hai Mushkil', 320);
+  assert.equal(namesTheFilm(song, 'Bulleya | Full Song | Sultan', 'Bulleya'), false);
+});
+
+test("a single's album is its own name, and proves nothing", () => {
+  // Almost every single names its album after the song. Without this guard the
+  // length check would be waved through for the entire singles catalogue —
+  // which is what most covers are of.
+  const song = filmSong('Husn', 'Husn', 400);
+  assert.equal(namesTheFilm(song, 'Anuv Jain - HUSN (Official Video)', 'Husn'), false);
+});
+
+test('a two-letter album name is in every string, so it is refused', () => {
+  const song = filmSong('Kal Ho Naa Ho', 'KHNH', 300);
+  assert.equal(namesTheFilm(song, 'Kal Ho Naa Ho | Full Song', 'Kal Ho Naa Ho'), false);
+});
+
+test('a right-length cut still outscores a forgiven one', () => {
+  // Forgiveness removes the penalty; it does not award a prize. So where the
+  // exact cut exists it still wins.
+  const results = [filmSong('Bulleya', 'Sultan', 373), filmSong('Bulleya', 'Sultan', 188)];
+  const best = pickBest(results, 'Bulleya', undefined, 186, 'Bulleya | Sultan');
+  assert.equal(best?.more_info?.duration, '188');
 });

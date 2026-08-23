@@ -143,9 +143,22 @@ async function check(
   } else if (row.audioSeconds <= 0) {
     row.verdict = 'EMBED';
     row.note = 'CDN would not serve it — plays the video\'s own audio';
-  } else if (yt > 0 && Math.abs(row.audioSeconds - yt) > tolerance(yt)) {
+  } else if (yt > 0 && (row.audioSeconds <= yt * 0.4 || row.audioSeconds >= yt * 2.6)) {
+    /**
+     * The BACKSTOP in lib/audioEngine, not the old per-video tolerance.
+     *
+     * `/api/stream` is the judge now: it is told the video's length, refuses
+     * anything out of tolerance, and forgives only when the video names the
+     * film the recording comes from — an album cut answering a film cut of the
+     * same song. Having returned a URL, it has already decided. Half or double
+     * the length is all that is left to catch, and that is a different file
+     * rather than an edit of anything.
+     */
     row.verdict = 'EMBED';
     row.note = `audio ${row.audioSeconds}s vs video ${yt}s — refused, plays the video's own audio`;
+  } else if (yt > 0 && Math.abs(row.audioSeconds - yt) > tolerance(yt)) {
+    row.verdict = 'PASS';
+    row.note = `album cut ${row.audioSeconds}s over a ${yt}s film cut — same recording, allowed`;
   } else {
     row.verdict = 'PASS';
   }

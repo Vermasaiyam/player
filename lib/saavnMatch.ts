@@ -110,11 +110,18 @@ export function pickBest(
   artist?: string,
   /** How long the video is, when the caller knows. Seconds. */
   wantSeconds?: number,
+  /**
+   * THE WHOLE ORIGINAL TITLE, credits and all — the part `clean` throws away.
+   *
+   * Used for one thing: seeing whether the film is named. See `sameRelease`.
+   */
+  context?: string,
 ): SaavnSong | undefined {
   if (results.length === 0) return undefined;
   const wt = norm(wantTitle);
   const wtTokens = new Set(wt.split(' ').filter(Boolean));
   const wa = artist ? norm(artist) : '';
+  const haystack = context ?? '';
 
   let best: SaavnSong | undefined;
   let bestScore = -Infinity;
@@ -247,12 +254,13 @@ export function pickBest(
     const seconds = Number(r.more_info?.duration ?? 0);
     if (seconds > 0 && seconds < SNIPPET_SECONDS) score -= 5;
 
-    // Same song, or a cover of it? Only the length can say.
+    /**
+     * Same song, or a cover of it? Length is the only thing that can say —
+     * UNLESS the video names the film, in which case something better can.
+     */
     if (wantSeconds && wantSeconds > 0 && seconds > 0) {
-      score +=
-        Math.abs(seconds - wantSeconds) <= lengthTolerance(wantSeconds)
-          ? LENGTH_MATCH
-          : -LENGTH_MISS;
+      const fits = Math.abs(seconds - wantSeconds) <= lengthTolerance(wantSeconds);
+      score += fits ? LENGTH_MATCH : namesTheFilm(r, haystack, wt) ? 0 : -LENGTH_MISS;
     }
 
     if (score > bestScore) {
@@ -382,4 +390,39 @@ export function titleSides(cleaned: string): string[] {
   // One part means there was no split worth making. More than two means a
   // string of credits, where the guess is no longer worth the round trips.
   return parts.length === 2 ? parts : [];
+}
+
+/**
+ * DOES THE VIDEO NAME THE SAME FILM THIS RECORDING COMES FROM?
+ *
+ * Ten of twenty-five songs in one real mix were refused on length, and almost
+ * every one was the same story: "Bulleya | Full Song | Sultan" runs 186s as a
+ * film sequence and 373s as the album track. Length alone reads that as a
+ * different recording, which is exactly what it is FOR — a cover is a different
+ * recording of the same title — but here it is the official studio version of
+ * the very song being asked for, cut down for the screen.
+ *
+ * A Hindi film title almost always names its film, and JioSaavn's `album` for a
+ * film song IS the film. Both saying "Sultan" is a far stronger statement than
+ * two durations disagreeing: a cover does not come from the same soundtrack.
+ *
+ * So the length penalty is FORGIVEN, not overturned — a right-length match
+ * still outscores this one, so where both exist the exact cut still wins. Only
+ * where the album version is the sole option does it get to play, and playing
+ * the full studio song beats playing nothing.
+ *
+ * Not applied in video mode: the picture and the sound must agree there, and
+ * the app puts video mode on the embed regardless of any of this.
+ *
+ * Guarded twice. Four characters, because a two-letter album name is in every
+ * string. And never when the album is just the song's own name, which is what
+ * a single's album field holds — that would forgive the length on every single
+ * ever released, and covers are mostly of singles.
+ */
+export function namesTheFilm(song: SaavnSong, context: string, wantTitle: string): boolean {
+  const haystack = norm(context);
+  if (!haystack) return false;
+  const album = norm(String(song.more_info?.album ?? ''));
+  if (album.length < 4 || album === norm(wantTitle)) return false;
+  return haystack.includes(album);
 }

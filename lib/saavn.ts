@@ -1,6 +1,6 @@
 import { desEcbDecrypt } from './des';
 import { singleflight } from './singleflight';
-import { clean, isShort, pickBest, titleSides, type SaavnSong } from './saavnMatch';
+import { clean, isShort, namesTheFilm, pickBest, titleSides, type SaavnSong } from './saavnMatch';
 
 /**
  * A song name → a direct, playable audio URL from JioSaavn's own catalogue.
@@ -46,7 +46,7 @@ export async function resolveSaavn(
   if (isShort(title)) return null;
   const wantTitle = clean(title);
   if (!wantTitle) return null;
-  const found = await lookup(wantTitle, artist, seconds);
+  const found = await lookup(wantTitle, artist, seconds, title);
   if (found) return found;
 
   /**
@@ -58,7 +58,7 @@ export async function resolveSaavn(
    * right about half the time, and the second search is then never made.
    */
   for (const side of titleSides(wantTitle)) {
-    const hit = await lookup(side, artist, seconds);
+    const hit = await lookup(side, artist, seconds, title);
     if (hit) return hit;
   }
   return null;
@@ -68,6 +68,8 @@ async function lookup(
   wantTitle: string,
   artist?: string,
   seconds?: number,
+  /** The untouched title, for the film-name check in pickBest. */
+  context?: string,
 ): Promise<string | null> {
   const q = artist ? `${wantTitle} ${artist}` : wantTitle;
   return singleflight(`saavn:${q.toLowerCase()}`, async () => {
@@ -95,8 +97,33 @@ async function lookup(
      * dropped: the right length wins whenever a right-length option exists,
      * and nothing that would have played stops playing.
      */
-    const song = pickBest(results, wantTitle, artist, seconds) ?? (seconds ? pickBest(results, wantTitle, artist) : undefined);
+    const song =
+      pickBest(results, wantTitle, artist, seconds, context) ??
+      (seconds ? pickBest(results, wantTitle, artist) : undefined);
     if (!song) return null;
+
+    /**
+     * THE LAST WORD ON "IS THIS THE SAME RECORDING", AND IT IS HERE.
+     *
+     * The lenient second pass above deliberately accepts a wrong length, so
+     * the only recording there is still plays. That was right when nothing
+     * downstream could tell a film cut from a cover — and the client answered
+     * it by refusing anything out of tolerance once the file was open, which
+     * threw away the good case along with the bad.
+     *
+     * `pickBest` now has better evidence than a duration: whether the video
+     * names the film this recording comes from. So the decision belongs here,
+     * once, with all of it — and the client trusts a URL it is given.
+     *
+     * Out of tolerance and no film in common: no audio. Out of tolerance and
+     * the same soundtrack: the album cut of a song trimmed for the screen, and
+     * worth playing.
+     */
+    if (seconds && seconds > 0) {
+      const got = Number(song.more_info?.duration ?? 0);
+      const off = got > 0 && Math.abs(got - seconds) > Math.max(12, seconds * 0.08);
+      if (off && !namesTheFilm(song, context ?? '', wantTitle)) return null;
+    }
 
     const enc = song.more_info?.encrypted_media_url;
     if (!enc) return null;

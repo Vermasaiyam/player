@@ -96,7 +96,22 @@ export function createAudioEngine(opts: Options) {
     const want = opts.expected(currentId);
     const got = el.duration;
     if (!want || !Number.isFinite(got) || got <= 0) return;
-    if (Math.abs(got - want) <= Math.max(12, want * 0.08)) return;
+    /**
+     * A BACKSTOP, NOT THE JUDGE. It used to be the judge, at the video's own
+     * tolerance, and it was deciding with less than the server had.
+     *
+     * `/api/stream` is told the video's length and refuses anything out of
+     * tolerance — unless the video names the film the recording comes from,
+     * which is how a 373s album track is allowed to answer a 186s film cut of
+     * the same song. Re-running the same arithmetic here, without knowing any
+     * of that, threw the good case away with the bad: ten of twenty-five songs
+     * in one real mix lost background playback to it.
+     *
+     * What is left is the case the server cannot see: the CDN serving
+     * something else entirely. Half or double the length is not an edit of
+     * anything; it is a different file.
+     */
+    if (got > want * 0.4 && got < want * 2.6) return;
     wantId = ''; // stop the pending canplay from starting the wrong recording
     opts.onError(150);
   });
