@@ -21,7 +21,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Does it remove ads?',
-    a: 'No, and we would rather say so than let you find out. Ads are YouTube’s decision, and Mehfil does not block them. Music playlists often play through without interruption, but that is not something we can promise.',
+    a: 'No, and we would rather say so than let you find out. Mehfil does not block anything. Most songs play from a plain audio file, which carries no ads at all; the few that are only available as a video play that way instead, and those can carry whatever the video carries.',
   },
   {
     q: 'Can I listen to my Spotify or Apple Music playlists?',
@@ -29,7 +29,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Will it keep playing when I lock my phone or open another app?',
-    a: 'It should. The song, the artwork and the play controls appear on your lock screen, and your headphone buttons work as you would expect. Phones normally put a page to sleep the moment you leave it, which is what used to stop the music — so Mehfil now holds the page open for as long as something is playing, and lets go the moment you pause. If your phone does stop it anyway, pressing play on the lock screen or in the notification starts it again, and coming back to Mehfil picks up at the exact second it stopped. Adding Mehfil to your home screen makes all of this more reliable, and iPhones are stricter than Android.',
+    a: 'It should. The song, the artwork and the play controls appear on your lock screen, and your headphone buttons work as you would expect. Phones normally put a page to sleep the moment you leave it, which is what used to stop the music — so Mehfil now holds the page open for as long as something is playing, and lets go the moment you pause. If your phone does stop it anyway, pressing play on the lock screen or in the notification starts it again, and coming back to Mehfil picks up at the exact second it stopped. One exception: a song only available as a video cannot play once you leave, and Mehfil says so under the title — leave anyway and it moves on to the next song that can keep going. Adding Mehfil to your home screen makes all of this more reliable, and iPhones are stricter than Android.',
   },
   {
     q: 'Is there a limit to how many songs it will play?',
@@ -41,15 +41,15 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'What kind of links can I paste?',
-    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and playlists, albums or single songs from Spotify, Apple Music, JioSaavn, Gaana and Deezer. YouTube Mixes work too: the embed refuses them, so Mehfil reads what is in the mix and plays it as its own queue. Your personal lists — Watch Later, Liked Videos — cannot be opened here, because they are private to your account, and Mehfil will say so if you paste one.',
+    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and playlists, albums or single songs from Spotify, Apple Music, JioSaavn, Gaana and Deezer. YouTube Mixes work too — Mehfil reads what is in the mix and plays it as a queue of its own. Your personal lists — Watch Later, Liked Videos — cannot be opened here, because they are private to your account, and Mehfil will say so if you paste one.',
   },
   {
     q: 'Do I need an account? Does it cost anything?',
-    a: 'No to both. There is nothing to sign up for and nothing to pay. The playlists you save stay on your own device.',
+    a: 'No to both. There is nothing to sign up for and nothing to pay. The playlists you save stay on your own device; signing in is optional, and all it does is make them follow you to your other devices.',
   },
   {
     q: 'Why did a song get skipped?',
-    a: 'Usually because it is unavailable — taken down, private, or blocked in your country — or because the owner does not allow it to be played outside their own page. Rather than sit on a song that will not start, Mehfil moves on to the next one.',
+    a: 'Less often than it used to. If a song will not play one way, Mehfil tries it another before giving up, so most of the ones that were skipped before now play. A song that is genuinely unavailable — taken down, private, or blocked in your country — is passed over rather than sat on, and the queue carries on.',
   },
   {
     q: 'Can I change the picture quality?',

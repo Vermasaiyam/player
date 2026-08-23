@@ -1,9 +1,12 @@
 'use client';
 
 /**
- * "Get the app" — a download for the Android app, which plays music in the
- * background with the screen off (the website's YouTube player cannot, by
- * YouTube's own rule).
+ * "Get the app" — a download for the Android app.
+ *
+ * The website plays in the background too now, so the pitch is no longer "this
+ * is the only way": it is that the app manages it for EVERY song. A handful of
+ * songs are only available to the website as a video, and a video stops the
+ * moment you leave the page; the app has no such gap.
  *
  * The link is an env var so this repo never hard-codes a release URL, and so
  * the whole section simply disappears until an app has actually been published:
@@ -29,12 +32,12 @@ export default function AppDownload() {
           className="mt-3 text-[1.375rem] leading-snug text-cream-50 sm:text-[1.625rem]"
           style={{ fontFamily: 'var(--font-display), serif' }}
         >
-          Keep the music playing with the screen off
+          Every song, still playing with the screen off
         </h2>
         <p className="mx-auto mt-2.5 max-w-md text-balance text-[0.8125rem] leading-relaxed text-cream-400">
-          The app for Android carries on when you lock your phone or open
-          something else — with the song and controls on your lock screen, the
-          way a music app should.
+          This page keeps most songs going when you lock your phone. The Android
+          app manages it for all of them — with the song and controls on your
+          lock screen, the way a music app should.
         </p>
 
         <a

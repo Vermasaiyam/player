@@ -12,7 +12,7 @@ const CARDS: { title: string; body: string }[] = [
   },
   {
     title: 'One screen, and that is all',
-    body: 'No sign-up, no account, nothing to pay, and no feed to fall into. Just the song that is playing, the words if you want them, and the controls you actually reach for.',
+    body: 'No sign-up needed, nothing to pay, and no feed to fall into — just the song that is playing, the words if you want them, and the controls you actually reach for. Signing in is optional, and only makes your saved playlists follow you to your other devices.',
   },
   {
     title: 'Made for a patchy signal',
