@@ -27,6 +27,7 @@ import {
 import { askToJoin, dropMember, publishJam, serverNow, watchJam, watchMembers } from '@/lib/jamRoom';
 import { loadList } from '@/lib/actions';
 import { usePlayer } from '@/store/player';
+import { chime } from '@/lib/chime';
 import { toast } from '@/lib/toast';
 
 /** How often to check for drift nobody announced. */
@@ -43,7 +44,15 @@ function local() {
   return {
     state: s,
     videoId: t?.id ?? null,
-    position: s.position,
+    /**
+     * OFF THE PLAYER, NOT THE STORE.
+     *
+     * `state.position` is written by a timer, and a hidden tab's timers are
+     * throttled to about once a minute — so a device that published from the
+     * store while in the background told the room a position up to a minute
+     * stale, and every other device jumped backwards to meet it.
+     */
+    position: s.player?.getCurrentTime?.() ?? s.position,
     playing: s.playing,
     rate: s.rate,
     buffering: s.buffering,
@@ -104,7 +113,17 @@ function publish(): void {
     art: me.track?.art ?? null,
     position: me.position,
     since: serverNow(),
-    playing: me.playing,
+    /**
+     * INTENT, NOT `playing` — what the person asked for, not what their
+     * browser is currently managing.
+     *
+     * A backgrounded tab, a stalled stream and a re-buffer all set `playing`
+     * to false without anybody deciding anything, and publishing those paused
+     * the whole room from one device's hiccup. Intent only moves when somebody
+     * presses something. The room keeps going and this device catches back up,
+     * which is the right way round.
+     */
+    playing: me.state.intent === 'play',
     rate: me.rate,
   };
   if (!jamChanged(published, line)) return;
@@ -150,6 +169,9 @@ export function startJamEngine(): () => void {
      * person decides this rather than a distance.
      */
     usePlayer.getState().set({ jamApproved: host, jamMembers: [] });
+    // Counted rather than diffed by uid: somebody leaving and somebody else
+    // asking in the same snapshot is one request, and it should sound once.
+    let waiting = 0;
     if (!host) void askToJoin(jam.code);
 
     void watchMembers(jam.code, (members) => {
@@ -157,11 +179,31 @@ export function startJamEngine(): () => void {
       const mine = members.find((m) => m.uid === uid);
       const approved = host || mine?.approved === true;
       const state = usePlayer.getState();
+
+      /**
+       * SAY IT OUT LOUD, because both of these arrive while you are looking
+       * somewhere else. A host with the sheet closed never knew anyone was
+       * waiting; a guest watched a spinner with no idea it was going anywhere.
+       */
+      if (host) {
+        const asking = members.filter((m) => !m.approved).length;
+        if (asking > waiting) {
+          chime('down');
+          const who = members.find((m) => !m.approved)?.name ?? 'Someone';
+          toast(`${who} wants to join your jam.`);
+        }
+        waiting = asking;
+      }
+
       if (state.jamApproved !== approved) {
         // Being let in is the moment the music should start, so catch up now
         // rather than on the next tick.
         state.set({ jamApproved: approved });
-        if (approved) follow();
+        if (approved) {
+          chime('up');
+          toast("You're in — the room's song is starting.");
+          follow();
+        }
       }
       state.set({ jamMembers: members });
       /**
@@ -180,11 +222,22 @@ export function startJamEngine(): () => void {
       jam.code,
       (doc) => {
         usePlayer.getState().set({ jam: { code: doc.code, host: doc.host, hostName: doc.hostName, open: doc.open } });
-        // Our own write coming back. Following it would mean seeking to a
-        // position we published a round trip ago, which is a stutter for
-        // nothing on the one device that was already right.
-        if (doc.updatedBy === uid) return;
+        /**
+         * THE ROOM'S STATE IS ALWAYS TAKEN, EVEN FROM OUR OWN WRITE. Only
+         * ACTING on our own is skipped.
+         *
+         * Not doing this is what made the music change by itself. Once any
+         * other device published, `remote` froze at that song — so when this
+         * device's own queue moved on, the next tick saw "the room is on a
+         * different song" and dragged it back to the old one. The device that
+         * had just chosen the song was the one being overruled, by a timeline
+         * it had already replaced.
+         */
         remote = doc;
+        // Our own write coming back. Following it would mean seeking to a
+        // position we published a round trip ago: a stutter for nothing, on
+        // the one device that was already right.
+        if (doc.updatedBy === uid) return;
         follow();
       },
       () => {

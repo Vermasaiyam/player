@@ -50,7 +50,7 @@ const ROOMS = 'jams';
 // ── the shared clock ────────────────────────────────────────────────────────
 
 let offset = 0;
-let measured = false;
+let measuring: Promise<void> | null = null;
 
 /** Now, on the server's clock. The only time anything here should ask for. */
 export function serverNow(): number {
@@ -68,8 +68,26 @@ export function serverNow(): number {
  * behaviour of trusting the device, and a room whose devices are a second
  * apart is still a room.
  */
-async function measureClock(): Promise<void> {
-  if (measured) return;
+/**
+ * NOT AWAITED BY JOINING, AND THAT WAS COSTING SECONDS.
+ *
+ * This is two round trips, and it used to sit in front of every join, every
+ * create and the listener that tells a guest they have been let in — so on a
+ * phone's connection the answer arrived a second or three after it was decided,
+ * which reads as the feature being broken rather than slow.
+ *
+ * Nothing needs it to be finished. Until it lands the offset is zero, which is
+ * exactly the behaviour of trusting the device's own clock, and the only thing
+ * that suffers is the precision of a correction that will be made again three
+ * seconds later anyway. Publishing DOES wait for it — see `publishJam` — since
+ * a timeline is the one thing that is wrong forever if the clock is.
+ */
+function measureClock(): Promise<void> {
+  measuring ??= measure();
+  return measuring;
+}
+
+async function measure(): Promise<void> {
   try {
     const { mod, db } = await firestore();
     const uid = usePlayer.getState().user?.uid;
@@ -81,12 +99,12 @@ async function measureClock(): Promise<void> {
     const after = Date.now();
     const at = snap.data()?.at;
     const server = at && typeof at.toMillis === 'function' ? (at.toMillis() as number) : 0;
-    if (server > 0) {
-      offset = server - (before + after) / 2;
-      measured = true;
-    }
+    if (server > 0) offset = server - (before + after) / 2;
   } catch {
-    /* offline, or rules refused the ping — zero offset is the safe default */
+    // Offline, or the rules refused the ping. Zero offset is the safe default,
+    // and a retry is allowed: the next join measures again rather than being
+    // stuck with a guess made while the network was down.
+    measuring = null;
   }
 }
 
@@ -120,7 +138,7 @@ export async function createJam(open: boolean): Promise<string | null> {
   if (!user) return null;
   try {
     const { mod, db } = await firestore();
-    await measureClock();
+    void measureClock();
     /**
      * Three attempts at a free code. Six characters from a 29-letter alphabet
      * is ~600 million rooms, so a collision means the first pick was unlucky
@@ -156,7 +174,7 @@ export async function findJam(code: string): Promise<JamRoom | null> {
   if (!firebaseEnabled) return null;
   try {
     const { mod, db } = await firestore();
-    await measureClock();
+    void measureClock();
     const snap = await mod.getDoc(mod.doc(db, ROOMS, code));
     if (!snap.exists()) return null;
     const doc = readDoc(code, snap.data() as Record<string, unknown>);
@@ -179,7 +197,7 @@ export async function watchJam(
 ): Promise<() => void> {
   if (!firebaseEnabled) return () => {};
   const { mod, db } = await firestore();
-  await measureClock();
+  void measureClock();
   return mod.onSnapshot(
     mod.doc(db, ROOMS, code),
     (snap) => {
@@ -199,6 +217,9 @@ export async function publishJam(code: string, line: JamTimeline): Promise<void>
   const uid = usePlayer.getState().user?.uid;
   if (!uid) return;
   try {
+    // The one place the clock has to be right: a timeline written on a device
+    // clock that is a minute out is a minute out for everybody, for good.
+    await measureClock();
     const { mod, db } = await firestore();
     await mod.updateDoc(mod.doc(db, ROOMS, code), {
       videoId: line.videoId,

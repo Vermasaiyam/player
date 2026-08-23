@@ -274,7 +274,7 @@ function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
             <Swap className="mt-0.5 shrink-0 text-gold-400" />
             {canControl(jam, user?.uid ?? null)
               ? 'Everyone here can skip, pause and pick songs — including you.'
-              : `Only ${jam.hostName} can change the music. Your controls stay yours when you leave.`}
+              : `Only ${jam.hostName} can change the music — you are listening along.`}
           </p>
         )}
       </div>
