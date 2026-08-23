@@ -57,6 +57,8 @@ export default function Lyrics() {
 
   return (
     <Sheet
+      // opens on the line being sung, so it must not be reset to the top underneath that.
+      managesScroll
       tourTarget="lyrics-open"
       open={open}
       onClose={() => set({ lyricsOpen: false })}

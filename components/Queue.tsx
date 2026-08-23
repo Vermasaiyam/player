@@ -93,6 +93,8 @@ export default function Queue() {
 
   return (
     <Sheet
+      // opens on the song playing, so it must not be reset to the top underneath that.
+      managesScroll
       open={open}
       onClose={() => set({ queueOpen: false })}
       tourTarget="queue-open"

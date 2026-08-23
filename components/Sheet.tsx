@@ -15,6 +15,7 @@ export default function Sheet({
   subtitle,
   children,
   tourTarget,
+  managesScroll = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -23,12 +24,35 @@ export default function Sheet({
   children: React.ReactNode;
   /** Value for data-tour, so the guided tour can spotlight this panel. */
   tourTarget?: string;
+  /**
+   * This sheet scrolls itself to something on open — the playing song, the
+   * current line — so it must not be reset to the top underneath that.
+   */
+  managesScroll?: boolean;
 }) {
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open) closeBtn.current?.focus();
   }, [open]);
+
+  /**
+   * OPEN AT THE TOP, EVERY TIME.
+   *
+   * A sheet is not unmounted when it closes — it slides away, so that it can
+   * slide back — and a scroll container that is never destroyed keeps whatever
+   * `scrollTop` it had. Reopening the library therefore dropped you wherever
+   * you happened to have stopped reading last time, which reads as the panel
+   * being broken rather than as a feature nobody asked for.
+   *
+   * Not for a sheet that puts you somewhere on purpose: the queue opens on the
+   * song playing and the lyrics on the line being sung, which is the same
+   * intention arriving at a different answer. They say so with `managesScroll`.
+   */
+  useEffect(() => {
+    if (open && !managesScroll && body.current) body.current.scrollTop = 0;
+  }, [open, managesScroll]);
 
   return (
     <div
@@ -75,7 +99,10 @@ export default function Sheet({
 
         {/* The bar's height as well as the usual space, so the last row can
             always be scrolled clear of it. `--mini-bar` is 0 when it is down. */}
-        <div className="mask-fade-b min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(1.5rem+var(--mini-bar,0px))]">
+        <div
+          ref={body}
+          className="mask-fade-b min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(1.5rem+var(--mini-bar,0px))]"
+        >
           {children}
         </div>
       </section>
