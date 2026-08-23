@@ -10,7 +10,6 @@ import {
   Library,
   Lyrics as LyricsIcon,
   Screen,
-  Spinner,
   Swap,
 } from '@/components/icons';
 import Artwork from '@/components/Artwork';
@@ -108,8 +107,10 @@ export default function NowPlaying() {
                   </p>
                 ) : (
                   <>
-                    <Spinner className="text-[1.625rem] text-cream-400" />
-                    <p className="text-[0.6875rem] text-cream-600">Finding this song…</p>
+                    {/* The shape of the cover that is coming, sweeping, rather
+                        than a spinner in an empty frame. */}
+                    <span className="shimmer absolute inset-0 rounded-[26px]" aria-hidden />
+                    <p className="relative text-[0.6875rem] text-cream-600">Finding this song…</p>
                   </>
                 )}
               </div>
@@ -117,10 +118,17 @@ export default function NowPlaying() {
             />
         </div>
 
+        {/*
+          A sweep across the cover rather than a spinner over it. The picture is
+          already there and still correct; what is happening is that the next
+          one is on its way, and a shimmer says that without hiding the one you
+          are looking at.
+        */}
         {buffering && (
-          <span className="absolute inset-0 grid place-items-center rounded-[26px] bg-ink-900/45 text-cream-50">
-            <Spinner className="text-[1.75rem]" />
-          </span>
+          <span
+            className="shimmer-over pointer-events-none absolute inset-0 rounded-[26px]"
+            aria-hidden
+          />
         )}
 
         <button
@@ -143,7 +151,18 @@ export default function NowPlaying() {
           Exactly one h1 exists in either state.
         */}
         <h1 className="text-balance font-display text-[1.875rem] leading-[1.12] tracking-tight text-cream-50 sm:text-[2.375rem]">
-          {track.title ?? 'Loading title…'}
+          {/*
+            A bar the size of a title, sweeping, rather than the words "Loading
+            title…" — which read as the name of the song for as long as it was
+            there. The real title is still announced when it arrives, because
+            the heading itself never leaves the accessibility tree.
+          */}
+          {track.title ?? (
+            <span
+              className="shimmer mx-auto block h-[1.6em] w-[min(18rem,80%)] rounded-xl align-middle"
+              aria-label="Finding this song"
+            />
+          )}
         </h1>
         {track.artist && (
           <p className="mt-2.5 text-[0.8125rem] font-medium uppercase tracking-[0.2em] text-cream-400">

@@ -637,7 +637,17 @@ function createAudioPlayer(initial: Initial): void {
  * virtual queue) and the wanted engine really has changed, so a plain
  * YouTube-playlist listener with no stream backend never rebuilds anything.
  */
-export function syncEngineToMode(): void {
+export function syncEngineToMode(
+  /**
+   * The TRACK changed, not just the engine — so start it at the beginning.
+   *
+   * Without this the swap read the time off the player it was about to
+   * destroy, which is still sitting on the PREVIOUS song. Changing tab or app
+   * onto a track that needs the other engine therefore opened the new song two
+   * minutes in, wherever the last one happened to be.
+   */
+  fromStart = false,
+): void {
   const { player, mode, tracks, index, listId, position, playing } = usePlayer.getState();
   if (!player || !audioEngineAvailable()) return;
 
@@ -651,8 +661,9 @@ export function syncEngineToMode(): void {
   if (!list && !videoId) return;
 
   // The LIVE time, read straight off the player rather than the ~2/s store
-  // position, so the new engine opens on the exact second the old one was at.
-  const at = player.getCurrentTime?.() || position;
+  // position, so the new engine opens on the exact second the old one was at —
+  // unless this is a different song, which starts where songs start.
+  const at = fromStart ? 0 : player.getCurrentTime?.() || position;
 
   generation += 1;
   try {

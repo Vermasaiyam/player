@@ -230,9 +230,11 @@ export default function PlayerHost() {
     const stop = usePlayer.subscribe((state) => {
       const id = state.tracks[state.index]?.id;
       if (state.videoMode === last && id === lastId) return;
+      const trackChanged = id !== lastId;
       last = state.videoMode;
       lastId = id;
-      syncEngineToMode();
+      // A new song starts at the beginning; a mode change stays where it was.
+      syncEngineToMode(trackChanged);
       refreshBackgroundNotice();
     });
     const onHide = () => {

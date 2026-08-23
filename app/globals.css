@@ -495,3 +495,47 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ── Loading shimmer ─────────────────────────────────────────────────────────
+   A sweep of light across whatever is not there yet: the cover of a song still
+   resolving, the title of a queue entry not yet matched. A spinner says "wait";
+   a shimmer says "this is the shape of what is coming", which is the honest
+   thing to show when the shape IS known and only the content is missing.
+
+   `.shimmer` on its own is a placeholder block. `.shimmer-over` is the sweep
+   alone, laid across something already drawn. */
+.shimmer,
+.shimmer-over {
+  position: relative;
+  overflow: hidden;
+}
+.shimmer {
+  background: rgb(255 255 255 / 0.06);
+}
+.shimmer::after,
+.shimmer-over::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.09),
+    transparent
+  );
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+/* Motion is the whole mechanism here, so with it turned off the placeholder
+   simply stays as a quiet block rather than flashing in place. */
+@media (prefers-reduced-motion: reduce) {
+  .shimmer::after,
+  .shimmer-over::after {
+    animation: none;
+  }
+}

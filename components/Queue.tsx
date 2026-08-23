@@ -152,17 +152,30 @@ export default function Queue() {
                   }
                 />
 
+                {/*
+                  A row still being matched shows the SHAPE of what is coming —
+                  two sweeping bars — instead of a raw video id and a dash,
+                  which read as the song's actual name and artist.
+                */}
                 <span className="min-w-0 flex-1">
-                  <span
-                    className={`block truncate text-[0.84375rem] leading-snug ${
-                      active ? 'text-cream-50' : 'text-cream-200'
-                    }`}
-                  >
-                    {t.title ?? t.id ?? 'Unknown track'}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[0.71875rem] text-cream-600">
-                    {t.missing ? 'Could not find this song' : (t.artist ?? '—')}
-                  </span>
+                  {t.title ? (
+                    <span
+                      className={`block truncate text-[0.84375rem] leading-snug ${
+                        active ? 'text-cream-50' : 'text-cream-200'
+                      }`}
+                    >
+                      {t.title}
+                    </span>
+                  ) : (
+                    <span className="shimmer block h-[0.95rem] w-[70%] rounded-md" aria-label="Finding this song" />
+                  )}
+                  {t.title || t.missing ? (
+                    <span className="mt-0.5 block truncate text-[0.71875rem] text-cream-600">
+                      {t.missing ? 'Could not find this song' : (t.artist ?? '—')}
+                    </span>
+                  ) : (
+                    <span className="shimmer mt-1.5 block h-[0.7rem] w-[40%] rounded-md" aria-hidden />
+                  )}
                 </span>
               </button>
 
