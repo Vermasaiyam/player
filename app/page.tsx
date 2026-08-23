@@ -9,6 +9,7 @@ import Hero from '@/components/Hero';
 import NowPlaying from '@/components/NowPlaying';
 import Queue from '@/components/Queue';
 import LibrarySheet from '@/components/LibrarySheet';
+import AddToPlaylist from '@/components/AddToPlaylist';
 import AuthSheet from '@/components/AuthSheet';
 import MergeChoice from '@/components/MergeChoice';
 import Toasts from '@/components/Toasts';
@@ -105,6 +106,7 @@ export default function Page() {
       <Tour />
       <Queue />
       <LibrarySheet />
+      <AddToPlaylist />
       <AuthSheet />
       <MergeChoice />
       <MiniPlayer />

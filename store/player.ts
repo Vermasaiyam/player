@@ -197,6 +197,11 @@ type State = {
    * persisted, so a reload always lands on whatever is playing.
    */
   homeOpen: boolean;
+  /**
+   * The song the "add to a playlist" sheet is open for, or null. A view, never
+   * persisted — a reload should not reopen a half-finished decision.
+   */
+  addingSong: OwnTrack | null;
   listId: string | null;
   listTitle: string;
   /**
@@ -350,6 +355,7 @@ export const usePlayer = create<State & Actions>()(
       error: null,
 
       homeOpen: false,
+      addingSong: null,
       listId: null,
       listTitle: '',
       listArt: null,

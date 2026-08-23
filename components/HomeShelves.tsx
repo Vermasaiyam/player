@@ -3,7 +3,8 @@
 import { likedSongs, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { openSaved, openSong } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
-import { Heart, Pause, Play } from '@/components/icons';
+import { Heart, Pause, Play, Plus } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 
 /**
  * A cover for a saved playlist. Nothing stores one — a SavedList is just a name
@@ -13,6 +14,10 @@ import { Heart, Pause, Play } from '@/components/icons';
  * (no ids yet) falls through to the Play glyph.
  */
 function playlistArt(list: SavedList, firstVideo: Map<string, string>): string | null {
+  // A list the listener built carries its own songs, so its first one is the
+  // cover — nothing has to be looked up, and it is right from the first add.
+  const first = list.tracks?.[0];
+  if (first) return first.art ?? (first.id ? `https://i.ytimg.com/vi/${first.id}/mqdefault.jpg` : null);
   const id = list.seed || firstVideo.get(list.list);
   return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null;
 }
@@ -157,14 +162,21 @@ function SongCard({
   onToggle: () => void;
 }) {
   const art = song.u || `https://i.ytimg.com/vi/${song.v}/mqdefault.jpg`;
+  const set = usePlayer((s) => s.set);
   return (
+    /*
+      A wrapper rather than one big button, because the card now carries two
+      actions — play it, and file it — and a button inside a button is not
+      valid HTML and does not reliably fire.
+    */
+    <div className="group relative w-32 shrink-0">
     <button
       type="button"
       // The playing song toggles play/pause; any other starts from here (which
       // opens its own playlist, so the songs around it play on in sequence).
       onClick={() => (active ? onToggle() : openSong({ id: song.v, title: song.t, list: '' }))}
       aria-current={active ? 'true' : undefined}
-      className="group w-32 shrink-0 text-left"
+      className="w-full text-left"
     >
       <span
         className={`relative block aspect-square w-32 overflow-hidden rounded-2xl bg-white/[0.06] ring-1 ${
@@ -194,5 +206,21 @@ function SongCard({
       </span>
       {song.a && <span className="block truncate text-[0.6875rem] text-cream-600">{song.a}</span>}
     </button>
+
+    {/*
+      Always there, not hover-only: a phone has no hover, and a control that
+      only appears to a mouse is a control half the listeners never find.
+    */}
+    <button
+      type="button"
+      onClick={() =>
+        set({ addingSong: { id: song.v, title: song.t, ...(song.a ? { artist: song.a } : {}), ...(song.u ? { art: song.u } : {}) } })
+      }
+      {...labelled(`Add ${song.t} to a playlist`)}
+      className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-ink-900/70 text-cream-100 opacity-80 backdrop-blur-sm transition hover:bg-ink-900/90 hover:opacity-100 focus-visible:opacity-100"
+    >
+      <Plus className="text-[0.8125rem]" />
+    </button>
+    </div>
   );
 }

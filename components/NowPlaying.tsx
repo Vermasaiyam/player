@@ -9,6 +9,7 @@ import {
   Heart,
   Library,
   Lyrics as LyricsIcon,
+  Plus,
   Screen,
   Swap,
 } from '@/components/icons';
@@ -236,6 +237,30 @@ export default function NowPlaying() {
               <Heart className={liked ? 'fill-current' : ''} />
             </button>
           )}
+          {/*
+            Next to the heart, because liking a song and filing it are the same
+            impulse a moment apart. Shown whether or not the track has a video
+            id yet: an imported song has only a title until the queue reaches
+            it, and that is enough to put on a list.
+          */}
+          <button
+            type="button"
+            onClick={() =>
+              set({
+                addingSong: {
+                  ...(track.id ? { id: track.id } : {}),
+                  title: track.title ?? track.query ?? 'Unknown song',
+                  ...(track.artist ? { artist: track.artist } : {}),
+                  ...(track.art ? { art: track.art } : {}),
+                  ...(track.seconds ? { seconds: track.seconds } : {}),
+                },
+              })
+            }
+            {...labelled('Add this song to a playlist')}
+            className="icon-btn h-9 w-9 text-[1rem]"
+          >
+            <Plus />
+          </button>
           {listId && (
             <button
               type="button"

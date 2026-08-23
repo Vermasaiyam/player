@@ -107,6 +107,12 @@ export const Plus = (p: Props) => (
   </Svg>
 );
 
+export const Check = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4.5 12.5 9.5 17.5 19.5 6.5" />
+  </Svg>
+);
+
 export const Close = (p: Props) => (
   <Svg {...p}>
     <path d="M6 6l12 12M18 6L6 18" />

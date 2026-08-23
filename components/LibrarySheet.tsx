@@ -210,7 +210,7 @@ export default function LibrarySheet() {
   );
 }
 
-const SOURCE: Record<string, string> = { mix: 'Mix', youtube: 'YouTube' };
+const SOURCE: Record<string, string> = { mix: 'Mix', youtube: 'YouTube', own: 'Yours' };
 
 /**
  * Which service a saved list came from. An import is stored as the link itself,
@@ -222,7 +222,8 @@ function sourceName(entry: SavedList): string {
     const source = parseSource(entry.list);
     return source ? PLATFORM_NAME[source.platform] : 'Imported';
   }
-  return SOURCE[entry.source ?? 'youtube'];
+  // A fallback, not a default: an unknown source is better unnamed than wrong.
+  return SOURCE[entry.source ?? 'youtube'] ?? '';
 }
 
 function meta(entry: SavedList): string {
