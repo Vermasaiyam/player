@@ -3,6 +3,7 @@
 import { usePlayer } from '@/store/player';
 import Greeting from '@/components/Greeting';
 import HomeShelves from '@/components/HomeShelves';
+import NowPlayingShelf from '@/components/NowPlayingShelf';
 import PlaylistInput from '@/components/PlaylistInput';
 import Quote from '@/components/Quote';
 import Stats from '@/components/Stats';
@@ -79,6 +80,10 @@ export default function Hero() {
 
       {/* Your playlists / liked / recently played — hidden until there is
           something to show, so a first visit still sees the clean landing. */}
+      {/* Above the shelves: what is running, already open. Renders nothing
+          when the queue is empty, which is every visit that is not a browse. */}
+      <NowPlayingShelf />
+
       <HomeShelves />
     </div>
   );
