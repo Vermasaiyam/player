@@ -124,7 +124,7 @@ function useAudioEngine(): boolean {
  * Off here, a laptop is the YouTube embed and nothing else: every song plays,
  * background included, and no laptop ever calls `/api/stream`.
  */
-function audioEngineAvailable(): boolean {
+export function audioEngineAvailable(): boolean {
   return (
     !SAFE_MODE &&
     process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
@@ -246,6 +246,12 @@ if (typeof document !== 'undefined') {
  * browser's pause and resumes, which is the harmless way to be wrong.
  */
 const SETTLED_MS = 1500;
+
+/**
+ * How long after a speed change a pause is still the embed reloading rather
+ * than the listener. Generous: the reload is a network fetch.
+ */
+const RATE_SETTLE_MS = 2500;
 
 let creating: Promise<void> | null = null;
 /** When the embed was last built, so a build that never reports ready can be retried. */
@@ -852,7 +858,20 @@ function captureCapabilities(player: YT.Player): void {
   const state = usePlayer.getState();
   try {
     const rates = player.getAvailablePlaybackRates?.() ?? [];
-    if (rates.length && rates.join() !== state.rates.join()) state.set({ rates });
+    /**
+     * A LIST OF ONE IS THE PLAYER NOT KNOWING YET, NOT A VIDEO STUCK AT 1x.
+     *
+     * The embed answers `[1]` while it is still loading its options — which is
+     * exactly when this runs, because changing the speed makes it reload the
+     * stream and report PLAYING again on the way through. Believing it left the
+     * Speed section with a single 1x button, and `setRate` clamps to the list,
+     * so every later choice snapped back to 1x for the rest of the session.
+     *
+     * Keep the last list we were given instead. The real answer arrives on a
+     * later PLAYING, and the default covers every rate the embed has ever
+     * offered.
+     */
+    if (rates.length > 1 && rates.join() !== state.rates.join()) state.set({ rates });
   } catch {
     /* not fatal */
   }
@@ -924,7 +943,16 @@ function onStateChange(player: YT.Player, state: number): void {
       !document.hidden &&
       document.hasFocus() &&
       frontSince > 0 &&
-      Date.now() - frontSince >= SETTLED_MS;
+      Date.now() - frontSince >= SETTLED_MS &&
+      /**
+       * AND NOT THE SPEED CONTROL, which is a pause nobody pressed.
+       *
+       * Changing the rate makes the embed fetch the stream again, and it goes
+       * through PAUSED on the way. In front of the listener that read as their
+       * own pause, intent flipped, and the video stopped where they had asked
+       * it to go faster.
+       */
+      Date.now() - s.rateChangedAt >= RATE_SETTLE_MS;
 
     s.set({ playing: false, buffering: false });
 

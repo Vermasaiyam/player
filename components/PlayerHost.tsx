@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import {
+  audioEngineAvailable,
   claimWantedSong,
   destroyPlayer,
   ensurePlayer,
@@ -240,7 +241,16 @@ export default function PlayerHost() {
     const onHide = () => {
       if (document.visibilityState !== 'hidden') return;
       const s = usePlayer.getState();
-      if (s.videoMode && process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' && s.mode === 'virtual') {
+      /**
+       * ONLY WHERE SOMETHING CAN ACTUALLY TAKE OVER — which is a phone.
+       *
+       * Leaving a video on a phone means handing it to the audio engine, since
+       * the embed will not play with the screen off. A laptop keeps the embed
+       * playing behind another window, and there is no audio engine there at
+       * all, so this was pure loss: switching tab or Space closed the picture
+       * and there was nothing to switch back to.
+       */
+      if (s.videoMode && s.mode === 'virtual' && audioEngineAvailable()) {
         s.toggleVideoMode();
       }
       // A song on the embed stops dead when the screen locks. Move to one that

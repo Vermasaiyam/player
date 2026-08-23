@@ -252,6 +252,12 @@ type State = {
    */
   rate: number;
   rates: number[];
+  /**
+   * When the speed was last changed. Transient, and read by the PAUSED handler
+   * in lib/actions: the embed reloads the stream at a new rate and goes through
+   * PAUSED doing it, which must not be mistaken for the listener pausing.
+   */
+  rateChangedAt: number;
 
   /** How large the video stage is drawn in theater mode. */
   videoSize: VideoSize;
@@ -381,6 +387,7 @@ export const usePlayer = create<State & Actions>()(
 
       rate: 1,
       rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
+      rateChangedAt: 0,
       videoSize: 'large',
       textScale: 1,
 
@@ -726,8 +733,23 @@ export const usePlayer = create<State & Actions>()(
           Math.abs(r - clamped) < Math.abs(best - clamped) ? r : best,
         );
 
-        player?.setPlaybackRate(rate);
-        set({ rate });
+        /**
+         * The choice is recorded whether or not the player accepts it now.
+         *
+         * This was one call away from the store and unguarded — the only such
+         * call in the app. A player mid-rebuild has no `setPlaybackRate` yet,
+         * and the throw took `set({ rate })` with it: the speed the listener
+         * picked was silently dropped and the buttons snapped back. `applyRate`
+         * puts it on the player at the next PLAYING regardless, so the store
+         * leading is not just safe, it is what makes the setting stick across a
+         * track change.
+         */
+        try {
+          player?.setPlaybackRate(rate);
+        } catch {
+          /* not ready — applyRate re-asserts it when the track starts */
+        }
+        set({ rate, rateChangedAt: Date.now() });
         track('set_rate', { rate });
       },
 
