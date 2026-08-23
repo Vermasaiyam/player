@@ -825,8 +825,13 @@ export default function PlayerHost() {
         if (!('mediaSession' in navigator)) return;
         const now = state.tracks[state.index];
         const before = prev.tracks[prev.index];
+        // `art` too: an import's own cover is fetched after the list loads, and
+        // without this the lock screen kept the picture it was first given.
         const unchanged =
-          now?.id === before?.id && now?.title === before?.title && state.playing === prev.playing;
+          now?.id === before?.id &&
+          now?.title === before?.title &&
+          now?.art === before?.art &&
+          state.playing === prev.playing;
         if (unchanged) return;
 
         navigator.mediaSession.playbackState = state.playing ? 'playing' : 'paused';
@@ -844,21 +849,34 @@ export default function PlayerHost() {
          * is itself what wakes this up.
          */
         const videoId = now.id;
+
+        /**
+         * The SAME order the screen draws in — see components/Artwork: the
+         * song's own cover first, the video's thumbnail next, the list's cover
+         * last.
+         *
+         * This used to be the video thumbnail and nothing else, so an imported
+         * song showed its album art on the page and a frame of some YouTube
+         * upload on the lock screen. Two pictures for one song.
+         */
+        const artwork: MediaImage[] = [];
+        if (now.art) artwork.push({ src: now.art, sizes: '640x640', type: 'image/jpeg' });
+        if (videoId) {
+          artwork.push({ src: thumbUrl(videoId, true), sizes: '120x90', type: 'image/jpeg' });
+          artwork.push({ src: thumbUrl(videoId), sizes: '320x180', type: 'image/jpeg' });
+          artwork.push({
+            src: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+            sizes: '480x360',
+            type: 'image/jpeg',
+          });
+        }
+        if (state.listArt) artwork.push({ src: state.listArt, sizes: '480x480', type: 'image/jpeg' });
+
         navigator.mediaSession.metadata = new MediaMetadata({
           title: now.title ?? now.query ?? 'Loading…',
           artist: now.artist ?? state.listTitle,
           album: state.listTitle || 'Mehfil',
-          artwork: videoId
-            ? [
-                { src: thumbUrl(videoId, true), sizes: '120x90', type: 'image/jpeg' },
-                { src: thumbUrl(videoId), sizes: '320x180', type: 'image/jpeg' },
-                {
-                  src: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-                  sizes: '480x360',
-                  type: 'image/jpeg',
-                },
-              ]
-            : [],
+          artwork,
         });
 
         /**
