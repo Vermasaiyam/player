@@ -423,6 +423,29 @@ export async function syncOnSignIn(): Promise<void> {
  * never "unloaded" at all, it is backgrounded and then killed, and `beforeunload`
  * simply does not fire. Hiding is the last moment anything is guaranteed to run.
  */
+/**
+ * SYNC ON DEMAND — the button, not the schedule.
+ *
+ * Everything else here runs on its own: on sign-in, on the way out of the page,
+ * once a day. That is the right default and it is why the web had no button at
+ * all, but it leaves no way to answer "has this actually saved?" before closing
+ * a laptop — which the app answers with one tap, so the web should too.
+ *
+ * Push before pull, both forced, exactly as the app does it: the count that
+ * comes back is what THIS browser had to send, which is the only number that
+ * says whether it was behind. -1 for "not signed in", so the caller can say so
+ * rather than claiming success.
+ */
+export async function syncNow(): Promise<number> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return -1;
+  const lists = await pushEverything(true);
+  const songs = (await pushSongs(true)) ? 1 : 0;
+  await pullEverything();
+  await pullSongs();
+  return lists + songs;
+}
+
 export function syncOnLeave(): () => void {
   const onHide = () => {
     if (document.visibilityState !== 'hidden') return;

@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { sendReset, signInWithEmail, signInWithGoogle, signOutOfMehfil, signUpWithEmail } from '@/lib/auth';
+import { syncNow } from '@/lib/sync';
 import { toast } from '@/lib/toast';
 import Sheet from '@/components/Sheet';
-import { Spinner } from '@/components/icons';
+import { Check, Spinner, Swap } from '@/components/icons';
 
 /**
  * Signing in, and what it is for.
@@ -45,13 +46,16 @@ export default function AuthSheet() {
             Signed in as <span className="text-cream-50">{user.name}</span>. Your playlists and
             listening follow you to any device you sign in on.
           </p>
-          <button
-            type="button"
-            onClick={() => void signOutOfMehfil().then(close)}
-            className="pill mt-4 !px-4 !py-2 !text-[0.78125rem]"
-          >
-            Sign out
-          </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <SyncButton />
+            <button
+              type="button"
+              onClick={() => void signOutOfMehfil().then(close)}
+              className="pill !px-4 !py-2 !text-[0.78125rem]"
+            >
+              Sign out
+            </button>
+          </div>
         </div>
       </Sheet>
     );
@@ -164,5 +168,51 @@ export default function AuthSheet() {
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * "Everything saved?", answerable.
+ *
+ * Sync already happens on sign-in, on the way out and once a day, so this
+ * changes nothing about what ends up in the account — it just lets someone ask
+ * now instead of trusting that it happened. The app has had this button since
+ * the beginning; the web had no way to ask at all.
+ *
+ * The three states are the app's, word for word, because the same question
+ * asked on two devices should not get two different answers.
+ */
+function SyncButton() {
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  async function run() {
+    setBusy(true);
+    setDone(false);
+    let sent: number;
+    try {
+      sent = await syncNow();
+    } catch {
+      // Offline, or the account refused the write. Never silent: the whole
+      // point of the button is knowing.
+      sent = -2;
+    }
+    setBusy(false);
+    if (sent === -1) return toast('Sign in first to sync to your profile.', 'bad');
+    if (sent === -2) return toast('Could not reach your account — check your connection.', 'bad');
+    setDone(sent === 0);
+    toast(sent === 0 ? "You're 100% synced — nothing to send." : 'Synced to your profile.');
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void run()}
+      disabled={busy}
+      className="pill !px-4 !py-2 !text-[0.78125rem] disabled:opacity-60"
+    >
+      {busy ? <Spinner /> : done ? <Check /> : <Swap />}
+      {busy ? 'Syncing' : done ? '100% synced' : 'Sync now'}
+    </button>
   );
 }
