@@ -1,6 +1,6 @@
 import { desEcbDecrypt } from './des';
 import { singleflight } from './singleflight';
-import { clean, isShort, pickBest, type SaavnSong } from './saavnMatch';
+import { clean, isShort, pickBest, titleSides, type SaavnSong } from './saavnMatch';
 
 /**
  * A song name → a direct, playable audio URL from JioSaavn's own catalogue.
@@ -46,6 +46,29 @@ export async function resolveSaavn(
   if (isShort(title)) return null;
   const wantTitle = clean(title);
   if (!wantTitle) return null;
+  const found = await lookup(wantTitle, artist, seconds);
+  if (found) return found;
+
+  /**
+   * NOTHING UNDER THE WHOLE TITLE — so try it as "artist - song".
+   *
+   * See `titleSides`. Only on a miss, so the common case still costs one
+   * search, and a miss is otherwise a song that loses background playback for
+   * the rest of the list. Sequential rather than in parallel: the first side is
+   * right about half the time, and the second search is then never made.
+   */
+  for (const side of titleSides(wantTitle)) {
+    const hit = await lookup(side, artist, seconds);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+async function lookup(
+  wantTitle: string,
+  artist?: string,
+  seconds?: number,
+): Promise<string | null> {
   const q = artist ? `${wantTitle} ${artist}` : wantTitle;
   return singleflight(`saavn:${q.toLowerCase()}`, async () => {
     let results: SaavnSong[];

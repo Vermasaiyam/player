@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clean, isShort, pickBest } from './saavnMatch.ts';
+import { clean, isShort, pickBest, titleSides } from './saavnMatch.ts';
 
 /**
  * The match scorer decides which JioSaavn hit actually plays. Getting it wrong
@@ -271,4 +271,29 @@ test('the hash is required, so real titles are not mistaken for Shorts', () => {
   assert.ok(!isShort('The Shorts — a song about summer'));
   assert.ok(!isShort('Kesariya (Lyrical) | Brahmastra'));
   assert.ok(!isShort('Shortsighted'));
+});
+
+test('a title that names its artist is offered as both of its halves', () => {
+  // Three of these put the artist first and three put it last, and no rule
+  // tells them apart — "Saiyyan" and "Kailash Kher" are both plausible song
+  // titles. So both sides come back and the caller tries each.
+  assert.deepEqual(titleSides('Anuv Jain - HUSN'), ['Anuv Jain', 'HUSN']);
+  assert.deepEqual(titleSides('Zaroor – Aparshakti Khurana'), ['Zaroor', 'Aparshakti Khurana']);
+  assert.deepEqual(titleSides('Saiyyan - Kailash Kher'), ['Saiyyan', 'Kailash Kher']);
+});
+
+test('a hyphen inside a word is not a credit', () => {
+  // The space around the dash is the whole signal.
+  assert.deepEqual(titleSides('Spider-Man Theme'), []);
+  assert.deepEqual(titleSides('Lo-fi Beats'), []);
+});
+
+test('nothing worth splitting comes back empty', () => {
+  assert.deepEqual(titleSides('Tum Se Hi'), [], 'no dash at all');
+  assert.deepEqual(titleSides('A - B'), [], 'both sides too short to search for');
+  assert.deepEqual(
+    titleSides('Artist - Song - Remixer - Label'),
+    [],
+    'a string of credits is a guess not worth the round trips',
+  );
 });

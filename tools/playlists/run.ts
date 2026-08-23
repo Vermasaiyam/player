@@ -152,13 +152,40 @@ async function check(
   return row;
 }
 
-// ── the four lists the report is about ───────────────────────────────────────
+// ── what to check ────────────────────────────────────────────────────────────
 const rows: Row[] = [];
 
-for (const [name, list, seed] of [
+/**
+ * One list on demand: pass a URL or a `RD…` id and only that is checked.
+ *
+ *   npm run playlists -- 'https://mehfilmusic.vercel.app/?list=RDMM9T-…&v=9T-…'
+ *
+ * The seed matters for a mix. `RDMM<id>` and `?v=<id>` both carry it, and a mix
+ * fetched without one comes back as a different set of songs than the person
+ * was actually listening to — which would make the report about the wrong list.
+ */
+const argument = process.argv[2];
+if (argument) {
+  const list =
+    /[?&]list=([\w-]+)/.exec(argument)?.[1] ?? (/^[A-Za-z0-9_-]+$/.test(argument) ? argument : null);
+  const seed = /[?&]v=([\w-]+)/.exec(argument)?.[1] ?? /^RDMM(.+)$/.exec(list ?? '')?.[1] ?? undefined;
+  if (!list) {
+    console.error('Not a playlist link or id.');
+    process.exit(1);
+  }
+  const mix = await fetchYouTubeMix(list, seed);
+  console.error(`· ${list}: ${mix.tracks.length} tracks${seed ? ` (seeded ${seed})` : ''}`);
+  rows.push(
+    ...(await pooled(mix.tracks, 4, (t) =>
+      check(list, { title: t.title, videoId: t.id, seconds: t.seconds }),
+    )),
+  );
+}
+
+for (const [name, list, seed] of (argument ? [] : [
   ['Mix · Dil Ka Jo Haal Hai', 'RDudgrClXV26Y', 'udgrClXV26Y'],
   ['Mix · uU4JRR8vzwU', 'RDuU4JRR8vzwU', 'uU4JRR8vzwU'],
-] as const) {
+]) as [string, string, string][]) {
   const mix = await fetchYouTubeMix(list, seed);
   console.error(`· ${name}: ${mix.tracks.length} tracks`);
   rows.push(
@@ -168,7 +195,7 @@ for (const [name, list, seed] of [
   );
 }
 
-{
+if (!argument) {
   const name = 'YouTube Music · vIyNwuPTafk';
   console.error(`· ${name}: 1 track`);
   // A bare video: its title is all there is to search JioSaavn with.
@@ -179,7 +206,7 @@ for (const [name, list, seed] of [
   rows.push(await check(name, { title, videoId: 'vIyNwuPTafk' }));
 }
 
-{
+if (!argument) {
   const name = 'Spotify import';
   const src = parseSource('https://open.spotify.com/playlist/7jGqfbyLToA2UBoxHzBvkh');
   const list = src ? await fetchList(src) : null;

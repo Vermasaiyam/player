@@ -350,3 +350,36 @@ export function clean(raw: string): string {
   // Nothing survived: better the whole line than an empty search.
   return strip(t) || t.trim();
 }
+
+/**
+ * A TITLE THAT NAMES ITS ARTIST, SPLIT BACK INTO PARTS.
+ *
+ * Six of twenty-five songs in one real mix were missed for this alone —
+ * "Anuv Jain - HUSN", "Zaroor – Aparshakti Khurana", "Saiyyan - Kailash Kher".
+ * Searched whole, JioSaavn finds nothing; searched as "Husn" or "Zaroor", every
+ * one of them is there. The catalogue indexes song titles, and a title with a
+ * credit welded onto it is not one.
+ *
+ * WHICH SIDE IS THE SONG CANNOT BE KNOWN. Three of those six put the artist
+ * first and three put it last, and no rule tells them apart — "Saiyyan" and
+ * "Kailash Kher" are both perfectly plausible song titles. So both are
+ * returned, in the order they appear, and the caller tries each.
+ *
+ * Trying a side that turns out to be the artist is safe rather than merely
+ * cheap: `pickBest` scores every candidate against the title it was given, so a
+ * search for "Kailash Kher" that returns songs by Kailash Kher matches none of
+ * them and comes back empty. A wrong side finds nothing; it does not find the
+ * wrong thing.
+ *
+ * Only a dash with space around it. "Spider-Man" and "Lo-fi" are one word, and
+ * an em dash inside a sentence is not a credit either.
+ */
+export function titleSides(cleaned: string): string[] {
+  const parts = cleaned
+    .split(/\s+[-–—]\s+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 4);
+  // One part means there was no split worth making. More than two means a
+  // string of credits, where the guess is no longer worth the round trips.
+  return parts.length === 2 ? parts : [];
+}
