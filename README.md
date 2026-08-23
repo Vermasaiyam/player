@@ -356,6 +356,34 @@ effect immediately and without a deploy.
 
 ---
 
+## Opening links in the Android app
+
+`public/.well-known/assetlinks.json` is what makes a shared `mehfilmusic.vercel.app`
+link open in the app instead of the browser for anyone who has it installed.
+
+Android fetches that file over HTTPS the first time the app is installed and
+verifies it against the app's own signing certificate. The app side is already
+done — an `autoVerify` intent filter for this host, and `DeepLinkService` hands
+whatever arrives to the same parser the paste box uses.
+
+It lists **two** SHA-256 fingerprints, because a different signing key is a
+different app to Android: the debug key (`flutter run` on a dev machine) and the
+upload key CI signs releases with. Get one with:
+
+```bash
+keytool -list -v -keystore <keystore> -alias <alias> | grep SHA256
+```
+
+**Rotate a signing key and app links stop working silently** — no error, links
+just open in the browser again. Add the new fingerprint here at the same time.
+Check what Google sees with:
+
+```
+https://digitalassetlinks.googleapis.com/v1/statements:list\
+  ?source.web.site=https://mehfilmusic.vercel.app\
+  &relation=delegate_permission/common.handle_all_urls
+```
+
 ## Under load
 
 The thing that makes this scale is that **the expensive part is not ours**. Playback,

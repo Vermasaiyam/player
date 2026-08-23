@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ai.mehfil.mehfil_app",
+      "sha256_cert_fingerprints": [
+        "B0:9B:52:0B:44:D1:FC:69:20:E8:F4:A9:B0:3E:57:0A:FF:E2:61:10:5C:71:89:75:40:73:49:DA:81:4D:B2:14",
+        "7F:52:FB:0F:74:0D:82:FF:38:9C:D8:4C:8A:63:95:5B:52:EB:A3:95:A0:93:2A:1A:7A:0C:A1:D7:45:7D:1C:47"
+      ]
+    }
+  }
+]
