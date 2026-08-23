@@ -88,7 +88,7 @@ export default function Queue() {
 
   // Keep the playing row in view whenever the pane opens or the track changes.
   useEffect(() => {
-    if (open) current.current?.scrollIntoView({ block: 'center' });
+    if (open) current.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
   }, [open, index]);
 
   return (

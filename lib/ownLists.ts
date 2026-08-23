@@ -44,7 +44,15 @@ const bare = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
-export function sameSong(a: OwnTrack, b: OwnTrack): boolean {
+export function sameSong(
+  /**
+   * Loosened from OwnTrack to anything that names a song, so the QUEUE can be
+   * deduped by the same rule a playlist is. A queue Track's title is optional
+   * and an OwnTrack's is not; the body has always coped with a missing one.
+   */
+  a: { id?: string; title?: string; artist?: string },
+  b: { id?: string; title?: string; artist?: string },
+): boolean {
   if (a.id && b.id) return a.id === b.id;
   const title = bare(a.title ?? '');
   if (!title || title !== bare(b.title ?? '')) return false;

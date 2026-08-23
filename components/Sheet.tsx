@@ -101,7 +101,18 @@ export default function Sheet({
             always be scrolled clear of it. `--mini-bar` is 0 when it is down. */}
         <div
           ref={body}
-          className="mask-fade-b min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(1.5rem+var(--mini-bar,0px))]"
+          /**
+           * `overflow-x-hidden` is not tidying — it is the fix for a panel that
+           * arrived scrolled sideways with its artwork cut off down the left.
+           *
+           * Setting `overflow-y` alone does not leave the other axis alone:
+           * CSS computes `overflow-x` to `auto` the moment its partner is not
+           * `visible`. So anything a pixel too wide made the whole panel
+           * scrollable across, and `scrollIntoView` on the playing row then
+           * scrolled it there. A sheet is a vertical list of rows; sideways is
+           * never somewhere it should be able to go.
+           */
+          className="mask-fade-b min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pt-3 pb-[calc(1.5rem+var(--mini-bar,0px))]"
         >
           {children}
         </div>

@@ -5,7 +5,7 @@ import type { Account } from '@/lib/auth';
 import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
-import { addToOwn, newOwnList, removeFromOwn } from '@/lib/ownLists';
+import { OWN_TRACK_MAX, addToOwn, isOwnList, newOwnList, removeFromOwn, sameSong } from '@/lib/ownLists';
 
 /**
  * A queue entry. `id` is absent for a Spotify import until that track has been
@@ -564,13 +564,26 @@ export const usePlayer = create<State & Actions>()(
         if (!incoming.length) return 0;
         const { tracks, detachQueue } = get();
 
-        // A song already in the queue is not added twice — merging two
-        // playlists that overlap should not produce a queue full of pairs.
-        const known = new Set(tracks.map((t) => t.id ?? t.query ?? t.title ?? '').filter(Boolean));
+        /**
+         * A song already in the queue is not added twice — merging two
+         * playlists that overlap should not produce a queue full of pairs.
+         *
+         * `sameSong` rather than a key, and the difference is the whole reason
+         * anyone merges. A song met in a YouTube list knows its video id; the
+         * same song arriving from a Spotify import knows only a title and an
+         * artist until the queue reaches it. Keyed on `id ?? query ?? title`
+         * those are two different strings, so every overlapping song came
+         * through twice — which is exactly the case a merge is for.
+         *
+         * The rule is the one own playlists use: the id where both know it,
+         * and otherwise title AND artist with punctuation stripped. Never the
+         * title alone, because a cover shares it, and swallowing a cover as a
+         * duplicate of the song it covers is its own bug.
+         */
+        const kept = tracks.slice();
         const fresh = incoming.filter((t) => {
-          const key = t.id ?? t.query ?? t.title ?? '';
-          if (!key || known.has(key)) return false;
-          known.add(key);
+          if (kept.some((have) => sameSong(have, t))) return false;
+          kept.push(t);
           return true;
         });
         if (!fresh.length) return 0;
@@ -578,7 +591,44 @@ export const usePlayer = create<State & Actions>()(
         // The order is ours from here, or the embed would keep playing its own.
         detachQueue();
         set({ tracks: [...get().tracks, ...fresh], truncated: false });
-        track('append_tracks', { count: fresh.length });
+
+        /**
+         * MERGING INTO A PLAYLIST OF YOUR OWN CHANGES THE PLAYLIST.
+         *
+         * A queue built from someone else's list is a queue; it lives here and
+         * nowhere else. One of YOUR playlists is a thing with a name that you
+         * expect to still hold what you put in it — on this device and on the
+         * next one. Its `tracks` are what sync carries and what the fingerprint
+         * hashes, so writing the merge back is all it takes for the merged
+         * list to be the list everywhere.
+         */
+        const owned = get().library.find((l) => l.list === get().listId && isOwnList(l));
+        if (owned) {
+          set({
+            library: get().library.map((l) =>
+              l.list === owned.list
+                ? {
+                    ...l,
+                    // A queue Track has an optional title and an OwnTrack does
+                    // not; an entry with no title yet is one the import has not
+                    // named, and its query is the best name there is.
+                    tracks: get()
+                      .tracks.slice(0, OWN_TRACK_MAX)
+                      .map((t) => ({
+                        ...(t.id ? { id: t.id } : {}),
+                        title: t.title ?? t.query ?? 'Untitled',
+                        ...(t.artist ? { artist: t.artist } : {}),
+                        ...(t.art ? { art: t.art } : {}),
+                        ...(t.seconds ? { seconds: t.seconds } : {}),
+                      })),
+                    count: Math.min(get().tracks.length, OWN_TRACK_MAX),
+                  }
+                : l,
+            ),
+          });
+        }
+
+        track('append_tracks', { count: fresh.length, own: Boolean(owned) });
         return fresh.length;
       },
 

@@ -52,7 +52,7 @@ export default function Lyrics() {
   // Keep the current line centred, without fighting a user who is scrolling.
   useEffect(() => {
     if (!open || current < 0) return;
-    activeRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    activeRef.current?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
   }, [current, open]);
 
   return (

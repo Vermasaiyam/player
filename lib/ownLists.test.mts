@@ -86,3 +86,21 @@ test('ownHas is what ticks the box in the picker', () => {
   assert.ok(ownHas(l, { id: 'abc', title: 'Kesariya' }));
   assert.ok(!ownHas(l, { id: 'zzz', title: 'Other' }));
 });
+
+test('a queue merge dedupes by song, not by whichever key each side happens to have', () => {
+  // The case a merge is FOR. The same song met in a YouTube list knows its
+  // video id; arriving from a Spotify import it knows only a title and an
+  // artist until the queue reaches it. Keyed on `id ?? query ?? title` those
+  // are two different strings, and every overlapping song came through twice.
+  const fromYouTube = { id: 'abc', title: 'Tum Se Hi', artist: 'Mohit Chauhan' };
+  const fromSpotify = { title: 'Tum Se Hi', artist: 'Mohit Chauhan' };
+  assert.equal(sameSong(fromYouTube, fromSpotify), true);
+
+  // And still never the title alone: a cover shares it, and swallowing a cover
+  // as a duplicate of the song it covers is its own bug.
+  assert.equal(sameSong(fromSpotify, { title: 'Tum Se Hi', artist: 'Someone Else' }), false);
+
+  // A queue entry may have no title at all yet. That is not a match for
+  // everything.
+  assert.equal(sameSong({ id: 'abc' }, { title: 'Tum Se Hi' }), false);
+});
