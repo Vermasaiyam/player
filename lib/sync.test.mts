@@ -190,6 +190,26 @@ test('a playlist missing from this device is never deleted from the account', ()
   assert.equal(plan.writes, 0, 'and nothing is written to remove it');
 });
 
+test('a playlist the listener deleted IS removed from the account', () => {
+  const pushed = planPush(
+    [list({ list: 'PL1' }), list({ list: 'PL2' })], counts(), EMPTY_PUSHED, 0, true,
+  ).next;
+  // PL2 gone from the library AND tombstoned → it must be deleted, and the
+  // recorded-pushed state must forget it so a later push doesn't resurrect it.
+  const plan = planPush([list({ list: 'PL1' })], counts(), pushed, MIN_INTERVAL_MS + 1, false, ['PL2']);
+  assert.deepEqual(plan.remove, ['PL2']);
+  assert.equal(plan.writes, 1);
+  assert.ok(!('PL2' in plan.next.lists), 'PL2 is dropped from pushed state');
+});
+
+test('a tombstoned list that was re-added is NOT deleted', () => {
+  const pushed = planPush([list({ list: 'PL1' })], counts(), EMPTY_PUSHED, 0, true).next;
+  // Deleted then re-added before the push: it is back in the library, so the
+  // pending tombstone must not remove it.
+  const plan = planPush([list({ list: 'PL1' })], counts(), pushed, MIN_INTERVAL_MS + 1, false, ['PL1']);
+  assert.deepEqual(plan.remove, []);
+});
+
 test('a playlist nobody renamed carries no undefined fields up', () => {
   /**
    * Firestore THROWS on an undefined field value rather than skipping it, and

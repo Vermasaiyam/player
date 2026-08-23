@@ -280,6 +280,13 @@ type State = {
   textScale: number;
 
   library: SavedList[];
+  /**
+   * Keys of lists the listener explicitly deleted, awaiting removal from the
+   * account on the next push. A cap-trim never lands here — only a real delete
+   * — so sync can propagate a deletion without ever erasing a list another
+   * device still holds.
+   */
+  deletedLists: string[];
   /** Personal song store: play history + liked songs, keyed by video id. */
   songs: Record<string, SongEntry>;
   stations: Station[];
@@ -350,6 +357,7 @@ type Actions = {
   /** Pin a playlist to the top of the library, or unpin it. */
   togglePin: (list: string) => void;
   removeFromLibrary: (list: string) => void;
+  clearDeletedLists: (ids: string[]) => void;
 
   /** Record a play (de-duped by song, bumps its date) — feeds history. */
   recordPlay: (track: Track) => void;
@@ -406,6 +414,7 @@ export const usePlayer = create<State & Actions>()(
       textScale: 1,
 
       library: [],
+      deletedLists: [],
       songs: {},
       stations: [],
 
@@ -793,6 +802,8 @@ export const usePlayer = create<State & Actions>()(
         };
         set({
           library: [merged, ...get().library.filter((l) => l.list !== entry.list)].slice(0, LIBRARY_MAX),
+          // Re-adding a list cancels any pending delete for it.
+          deletedLists: get().deletedLists.filter((k) => k !== entry.list),
         });
       },
 
@@ -921,7 +932,18 @@ export const usePlayer = create<State & Actions>()(
         return taking.length;
       },
 
-      removeFromLibrary: (list) => set({ library: get().library.filter((l) => l.list !== list) }),
+      removeFromLibrary: (list) =>
+        set({
+          library: get().library.filter((l) => l.list !== list),
+          // Tombstone the explicit delete so the next push removes it from the
+          // account too — otherwise a pull merges it straight back.
+          deletedLists: [...new Set([...get().deletedLists, list])],
+        }),
+
+      clearDeletedLists: (ids) => {
+        const drop = new Set(ids);
+        set({ deletedLists: get().deletedLists.filter((k) => !drop.has(k)) });
+      },
     }),
     {
       name: 'mehfil.v1',
@@ -930,6 +952,9 @@ export const usePlayer = create<State & Actions>()(
       skipHydration: true,
       partialize: (s) => ({
         library: s.library,
+        // Survives a reload so a delete made offline still propagates once the
+        // next push runs.
+        deletedLists: s.deletedLists,
         songs: s.songs,
         volume: s.volume,
         muted: s.muted,

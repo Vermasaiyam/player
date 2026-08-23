@@ -105,6 +105,8 @@ function defined<T extends object>(entry: T): T {
 export type PushPlan = {
   /** Only the playlists that differ from what the database already has. */
   lists: PlannableList[];
+  /** Keys the listener deleted — remove these docs from the account. */
+  remove: string[];
   /** Null when the totals are unchanged and must not be rewritten. */
   totals: Record<string, unknown> | null;
   /** What to record as pushed, once the write succeeds. */
@@ -127,6 +129,7 @@ export function planPush(
   pushed: PushedState,
   now: number,
   force = false,
+  deleted: string[] = [],
 ): PushPlan {
   const next: PushedState = { lists: {}, totals: pushed.totals, at: pushed.at };
   const lists: PlannableList[] = [];
@@ -137,11 +140,18 @@ export function planPush(
     if (pushed.lists[entry.list] !== print) lists.push(defined(entry));
   }
 
+  // Only lists the listener explicitly deleted (tombstones) are removed, and
+  // only while they are genuinely gone from the library — a cap-trim never
+  // tombstones, and re-adding an id cancels its pending delete. Without this
+  // the account keeps the doc and the next pull merges it straight back.
+  const here = new Set(library.map((l) => l.list));
+  const remove = [...new Set(deleted)].filter((key) => !here.has(key));
+
   const totalsPrint = fingerprintTotals(totals);
   const totalsChanged = totalsPrint !== pushed.totals;
   next.totals = totalsPrint;
 
-  const nothingChanged = lists.length === 0 && !totalsChanged;
+  const nothingChanged = lists.length === 0 && remove.length === 0 && !totalsChanged;
   const tooSoon = !force && now - pushed.at < MIN_INTERVAL_MS;
 
   /**
@@ -150,15 +160,20 @@ export function planPush(
    * would let a rapid series of hides starve a real change of ever going up.
    */
   if (nothingChanged || tooSoon) {
-    return { lists: [], totals: null, next: pushed, writes: 0 };
+    return { lists: [], remove: [], totals: null, next: pushed, writes: 0 };
   }
+
+  // A deleted key must not linger in the recorded-pushed state, or the next
+  // push would think it is still up there.
+  for (const key of remove) delete next.lists[key];
 
   return {
     lists,
+    remove,
     totals: totalsChanged ? totals : null,
     next: { ...next, at: now },
     // The user document is one write, and only when the totals moved.
-    writes: lists.length + (totalsChanged ? 1 : 0),
+    writes: lists.length + remove.length + (totalsChanged ? 1 : 0),
   };
 }
 

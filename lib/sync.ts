@@ -122,10 +122,17 @@ export async function pushEverything(force = false): Promise<number> {
   const id = uid();
   if (!firebaseEnabled || !id) return 0;
 
-  const { library } = usePlayer.getState();
+  const { library, deletedLists } = usePlayer.getState();
   const stats = readStats();
   const pushed = readPushed(id);
-  const plan = planPush(library, stats as unknown as Record<string, unknown>, pushed, Date.now(), force);
+  const plan = planPush(
+    library,
+    stats as unknown as Record<string, unknown>,
+    pushed,
+    Date.now(),
+    force,
+    deletedLists,
+  );
 
   /**
    * The whole point: no round trip at all when nothing moved. A tab hidden and
@@ -157,10 +164,16 @@ export async function pushEverything(force = false): Promise<number> {
       batch.set(mod.doc(db, 'users', id, 'playlists', toDocId(entry.list)), entry, { merge: true });
     }
 
+    for (const key of plan.remove) {
+      batch.delete(mod.doc(db, 'users', id, 'playlists', toDocId(key)));
+    }
+
     await batch.commit();
     // Only after it landed. Recording it first would mean a failed write was
     // never retried, and the account would silently fall behind for good.
     writePushed(id, plan.next);
+    // Forget the tombstones now that the account no longer holds them.
+    if (plan.remove.length) usePlayer.getState().clearDeletedLists(plan.remove);
     return plan.writes;
   } catch (error) {
     /**
