@@ -171,8 +171,15 @@ export default function NowPlaying() {
         )}
         {backgroundUnavailable && onPhone && (
           <p className="mx-auto mt-3 max-w-xs text-balance text-[0.6875rem] leading-relaxed text-cream-500">
-            This song isn&rsquo;t on JioSaavn, so it&rsquo;s playing as a video — it won&rsquo;t keep
-            playing when you leave the app or lock your screen.
+            {/*
+              Names no supplier. Where the sound comes from is Mehfil's
+              business, not the listener's — and saying "not on JioSaavn"
+              contradicted the FAQ, which tells them the music does not come
+              from those services at all. What matters to them is what it means:
+              this one stops if they leave, and something else will pick up.
+            */}
+            This song is only available as a video, so it won&rsquo;t keep playing when you leave
+            or lock your screen — Mehfil will move on to the next song that can.
           </p>
         )}
       </div>
