@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { Library, List, User } from '@/components/icons';
+import { Home, Library, List, User } from '@/components/icons';
 import { tourSeen } from '@/lib/tour';
 import { labelled } from '@/lib/labelled';
 
@@ -13,6 +13,7 @@ export default function TopBar() {
   const libraryOpen = usePlayer((s) => s.libraryOpen);
   const trackCount = usePlayer((s) => s.tracks.length);
   const videoMode = usePlayer((s) => s.videoMode);
+  const homeOpen = usePlayer((s) => s.homeOpen);
   const set = usePlayer((s) => s.set);
 
   /**
@@ -60,6 +61,27 @@ export default function TopBar() {
           </svg>
           <span className="hidden sm:inline">Tour</span>
         </button>
+
+        {/*
+          Home, while something is playing — the one thing the page could not do
+          before. The first screen is either the song or the shelves, never
+          both, so reaching your playlists meant stopping the music.
+
+          Only shown once there IS something to come back to; with an empty
+          queue the shelves are already what you are looking at.
+        */}
+        {trackCount > 0 && (
+          <button
+            type="button"
+            className="pill"
+            aria-pressed={homeOpen}
+            {...labelled(homeOpen ? 'Back to the song' : 'Home, without stopping the music')}
+            onClick={() => set({ homeOpen: !homeOpen, queueOpen: false, libraryOpen: false })}
+          >
+            <Home className="text-[0.9375rem] text-gold-400" />
+            <span className="hidden sm:inline">{homeOpen ? 'Now playing' : 'Home'}</span>
+          </button>
+        )}
 
         <AccountButton />
 

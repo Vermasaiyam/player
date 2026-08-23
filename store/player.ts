@@ -163,6 +163,11 @@ type State = {
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
 
+  /**
+   * Browsing home while something plays. A VIEW, not a setting — never
+   * persisted, so a reload always lands on whatever is playing.
+   */
+  homeOpen: boolean;
   listId: string | null;
   listTitle: string;
   /**
@@ -305,6 +310,7 @@ export const usePlayer = create<State & Actions>()(
       status: 'idle',
       error: null,
 
+      homeOpen: false,
       listId: null,
       listTitle: '',
       listArt: null,

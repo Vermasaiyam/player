@@ -30,6 +30,7 @@ export default function MiniPlayer() {
   const duration = usePlayer((s) => s.duration);
   const listArt = usePlayer((s) => s.listArt);
   const videoMode = usePlayer((s) => s.videoMode);
+  const homeOpen = usePlayer((s) => s.homeOpen);
   const seek = usePlayer((s) => s.seek);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
@@ -97,7 +98,12 @@ export default function MiniPlayer() {
    */
   // Theater already shows its own controls under the video, and a second set
   // over the top of a film is noise.
-  const shown = away && !videoMode && Boolean(track);
+  /**
+   * Always up while home is being browsed: the real transport is not on the
+   * page at all then, so without this there is nothing playing anywhere you
+   * can see, and no way back to the song but the header.
+   */
+  const shown = (away || homeOpen) && !videoMode && Boolean(track);
   const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
   /**

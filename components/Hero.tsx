@@ -10,6 +10,9 @@ import Stats from '@/components/Stats';
 /** Shown until a list is loaded: wordmark, one input, nothing else. */
 export default function Hero() {
   const error = usePlayer((s) => s.error);
+  // Opened over a playing song, this is a browse — grabbing the caret would
+  // throw a phone keyboard over the shelves the moment you arrived.
+  const homeOpen = usePlayer((s) => s.homeOpen);
 
   return (
     <div className="mx-auto w-full max-w-xl animate-fade-up px-6 text-center">
@@ -54,7 +57,7 @@ export default function Hero() {
       <Quote />
 
       <div className="mt-7">
-        <PlaylistInput autoFocus />
+        <PlaylistInput autoFocus={!homeOpen} />
       </div>
 
       {/* The tagline and the list of services used to be two paragraphs, one

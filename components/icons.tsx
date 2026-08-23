@@ -87,6 +87,12 @@ export const List = (p: Props) => (
   </Svg>
 );
 
+export const Home = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3.5 10.5 12 4l8.5 6.5V19a1 1 0 0 1-1 1h-4v-5.5h-7V20h-4a1 1 0 0 1-1-1z" />
+  </Svg>
+);
+
 export const Library = (p: Props) => (
   <Svg {...p}>
     <rect x="3.5" y="4" width="5" height="16" rx="1.4" />

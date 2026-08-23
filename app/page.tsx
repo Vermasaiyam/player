@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
 import Backdrop from '@/components/Backdrop';
 import PlayerHost from '@/components/PlayerHost';
@@ -26,6 +27,20 @@ import DebugLog from '@/components/DebugLog';
 export default function Page() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
   const videoMode = usePlayer((s) => s.videoMode);
+  const homeOpen = usePlayer((s) => s.homeOpen);
+  /**
+   * Home closes itself when a DIFFERENT queue starts, so picking a playlist
+   * from the shelves lands on it playing rather than leaving you looking at
+   * the shelves. Pressing the one already playing does not change this key, so
+   * play/pause from home stays on home — which is the point of being there.
+   *
+   * Done here, in one place, rather than at each of the half-dozen entry
+   * points that can start a queue.
+   */
+  const queueKey = usePlayer((s) => s.sourceUrl ?? s.listId ?? '');
+  useEffect(() => {
+    usePlayer.setState({ homeOpen: false });
+  }, [queueKey]);
 
   return (
     <main className="relative flex min-h-[100dvh] flex-col">
@@ -67,7 +82,7 @@ export default function Page() {
           tabIndex={-1}
           className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 outline-none sm:py-12"
         >
-          {hasTracks ? <NowPlaying /> : <Hero />}
+          {hasTracks && !homeOpen ? <NowPlaying /> : <Hero />}
         </div>
       )}
 
