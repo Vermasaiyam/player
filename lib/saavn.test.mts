@@ -66,11 +66,12 @@ test('empty results yield nothing', () => {
  * the substring bonus that the full official title, with its "(From …)" tail,
  * was too long to qualify for.
  */
-const timed = (title: string, primary: string, duration: number) => {
+const timed = (title: string, primary: string, duration: number, album?: string) => {
   const s = song(title, primary) as ReturnType<typeof song> & {
-    more_info: { duration?: number };
+    more_info: { duration?: number; album?: string };
   };
   s.more_info.duration = duration;
+  if (album) s.more_info.album = album;
   return s;
 };
 
@@ -172,4 +173,35 @@ test('when every hit is a variant, none of them is the song', () => {
     timed('Amake Amar Moto Thakte Dao - Cover', 'Anupam Roy', 204),
   ];
   assert.equal(pickBest(results, 'Amake Amar Moto Thakte Dao', 'Anupam Roy'), undefined);
+});
+
+
+test('a title spelled with doubled letters is the same song', () => {
+  // The mix that played one song and showed another: JioSaavn writes "Dil Kaa
+  // Jo Haal Hai", YouTube writes "Dil Ka Jo Haal Hai". Four words of five
+  // matched, scoring 4.0, and an 8D cover whose spelling happened to be exact
+  // took it at 9.5.
+  const results = [
+    timed('Dil Kaa Jo Haal Hai', 'Abhijeet, Shreya Ghoshal', 302, 'Besharam'),
+    timed('Dil Ka Jo Haal Hai', 'Kamran Alam', 204, '8d Fever Of Love'),
+  ];
+  const best = pickBest(results, 'Dil Ka Jo Haal Hai', undefined);
+  assert.equal(best?.more_info?.artistMap?.primary_artists?.[0]?.name, 'Abhijeet, Shreya Ghoshal');
+});
+
+test('the album is read for what the title will not admit', () => {
+  // Same title, same length, nothing in the name to tell them apart — but one
+  // of them sits on an 8D compilation.
+  const results = [
+    timed('Some Song', 'Cover Artist', 200, '8d Fever Of Love'),
+    timed('Some Song', 'Cover Artist', 200, 'The Original Film'),
+  ];
+  assert.equal(pickBest(results, 'Some Song', 'Cover Artist')?.more_info?.album, 'The Original Film');
+});
+
+test('a real song on a compilation is demoted, not rejected', () => {
+  // Half weight on purpose: "Party Mix" is a compilation, not a remix, and when
+  // it is the only pressing there is it still has to play.
+  const results = [timed('Some Song', 'Real Singer', 240, 'Bollywood Party Mix')];
+  assert.equal(pickBest(results, 'Some Song', 'Real Singer')?.title, 'Some Song');
 });

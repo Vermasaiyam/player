@@ -14,6 +14,8 @@ export type SaavnSong = {
     duration?: string | number;
     /** The full credit line: composers and singers together, comma separated. */
     music?: string;
+    /** The album this pressing sits on — often the only place a cover admits it. */
+    album?: string;
     artistMap?: { primary_artists?: { name?: string }[] };
   };
 };
@@ -114,14 +116,20 @@ export function pickBest(
      */
     const covers = wtTokens.size >= 2 && [...wtTokens].every((t) => rtSet.has(t));
     /**
-     * Word breaks are not reliable across transliterations: JioSaavn spells the
-     * Telugu hit "Buttabomma" and Spotify spells it "Butta Bomma". Compared word
-     * by word those share nothing at all, which under the rule below is not a
-     * match — so the space is taken out of both before the comparison.
+     * The same song, transliterated twice. Neither word breaks nor doubled
+     * letters survive the trip from Devanagari: JioSaavn writes "Buttabomma"
+     * where Spotify writes "Butta Bomma", and "Dil Kaa Jo Haal Hai" where
+     * YouTube writes "Dil Ka Jo Haal Hai".
+     *
+     * Both cost real songs. The second one cost the WORST kind of miss: the
+     * genuine Besharam track lost four-of-five words on `ka` vs `kaa`, scored
+     * 4.0, and was beaten to 9.5 by an 8D cover whose spelling happened to be
+     * identical — so the picture on screen was one song and the audio was
+     * another.
      */
-    const squashed = rt.replace(/ /g, '') === wt.replace(/ /g, '');
+    const looseEqual = loosen(rt) === loosen(wt);
     let titleScore: number;
-    if (rt === wt || squashed) titleScore = 10;
+    if (rt === wt || looseEqual) titleScore = 10;
     else if (covers) titleScore = 7;
     else if ((rt.includes(wt) || wt.includes(rt)) && ratio >= 0.5) titleScore = 6;
     else {
@@ -171,7 +179,22 @@ export function pickBest(
      * here the variant beats the real song, and an import plays a 55-second
      * unplugged cut of a three-minute track.
      */
-    if (VARIANT_RE.test(rt) && !VARIANT_RE.test(wt)) score -= VARIANT_PENALTY;
+    const askedForVariant = VARIANT_RE.test(wt);
+    if (VARIANT_RE.test(rt) && !askedForVariant) score -= VARIANT_PENALTY;
+
+    /**
+     * The album often admits what the title hides. "Dil Ka Jo Haal Hai" by
+     * Kamran Alam looks like a clean exact match until you notice it sits on
+     * "8d Fever Of Love" — and it was beating the real Besharam recording,
+     * which spells the title slightly differently.
+     *
+     * Half weight, on purpose. A title marker is the pressing describing
+     * itself; an album name is weaker evidence — a genuine song can sit on a
+     * compilation called "Party Mix" — so this breaks ties away from covers
+     * without rejecting anything on its own.
+     */
+    const album = norm(r.more_info?.album ?? '');
+    if (album && VARIANT_RE.test(album) && !askedForVariant) score -= VARIANT_PENALTY / 2;
 
     /**
      * A snippet is not the song. JioSaavn carries genuine sub-minute cuts —
@@ -192,6 +215,18 @@ export function pickBest(
 
   // Only a confident match — otherwise nothing, so the caller uses YouTube.
   return bestScore >= MIN_SCORE ? best : undefined;
+}
+
+/**
+ * A title reduced to its bones for comparison: word breaks removed and runs of
+ * the same letter collapsed, so aa/a, ee/e, oo/o and ll/l all read alike.
+ *
+ * Applied ONLY to the title-equality test, never inside `norm`: collapsing runs
+ * everywhere would turn 'unplugged' into 'unpluged' and the variant list would
+ * stop matching the very words it exists to catch.
+ */
+function loosen(s: string): string {
+  return s.replace(/ /g, '').replace(/(.)\1+/g, '$1');
 }
 
 /** Lowercase, strip punctuation/diacritics to bare words for comparison. */

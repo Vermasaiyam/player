@@ -16,6 +16,7 @@ const SEARCH =
 const KEY = Buffer.from('38346591', 'utf8');
 const S = () => AbortSignal.timeout(12_000);
 
+/** Reported so a pick's album can be eyeballed alongside its title. */
 const VARIANT_WORDS =
   /\b(remix|mix|lofi|lo fi|cover|karaoke|instrumental|live|reverb|slowed|sped up|mashup|8d|chipmunk|unplugged|acoustic|reprise|recreated|revisited|version|jhankar|snippet|teaser|duet)\b/;
 
