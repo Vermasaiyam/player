@@ -9,6 +9,8 @@ import {
   rememberCurrentList,
   restoreSession,
   retryUnplayable,
+  handOffToBackground,
+  refreshBackgroundNotice,
   syncEngineToMode,
   syncPlaylist,
 } from '@/lib/actions';
@@ -231,6 +233,7 @@ export default function PlayerHost() {
       last = state.videoMode;
       lastId = id;
       syncEngineToMode();
+      refreshBackgroundNotice();
     });
     const onHide = () => {
       if (document.visibilityState !== 'hidden') return;
@@ -238,6 +241,9 @@ export default function PlayerHost() {
       if (s.videoMode && process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' && s.mode === 'virtual') {
         s.toggleVideoMode();
       }
+      // A song on the embed stops dead when the screen locks. Move to one that
+      // can follow you rather than leaving silence with nothing to press.
+      handOffToBackground();
     };
     document.addEventListener('visibilitychange', onHide);
     return () => {

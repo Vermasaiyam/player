@@ -114,9 +114,16 @@ export default function MiniPlayer() {
     );
     observer.observe(target);
     return () => observer.disconnect();
-    // Re-observed when the queue appears or is cleared, since the element it
-    // watches only exists while something is loaded.
-  }, [tracks.length]);
+    /**
+     * Re-observed when the queue appears or is cleared, since the element it
+     * watches only exists while something is loaded — AND when home closes.
+     *
+     * Home renders in the player's place, so while it was open there was no
+     * transport to watch and this effect returned having observed nothing.
+     * Coming back to the song did not re-run it, so `away` was stuck false and
+     * the bar never reappeared on scroll again for the rest of the session.
+     */
+  }, [tracks.length, homeOpen]);
 
   /**
    * ROOM AT THE END OF THE PAGE, on the body itself.

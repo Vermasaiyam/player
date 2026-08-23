@@ -56,6 +56,47 @@ import { SAFE_MODE } from '@/lib/safeMode';
  */
 const embedOnly = new Set<string>();
 
+/** Whether this track has been handed to the embed, which cannot play hidden. */
+export function foregroundOnly(id: string | undefined): boolean {
+  return !!id && embedOnly.has(id);
+}
+
+/**
+ * Keeps the "this one will not keep playing" line in step with the engine.
+ *
+ * Only inside a virtual queue with an audio engine available: the one-song
+ * fallback leaves `mode: 'yt'` behind and sets the flag itself, and clearing it
+ * from here would take the message away while it was still true.
+ */
+export function refreshBackgroundNotice(): void {
+  if (!audioEngineAvailable()) return;
+  const s = usePlayer.getState();
+  const unavailable = foregroundOnly(s.tracks[s.index]?.id);
+  if (s.backgroundUnavailable !== unavailable) s.set({ backgroundUnavailable: unavailable });
+}
+
+/**
+ * LEAVING THE APP ON A SONG THAT CANNOT FOLLOW YOU.
+ *
+ * A track handed to the embed plays perfectly well while you are looking at
+ * it and stops dead the moment the screen locks — so locking the screen on one
+ * is silence, with nothing to press. Move to the next song that CAN keep
+ * playing instead.
+ *
+ * Only when playback is actually wanted, and only forwards through the queue
+ * once: if nothing later can play in the background either, this leaves things
+ * exactly as they were rather than winding the queue to its end.
+ */
+export function handOffToBackground(): void {
+  const s = usePlayer.getState();
+  if (s.intent !== 'play' || s.mode !== 'virtual' || !audioEngineAvailable()) return;
+  if (!foregroundOnly(s.tracks[s.index]?.id)) return;
+  const at = s.tracks.findIndex((t, i) => i > s.index && t.id && !embedOnly.has(t.id) && !t.missing);
+  if (at < 0) return;
+  record('player:handoff-background', { from: s.index, to: at });
+  s.playAt(at);
+}
+
 function useAudioEngine(): boolean {
   const s = usePlayer.getState();
   if (s.mode === 'virtual' && embedOnly.has(s.tracks[s.index]?.id ?? '')) return false;
@@ -1139,6 +1180,9 @@ function onError(code: number): void {
     embedOnly.add(failed);
     record('player:embed-fallback', { id: failed });
     logEvent('track_embed_fallback', {});
+    // Say so on the screen: it plays now and stops when the phone locks, and
+    // that is worth knowing before it happens rather than after.
+    set({ backgroundUnavailable: true });
     syncEngineToMode();
     return;
   }
