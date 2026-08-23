@@ -4,6 +4,7 @@ import { usePlayer } from '@/store/player';
 import Artwork from '@/components/Artwork';
 import { List, Pause, Play } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
+import { SHOWN, windowStart } from '@/lib/nowPlayingWindow';
 
 /**
  * The playing playlist, open, at the top of home.
@@ -19,8 +20,6 @@ import { labelled } from '@/lib/labelled';
  * reordering at risk for a read-only list. This is the short, flat version.
  */
 
-/** Enough to see where you are and what is coming, without burying the shelves. */
-const SHOWN = 6;
 
 export default function NowPlayingShelf() {
   const tracks = usePlayer((s) => s.tracks);
@@ -34,12 +33,8 @@ export default function NowPlayingShelf() {
 
   if (!tracks.length) return null;
 
-  /**
-   * Starts at the song playing, not at track one. Forty minutes into a list,
-   * "the top of the playlist" is the least useful thing to be shown; what is
-   * playing and what is next is the whole question.
-   */
-  const from = Math.min(index, Math.max(0, tracks.length - SHOWN));
+  // Starts at the song playing, not at track one — see windowStart.
+  const from = windowStart(index, tracks.length);
   const window = tracks.slice(from, from + SHOWN);
   const rest = tracks.length - (from + window.length);
 
