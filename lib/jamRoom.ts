@@ -217,9 +217,18 @@ export async function publishJam(code: string, line: JamTimeline): Promise<void>
   const uid = usePlayer.getState().user?.uid;
   if (!uid) return;
   try {
-    // The one place the clock has to be right: a timeline written on a device
-    // clock that is a minute out is a minute out for everybody, for good.
+    /**
+     * The one place the clock has to be right: a timeline written on a device
+     * clock that is a minute out is a minute out for everybody, for good.
+     *
+     * The caller stamped `since` before this resolved, so it is on whatever
+     * offset was known then — usually the right one, and zero on the very first
+     * publish of a session. Correcting by the DIFFERENCE moves that stamp onto
+     * the measured clock exactly, without needing the caller to wait.
+     */
+    const was = offset;
     await measureClock();
+    const since = line.since + (offset - was);
     const { mod, db } = await firestore();
     await mod.updateDoc(mod.doc(db, ROOMS, code), {
       videoId: line.videoId,
@@ -227,7 +236,7 @@ export async function publishJam(code: string, line: JamTimeline): Promise<void>
       artist: line.artist ?? null,
       art: line.art ?? null,
       position: line.position,
-      since: line.since,
+      since,
       playing: line.playing,
       rate: line.rate,
       updatedBy: uid,
