@@ -164,7 +164,7 @@ client, never a hardcoded email in the bundle.
 
 1. Firebase console → **Authentication** → enable **Google** and
    **Email/Password**.
-2. Add `mehfil-mu.vercel.app` and `localhost` to the authorised domains.
+2. Add `mehfilmusic.vercel.app` and `localhost` to the authorised domains.
 3. Firestore → create the database if it does not exist, and deploy the rules
    above.
 4. Create `admin/{your-uid}` by hand, once, after your first sign-in.

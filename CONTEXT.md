@@ -5,7 +5,7 @@ YouTube Music, Spotify, Apple Music, JioSaavn, Gaana or Deezer — and it plays
 start to finish on one quiet screen. No account, no database, no server-side
 state.
 
-Live: <https://mehfil-mu.vercel.app> · Repo: <https://github.com/Vermasaiyam/player>
+Live: <https://mehfilmusic.vercel.app> · Repo: <https://github.com/Vermasaiyam/player>
 (default branch `main`).
 
 Read this before changing anything. §3 in particular is a list of things that

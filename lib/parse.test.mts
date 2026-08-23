@@ -68,7 +68,7 @@ test('unwrapSelfLink turns a Mehfil share link back into its source', () => {
   // The exact WhatsApp-shared shape: our host + an ?im= Spotify playlist.
   assert.equal(
     unwrapSelfLink(
-      'https://mehfil-mu.vercel.app/?im=https%3A%2F%2Fopen.spotify.com%2Fplaylist%2F7jGqfbyLToA2UBoxHzBvkh%3Fsi%3Dx',
+      'https://mehfilmusic.vercel.app/?im=https%3A%2F%2Fopen.spotify.com%2Fplaylist%2F7jGqfbyLToA2UBoxHzBvkh%3Fsi%3Dx',
     ),
     'https://open.spotify.com/playlist/7jGqfbyLToA2UBoxHzBvkh?si=x',
   );
