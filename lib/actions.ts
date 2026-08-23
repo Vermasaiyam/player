@@ -41,7 +41,24 @@ import { SAFE_MODE } from '@/lib/safeMode';
  * every video. With nothing configured this is always false and the app is
  * exactly as it was.
  */
+/**
+ * Tracks the audio engine has proved it cannot play — JioSaavn has no
+ * recording of them, or none the right length.
+ *
+ * They are handed to the EMBED instead of being skipped. The video always
+ * exists (it is a YouTube queue), so playing its own sound is the one option
+ * that is guaranteed both to work and to match the picture — which no JioSaavn
+ * substitute can promise, because a cover shares the title with the song.
+ *
+ * The cost is honest and unavoidable: the embed will not play with the screen
+ * off, so these songs alone lose background playback. Not playing them at all
+ * was the alternative.
+ */
+const embedOnly = new Set<string>();
+
 function useAudioEngine(): boolean {
+  const s = usePlayer.getState();
+  if (s.mode === 'virtual' && embedOnly.has(s.tracks[s.index]?.id ?? '')) return false;
   return (
     !SAFE_MODE &&
     process.env.NEXT_PUBLIC_STREAM_ENABLED === '1' &&
@@ -83,6 +100,7 @@ function streamUrl(videoId: string): string {
     // Set only by an import, and persisted with the queue — see lib/streamQuery
     // for why sending a YouTube channel name as the artist broke whole lists.
     imported: Boolean(s.sourceUrl),
+    seconds: t?.seconds,
   });
 }
 
@@ -290,7 +308,7 @@ async function loadRest(listId: string): Promise<void> {
 
   state.detachQueue();
   usePlayer.getState().set({
-    tracks: full.map((t) => ({ id: t.id, title: t.title })),
+    tracks: full.map((t) => ({ id: t.id, title: t.title, ...(t.seconds ? { seconds: t.seconds } : {}) })),
     index: at >= 0 ? at : state.index,
     truncated: full.length >= limit,
   });
@@ -513,6 +531,9 @@ function createAudioPlayer(initial: Initial): void {
 
   const engine = createAudioEngine({
     streamUrl,
+    // The queue's own idea of how long this song is, so the engine can refuse
+    // a file that is plainly a different recording.
+    expected: (id: string) => usePlayer.getState().tracks.find((t) => t.id === id)?.seconds,
     volume,
     muted,
     onState: (code) => {
@@ -1091,6 +1112,38 @@ function onError(code: number): void {
   }
 
   /**
+   * IN FRONT OF THE LISTENER, PLAY IT ON THE EMBED RATHER THAN SKIPPING IT.
+   *
+   * Measured over four real playlists, a quarter of the songs are not in
+   * JioSaavn's catalogue in the form the video is — an indie upload, a Coke
+   * Studio session, a film cut a minute longer than the release. Every one of
+   * those was being skipped, which is what "none of the songs played" was.
+   *
+   * The video is always there, so its own sound is the one substitute that
+   * cannot be the wrong recording. Handing the track to the embed costs
+   * background playback FOR THAT SONG, which is a smaller loss than the song.
+   *
+   * Once per track: if the embed cannot play it either, this is no longer an
+   * audio engine and the ladder below takes over.
+   */
+  const failed = tracks[usePlayer.getState().index]?.id;
+  if (
+    isAudioEngine(player) &&
+    mode === 'virtual' &&
+    tracks.length > 1 &&
+    typeof document !== 'undefined' &&
+    !document.hidden &&
+    failed &&
+    !embedOnly.has(failed)
+  ) {
+    embedOnly.add(failed);
+    record('player:embed-fallback', { id: failed });
+    logEvent('track_embed_fallback', {});
+    syncEngineToMode();
+    return;
+  }
+
+  /**
    * BEHIND A LOCKED PHONE, KEEP THE MUSIC GOING.
    *
    * The retry ladder below is right in front of the listener and wrong behind
@@ -1496,7 +1549,11 @@ async function loadMix(
     // YouTube names the mix after its seed ("Mix - <video title>"), which says
     // far more than a generic label would.
     listTitle: data.title || 'YouTube Mix',
-    tracks: data.tracks.map((t) => ({ id: t.id, title: t.title })),
+    tracks: data.tracks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      ...(t.seconds ? { seconds: t.seconds } : {}),
+    })),
     index: at,
     position: at === (resume?.index ?? 0) ? (resume?.startAt ?? 0) : 0,
   });
@@ -1547,6 +1604,9 @@ function applyImportedList(data: ImportPayload, autoplay: boolean): Track[] {
     title: t.title,
     artist: t.artist,
     query: trackQuery(t.title, t.artist),
+    // The source's own length, so the audio picked for this song can be
+    // checked against it rather than trusted on its title alone.
+    ...(t.durationMs > 0 ? { seconds: Math.round(t.durationMs / 1000) } : {}),
     ...(t.sid ? { sid: t.sid } : {}),
     // Every source but Spotify hands out each song's own cover with the list,
     // so the queue is complete from the first paint rather than filling in.

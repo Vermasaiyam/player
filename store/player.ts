@@ -33,6 +33,12 @@ export type Track = {
   sid?: string;
   /** That track's own cover, looked up after the list has loaded. */
   art?: string;
+  /**
+   * How long it runs, in seconds, where the source said so — YouTube's own
+   * listing, or the import's metadata. Used to check that the audio resolved
+   * for this track is the same recording as the video.
+   */
+  seconds?: number;
 };
 
 /**

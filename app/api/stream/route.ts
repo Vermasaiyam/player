@@ -44,8 +44,16 @@ export async function GET(request: Request) {
   // ── Primary: JioSaavn by song name (+ artist to disambiguate) ──
   const q = (params.get('q') ?? '').slice(0, 200).trim();
   const a = (params.get('a') ?? '').slice(0, 120).trim();
+  /**
+   * How long the VIDEO is. The only signal that can tell the song from a cover
+   * of it — a cover shares the title, which is what makes it one. Bounded to
+   * something that could plausibly be a track; anything else is ignored rather
+   * than trusted.
+   */
+  const d = Number(params.get('d'));
+  const seconds = Number.isFinite(d) && d > 20 && d < 7200 ? Math.round(d) : undefined;
   if (q) {
-    const url = await resolveSaavn(q, a || undefined);
+    const url = await resolveSaavn(q, a || undefined, seconds);
     if (url) return NextResponse.redirect(url, REDIRECT);
     // A miss is normal (song not in JioSaavn's catalogue); fall through to any
     // configured YouTube extractor below before giving up.

@@ -6,7 +6,24 @@
  * Kept apart from the fetching so it can be tested against a captured page.
  */
 
-export type ListedTrack = { id: string; title: string };
+export type ListedTrack = {
+  id: string;
+  title: string;
+  /**
+   * How long the VIDEO is. Carried through so the audio chosen for it can be
+   * checked against it — a title match alone cannot tell a song from a cover
+   * of it, and length can.
+   */
+  seconds?: number;
+};
+
+/** YouTube writes lengths as "3:12" or "1:04:20". */
+function toSeconds(text: unknown): number | undefined {
+  if (typeof text !== 'string') return undefined;
+  const parts = text.trim().split(':').map(Number);
+  if (!parts.length || parts.length > 3 || parts.some((n) => !Number.isFinite(n))) return undefined;
+  return parts.reduce((total, n) => total * 60 + n, 0) || undefined;
+}
 
 /**
  * A ceiling on ONE response, not on a playlist.
@@ -86,28 +103,52 @@ export function parseListData(data: unknown): ListedTrack[] {
      * playlist page of its own, only the panel next to whatever is playing.
      */
     const panel = record.playlistPanelVideoRenderer as
-      | { videoId?: unknown; title?: { runs?: { text?: unknown }[]; simpleText?: unknown } }
+      | {
+          videoId?: unknown;
+          title?: { runs?: { text?: unknown }[]; simpleText?: unknown };
+          lengthText?: { simpleText?: unknown };
+        }
       | undefined;
     if (panel?.videoId) {
-      add(String(panel.videoId), panel.title?.simpleText ?? panel.title?.runs?.[0]?.text);
+      add(
+        String(panel.videoId),
+        panel.title?.simpleText ?? panel.title?.runs?.[0]?.text,
+        panel.lengthText?.simpleText,
+      );
     }
 
     // The older shape, still served in some places.
     const legacy = record.playlistVideoRenderer as
-      | { videoId?: unknown; title?: { runs?: { text?: unknown }[]; simpleText?: unknown } }
+      | {
+          videoId?: unknown;
+          title?: { runs?: { text?: unknown }[]; simpleText?: unknown };
+          lengthText?: { simpleText?: unknown };
+        }
       | undefined;
     if (legacy?.videoId) {
-      add(String(legacy.videoId), legacy.title?.runs?.[0]?.text ?? legacy.title?.simpleText);
+      add(
+        String(legacy.videoId),
+        legacy.title?.runs?.[0]?.text ?? legacy.title?.simpleText,
+        legacy.lengthText?.simpleText,
+      );
     }
 
     for (const value of Object.values(record)) walk(value, depth + 1);
   };
 
-  const add = (id: string, title: unknown): void => {
+  const add = (id: string, title: unknown, length?: unknown): void => {
     // 11 characters, or it is not a video id — the walk sees a lot of ids.
     if (!/^[A-Za-z0-9_-]{11}$/.test(id) || seen.has(id)) return;
     seen.add(id);
-    out.push({ id, title: typeof title === 'string' ? title : '' });
+    const seconds = toSeconds(length);
+    // Only when there IS one. A stray `seconds: undefined` rides along into the
+    // queue and then into Firestore, which rejects undefined field values by
+    // throwing — the same fault that once broke library sync entirely.
+    out.push({
+      id,
+      title: typeof title === 'string' ? title : '',
+      ...(seconds ? { seconds } : {}),
+    });
   };
 
   walk(data, 0);

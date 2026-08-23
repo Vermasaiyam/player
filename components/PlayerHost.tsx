@@ -220,9 +220,16 @@ export default function PlayerHost() {
    */
   useEffect(() => {
     let last = usePlayer.getState().videoMode;
+    // Also the track: a song the audio engine could not play is handed to the
+    // embed, and the song after it has to be handed back. syncEngineToMode
+    // returns immediately when the engine already matches, so this costs
+    // nothing on the ordinary advance.
+    let lastId = usePlayer.getState().tracks[usePlayer.getState().index]?.id;
     const stop = usePlayer.subscribe((state) => {
-      if (state.videoMode === last) return;
+      const id = state.tracks[state.index]?.id;
+      if (state.videoMode === last && id === lastId) return;
       last = state.videoMode;
+      lastId = id;
       syncEngineToMode();
     });
     const onHide = () => {

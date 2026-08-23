@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pickBest } from './saavnMatch.ts';
+import { clean, pickBest } from './saavnMatch.ts';
 
 /**
  * The match scorer decides which JioSaavn hit actually plays. Getting it wrong
@@ -204,4 +204,49 @@ test('a real song on a compilation is demoted, not rejected', () => {
   // it is the only pressing there is it still has to play.
   const results = [timed('Some Song', 'Real Singer', 240, 'Bollywood Party Mix')];
   assert.equal(pickBest(results, 'Some Song', 'Real Singer')?.title, 'Some Song');
+});
+
+test('length tells a song from a cover of it, which a title cannot', () => {
+  // The real Besharam recording runs 302s; the 8D cover runs 204s and its
+  // title is spelled exactly like the query. Only the length separates them.
+  const results = [
+    timed('Dil Ka Jo Haal Hai', 'Kamran Alam', 204, '8d Fever Of Love'),
+    timed('Dil Kaa Jo Haal Hai', 'Abhijeet, Shreya Ghoshal', 302, 'Besharam'),
+  ];
+  const best = pickBest(results, 'Dil Ka Jo Haal Hai', undefined, 322);
+  assert.equal(best?.more_info?.duration, 302);
+});
+
+test('a length that matches nothing does not veto the only recording there is', () => {
+  // A signal, not a filter. On the website a track with no audio is not a
+  // track with the wrong audio — it is a track that gets skipped.
+  const results = [timed('Some Song', 'Real Singer', 240)];
+  assert.equal(pickBest(results, 'Some Song', 'Real Singer', 600)?.title, 'Some Song');
+});
+
+test('a title whose first segment is only junk still finds the song', () => {
+  // "Lyrical | Tum Ho Toh Song | Saiyaara | …" used to clean to the EMPTY
+  // STRING and search for nothing at all.
+  assert.equal(clean('Lyrical | Tum Ho Toh Song | Saiyaara | Ahaan, Aneet'), 'Tum Ho Toh');
+});
+
+test('a title that opens with an artist initialism skips past it', () => {
+  // "KK | Zara Sa …" refused to cut at all, because a two-letter first segment
+  // tripped a guard meant to protect short titles, and searched the whole line.
+  assert.equal(clean('KK | Zara Sa - Audio Lyrical | Emraan Hashmi | Pritam'), 'Zara Sa -');
+});
+
+test('ordinary titles clean exactly as before', () => {
+  assert.equal(clean('Kesariya - Brahmastra | Ranbir Kapoor | Alia Bhatt'), 'Kesariya - Brahmastra');
+  assert.equal(clean('Shape of You (Official Music Video)'), 'Shape of You');
+  assert.equal(clean('Tum Hi Ho [Lyrical Video] Aashiqui 2'), 'Tum Hi Ho');
+});
+
+test('a hit whose every word is in the query is a match', () => {
+  // "Tera Hone Laga Hoon Lyrical - Ajab Prem Ki Ghazab Kahani" against
+  // JioSaavn's bare "Tera Hone Laga Hoon": four of nine words, which scored
+  // 2.2 and lost, so the song was called missing and the queue skipped it.
+  const results = [timed('Tera Hone Laga Hoon', 'Atif Aslam', 265)];
+  const best = pickBest(results, 'Tera Hone Laga Hoon - Ajab Prem Ki Ghazab Kahani', undefined);
+  assert.equal(best?.title, 'Tera Hone Laga Hoon');
 });

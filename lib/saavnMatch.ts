@@ -77,6 +77,28 @@ const ARTIST_MISMATCH_PENALTY = 7;
 const SNIPPET_SECONDS = 90;
 
 /**
+ * How far a hit's length may sit from the video's and still be the same
+ * recording. Generous: a YouTube upload often carries a few seconds of label
+ * sting or a dialogue lead-in that the audio release does not.
+ */
+const lengthTolerance = (seconds: number) => Math.max(12, seconds * 0.08);
+
+/**
+ * What a matching length is worth, and what a wrong one costs.
+ *
+ * This is the only signal that can tell a song from a COVER OF IT, which is
+ * the failure people actually notice: the picture says one recording and the
+ * sound is another. Titles cannot — a cover has the same title, that is what
+ * makes it a cover.
+ *
+ * A signal and not a filter, deliberately, and weaker than the variant
+ * penalty: a live cut is often closer in length to a YouTube video than the
+ * studio release is, and it must still lose.
+ */
+const LENGTH_MATCH = 4;
+const LENGTH_MISS = 5;
+
+/**
  * Choose the result that best matches the wanted title (and artist), so a cover,
  * remix or a same-titled different song does not win just for ranking first.
  * Returns undefined when nothing matches with confidence — the caller then falls
@@ -86,6 +108,8 @@ export function pickBest(
   results: SaavnSong[],
   wantTitle: string,
   artist?: string,
+  /** How long the video is, when the caller knows. Seconds. */
+  wantSeconds?: number,
 ): SaavnSong | undefined {
   if (results.length === 0) return undefined;
   const wt = norm(wantTitle);
@@ -116,6 +140,21 @@ export function pickBest(
      */
     const covers = wtTokens.size >= 2 && [...wtTokens].every((t) => rtSet.has(t));
     /**
+     * The other direction: every word of the HIT appears in the wanted title.
+     *
+     * YouTube titles carry the film and the cast — "Tera Hone Laga Hoon
+     * Lyrical - Ajab Prem Ki Ghazab Kahani" — and JioSaavn holds the song under
+     * its bare name. Four of nine words matched, which scored 2.2 and lost, so
+     * the song was called missing and the queue skipped it. A hit whose every
+     * word is accounted for by what was asked for is a real match, not a
+     * coincidence.
+     *
+     * Two words minimum, same as above: on one word this fires for any hit
+     * whose title is a word of the query, which is how a mix seeded on "War"
+     * would pick up anything called "War".
+     */
+    const explained = rtSet.size >= 2 && rtTokens.every((t) => wtTokens.has(t));
+    /**
      * The same song, transliterated twice. Neither word breaks nor doubled
      * letters survive the trip from Devanagari: JioSaavn writes "Buttabomma"
      * where Spotify writes "Butta Bomma", and "Dil Kaa Jo Haal Hai" where
@@ -131,6 +170,7 @@ export function pickBest(
     let titleScore: number;
     if (rt === wt || looseEqual) titleScore = 10;
     else if (covers) titleScore = 7;
+    else if (explained) titleScore = 6;
     else if ((rt.includes(wt) || wt.includes(rt)) && ratio >= 0.5) titleScore = 6;
     else {
       const shared = rtTokens.filter((t) => wtTokens.has(t)).length;
@@ -207,6 +247,14 @@ export function pickBest(
     const seconds = Number(r.more_info?.duration ?? 0);
     if (seconds > 0 && seconds < SNIPPET_SECONDS) score -= 5;
 
+    // Same song, or a cover of it? Only the length can say.
+    if (wantSeconds && wantSeconds > 0 && seconds > 0) {
+      score +=
+        Math.abs(seconds - wantSeconds) <= lengthTolerance(wantSeconds)
+          ? LENGTH_MATCH
+          : -LENGTH_MISS;
+    }
+
     if (score > bestScore) {
       bestScore = score;
       best = r;
@@ -246,13 +294,39 @@ export function norm(s: string): string {
  * Trim a messy, YouTube-style title into a clean search query: drop
  * "(Official Video)", "Lyrical", everything after a | / [ separator.
  */
+const JUNK =
+  /\b(full video song|full video|video song|official video|official audio|official music video|lyrical video|lyric video|lyrical|official|video|audio|song|hd|4k)\b/gi;
+
+const strip = (s: string) => s.replace(JUNK, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * A messy, YouTube-style title reduced to something worth searching for.
+ *
+ * Every one of these is a real title from a real playlist, and the first
+ * segment is NOT always the song:
+ *
+ *   Kesariya - Brahmastra | Ranbir Kapoor | …   → Kesariya - Brahmastra
+ *   Shape of You (Official Music Video)         → Shape of You
+ *   Lyrical | Tum Ho Toh Song | Saiyaara | …    → Tum Ho Toh
+ *   KK | Zara Sa - Audio Lyrical | Emraan …     → Zara Sa
+ *
+ * The old rule took the text before the first separator and stopped. On the
+ * third it produced the EMPTY STRING — "Lyrical" is a junk word and there was
+ * nothing else left — and searched for nothing at all; on the fourth it
+ * refused to cut, because a two-letter first segment tripped a guard meant to
+ * protect short titles, and searched the whole unreadable line.
+ *
+ * So every segment is tried in turn and the first that still has something in
+ * it after the junk words are removed wins. Four characters is the bar: it
+ * clears an artist's initials without touching a real short title, which the
+ * segments after it would still catch anyway.
+ */
 export function clean(raw: string): string {
-  let t = raw.slice(0, 200);
-  const cut = t.search(/[|(\[]/);
-  if (cut > 3) t = t.slice(0, cut);
-  t = t.replace(
-    /\b(full video song|full video|video song|official video|official audio|official music video|lyrical video|lyric video|lyrical|official|video|audio|song|hd|4k)\b/gi,
-    ' ',
-  );
-  return t.replace(/\s+/g, ' ').trim();
+  const t = raw.slice(0, 200);
+  for (const segment of t.split(/[|(\[]/)) {
+    const s = strip(segment);
+    if (s.length >= 4) return s;
+  }
+  // Nothing survived: better the whole line than an empty search.
+  return strip(t) || t.trim();
 }

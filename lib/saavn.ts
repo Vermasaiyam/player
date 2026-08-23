@@ -35,7 +35,12 @@ const DES_KEY = Buffer.from('38346591', 'utf8');
  * Coalesced so a shared playlist's simultaneous plays of one track make one
  * upstream call.
  */
-export async function resolveSaavn(title: string, artist?: string): Promise<string | null> {
+export async function resolveSaavn(
+  title: string,
+  artist?: string,
+  /** The video's length in seconds, so a cover of the right name loses. */
+  seconds?: number,
+): Promise<string | null> {
   const wantTitle = clean(title);
   if (!wantTitle) return null;
   const q = artist ? `${wantTitle} ${artist}` : wantTitle;
@@ -53,7 +58,18 @@ export async function resolveSaavn(title: string, artist?: string): Promise<stri
     } catch {
       return null;
     }
-    const song = pickBest(results, wantTitle, artist);
+    /**
+     * Length first, then without it.
+     *
+     * Weighing the video's length is what stops a cover of the right name
+     * playing over the top of the song — but it can also push the ONLY
+     * recording there is below the bar, and on the website a track with no
+     * audio is not a track with the wrong audio, it is a track that gets
+     * skipped. So the strict pass runs first and a lenient one catches what it
+     * dropped: the right length wins whenever a right-length option exists,
+     * and nothing that would have played stops playing.
+     */
+    const song = pickBest(results, wantTitle, artist, seconds) ?? (seconds ? pickBest(results, wantTitle, artist) : undefined);
     if (!song) return null;
 
     const enc = song.more_info?.encrypted_media_url;

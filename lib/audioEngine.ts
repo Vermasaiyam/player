@@ -40,6 +40,12 @@ type Options = {
   onState: (code: number) => void;
   /** Fires on a fatal load/playback error, mirroring the embed's onError. */
   onError: (code: number) => void;
+  /**
+   * How long the VIDEO for this id runs, when the queue knows. Used to check
+   * that what actually loaded is the same recording — see the
+   * `loadedmetadata` handler.
+   */
+  expected: (videoId: string) => number | undefined;
   volume: number;
   muted: boolean;
 };
@@ -73,6 +79,27 @@ export function createAudioEngine(opts: Options) {
   const MAX_RETRIES = 4;
 
   const emit = (code: number) => opts.onState(code);
+
+  /**
+   * THE LAST CHECK THAT THE SOUND MATCHES THE PICTURE.
+   *
+   * Everything before this compares TITLES, and a cover shares its title with
+   * the song — that is what makes it a cover. Here the file is open and its
+   * real length is known, so it can be held against the video's: eleven
+   * seconds against three minutes is not the same recording, whatever it is
+   * called.
+   *
+   * Reported as the ordinary unplayable error, which hands the track to the
+   * embed. That plays the video's own sound, so the two cannot disagree.
+   */
+  el.addEventListener('loadedmetadata', () => {
+    const want = opts.expected(currentId);
+    const got = el.duration;
+    if (!want || !Number.isFinite(got) || got <= 0) return;
+    if (Math.abs(got - want) <= Math.max(12, want * 0.08)) return;
+    wantId = ''; // stop the pending canplay from starting the wrong recording
+    opts.onError(150);
+  });
 
   el.addEventListener('playing', () => {
     retries = 0; // sound is out — the network is back

@@ -33,10 +33,17 @@ export function streamQuery(t: {
   query?: string;
   /** The queue came from an import, so `artist` is a credit and not a channel. */
   imported: boolean;
+  /**
+   * How long the video is, when the queue knows. Sent so the match can be
+   * checked against it: a cover has the same title as the song, so length is
+   * the only thing that separates them.
+   */
+  seconds?: number;
 }): string {
   const v = `v=${encodeURIComponent(t.videoId)}`;
   const q = t.title || t.query || '';
   if (!q) return `/api/stream?${v}`;
   const a = t.imported && t.artist ? `&a=${encodeURIComponent(t.artist)}` : '';
-  return `/api/stream?q=${encodeURIComponent(q)}${a}&${v}`;
+  const d = t.seconds && t.seconds > 20 ? `&d=${Math.round(t.seconds)}` : '';
+  return `/api/stream?q=${encodeURIComponent(q)}${a}${d}&${v}`;
 }
