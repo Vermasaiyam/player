@@ -71,6 +71,24 @@ export const metadata: Metadata = {
   creator: 'Saiyam Verma',
   publisher: 'Saiyam Verma',
 
+  /**
+   * PROVING THE SITE IS OURS, WHICH IS WHAT UNBLOCKS INDEXING.
+   *
+   * A *.vercel.app subdomain cannot be verified by DNS — the domain is not
+   * ours — so the meta tag is the only method available. Read from the
+   * environment rather than committed: the codes belong in Vercel's project
+   * settings, and a second property (or a re-verify) then needs no code change.
+   *
+   * Set GOOGLE_SITE_VERIFICATION and BING_SITE_VERIFICATION there. Both are
+   * absent locally, and an absent one simply emits no tag.
+   */
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION,
+    other: process.env.BING_SITE_VERIFICATION
+      ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION }
+      : {},
+  },
+
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: 'black-translucent' },
 
