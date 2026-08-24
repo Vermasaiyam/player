@@ -1,7 +1,14 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Instrument_Serif, Tiro_Devanagari_Hindi } from 'next/font/google';
 import { FAQS } from '@/lib/faq';
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL, absolute } from '@/lib/site';
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_SEARCH_NAME,
+  SITE_TAGLINE,
+  SITE_URL,
+  absolute,
+} from '@/lib/site';
 import './globals.css';
 
 const sans = Inter({
@@ -24,7 +31,9 @@ const devanagari = Tiro_Devanagari_Hindi({
   variable: '--font-devanagari',
 });
 
-const title = `${SITE_NAME} — ${SITE_TAGLINE}`;
+// SEARCH name, not SITE_NAME: the title is the strongest signal for the phrase
+// someone types, and nobody types "Mehfil" on its own — see SITE_SEARCH_NAME.
+const title = `${SITE_SEARCH_NAME} — ${SITE_TAGLINE}`;
 
 export const metadata: Metadata = {
   /**
@@ -157,7 +166,8 @@ const structuredData = {
       '@type': 'WebApplication',
       '@id': absolute('/#app'),
       name: SITE_NAME,
-      alternateName: 'महफ़िल',
+      // Every name this one thing is known by, so any of them can match.
+      alternateName: [SITE_SEARCH_NAME, 'महफ़िल'],
       url: absolute('/'),
       description: SITE_DESCRIPTION,
       applicationCategory: 'MultimediaApplication',
@@ -193,6 +203,7 @@ const structuredData = {
       '@id': absolute('/#website'),
       url: absolute('/'),
       name: SITE_NAME,
+      alternateName: [SITE_SEARCH_NAME, 'महफ़िल'],
       description: SITE_DESCRIPTION,
       inLanguage: 'en',
       publisher: { '@id': absolute('/#app') },

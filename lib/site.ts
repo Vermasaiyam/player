@@ -35,6 +35,15 @@ export function absolute(path = '/'): string {
 export const SITE_NAME = 'Mehfil';
 
 /**
+ * The brand as people TYPE it, which is not the brand as we write it.
+ *
+ * The product is "Mehfil". What someone actually searches is "mehfil music" —
+ * so that is the phrase the page title and the structured data have to carry,
+ * or the query never matches. SEO only: the UI still says SITE_NAME.
+ */
+export const SITE_SEARCH_NAME = 'Mehfil Music';
+
+/**
  * Written for a person deciding whether to click, not for a keyword crawler —
  * which is also what ranks. It leads with what the thing does, in the words
  * someone would actually type.
