@@ -25,6 +25,7 @@ import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
 import { unplayableAction } from '@/lib/backgroundSkip';
 import { jamFromUrl } from '@/lib/jam';
+import { shouldResume } from '@/lib/resumePolicy';
 import { streamQuery } from '@/lib/streamQuery';
 import { SAFE_MODE } from '@/lib/safeMode';
 
@@ -232,7 +233,13 @@ let resumeStreak = 0;
 let playingSince = 0;
 /** The last song id written to play history, so a resume/seek does not rewrite it. */
 let lastRecordedId = '';
-const RESUME_STREAK_MAX = 15;
+/**
+ * Consecutive resume attempts that never produced sound. A pause that keeps
+ * coming back means something else owns the sound — see resumePolicy.ts.
+ */
+let failedResumes = 0;
+/** When the page went to the background, or 0 while it is in front. */
+let wentHiddenAt = 0;
 
 let frontSince = 0;
 if (typeof document !== 'undefined') {
@@ -240,8 +247,19 @@ if (typeof document !== 'undefined') {
     const front = !document.hidden && document.hasFocus();
     if (!front) frontSince = 0;
     else if (!frontSince) frontSince = Date.now();
+    // Stamped on the TRANSITION only, so repeated blur events do not keep
+    // moving it — the gap between going away and the pause is the whole signal
+    // that tells a screen lock from a call. See resumePolicy.ts.
+    if (!front) {
+      if (!wentHiddenAt) wentHiddenAt = Date.now();
+    } else {
+      wentHiddenAt = 0;
+    }
     // Every transition is a new episode of the tug-of-war — see resumeStreak.
+    // Coming back to the front is also what clears a refusal to resume, so the
+    // music starts again the moment a call is over and the listener returns.
     resumeStreak = 0;
+    failedResumes = 0;
   };
   sample();
   document.addEventListener('visibilitychange', sample);
@@ -1016,8 +1034,21 @@ function onStateChange(player: YT.Player, state: number): void {
      * why a time-window quota lost this fight on a real phone.
      */
     if (playingSince && Date.now() - playingSince >= 5000) resumeStreak = 0;
+    // Did the LAST attempt actually make sound? PLAYING sets playingSince, so
+    // reaching this branch with it still zero means the resume was refused —
+    // which is what a call or another app holding the sound looks like.
+    if (playingSince) failedResumes = 0;
+    else failedResumes += 1;
     playingSince = 0;
-    if (!outside && s.intent === 'play' && resumeStreak < RESUME_STREAK_MAX) {
+    if (
+      s.intent === 'play' &&
+      shouldResume({
+        outside,
+        msSinceHidden: wentHiddenAt ? Date.now() - wentHiddenAt : 0,
+        failedResumes,
+        streak: resumeStreak,
+      })
+    ) {
       resumeStreak += 1;
       try {
         player.playVideo();
