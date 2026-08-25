@@ -179,7 +179,7 @@ export default function LibrarySheet() {
             <SongRow
               key={s.v}
               song={s}
-              liked={s.l != null}
+              liked={(s.l ?? 0) > 0}
               active={s.v === currentId}
               isPlaying={isPlaying}
               onPlay={() => openSong({ id: s.v, title: s.t, list: '' })}

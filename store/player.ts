@@ -54,13 +54,19 @@ export type SongEntry = {
   /** artist */ a?: string;
   /** artUrl */ u?: string;
   /** playedAt (ms) — present for a history entry */ p?: number;
-  /** likedAt (ms) — present for a liked song */ l?: number;
+  /**
+   * Like state as a SIGNED timestamp: +ms = liked at that time, −ms = UNLIKED
+   * at that time, absent = never touched. The sign lets an unlike travel between
+   * devices — a plain "liked or not" merged as a union, so a like on any device
+   * stuck forever and removing a liked song never took. The merge keeps whichever
+   * action is more recent (larger |l|), so the latest like/unlike wins.
+   */ l?: number;
 };
 
 /** Newest-first liked songs. */
 export function likedSongs(songs: Record<string, SongEntry>): SongEntry[] {
   return Object.values(songs)
-    .filter((e) => e.l != null)
+    .filter((e) => (e.l ?? 0) > 0) // positive = currently liked; negative = an unlike tombstone
     .sort((a, b) => (b.l ?? 0) - (a.l ?? 0));
 }
 
@@ -76,6 +82,18 @@ function newer(a?: number, b?: number): number | undefined {
   if (a == null) return b;
   if (b == null) return a;
   return a > b ? a : b;
+}
+
+/**
+ * Merge two signed like-timestamps: keep whichever action happened later (the
+ * larger magnitude), sign and all. So a like at T1 and an unlike at T2 > T1
+ * resolve to the unlike — which is how removing a liked song finally sticks
+ * across devices instead of a stale like out-voting it forever.
+ */
+function laterLike(a?: number, b?: number): number | undefined {
+  if (a == null) return b;
+  if (b == null) return a;
+  return Math.abs(a) >= Math.abs(b) ? a : b;
 }
 
 /** History cap; liked songs are never evicted. Matches the app. */
@@ -924,14 +942,16 @@ export const usePlayer = create<State & Actions>()(
         if (!id) return false;
         const cur = get().songs;
         const existing = cur[id];
-        const nowLiked = existing?.l == null;
+        const nowLiked = (existing?.l ?? 0) <= 0; // liked only when currently positive
         const entry: SongEntry = {
           v: id,
           t: existing?.t || track.title || 'Unknown',
           a: track.artist ?? existing?.a,
           u: track.art ?? existing?.u,
           p: existing?.p,
-          l: nowLiked ? Date.now() : undefined,
+          // Signed: +now to like, −now to unlike. The unlike is kept (not
+          // cleared) so it can travel to the account and out-vote a stale like.
+          l: nowLiked ? Date.now() : -Date.now(),
         };
         set({ songs: trimSongs({ ...cur, [id]: entry }) });
         return nowLiked;
@@ -949,7 +969,7 @@ export const usePlayer = create<State & Actions>()(
                 a: local.a ?? r.a,
                 u: local.u ?? r.u,
                 p: newer(local.p, r.p),
-                l: newer(local.l, r.l),
+                l: laterLike(local.l, r.l),
               }
             : r;
         }
