@@ -1021,6 +1021,24 @@ function onStateChange(player: YT.Player, state: number): void {
     }
 
     /**
+     * A CALL, OR ANOTHER APP TAKING THE SOUND — stop, do not fight to resume.
+     *
+     * The background audio engine is NOT paused by a screen lock: it is a plain
+     * `<audio>` that keeps playing with the screen off, which is the whole point
+     * of it. So a pause on it that WE did not cause (a manual pause sets `intent`
+     * first; a track handover is swallowed as `settling`) means something took
+     * the audio focus — a phone/WhatsApp call, another player. Honour it as a
+     * stop so a call actually silences the music, instead of the recovery loop
+     * pressing play over the top of the call. The embed is left alone: it really
+     * does get paused by a mere lock, and must still resume from that.
+     */
+    if (isAudioEngine(player) && s.intent === 'play' && !outside) {
+      usePlayer.getState().set({ intent: 'pause', playing: false });
+      record('pause:interrupted', { at: Math.round(s.position) });
+      return;
+    }
+
+    /**
      * RESUME HERE, IN THE EVENT — the recovery loop cannot do it on a phone.
      *
      * When a phone screen locks, or another app comes to the front, the browser
