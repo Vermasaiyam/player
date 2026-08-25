@@ -78,6 +78,18 @@ export function createAudioEngine(opts: Options) {
    */
   let endedFired = false;
   /**
+   * TRUE from the moment a track starts loading until the NEXT one is actually
+   * playing. Swapping the source on a still-playing element makes it fire a
+   * `pause` — and so does pausing the old track to end it — and either, if
+   * forwarded, tells the queue the LISTENER stopped. That set `playing` false on
+   * the freshly-started next song, and a backgrounded page's throttled reconcile
+   * loop could not clear it: the next song played about a second and then sat
+   * paused until the page was reopened. The guard spans the whole handover
+   * (unlike `endedFired`, which resets per track) and lifts only when real sound
+   * comes out again, so a genuine pause once playing is still heard.
+   */
+  let settling = false;
+  /**
    * Network retries spent on the CURRENT track, reset the moment sound comes
    * out again. A phone on a weak signal drops packets mid-song; the browser
    * fires `error` with MEDIA_ERR_NETWORK and, left alone, the queue treats that
@@ -128,15 +140,15 @@ export function createAudioEngine(opts: Options) {
 
   el.addEventListener('playing', () => {
     retries = 0; // sound is out — the network is back
+    settling = false; // the handover is complete: this track is really playing
     emit(PLAYER_STATE.PLAYING);
   });
   el.addEventListener('pause', () => {
     // The pause the element fires as it ends is not a real pause — ENDED covers
-    // it, and forwarding both makes the queue think the listener stopped.
-    // `endedFired` catches the watchdog case too: it pauses the element a beat
-    // before the true end, and that pause (and the one `load()` fires while
-    // swapping in the next track) must not read as the listener stopping.
-    if (!el.ended && !endedFired) emit(PLAYER_STATE.PAUSED);
+    // it — and neither is the one that fires while a new track is being swapped
+    // in (`settling`). Forwarding either makes the queue think the listener
+    // stopped, which on the next song read as "plays a second then freezes".
+    if (!el.ended && !settling) emit(PLAYER_STATE.PAUSED);
   });
   // `waiting` (ran out of buffer) and `stalled` (fetch produced nothing) both
   // mean "wait, do not skip" — surface them as buffering so the UI shows a
@@ -147,11 +159,10 @@ export function createAudioEngine(opts: Options) {
   const fireEndedOnce = () => {
     if (endedFired) return;
     endedFired = true;
-    // Stop the sound now so the element is paused BEFORE the next track's
-    // `load()` runs — the same precondition the native `ended` gives us, so
-    // swapping the source cannot fire a stray pause the queue misreads. The
-    // pause handler ignores this one because `endedFired` is set.
-    el.pause();
+    // Enter the handover: the next track's `load()` is about to swap the source
+    // on this still-playing element, and the resulting pause must not be read as
+    // the listener stopping. Cleared when the next track actually plays.
+    settling = true;
     emit(PLAYER_STATE.ENDED);
   };
   el.addEventListener('ended', fireEndedOnce);
@@ -208,6 +219,9 @@ export function createAudioEngine(opts: Options) {
     currentId = id;
     started = false;
     endedFired = false;
+    // Swapping the source pauses the old track; that pause is part of the
+    // handover, not a stop. Held until the new track's `playing` fires.
+    settling = true;
     retries = 0;
     emit(PLAYER_STATE.BUFFERING);
     el.src = opts.streamUrl(id);
@@ -233,6 +247,7 @@ export function createAudioEngine(opts: Options) {
     },
     pauseVideo: () => el.pause(),
     stopVideo: () => {
+      settling = false;
       el.pause();
       // Empty the buffer so a backgrounded element is not holding a stream.
       el.removeAttribute('src');
