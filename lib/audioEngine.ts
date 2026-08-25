@@ -1,4 +1,5 @@
 import { PLAYER_STATE } from '@/lib/yt';
+import { reachedEnd } from '@/lib/trackEnd';
 
 /**
  * A real-audio playback engine, shaped like the bit of the YouTube IFrame
@@ -68,6 +69,15 @@ export function createAudioEngine(opts: Options) {
   let wantId = '';
   let started = false;
   /**
+   * ENDED must fire exactly once per track. The native `ended` event is the
+   * normal trigger, but a streamed/redirected source behind a locked screen
+   * does not always deliver it — the element simply stops at the end with no
+   * event — and the queue then sits paused on a finished song forever (the
+   * "it doesn't play the next one automatically" bug). The `timeupdate`
+   * watchdog below is the backstop; this flag keeps the two from double-firing.
+   */
+  let endedFired = false;
+  /**
    * Network retries spent on the CURRENT track, reset the moment sound comes
    * out again. A phone on a weak signal drops packets mid-song; the browser
    * fires `error` with MEDIA_ERR_NETWORK and, left alone, the queue treats that
@@ -123,14 +133,42 @@ export function createAudioEngine(opts: Options) {
   el.addEventListener('pause', () => {
     // The pause the element fires as it ends is not a real pause — ENDED covers
     // it, and forwarding both makes the queue think the listener stopped.
-    if (!el.ended) emit(PLAYER_STATE.PAUSED);
+    // `endedFired` catches the watchdog case too: it pauses the element a beat
+    // before the true end, and that pause (and the one `load()` fires while
+    // swapping in the next track) must not read as the listener stopping.
+    if (!el.ended && !endedFired) emit(PLAYER_STATE.PAUSED);
   });
   // `waiting` (ran out of buffer) and `stalled` (fetch produced nothing) both
   // mean "wait, do not skip" — surface them as buffering so the UI shows a
   // spinner rather than a dead play button, and the element resumes itself.
   el.addEventListener('waiting', () => emit(PLAYER_STATE.BUFFERING));
   el.addEventListener('stalled', () => emit(PLAYER_STATE.BUFFERING));
-  el.addEventListener('ended', () => emit(PLAYER_STATE.ENDED));
+
+  const fireEndedOnce = () => {
+    if (endedFired) return;
+    endedFired = true;
+    // Stop the sound now so the element is paused BEFORE the next track's
+    // `load()` runs — the same precondition the native `ended` gives us, so
+    // swapping the source cannot fire a stray pause the queue misreads. The
+    // pause handler ignores this one because `endedFired` is set.
+    el.pause();
+    emit(PLAYER_STATE.ENDED);
+  };
+  el.addEventListener('ended', fireEndedOnce);
+
+  /**
+   * BACKSTOP FOR A MISSING `ended`. The end of the track is known — either the
+   * element's own finite duration, or the length the queue passed in for this
+   * id (`expected`) when the stream is served without one. When playback
+   * reaches it, advance, even if the browser never fired `ended`. 0.35s early
+   * is inaudible and lands safely before the point where a backgrounded stream
+   * tends to stall silently. A seek toward the end can only trip this AT the
+   * end, which is what a seek-to-end should do anyway.
+   */
+  el.addEventListener('timeupdate', () => {
+    if (endedFired) return;
+    if (reachedEnd(el.duration, opts.expected(currentId), el.currentTime)) fireEndedOnce();
+  });
   el.addEventListener('error', () => {
     const code = el.error?.code;
     // MEDIA_ERR_NETWORK (2) and MEDIA_ERR_DECODE (3) are the recoverable ones —
@@ -169,6 +207,7 @@ export function createAudioEngine(opts: Options) {
     wantId = id;
     currentId = id;
     started = false;
+    endedFired = false;
     retries = 0;
     emit(PLAYER_STATE.BUFFERING);
     el.src = opts.streamUrl(id);
