@@ -747,18 +747,15 @@ export default function PlayerHost() {
   useEffect(() => {
     let last = false;
     return usePlayer.subscribe((state) => {
-      // On BOTH engines now, and that is the fix for "the lock screen shows
-      // Spotify". The audio engine's own `<audio>` owns the media session only
-      // while it is actually making sound — the instant a track ends, buffers
-      // the next one, or stalls, that element goes silent and the OS hands the
-      // session to whatever app is waiting (Spotify, paused in the background).
-      // The tone is a SECOND controllable element that never stops between
-      // songs, so the page holds the session continuously across those gaps.
-      // It follows `intent`, so it only lets go when the listener pauses on
-      // purpose — never when a song merely finishes. (The tone is inaudible and
-      // the page's own MediaSession metadata/handlers govern what shows and what
-      // the keys do, so the two elements do not fight over the lock screen.)
-      const want = state.intent === 'play';
+      // Only the iframe engine gets the tone. The audio engine plays its OWN
+      // same-origin `<audio>`, which already makes the page audible and owns the
+      // media session. Running the tone alongside it means TWO `<audio>`
+      // elements playing at once, and on Android that makes the session/audio-
+      // focus flip between them — which the listener hears as the song stopping
+      // and starting on its own after using the notification controls. The
+      // finished-song gap where another app could grab the lock screen is kept
+      // tiny by the end-of-track watchdog in lib/audioEngine instead.
+      const want = state.intent === 'play' && state.engine !== 'audio';
       if (want === last) return;
       last = want;
       keepAudible(want);
