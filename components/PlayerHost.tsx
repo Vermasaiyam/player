@@ -321,6 +321,14 @@ export default function PlayerHost() {
     let stalledMs = 0;
     let nudges = 0;
     let listened = 0;
+    // For banking background listening time. A backgrounded tab's tick fires
+    // about once a minute, so `+= TICK_MS` counted one second for a minute
+    // played. The audio's OWN position, though, advances in real time with the
+    // screen off, so the distance it moved between ticks IS the time listened —
+    // caught up in full on the next tick however throttled it was.
+    let lastPlayPos = 0;
+    let hadPlayPos = false;
+    let lastTickAt = Date.now();
 
     /**
      * Reads the truth back from the player instead of trusting our own flags.
@@ -422,18 +430,38 @@ export default function PlayerHost() {
       }
 
       /**
-       * Listening time, counted from ticks that actually played rather than
-       * from wall clock — a paused or buffering tab must not accrue hours.
-       * Banked and written every 15s, because this runs twice a second and
-       * localStorage is not free.
+       * Listening time, from how far the audio ACTUALLY advanced since the last
+       * tick — not one tick's worth of wall clock. That way a throttled
+       * background minute banks the whole minute (the position moved 60s) on the
+       * next tick, while a paused or buffering tab still accrues nothing.
+       *
+       * Guarded so only forward progress within one track counts: a seek, a
+       * track change (position back to 0), or a gap larger than real time could
+       * explain is ignored rather than banked as hours. Still written every 15s.
        */
       if (state === PLAYER_STATE.PLAYING) {
-        listened += TICK_MS / 1000;
+        const at = player.getCurrentTime?.() ?? 0;
+        const advanced = at - lastPlayPos;
+        // The real seconds since the last tick — the ceiling on what could have
+        // been listened to, so a bad position reading can never inflate hours.
+        const wall = (Date.now() - lastTickAt) / 1000 + 1; // +1s slack
+        if (hadPlayPos && advanced > 0) {
+          listened += Math.min(advanced, wall);
+        } else if (!hadPlayPos) {
+          listened += TICK_MS / 1000; // first playing tick: no prior position
+        }
+        lastPlayPos = at;
+        hadPlayPos = true;
         if (listened >= 15) {
           addSeconds(listened);
           listened = 0;
         }
+      } else {
+        // Not playing: the next playing tick must diff against a fresh position,
+        // or the pause gap would be banked when it resumes.
+        hadPlayPos = false;
       }
+      lastTickAt = Date.now();
 
       /**
        * Recovery. The listener asked for playback and the player is not
@@ -860,11 +888,20 @@ export default function PlayerHost() {
         const before = prev.tracks[prev.index];
         // `art` too: an import's own cover is fetched after the list loads, and
         // without this the lock screen kept the picture it was first given.
+        //
+        // `player`/`engine` too: rebuilding the player (an engine swap, the
+        // single-song embed fallback, a recovery rebuild) gives the browser a
+        // FRESH media session with no metadata on it — which is the lock screen
+        // showing empty controls, or nothing to stop another app claiming it. So
+        // re-push the title/artwork/timeline whenever the player object changes,
+        // not only when the song does.
         const unchanged =
           now?.id === before?.id &&
           now?.title === before?.title &&
           now?.art === before?.art &&
-          state.playing === prev.playing;
+          state.playing === prev.playing &&
+          state.player === prev.player &&
+          state.engine === prev.engine;
         if (unchanged) return;
 
         navigator.mediaSession.playbackState = state.playing ? 'playing' : 'paused';
