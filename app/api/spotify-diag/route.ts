@@ -39,10 +39,8 @@ export async function GET() {
         { headers: { Authorization: `Bearer ${data.access_token}` } },
       );
       out.playlistStatus = pl.status;
-      const body = (await pl.json()) as { items?: unknown[]; next?: string | null; error?: { message?: string } };
-      out.playlistItems = body.items?.length ?? null;
-      out.playlistHasNext = Boolean(body.next);
-      out.playlistError = body.error?.message ?? null;
+      const text = await pl.text();
+      out.playlistBody = text.slice(0, 220); // Spotify's own message — no secrets
     }
   } catch (e) {
     out.threw = (e instanceof Error ? e.name + ': ' + e.message : String(e)).slice(0, 140);
