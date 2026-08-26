@@ -13,6 +13,9 @@ import type { SpotifyList, SpotifyTrack } from './spotify';
  * otherwise the caller (lib/spotify) falls back to the embed reader unchanged.
  */
 
+// Read at module load — present at runtime once the deployment was BUILT with
+// SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET in scope (Vercel bakes env at build,
+// so adding them requires a redeploy to take effect).
 const ID = process.env.SPOTIFY_CLIENT_ID;
 const SECRET = process.env.SPOTIFY_CLIENT_SECRET;
 
