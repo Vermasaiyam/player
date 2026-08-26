@@ -144,8 +144,11 @@ function ScrollCue() {
   return (
     <button
       type="button"
+      // Reveal what's below from wherever you are — scrollBy, not an absolute
+      // scrollTo: with a playlist running the track list already pushes the page
+      // down, and an absolute top-anchored jump would scroll UP instead of on.
       onClick={() =>
-        window.scrollTo({ top: window.innerHeight * 0.92, behavior: 'smooth' })
+        window.scrollBy({ top: window.innerHeight * 0.92, behavior: 'smooth' })
       }
       className="group flex flex-col items-center gap-1.5 text-[0.625rem] uppercase tracking-[0.3em] text-cream-600 transition hover:text-cream-400"
     >
