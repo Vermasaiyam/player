@@ -61,6 +61,28 @@ export async function resolveSaavn(
     const hit = await lookup(side, artist, seconds, title);
     if (hit) return hit;
   }
+
+  /**
+   * LAST RESORT: the title ALONE, no artist at all.
+   *
+   * The imported credit is spliced into JioSaavn's search text, and a verbose
+   * or oddly-tagged one ("Rasraj Ji Maharaj, Baljeet Singh Chahal", "Ravindra
+   * Jain") dilutes the query enough to push the real recording out of the six
+   * results the endpoint returns — so a song that IS in the catalogue is never
+   * seen, and loses background playback for the rest of the list.
+   *
+   * The artist is dropped from SCORING too, not just the query: JioSaavn often
+   * credits a bhajan/cover to a different name than the import carries, and the
+   * artist-mismatch penalty would then veto the very track this exists to
+   * rescue. Correctness is still held by the title-match threshold and — when
+   * the queue knows the length — the duration gate below, which rejects a
+   * wrong-length cover regardless. Only after every artist-query attempt
+   * missed, so nothing that resolves today pays the extra round trip.
+   */
+  if (artist) {
+    const bare = await lookup(wantTitle, undefined, seconds, title);
+    if (bare) return bare;
+  }
   return null;
 }
 
