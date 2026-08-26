@@ -338,16 +338,29 @@ function songsFingerprint(entries: SongEntry[]): string {
 export async function pushSongs(force = false): Promise<boolean> {
   const id = uid();
   if (!firebaseEnabled || !id) return false;
-  const entries = Object.values(usePlayer.getState().songs);
-  const print = songsFingerprint(entries);
+  const print = songsFingerprint(Object.values(usePlayer.getState().songs));
   try {
     if (!force && localStorage.getItem(songsPushedKey(id)) === print) return false; // unchanged
     const { mod, db } = await firestore();
-    await mod.setDoc(mod.doc(db, 'users', id, 'data', 'songs'), {
-      entries,
+    const ref = mod.doc(db, 'users', id, 'data', 'songs');
+    // READ-MERGE-WRITE, never a blind overwrite. Another device may have written
+    // a like or unlike we have not pulled yet; writing our local set straight
+    // over the top would resurrect a song it just removed — the "unliked song
+    // comes back after sync" bug. Fold the remote in first (same rule as
+    // pullSongs and mergeSongs: newest play wins, latest like/unlike wins), so
+    // the most recent action on either device survives no matter who writes last.
+    // ponytail: a tiny read->write window remains; a runTransaction would close
+    // it fully but also disables offline write queueing — upgrade only if a real
+    // simultaneous two-device collision ever shows up.
+    const snap = await mod.getDoc(ref);
+    const remote = snap.data()?.entries;
+    if (Array.isArray(remote)) usePlayer.getState().mergeSongs(remote as SongEntry[]);
+    const merged = Object.values(usePlayer.getState().songs);
+    await mod.setDoc(ref, {
+      entries: merged,
       updatedAt: mod.serverTimestamp(),
     });
-    localStorage.setItem(songsPushedKey(id), print);
+    localStorage.setItem(songsPushedKey(id), songsFingerprint(merged));
     return true;
   } catch (error) {
     console.warn('[mehfil] could not send your songs to your account', error);
