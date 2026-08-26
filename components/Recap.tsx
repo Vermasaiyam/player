@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { usePlayer } from '@/store/player';
 import { readStats } from '@/lib/stats';
 import { readPlayLog } from '@/lib/playLog';
@@ -35,20 +35,42 @@ export default function Recap() {
 
   const top = data.plays?.topSongs ?? [];
 
+  // Whether WE started the soundtrack, so closing only stops playback we began
+  // — not the user's own music when the recap had nothing to play.
+  const startedRef = useRef(false);
+
   // Play the #1 song in the background when the recap opens — the soundtrack.
   useEffect(() => {
     if (open && top[0]?.videoId) {
       openSong({ id: top[0].videoId, title: top[0].title ?? '', list: '' });
+      startedRef.current = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // The soundtrack ends with the recap: leaving it playing hijacked whatever the
+  // listener had going, so closing pauses the song we started.
+  const close = () => {
+    if (startedRef.current) {
+      const st = usePlayer.getState();
+      try {
+        st.player?.pauseVideo();
+      } catch {
+        /* no live player — the store state below is enough */
+      }
+      st.set({ playing: false, intent: 'pause' });
+      startedRef.current = false;
+    }
+    set({ recapOpen: false });
+  };
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && set({ recapOpen: false });
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, set]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open) return null;
 
@@ -75,7 +97,7 @@ export default function Recap() {
           </div>
         </div>
       ) : (
-        <div className="flex h-full snap-x snap-mandatory overflow-x-auto">
+        <div className="flex h-full flex-col snap-y snap-mandatory overflow-y-auto">
           {/* Intro */}
           <Card className="from-[#FF2D55] to-[#0A0A0F]">
             <h1 className="font-display text-4xl font-black leading-none text-white">
