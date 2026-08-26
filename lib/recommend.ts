@@ -47,9 +47,15 @@ export function recommendTracks(
   }
 
   const scored = [...byId.entries()]
-    // "Listened to a lot" — at least a couple of plays overall, or a couple
-    // today, so a one-off never lands in the mix.
-    .filter(([, a]) => a.count >= 2 || a.today >= 2)
+    // Drop only a STALE one-off — a song played once and not in a fortnight —
+    // so old accidents do not leak in, but everything you actually return to
+    // (repeats, today's plays, liked, anything recent) makes the mix. Ranking,
+    // not a hard cut, is what floats your heavy rotation to the top.
+    .filter(([id, a]) => {
+      if (a.count >= 2 || a.today >= 1) return true;
+      if ((songs[id]?.l ?? 0) > 0) return true;
+      return now - a.last <= 14 * DAY;
+    })
     .map(([id, a]) => {
       const liked = (songs[id]?.l ?? 0) > 0 ? 1 : 0;
       const staleDays = Math.max(0, (now - a.last) / DAY);
