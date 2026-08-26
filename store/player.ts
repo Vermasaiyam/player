@@ -688,7 +688,16 @@ export const usePlayer = create<State & Actions>()(
 
         if (mode === 'virtual') return void playVirtual(index);
         if (!player) return;
-        player.playVideoAt(index);
+        try {
+          player.playVideoAt(index);
+        } catch {
+          // A stale player (object outlived its iframe — see the generation notes
+          // in actions.ts) throws "reading 'src' of null" from the YT widget and,
+          // uncaught, white-screens the whole app. Drop it so the reconcile loop
+          // rebuilds and plays this track.
+          set({ player: null, playerReady: false, index });
+          return;
+        }
         set({ index, position: 0, duration: 0, unlocked: true, playing: true, intent: 'play', stalled: false });
       },
 
@@ -733,7 +742,15 @@ export const usePlayer = create<State & Actions>()(
           set({ tracks: get().tracks.map((t, i) => (i === index ? { ...t, id: id! } : t)) });
         }
 
-        player.loadVideoById(id);
+        try {
+          player.loadVideoById(id);
+        } catch {
+          // Same stale-player guard as playAt: never let a dead embed's throw
+          // white-screen the app. Drop it and the reconcile loop rebuilds around
+          // this track, which is already the current index.
+          set({ player: null, playerReady: false, buffering: false });
+          return;
+        }
         set({ playing: true });
 
         // Warm the next couple so the transition is instant.

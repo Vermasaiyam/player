@@ -1485,14 +1485,31 @@ export function loadList(
   }
 
   const player = state.player;
-  if (list) {
-    const args = { listType: 'playlist' as const, list, index: 0, startSeconds: 0 };
-    if (shouldPlay) player.loadPlaylist(args);
-    else player.cuePlaylist(args);
-  } else if (videoId) {
-    if (shouldPlay) player.loadVideoById(videoId);
-    else player.cueVideoById(videoId);
-    hydrateTitles([videoId], null);
+  try {
+    if (list) {
+      const args = { listType: 'playlist' as const, list, index: 0, startSeconds: 0 };
+      if (shouldPlay) player.loadPlaylist(args);
+      else player.cuePlaylist(args);
+    } else if (videoId) {
+      if (shouldPlay) player.loadVideoById(videoId);
+      else player.cueVideoById(videoId);
+      hydrateTitles([videoId], null);
+    }
+  } catch {
+    // The player object outlived its iframe (a stale player — see the generation
+    // notes above). Calling into it throws "reading 'src' of null" from the YT
+    // widget and, uncaught, white-screens the whole app — which is what opening
+    // the Recap on a fresh single-video page did. Rebuild around the request; the
+    // fresh embed plays it.
+    destroyPlayer();
+    void createPlayer({
+      list,
+      videoId,
+      autoplay: shouldPlay,
+      index: resume?.index,
+      startAt: resume?.startAt,
+    }).catch((error: Error) => usePlayer.getState().set({ status: 'error', error: error.message }));
+    if (videoId) hydrateTitles([videoId], null);
   }
   return { ok: true };
 }
