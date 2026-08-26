@@ -9,7 +9,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { desEcbDecrypt } from '../../lib/des.ts';
-import { clean, pickBest, norm, type SaavnSong } from '../../lib/saavnMatch.ts';
+import { clean, pickBest, titleSides, norm, type SaavnSong } from '../../lib/saavnMatch.ts';
 
 const SEARCH =
   'https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=6&p=1&q=';
@@ -55,19 +55,40 @@ async function realSeconds(song: SaavnSong): Promise<number> {
   } catch { return -1; }
 }
 
-async function run(c: Case): Promise<Row> {
-  const wantTitle = clean(c.t);
-  const query = c.a ? `${wantTitle} ${c.a}` : wantTitle;
-  let results: SaavnSong[] = [];
+async function search(q: string): Promise<SaavnSong[]> {
   try {
-    const r = await fetch(SEARCH + encodeURIComponent(query), {
+    const r = await fetch(SEARCH + encodeURIComponent(q), {
       headers: { Accept: 'application/json' }, signal: S(),
     });
-    results = ((await r.json()) as { results?: SaavnSong[] }).results ?? [];
-  } catch { /* treated as no results */ }
+    return ((await r.json()) as { results?: SaavnSong[] }).results ?? [];
+  } catch { return []; }
+}
 
-  const song = pickBest(results, wantTitle, c.a || undefined);
+async function run(c: Case): Promise<Row> {
+  const wantTitle = clean(c.t);
+
+  // Mirror lib/saavn.ts resolveSaavn exactly, so the harness measures what
+  // actually plays: title+artist, then each "artist - song" side, then the
+  // title alone (no artist scoring) as a last resort.
+  const query = c.a ? `${wantTitle} ${c.a}` : wantTitle;
+  let results = await search(query);
+  let song = pickBest(results, wantTitle, c.a || undefined);
+  let via = 'primary';
+  if (!song) {
+    for (const side of titleSides(wantTitle)) {
+      const rs = await search(c.a ? `${side} ${c.a}` : side);
+      const hit = pickBest(rs, side, c.a || undefined);
+      if (hit) { song = hit; results = rs; via = 'side'; break; }
+    }
+  }
+  if (!song && c.a) {
+    const rs = await search(wantTitle); // title-only search, artist still scores
+    const hit = pickBest(rs, wantTitle, c.a || undefined);
+    if (hit) { song = hit; results = rs; via = 'title-only'; }
+  }
+
   const flags: string[] = [];
+  if (song && via !== 'primary') flags.push(`VIA-${via.toUpperCase()}`);
   const alternatives = results.map(
     (r) => `${String(r.title).replace(/&quot;/g, '"').slice(0, 40)} [${r.more_info?.duration ?? '?'}s]`,
   );
@@ -131,7 +152,12 @@ for (const r of rows) {
     String(r.declared).padStart(4), String(r.real).padStart(4), ' ', r.flags.join(' '),
   );
 }
-const bad = rows.filter((r) => r.flags.length);
-console.log(`\n${rows.length - bad.length}/${rows.length} clean, ${bad.length} flagged`);
+// VIA-* is informational (which fallback resolved it), not a problem.
+const problems = (r: Row) => r.flags.filter((f) => !f.startsWith('VIA-'));
+const bad = rows.filter((r) => problems(r).length);
+const noPick = rows.filter((r) => !r.picked);
+const rescued = rows.filter((r) => r.flags.some((f) => f.startsWith('VIA-')));
+console.log(`\n${rows.length - bad.length}/${rows.length} clean, ${bad.length} flagged, ` +
+  `${noPick.length} no-pick (→YouTube), ${rescued.length} resolved via fallback`);
 writeFileSync(new URL('./last.json', import.meta.url), JSON.stringify(rows, null, 1));
 process.exit(0);
