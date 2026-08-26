@@ -1,6 +1,6 @@
 'use client';
 
-import { likedSongs, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
+import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { ON_REPEAT_ID, openSaved, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
 import { Heart, Pause, Play, Plus } from '@/components/icons';
@@ -40,11 +40,16 @@ export default function HomeShelves() {
   const toggle = usePlayer((s) => s.toggle);
   const isActiveList = (key: string) => key === listId || key === sourceUrl;
 
-  const playlists = [...library].sort(
-    (a, b) =>
-      Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
-      (b.playedAt ?? b.savedAt ?? 0) - (a.playedAt ?? a.savedAt ?? 0),
-  );
+  const playlists = [...library]
+    // A one-track "playlist" is a single song that belongs in Mixes, not a
+    // shelf of its own — hide the clutter (older ones included). Mixes itself
+    // always shows, however few songs it holds.
+    .filter((l) => l.list === MIXES_ID || (l.count ?? 0) > 1)
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+        (b.playedAt ?? b.savedAt ?? 0) - (a.playedAt ?? a.savedAt ?? 0),
+    );
   const liked = likedSongs(songs).slice(0, 24);
   const recent = recentSongs(songs).slice(0, 24);
 

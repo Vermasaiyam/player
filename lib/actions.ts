@@ -2194,6 +2194,11 @@ function currentEntry(): SavedList | null {
   const { listId, listTitle, tracks, sourceUrl, mode } = usePlayer.getState();
   const base = { title: listTitle || 'Untitled playlist', count: tracks.length, savedAt: Date.now() };
 
+  // A single song is not a playlist — it is collected into "Mixes" as it plays
+  // (see the store's recordPlay), so it never becomes its own one-track library
+  // entry cluttering the shelves.
+  if (tracks.length <= 1) return null;
+
   if (sourceUrl) return { ...base, list: sourceUrl, source: 'import' };
   if (!listId) return null;
   if (isMix(listId)) {

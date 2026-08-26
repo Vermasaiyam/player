@@ -111,6 +111,15 @@ function trimSongs(songs: Record<string, SongEntry>): Record<string, SongEntry> 
 export const LIBRARY_MAX = 60;
 
 /**
+ * The one auto-collected playlist. A song opened on its own — searched, or a
+ * link that turns out to hold a single track — used to be saved as its own
+ * one-track "playlist", cluttering the library. They all land in "Mixes"
+ * instead: one growing, removable playlist. A fixed id so it is a singleton and
+ * syncs like any own list.
+ */
+export const MIXES_ID = 'mehfil:mixes';
+
+/**
  * How much of a virtual queue is written to storage. Enough for the longest
  * queue anyone assembles by hand, and small enough to sit beside the library
  * and the caches without pushing localStorage over its quota.
@@ -392,6 +401,8 @@ type Actions = {
   /** Add a song, refusing one that is already there. Says which happened. */
   addToOwnList: (list: string, track: OwnTrack) => 'added' | 'duplicate' | 'full';
   removeFromOwnList: (list: string, track: OwnTrack) => void;
+  /** Adds a single song to the auto-collected "Mixes" playlist (see MIXES_ID). */
+  addToMixes: (track: OwnTrack) => void;
   /** Pin a playlist to the top of the library, or unpin it. */
   togglePin: (list: string) => void;
   removeFromLibrary: (list: string) => void;
@@ -949,6 +960,23 @@ export const usePlayer = create<State & Actions>()(
           library: get().library.map((l) => (l.list === list ? removeFromOwn(l, track) : l)),
         }),
 
+      addToMixes: (track) => {
+        if (!track.title && !track.id) return;
+        const lib = get().library;
+        const cur = lib.find((l) => l.list === MIXES_ID);
+        if (cur) {
+          const { list: next, outcome } = addToOwn(cur, track);
+          if (outcome !== 'added') return; // already there, or full
+          set({ library: lib.map((l) => (l.list === MIXES_ID ? next : l)) });
+        } else {
+          const fresh = addToOwn(
+            { list: MIXES_ID, title: 'Mixes', count: 0, savedAt: Date.now(), source: 'own', tracks: [] },
+            track,
+          ).list;
+          set({ library: [fresh, ...lib].slice(0, LIBRARY_MAX) });
+        }
+      },
+
       renameList: (list, name) =>
         set({
           library: get().library.map((l) =>
@@ -979,6 +1007,19 @@ export const usePlayer = create<State & Actions>()(
           l: existing?.l,
         };
         set({ songs: trimSongs({ ...cur, [id]: entry }) });
+
+        // A song played on its OWN — a search, or a link holding one track — is
+        // collected into "Mixes" rather than becoming its own one-track playlist.
+        // Only a single-song queue: a real playlist (or the generated On Repeat
+        // mix) has more than one track, so its songs are never swept in here.
+        if (get().tracks.length === 1) {
+          get().addToMixes({
+            id,
+            title: entry.t,
+            ...(entry.a ? { artist: entry.a } : {}),
+            ...(entry.u ? { art: entry.u } : {}),
+          });
+        }
       },
 
       toggleLikeSong: (track) => {
