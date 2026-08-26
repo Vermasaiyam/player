@@ -51,6 +51,32 @@ test('liked count uses the signed like time: positive and in range only', () => 
   assert.equal(s.likedCount, 1); // x only: y is an unlike, z is older than a month
 });
 
+test('play events give true counts, hours and sessions', () => {
+  const at = (h: number, m = 0) => new Date(2026, 7, 26, h, m).getTime();
+  const events = [
+    { ts: at(9), v: 'a', t: 'Song A', a: 'Arijit' },
+    { ts: at(9, 4), v: 'b', t: 'Song B', a: 'Arijit' },
+    { ts: at(22), v: 'a', t: 'Song A', a: 'Arijit' }, // 13h later → new session
+  ];
+  const s = computeInsights([], { songs: 0, seconds: 0, days: 0, since: 0 }, 'all', now, events);
+  const p = s.plays!;
+  assert.equal(p.plays, 3);
+  assert.equal(p.topSongs[0]?.videoId, 'a');
+  assert.equal(p.topSongs[0]?.count, 2);
+  assert.equal(p.topArtists[0]?.artist, 'Arijit');
+  assert.equal(p.topArtists[0]?.songs, 3); // true play count
+  assert.equal(p.hourly[9], 2);
+  assert.equal(p.hourly[22], 1);
+  assert.equal(p.sessions, 2);
+  assert.equal(p.favoriteHour, 9);
+});
+
+test('no events means null play stats but the rest still computes', () => {
+  const s = computeInsights([], { songs: 5, seconds: 60, days: 1, since: 0 }, 'all', now);
+  assert.equal(s.plays, null);
+  assert.equal(s.allTimeSongs, 5);
+});
+
 test('humanTime formats hours and minutes', () => {
   assert.equal(humanTime(3600), '1h 0m');
   assert.equal(humanTime(150), '2m');

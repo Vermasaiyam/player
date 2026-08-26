@@ -52,6 +52,24 @@ export const RANGE_LABEL: Record<InsightsRange, string> = {
 
 export type ArtistCount = { artist: string; songs: number };
 
+/** One play from the event log: ts ms, v id, t title, a artist. */
+export type PlayEvent = { ts: number; v: string; t?: string; a?: string };
+export type PlayStat = { videoId: string; title?: string; artist?: string; count: number };
+export type PlayStats = {
+  plays: number;
+  topSongs: PlayStat[];
+  /** Artists by TRUE play count (not the distinct-songs proxy). */
+  topArtists: ArtistCount[];
+  hourly: number[]; // 24 buckets, 0 = midnight
+  weekday: number[]; // 7 buckets, 0 = Monday
+  sessions: number;
+  longestSessionMin: number;
+  avgSessionMin: number;
+  favoriteHour: number;
+  favoriteWeekday: number;
+  hasData: boolean;
+};
+
 export type Insights = {
   range: InsightsRange;
   allTimeSeconds: number;
@@ -64,6 +82,8 @@ export type Insights = {
   topArtists: ArtistCount[];
   recentlyPlayed: InsightsSong[];
   mostRecentLiked: InsightsSong[];
+  /** Real play-count stats from the event log, or null when the log is empty. */
+  plays: PlayStats | null;
   isEmpty: boolean;
 };
 
@@ -98,8 +118,10 @@ export function computeInsights(
   stats: InsightsStats,
   range: InsightsRange,
   now: Date,
+  events: PlayEvent[] = [],
 ): Insights {
   const startMs = rangeStartMs(range, now);
+  const plays = computePlayStats(events, startMs);
 
   const playedInRange = songs
     .filter((s) => (s.p ?? 0) >= startMs && (s.p ?? 0) > 0)
@@ -131,7 +153,81 @@ export function computeInsights(
     topArtists: topArtists.slice(0, 20),
     recentlyPlayed: playedInRange.slice(0, 20),
     mostRecentLiked: likedInRange.slice(0, 20),
-    isEmpty: stats.songs === 0 && playedInRange.length === 0 && likedInRange.length === 0,
+    plays,
+    isEmpty:
+      stats.songs === 0 &&
+      playedInRange.length === 0 &&
+      likedInRange.length === 0 &&
+      !plays?.hasData,
+  };
+}
+
+/** Real play-count analytics from the event log, for events within `startMs`. */
+function computePlayStats(events: PlayEvent[], startMs: number): PlayStats | null {
+  const inRange = events
+    .filter((e) => e.ts >= startMs && e.ts > 0)
+    .sort((a, b) => a.ts - b.ts);
+  if (!inRange.length) return null;
+
+  const songCounts = new Map<string, PlayStat>();
+  const artistCounts = new Map<string, number>();
+  const hourly = new Array(24).fill(0) as number[];
+  const weekday = new Array(7).fill(0) as number[];
+
+  for (const e of inRange) {
+    const prev = songCounts.get(e.v);
+    songCounts.set(e.v, {
+      videoId: e.v,
+      title: e.t ?? prev?.title,
+      artist: e.a ?? prev?.artist,
+      count: (prev?.count ?? 0) + 1,
+    });
+    const a = (e.a ?? '').trim();
+    if (a) artistCounts.set(a, (artistCounts.get(a) ?? 0) + 1);
+    const dt = new Date(e.ts);
+    hourly[dt.getHours()] += 1;
+    weekday[(dt.getDay() + 6) % 7] += 1; // getDay: Sun=0 → Monday=0
+  }
+
+  const topSongs = [...songCounts.values()].sort((a, b) => b.count - a.count);
+  const topArtists = [...artistCounts.entries()]
+    .map(([artist, songs]) => ({ artist, songs }))
+    .sort((a, b) => b.songs - a.songs);
+
+  // Sessions: a gap of more than 30 minutes starts a new one.
+  const gapMs = 30 * 60 * 1000;
+  let sessions = 1;
+  let sessionStart = inRange[0].ts;
+  let longest = 0;
+  const lengths: number[] = [];
+  for (let i = 1; i < inRange.length; i++) {
+    if (inRange[i].ts - inRange[i - 1].ts > gapMs) {
+      const len = inRange[i - 1].ts - sessionStart;
+      lengths.push(len);
+      if (len > longest) longest = len;
+      sessions += 1;
+      sessionStart = inRange[i].ts;
+    }
+  }
+  const lastLen = inRange[inRange.length - 1].ts - sessionStart;
+  lengths.push(lastLen);
+  if (lastLen > longest) longest = lastLen;
+  const avg = lengths.length ? Math.floor(lengths.reduce((a, b) => a + b, 0) / lengths.length) : 0;
+
+  const argmax = (arr: number[]) => arr.reduce((best, v, i) => (v > arr[best] ? i : best), 0);
+
+  return {
+    plays: inRange.length,
+    topSongs: topSongs.slice(0, 20),
+    topArtists: topArtists.slice(0, 20),
+    hourly,
+    weekday,
+    sessions,
+    longestSessionMin: Math.floor(longest / 60000),
+    avgSessionMin: Math.floor(avg / 60000),
+    favoriteHour: argmax(hourly),
+    favoriteWeekday: argmax(weekday),
+    hasData: true,
   };
 }
 

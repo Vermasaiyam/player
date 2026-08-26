@@ -5,13 +5,18 @@ import Sheet from '@/components/Sheet';
 import Artwork from '@/components/Artwork';
 import { usePlayer } from '@/store/player';
 import { readStats } from '@/lib/stats';
+import { readPlayLog } from '@/lib/playLog';
 import {
   computeInsights,
   humanTime,
   RANGES,
   RANGE_LABEL,
   type InsightsRange,
+  type PlayStats,
 } from '@/lib/insights';
+
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'}`;
 
 /**
  * MEHFIL Insights — your listening, any day. The web twin of the app's
@@ -34,6 +39,7 @@ export default function Insights() {
         range,
         // eslint-disable-next-line no-restricted-syntax -- a real clock is correct for "today"
         new Date(),
+        readPlayLog(),
       ),
     [songs, range, open],
   );
@@ -92,6 +98,41 @@ export default function Insights() {
             ))}
           </div>
 
+          {data.plays?.hasData && (
+            <>
+              <PatternCard p={data.plays} />
+              {data.plays.topSongs.length > 0 && (
+                <Section title="Top songs" range={label}>
+                  {data.plays.topSongs.slice(0, 10).map((s, i) => (
+                    <div key={s.videoId} className="flex items-center gap-3 py-1.5">
+                      <span
+                        className={`w-6 text-right font-display text-base font-extrabold ${
+                          i < 3 ? 'text-cream-100' : 'text-cream-600'
+                        }`}
+                      >
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[0.9rem] font-semibold text-cream-100">
+                          {s.title ?? 'Unknown'}
+                        </div>
+                        {s.artist && (
+                          <div className="truncate text-xs text-cream-400">{s.artist}</div>
+                        )}
+                      </div>
+                      <span className="text-xs text-cream-400">
+                        {s.count} {s.count === 1 ? 'play' : 'plays'}
+                      </span>
+                    </div>
+                  ))}
+                </Section>
+              )}
+              <Section title="When you listen" range={label}>
+                <HoursChart hourly={data.plays.hourly} />
+              </Section>
+            </>
+          )}
+
           {data.topArtists.length > 0 && (
             <Section title="Top artists" range={label}>
               {data.topArtists.slice(0, 10).map((a, i) => (
@@ -137,6 +178,51 @@ export default function Insights() {
         </>
       )}
     </Sheet>
+  );
+}
+
+function PatternCard({ p }: { p: PlayStats }) {
+  const chips: [string, string][] = [
+    [String(p.plays), 'plays'],
+    [String(p.sessions), p.sessions === 1 ? 'session' : 'sessions'],
+    ...(p.longestSessionMin > 0 ? ([[`${p.longestSessionMin}m`, 'longest']] as [string, string][]) : []),
+  ];
+  return (
+    <div className="glass mt-7 rounded-2xl p-4">
+      <p className="text-[0.9rem] font-semibold text-cream-100">
+        You listen most on {DAYS[p.favoriteWeekday]}s, around {hourLabel(p.favoriteHour)}.
+      </p>
+      <div className="mt-3 flex gap-6">
+        {chips.map(([v, l]) => (
+          <div key={l}>
+            <div className="font-display text-xl font-extrabold text-cream-100">{v}</div>
+            <div className="text-[0.6875rem] text-cream-400">{l}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HoursChart({ hourly }: { hourly: number[] }) {
+  const peak = Math.max(1, ...hourly);
+  return (
+    <div>
+      <div className="flex h-20 items-end gap-[2px]">
+        {hourly.map((v, h) => (
+          <div
+            key={h}
+            className={`flex-1 rounded-sm ${v > 0 ? 'bg-cream-100' : 'bg-white/5'}`}
+            style={{ height: `${Math.max(4, (v / peak) * 100)}%` }}
+          />
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-[0.625rem] text-cream-600">
+        {['12am', '6am', '12pm', '6pm', '11pm'].map((l) => (
+          <span key={l}>{l}</span>
+        ))}
+      </div>
+    </div>
   );
 }
 

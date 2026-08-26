@@ -23,6 +23,7 @@ import { SAFE_MODE } from '@/lib/safeMode';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
+import { recordPlay } from '@/lib/playLog';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
 import { clearLocalAfterSignOut, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
@@ -831,17 +832,23 @@ export default function PlayerHost() {
    * starts — otherwise skipping through a playlist looking for something
    * inflates the number into meaninglessness.
    */
-  useEffect(
-    () =>
-      usePlayer.subscribe((state) => {
-        const id = state.tracks[state.index]?.id;
-        if (!id || !state.playing || state.position < 30) return;
-        // addSong itself ignores a repeat of the song it counted last, which is
-        // what survives a reload part-way through a track.
-        addSong(id);
-      }),
-    [],
-  );
+  useEffect(() => {
+    let lastLogged = '';
+    return usePlayer.subscribe((state) => {
+      const id = state.tracks[state.index]?.id;
+      if (!id || !state.playing || state.position < 30) return;
+      // addSong itself ignores a repeat of the song it counted last, which is
+      // what survives a reload part-way through a track.
+      addSong(id);
+      // One play-log event per distinct counted song — the raw data Insights
+      // needs for play counts, hours and sessions. Mirror addSong's dedup.
+      if (id !== lastLogged) {
+        lastLogged = id;
+        const t = state.tracks[state.index];
+        recordPlay(id, t?.title, t?.artist);
+      }
+    });
+  }, []);
 
   /**
    * Remember every playlist that actually opens.
