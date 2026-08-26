@@ -1096,8 +1096,19 @@ function onStateChange(player: YT.Player, state: number): void {
       // playVideoAt is deterministic in a real YouTube playlist, where the embed
       // would otherwise move to the next video underneath us.
       if (s.mode === 'virtual') {
-        player.seekTo(0, true);
-        player.playVideo();
+        // The audio engine disables its end-detectors the moment a track ends
+        // (`endedFired`), and only `load()` clears that. A seekTo(0)+playVideo
+        // replay would play the song once more and then never fire ENDED again,
+        // so repeat-one would stop dead after the second play. Reload the track
+        // through the engine, which resets the flag and re-arms detection; the
+        // embed fires ENDED reliably on a replay, so it keeps the cheaper seek.
+        const id = s.tracks[s.index]?.id;
+        if (isAudioEngine(player) && id) {
+          player.loadVideoById(id);
+        } else {
+          player.seekTo(0, true);
+          player.playVideo();
+        }
       } else {
         s.playAt(s.index);
       }
