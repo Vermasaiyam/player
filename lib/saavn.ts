@@ -63,24 +63,21 @@ export async function resolveSaavn(
   }
 
   /**
-   * LAST RESORT: the title ALONE, no artist at all.
+   * LAST RESORT: search by TITLE ALONE, but still SCORE with the artist.
    *
    * The imported credit is spliced into JioSaavn's search text, and a verbose
    * or oddly-tagged one ("Rasraj Ji Maharaj, Baljeet Singh Chahal", "Ravindra
    * Jain") dilutes the query enough to push the real recording out of the six
    * results the endpoint returns — so a song that IS in the catalogue is never
-   * seen, and loses background playback for the rest of the list.
-   *
-   * The artist is dropped from SCORING too, not just the query: JioSaavn often
-   * credits a bhajan/cover to a different name than the import carries, and the
-   * artist-mismatch penalty would then veto the very track this exists to
-   * rescue. Correctness is still held by the title-match threshold and — when
-   * the queue knows the length — the duration gate below, which rejects a
-   * wrong-length cover regardless. Only after every artist-query attempt
+   * seen, and loses background playback for the rest of the list. The dilution
+   * is purely a SEARCH-TEXT problem: the catalogue's credit for these tracks
+   * still matches, so the artist stays in SCORING, where it keeps rejecting a
+   * cover of an artist the catalogue lacks (Adele's "Someone Like You" is every
+   * hit here, and none of them is her). Only after every artist-query attempt
    * missed, so nothing that resolves today pays the extra round trip.
    */
   if (artist) {
-    const bare = await lookup(wantTitle, undefined, seconds, title);
+    const bare = await lookup(wantTitle, artist, seconds, title, '');
     if (bare) return bare;
   }
   return null;
@@ -92,8 +89,14 @@ async function lookup(
   seconds?: number,
   /** The untouched title, for the film-name check in pickBest. */
   context?: string,
+  /**
+   * What goes in the SEARCH text, when it must differ from the scoring artist.
+   * Defaults to `artist`; passed `''` by the last resort so the credit still
+   * scores the results without narrowing the search that has to find them.
+   */
+  searchArtist: string | undefined = artist,
 ): Promise<string | null> {
-  const q = artist ? `${wantTitle} ${artist}` : wantTitle;
+  const q = searchArtist ? `${wantTitle} ${searchArtist}` : wantTitle;
   return singleflight(`saavn:${q.toLowerCase()}`, async () => {
     let results: SaavnSong[];
     try {
