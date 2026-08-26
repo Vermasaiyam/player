@@ -16,6 +16,14 @@ test('Janmashtami 2026 is 4 September, not 26 August', () => {
   assert.notEqual(greetingFor(at(2026, 8, 26)).hello, 'Happy Janmashtami');
 });
 
+test('the corrected 2026/2027 lunar dates hold', () => {
+  // Holi is the colour day (Rangwali), not Holika Dahan the night before.
+  assert.equal(greetingFor(at(2026, 3, 4)).hello, 'Happy Holi');
+  assert.notEqual(greetingFor(at(2026, 3, 3)).hello, 'Happy Holi');
+  assert.equal(greetingFor(at(2027, 9, 4)).hello, 'Happy Ganesh Chaturthi');
+  assert.equal(greetingFor(at(2027, 10, 29)).hello, 'Happy Diwali');
+});
+
 test('a wildcard festival applies in any year', () => {
   assert.equal(greetingFor(at(2026, 12, 25)).hello, 'Merry Christmas');
   assert.equal(greetingFor(at(2031, 12, 25)).hello, 'Merry Christmas');

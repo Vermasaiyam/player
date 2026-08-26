@@ -41,7 +41,7 @@ const FESTIVALS: { year: string; date: string; hello: string; line: string }[] =
 
   // 2026
   { year: '2026', date: '01-14', hello: 'Happy Makar Sankranti', line: 'Kites up, music louder.' },
-  { year: '2026', date: '03-03', hello: 'Happy Holi', line: 'Colours everywhere. This is the one day the volume knob has no top.' },
+  { year: '2026', date: '03-04', hello: 'Happy Holi', line: 'Colours everywhere. This is the one day the volume knob has no top.' },
   { year: '2026', date: '03-20', hello: 'Eid Mubarak', line: 'Sweetness, family, and something beautiful playing underneath.' },
   { year: '2026', date: '09-04', hello: 'Happy Janmashtami', line: 'A flute somewhere in the mix would not go amiss.' },
   { year: '2026', date: '09-14', hello: 'Happy Ganesh Chaturthi', line: 'Bappa is here. So are the dhols.' },
@@ -52,9 +52,9 @@ const FESTIVALS: { year: string; date: string; hello: string; line: string }[] =
   { year: '2027', date: '01-14', hello: 'Happy Makar Sankranti', line: 'Kites up, music louder.' },
   { year: '2027', date: '03-22', hello: 'Happy Holi', line: 'Colours everywhere. This is the one day the volume knob has no top.' },
   { year: '2027', date: '03-10', hello: 'Eid Mubarak', line: 'Sweetness, family, and something beautiful playing underneath.' },
-  { year: '2027', date: '09-03', hello: 'Happy Ganesh Chaturthi', line: 'Bappa is here. So are the dhols.' },
+  { year: '2027', date: '09-04', hello: 'Happy Ganesh Chaturthi', line: 'Bappa is here. So are the dhols.' },
   { year: '2027', date: '10-09', hello: 'Happy Dussehra', line: 'Good over evil, with a soundtrack.' },
-  { year: '2027', date: '10-28', hello: 'Happy Diwali', line: 'Lamps lit, house full, playlist on. Mehfil is the word for exactly this.' },
+  { year: '2027', date: '10-29', hello: 'Happy Diwali', line: 'Lamps lit, house full, playlist on. Mehfil is the word for exactly this.' },
 ];
 
 /** The ordinary days, by hour. */
