@@ -61,7 +61,7 @@ export default function Stats() {
       </dl>
       <button
         onClick={() => set({ insightsOpen: true })}
-        className="glass mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-[0.8125rem] font-semibold text-cream-100 transition hover:brightness-110"
+        className="glass mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-[0.8125rem] font-semibold text-cream-50 transition hover:brightness-110"
       >
         See your Insights
         <span aria-hidden>→</span>

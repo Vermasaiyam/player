@@ -55,7 +55,7 @@ export default function Insights() {
             key={r}
             onClick={() => setRange(r)}
             className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              range === r ? 'bg-cream-100 text-ink-900' : 'glass text-cream-400'
+              range === r ? 'bg-cream-50 text-ink-900' : 'glass text-cream-400'
             }`}
           >
             {RANGE_LABEL[r]}
@@ -65,7 +65,7 @@ export default function Insights() {
 
       {data.isEmpty ? (
         <div className="mt-16 text-center">
-          <p className="font-display text-lg text-cream-100">Nothing to show yet</p>
+          <p className="font-display text-lg text-cream-50">Nothing to show yet</p>
           <p className="mt-2 text-sm text-cream-400">
             Play a few songs and your listening will gather here.
           </p>
@@ -74,7 +74,7 @@ export default function Insights() {
         <>
           {/* Headline */}
           <p className="text-sm text-cream-400">You have listened for</p>
-          <p className="font-display text-4xl font-extrabold leading-tight text-cream-100">
+          <p className="font-display text-4xl font-extrabold leading-tight text-cream-50">
             {humanTime(data.allTimeSeconds)}
           </p>
           <p className="mt-0.5 text-[0.8125rem] text-cream-600">
@@ -89,7 +89,7 @@ export default function Insights() {
               [data.likedCount, 'liked'],
             ].map(([value, l]) => (
               <div key={l} className="glass rounded-2xl px-2 py-3 text-center">
-                <div className="font-display text-xl font-bold text-cream-100">{value}</div>
+                <div className="font-display text-xl font-bold text-cream-50">{value}</div>
                 <div className="text-[0.6875rem] text-cream-400">{l}</div>
                 <div className="text-[0.625rem] text-cream-600">
                   {range === 'all' ? 'all time' : label.toLowerCase()}
@@ -107,13 +107,13 @@ export default function Insights() {
                     <div key={s.videoId} className="flex items-center gap-3 py-1.5">
                       <span
                         className={`w-6 text-right font-display text-base font-extrabold ${
-                          i < 3 ? 'text-cream-100' : 'text-cream-600'
+                          i < 3 ? 'text-cream-50' : 'text-cream-600'
                         }`}
                       >
                         {i + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[0.9rem] font-semibold text-cream-100">
+                        <div className="truncate text-[0.9rem] font-semibold text-cream-50">
                           {s.title ?? 'Unknown'}
                         </div>
                         {s.artist && (
@@ -139,12 +139,12 @@ export default function Insights() {
                 <div key={a.artist} className="flex items-center gap-3 py-1.5">
                   <span
                     className={`w-6 text-right font-display text-base font-extrabold ${
-                      i < 3 ? 'text-cream-100' : 'text-cream-600'
+                      i < 3 ? 'text-cream-50' : 'text-cream-600'
                     }`}
                   >
                     {i + 1}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold text-cream-100">
+                  <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold text-cream-50">
                     {a.artist}
                   </span>
                   <span className="text-xs text-cream-400">
@@ -189,13 +189,13 @@ function PatternCard({ p }: { p: PlayStats }) {
   ];
   return (
     <div className="glass mt-7 rounded-2xl p-4">
-      <p className="text-[0.9rem] font-semibold text-cream-100">
+      <p className="text-[0.9rem] font-semibold text-cream-50">
         You listen most on {DAYS[p.favoriteWeekday]}s, around {hourLabel(p.favoriteHour)}.
       </p>
       <div className="mt-3 flex gap-6">
         {chips.map(([v, l]) => (
           <div key={l}>
-            <div className="font-display text-xl font-extrabold text-cream-100">{v}</div>
+            <div className="font-display text-xl font-extrabold text-cream-50">{v}</div>
             <div className="text-[0.6875rem] text-cream-400">{l}</div>
           </div>
         ))}
@@ -212,7 +212,7 @@ function HoursChart({ hourly }: { hourly: number[] }) {
         {hourly.map((v, h) => (
           <div
             key={h}
-            className={`flex-1 rounded-sm ${v > 0 ? 'bg-cream-100' : 'bg-white/5'}`}
+            className={`flex-1 rounded-sm ${v > 0 ? 'bg-cream-50' : 'bg-white/5'}`}
             style={{ height: `${Math.max(4, (v / peak) * 100)}%` }}
           />
         ))}
@@ -238,7 +238,7 @@ function Section({
   return (
     <section className="mt-7">
       <div className="mb-2 flex items-baseline justify-between">
-        <h3 className="font-display text-lg font-bold text-cream-100">{title}</h3>
+        <h3 className="font-display text-lg font-bold text-cream-50">{title}</h3>
         <span className="text-xs text-cream-600">{range}</span>
       </div>
       {children}
@@ -266,7 +266,7 @@ function SongRow({
         />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[0.9rem] font-semibold text-cream-100">{s.t}</div>
+        <div className="truncate text-[0.9rem] font-semibold text-cream-50">{s.t}</div>
         {s.a && <div className="truncate text-xs text-cream-400">{s.a}</div>}
       </div>
     </div>
