@@ -1,10 +1,39 @@
 'use client';
 
+import { useState } from 'react';
 import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { ON_REPEAT_ID, openSaved, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
 import { Heart, Pause, Play, Plus } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
+
+/** A song as the expand panel needs it, however the list stores them. */
+type PanelSong = { id: string; title: string; artist?: string; art?: string };
+
+/**
+ * The songs of a list, from whatever this browser already knows — no fetch. On
+ * Repeat is generated; a list the listener built carries its own tracks; any
+ * other opened list has its songs in the index. A list never opened is genuinely
+ * unknown here, so the panel says so and offers to open it.
+ */
+function songsForList(key: string, list: SavedList | undefined, recs: PanelSong[]): PanelSong[] {
+  if (key === ON_REPEAT_ID) return recs;
+  if (list?.tracks?.length) {
+    return list.tracks
+      .filter((t) => t.id || t.title)
+      .map((t) => ({ id: t.id ?? '', title: t.title, artist: t.artist, art: t.art }));
+  }
+  const seen = new Set<string>();
+  const out: PanelSong[] = [];
+  for (const s of readSongs()) {
+    if (s.list !== key) continue;
+    const k = s.id || s.title;
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push({ id: s.id, title: s.title, artist: s.artist });
+  }
+  return out;
+}
 
 /**
  * A cover for a saved playlist. Nothing stores one — a SavedList is just a name
@@ -39,6 +68,11 @@ export default function HomeShelves() {
   const currentId = usePlayer((s) => s.tracks[s.index]?.id);
   const toggle = usePlayer((s) => s.toggle);
   const isActiveList = (key: string) => key === listId || key === sourceUrl;
+
+  // Which list is expanded to show its songs (its key, or the On Repeat id).
+  // Expand in place, one at a time — a second tap on the same card closes it.
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const toggleOpen = (key: string) => setOpenKey((k) => (k === key ? null : key));
 
   const playlists = [...library]
     // A one-track "playlist" is a single song that belongs in Mixes, not a
@@ -79,8 +113,9 @@ export default function HomeShelves() {
         <Shelf title="Made for you">
           <button
             type="button"
-            onClick={() => (onRepeatActive ? toggle() : playRecommended())}
+            onClick={() => toggleOpen(ON_REPEAT_ID)}
             aria-current={onRepeatActive ? 'true' : undefined}
+            aria-expanded={openKey === ON_REPEAT_ID}
             className="group w-40 shrink-0 text-left"
           >
             <span
@@ -125,6 +160,17 @@ export default function HomeShelves() {
           </button>
         </Shelf>
       )}
+      {openKey === ON_REPEAT_ID && (
+        <SongPanel
+          title="On Repeat"
+          songs={recs.map((r) => ({ id: r.id, title: r.title ?? 'Unknown', artist: r.artist, art: r.art }))}
+          currentId={currentId}
+          playing={playing}
+          onPlayAll={() => playRecommended(0)}
+          onPlaySong={(_song, i) => playRecommended(i)}
+          onClose={() => setOpenKey(null)}
+        />
+      )}
 
       {playlists.length > 0 && (
         <Shelf title="Your playlists">
@@ -135,9 +181,11 @@ export default function HomeShelves() {
             <button
               key={l.list}
               type="button"
-              // The running playlist toggles play/pause; any other opens.
-              onClick={() => (active ? toggle() : openSaved(l))}
+              // Tap opens the list in place to show its songs (the panel below
+              // carries Play); a second tap closes it.
+              onClick={() => toggleOpen(l.list)}
               aria-current={active ? 'true' : undefined}
+              aria-expanded={openKey === l.list}
               className="group w-32 shrink-0 text-left"
             >
               <span
@@ -182,6 +230,23 @@ export default function HomeShelves() {
           })}
         </Shelf>
       )}
+      {openKey !== null && openKey !== ON_REPEAT_ID && (() => {
+        const l = playlists.find((x) => x.list === openKey);
+        if (!l) return null;
+        const songs = songsForList(openKey, l, []);
+        return (
+          <SongPanel
+            title={l.name || l.title}
+            songs={songs}
+            currentId={currentId}
+            playing={playing}
+            emptyNote="Open this playlist once to load its songs."
+            onPlayAll={() => openSaved(l)}
+            onPlaySong={(song) => openSong({ id: song.id, title: song.title, list: openKey })}
+            onClose={() => setOpenKey(null)}
+          />
+        );
+      })()}
 
       {liked.length > 0 && (
         <Shelf title="Liked songs" icon={<Heart className="fill-current text-[0.8125rem] text-gold-400" />}>
@@ -199,6 +264,116 @@ export default function HomeShelves() {
         </Shelf>
       )}
     </div>
+  );
+}
+
+/**
+ * The songs of the expanded list, opened in place: a FIXED header (name, Play,
+ * count) with the song list scrolling under it, the playing song highlighted,
+ * and any song a tap away. The header stays put — only the list scrolls — so a
+ * long playlist never runs off the page.
+ */
+function SongPanel({
+  title,
+  songs,
+  currentId,
+  playing,
+  emptyNote,
+  onPlayAll,
+  onPlaySong,
+  onClose,
+}: {
+  title: string;
+  songs: PanelSong[];
+  currentId: string | undefined;
+  playing: boolean;
+  emptyNote?: string;
+  onPlayAll: () => void;
+  onPlaySong: (song: PanelSong, index: number) => void;
+  onClose: () => void;
+}) {
+  return (
+    <section className="animate-fade-up overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-white/10">
+      {/* Fixed header — does not scroll with the songs. */}
+      <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2.5">
+        <button
+          type="button"
+          onClick={onPlayAll}
+          {...labelled(`Play ${title}`)}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cream-50 text-ink-900 transition hover:bg-white"
+        >
+          <Play className="text-[1.05rem]" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[0.84375rem] font-medium text-cream-50">{title}</p>
+          <p className="truncate text-[0.6875rem] text-cream-600">
+            {songs.length} {songs.length === 1 ? 'song' : 'songs'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          {...labelled('Close')}
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-cream-400 transition hover:bg-white/[0.06] hover:text-cream-100"
+        >
+          <span className="text-[1.1rem] leading-none">×</span>
+        </button>
+      </div>
+
+      {songs.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[0.8125rem] text-cream-600">
+          {emptyNote ?? 'No songs to show yet.'}
+        </p>
+      ) : (
+        // Only this scrolls; the header above stays fixed.
+        <ol className="max-h-72 space-y-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]">
+          {songs.map((song, i) => {
+            const active = !!song.id && song.id === currentId;
+            const art = song.art || (song.id ? `https://i.ytimg.com/vi/${song.id}/mqdefault.jpg` : null);
+            return (
+              <li key={`${song.id || song.title}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => onPlaySong(song, i)}
+                  aria-current={active ? 'true' : undefined}
+                  className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition ${
+                    active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <span className="grid w-6 shrink-0 place-items-center">
+                    {active && playing ? (
+                      <span className="eq flex h-[14px] items-end gap-[2px]" aria-label="Now playing">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                    ) : (
+                      <span className={`text-[0.6875rem] tabular-nums ${active ? 'text-gold-400' : 'text-cream-600'}`}>
+                        {i + 1}
+                      </span>
+                    )}
+                  </span>
+                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/[0.05] ring-1 ring-white/10">
+                    {art && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={art} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-[0.84375rem] ${active ? 'text-gold-400' : 'text-cream-100'}`}>
+                      {song.title}
+                    </span>
+                    {song.artist && (
+                      <span className="block truncate text-[0.6875rem] text-cream-600">{song.artist}</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
   );
 }
 
