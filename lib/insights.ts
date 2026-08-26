@@ -67,6 +67,11 @@ export type PlayStats = {
   avgSessionMin: number;
   favoriteHour: number;
   favoriteWeekday: number;
+  /** Consecutive days (ending today/yesterday) with a play — all-time. */
+  currentStreak: number;
+  longestStreak: number;
+  /** Songs whose first-ever play falls in the range — new discoveries. */
+  discoveries: number;
   hasData: boolean;
 };
 
@@ -121,7 +126,7 @@ export function computeInsights(
   events: PlayEvent[] = [],
 ): Insights {
   const startMs = rangeStartMs(range, now);
-  const plays = computePlayStats(events, startMs);
+  const plays = computePlayStats(events, startMs, now);
 
   const playedInRange = songs
     .filter((s) => (s.p ?? 0) >= startMs && (s.p ?? 0) > 0)
@@ -162,8 +167,39 @@ export function computeInsights(
   };
 }
 
+/** Day number (local) for an epoch-ms, for streak arithmetic. */
+function dayIndex(ts: number): number {
+  const d = new Date(ts);
+  return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86_400_000);
+}
+
 /** Real play-count analytics from the event log, for events within `startMs`. */
-function computePlayStats(events: PlayEvent[], startMs: number): PlayStats | null {
+function computePlayStats(events: PlayEvent[], startMs: number, now: Date): PlayStats | null {
+  // Streaks (all-time) + discoveries (in range) come from ALL events.
+  const firstSeen = new Map<string, number>();
+  const days = new Set<number>();
+  for (const e of events) {
+    if (!(e.ts > 0)) continue;
+    const cur = firstSeen.get(e.v);
+    if (cur === undefined || e.ts < cur) firstSeen.set(e.v, e.ts);
+    days.add(dayIndex(e.ts));
+  }
+  const discoveries = [...firstSeen.values()].filter((ts) => ts >= startMs).length;
+  const sorted = [...days].sort((a, b) => a - b);
+  let longestStreak = sorted.length ? 1 : 0;
+  let run = longestStreak;
+  for (let i = 1; i < sorted.length; i++) {
+    run = sorted[i] - sorted[i - 1] === 1 ? run + 1 : 1;
+    if (run > longestStreak) longestStreak = run;
+  }
+  const todayIdx = dayIndex(now.getTime());
+  let cursor = days.has(todayIdx) ? todayIdx : todayIdx - 1;
+  let currentStreak = 0;
+  while (days.has(cursor)) {
+    currentStreak++;
+    cursor--;
+  }
+
   const inRange = events
     .filter((e) => e.ts >= startMs && e.ts > 0)
     .sort((a, b) => a.ts - b.ts);
@@ -227,6 +263,9 @@ function computePlayStats(events: PlayEvent[], startMs: number): PlayStats | nul
     avgSessionMin: Math.floor(avg / 60000),
     favoriteHour: argmax(hourly),
     favoriteWeekday: argmax(weekday),
+    currentStreak,
+    longestStreak,
+    discoveries,
     hasData: true,
   };
 }

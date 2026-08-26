@@ -186,13 +186,20 @@ function PatternCard({ p }: { p: PlayStats }) {
     [String(p.plays), 'plays'],
     [String(p.sessions), p.sessions === 1 ? 'session' : 'sessions'],
     ...(p.longestSessionMin > 0 ? ([[`${p.longestSessionMin}m`, 'longest']] as [string, string][]) : []),
+    ...(p.discoveries > 0 ? ([[String(p.discoveries), 'new songs']] as [string, string][]) : []),
   ];
   return (
     <div className="glass mt-7 rounded-2xl p-4">
       <p className="text-[0.9rem] font-semibold text-cream-50">
         You listen most on {DAYS[p.favoriteWeekday]}s, around {hourLabel(p.favoriteHour)}.
       </p>
-      <div className="mt-3 flex gap-6">
+      {p.currentStreak > 0 && (
+        <p className="mt-1.5 text-[0.8125rem] font-semibold text-gold-400">
+          🔥 {p.currentStreak}-day listening streak
+          {p.longestStreak > p.currentStreak ? ` · best ${p.longestStreak}` : ''}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
         {chips.map(([v, l]) => (
           <div key={l}>
             <div className="font-display text-xl font-extrabold text-cream-50">{v}</div>

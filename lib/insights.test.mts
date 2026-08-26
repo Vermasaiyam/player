@@ -69,6 +69,23 @@ test('play events give true counts, hours and sessions', () => {
   assert.equal(p.hourly[22], 1);
   assert.equal(p.sessions, 2);
   assert.equal(p.favoriteHour, 9);
+  assert.equal(p.discoveries, 2); // two distinct songs first-seen (a, b)
+  assert.equal(p.currentStreak, 1); // all plays are today
+  assert.equal(p.longestStreak, 1);
+});
+
+test('streaks count consecutive local days, current counts back from today', () => {
+  const day = (d: number) => new Date(2026, 7, d, 10).getTime(); // Aug d, 2026
+  // 24,25,26 = a 3-day run ending today; 20 = an isolated earlier day.
+  const events = [
+    { ts: day(20), v: 'x' },
+    { ts: day(24), v: 'a' },
+    { ts: day(25), v: 'b' },
+    { ts: day(26), v: 'c' },
+  ];
+  const p = computeInsights([], { songs: 0, seconds: 0, days: 0, since: 0 }, 'all', now, events).plays!;
+  assert.equal(p.currentStreak, 3); // 24-25-26, today is the 26th
+  assert.equal(p.longestStreak, 3);
 });
 
 test('no events means null play stats but the rest still computes', () => {
