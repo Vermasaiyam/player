@@ -167,6 +167,83 @@ export function computeInsights(
   };
 }
 
+/**
+ * COMBINING LISTENING ACROSS A LISTENER'S DEVICES — the account view.
+ *
+ * Totals used to merge by MAX (the biggest single device's number), so time on a
+ * phone and time on a laptop never added up, and the play patterns (top songs,
+ * hours, streaks) came from a device-local log that was never synced at all — so
+ * a second device showed only its own. This makes both COMBINE, the way Spotify
+ * does, without ever double-counting on re-sync.
+ *
+ * WHY A BASELINE. The old `totals` were already cross-polluted: signing in pulled
+ * the account's max into a device's own local total, so every synced device now
+ * holds roughly the SAME inflated number — summing them would multiply it. So the
+ * existing max total is frozen ONCE as a baseline (all listening up to the
+ * switch), and from then on each device contributes only its OWN deltas. The
+ * account is `baseline + Σ device deltas`: exact for everything new, and the one
+ * historical figure we could never reconstruct cleanly stays as the honest floor
+ * we already had.
+ *
+ * Play events were never merged, so they are clean — unioned straight across
+ * devices and fed through the same `computeInsights`, giving combined top songs,
+ * hours, sessions and streaks for free.
+ */
+export type DeviceDoc = {
+  /** Playback seconds on THIS device since the baseline was frozen. */
+  dSeconds?: number;
+  /** Songs counted on THIS device since the baseline. */
+  dSongs?: number;
+  /** This device's capped play log — unioned across devices for patterns. */
+  events?: PlayEvent[];
+  /** Earliest listen this device saw. */
+  since?: number;
+};
+
+export type Baseline = {
+  seconds: number;
+  songs: number;
+  days: number;
+  since: number;
+  /** When per-device counting began; post-baseline event days add to `days`. */
+  migratedAt: number;
+};
+
+/** The account's combined totals + the unioned event log, from every device. */
+export function mergeDeviceStats(
+  baseline: Baseline,
+  docs: DeviceDoc[],
+): { stats: InsightsStats; events: PlayEvent[] } {
+  let seconds = baseline.seconds;
+  let songs = baseline.songs;
+  let since = baseline.since || Infinity;
+  const events: PlayEvent[] = [];
+
+  for (const d of docs) {
+    // A delta can only be non-negative; a clock or reset glitch never subtracts.
+    seconds += Math.max(0, d.dSeconds ?? 0);
+    songs += Math.max(0, d.dSongs ?? 0);
+    if (d.since && d.since > 0) since = Math.min(since, d.since);
+    if (Array.isArray(d.events)) events.push(...d.events);
+  }
+
+  // Active days: the pre-baseline count (each day counted once already) plus the
+  // distinct days seen in events AFTER the baseline. Post-baseline event days are
+  // all later than any pre-baseline day, so there is no overlap to double-count.
+  const postDays = new Set<number>();
+  for (const e of events) if (e.ts > baseline.migratedAt) postDays.add(dayIndex(e.ts));
+
+  return {
+    stats: {
+      seconds,
+      songs,
+      days: baseline.days + postDays.size,
+      since: since === Infinity ? 0 : since,
+    },
+    events,
+  };
+}
+
 /** Day number (local) for an epoch-ms, for streak arithmetic. */
 function dayIndex(ts: number): number {
   const d = new Date(ts);

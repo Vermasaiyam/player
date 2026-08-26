@@ -99,3 +99,29 @@ test('humanTime formats hours and minutes', () => {
   assert.equal(humanTime(150), '2m');
   assert.equal(humanTime(0), '0m');
 });
+
+test('mergeDeviceStats sums device deltas onto the frozen baseline (no double-count)', async () => {
+  const { mergeDeviceStats } = await import('./insights.ts');
+  const baseline = { seconds: 3600, songs: 40, days: 5, since: 1000, migratedAt: ago(10 * D) };
+  const { stats, events } = mergeDeviceStats(baseline, [
+    { dSeconds: 1800, dSongs: 10, since: 900, events: [{ ts: ago(1 * D), v: 'x' }] },
+    { dSeconds: 600, dSongs: 4, since: 2000, events: [{ ts: ago(2 * D), v: 'y' }, { ts: ago(1 * D), v: 'z' }] },
+  ]);
+  // seconds/songs = baseline + both devices' deltas.
+  assert.equal(stats.seconds, 3600 + 1800 + 600);
+  assert.equal(stats.songs, 40 + 10 + 4);
+  // since = earliest across baseline and devices.
+  assert.equal(stats.since, 900);
+  // days = baseline count + distinct post-baseline event days (3 events on 2 days).
+  assert.equal(stats.days, 5 + 2);
+  // events unioned across devices for the pattern computation.
+  assert.equal(events.length, 3);
+});
+
+test('mergeDeviceStats ignores negative deltas and empty devices', async () => {
+  const { mergeDeviceStats } = await import('./insights.ts');
+  const baseline = { seconds: 100, songs: 2, days: 1, since: 0, migratedAt: ago(D) };
+  const { stats } = mergeDeviceStats(baseline, [{ dSeconds: -50, dSongs: -1 }, {}]);
+  assert.equal(stats.seconds, 100); // a glitchy negative never subtracts
+  assert.equal(stats.songs, 2);
+});
