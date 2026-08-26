@@ -92,6 +92,19 @@ export type Insights = {
   isEmpty: boolean;
 };
 
+/**
+ * The Recap needs a real top-five to be worth opening. With fewer distinct
+ * played songs than this it reads as broken — a "recap" of one song — so the
+ * entry point stays hidden until there is enough, exactly like Spotify only
+ * offering Wrapped once you have listened enough. Kept here so app and web agree.
+ */
+export const RECAP_MIN_SONGS = 5;
+
+/** Whether there is enough listening to show the Recap (see RECAP_MIN_SONGS). */
+export function recapReady(i: Insights): boolean {
+  return (i.plays?.topSongs.length ?? 0) >= RECAP_MIN_SONGS;
+}
+
 /** Earliest epoch-ms still inside `range`, from `now` (local time). */
 export function rangeStartMs(range: InsightsRange, now: Date): number {
   const y = now.getFullYear();

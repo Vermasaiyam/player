@@ -1,12 +1,16 @@
-# Getting found, on the vercel.app URL
+# Getting Mehfil found — the free checklist
 
-Staying on `https://mehfilmusic.vercel.app`. Everything here is free.
+Staying on `https://mehfilmusic.vercel.app`. Every step here is free of charge,
+in the order it has to happen. Tick them off as you go.
+
+**Phase 1 gates everything.** Until Google has the site in its index, nothing
+else you do registers anywhere.
 
 ---
 
 ## The diagnosis
 
-Every technical check passes. I verified each of these against the live site:
+Every technical check passes. Verified against the live site:
 
 | Check | State |
 |---|---|
@@ -18,267 +22,405 @@ Every technical check passes. I verified each of these against the live site:
 | Title carries "Mehfil Music" | ✓ |
 | Exactly one `<h1>`, describing the product | ✓ |
 | 8,861 characters of server-rendered text | ✓ |
-| FAQ answers present in the HTML, not just JSON-LD | ✓ |
+| FAQ answers present in the HTML, not only in JSON-LD | ✓ |
 | Search Console verification wired to an env var | ✓ |
 | **Indexed by Google** | **✗** |
 
-**There is no technical SEO work left to do.** That is worth saying plainly,
-because it means no amount of code changes will help from here. Three things are
-actually holding you back, and all three are off-page:
+**There is no technical SEO work left**, which is worth saying plainly: no code
+change will help from here. Three things are holding the site back and all three
+are off-page.
 
-1. **You are not in the index.** A `site:mehfilmusic.vercel.app` search returns
-   nothing. Google has never been told the site exists. Nothing else on this
-   page matters until this is fixed, and it is the easiest to fix.
-2. **You have one page.** `app/page.tsx` is the only route. One URL can
-   realistically rank for one cluster of queries. Competitors have hundreds of
-   doors in; you have one.
-3. **You have zero backlinks.** For a brand-new site with no history, links are
-   essentially the only evidence Google has that you are real. Zero links means
-   zero trust, and a domain on a shared host inherits none.
+1. **Not in the index.** `site:mehfilmusic.vercel.app` returns nothing. Google
+   has never been told the site exists. Easiest of the three to fix.
+2. **One page.** `app/page.tsx` is the only route, so the brand name and every
+   feature phrase compete on the same URL and dilute each other.
+3. **Zero backlinks.** For a new site with no history, links are essentially the
+   only evidence Google has that it is real.
 
-And one thing you cannot fix: **"mehfil music" is not a distinctive brand
-name.** *Mehfil* is a common Urdu/Hindi word. You are competing with
-restaurants, wedding bands, YouTube channels, TV shows and other apps, many with
-years of history. You can win it eventually. Not in week one.
+One thing you cannot fix: **"mehfil music" is not a distinctive name.** *Mehfil*
+is a common Urdu/Hindi word — you are up against restaurants, wedding bands,
+YouTube channels and TV shows with years of history. Winnable eventually, not in
+week one.
 
 ---
 
-## Week 1 — get indexed. Do these in this order.
+# Phase 1 — Get into the index
 
-Nothing below this section matters until this is done.
+About an hour. Do this before anything else: a backlink pointing at a page
+Google has never crawled is worth nothing.
 
-### 1. Google Search Console (30 min, the single highest-value action)
+### ☐ 1. Add the site to Google Search Console
 
-1. [search.google.com/search-console](https://search.google.com/search-console) → **Add property** → **URL prefix** → `https://mehfilmusic.vercel.app`
-2. Choose **HTML tag** verification. Copy the `content` value only — not the whole tag.
-3. Vercel → Project → Settings → Environment Variables:
-   ```
-   GOOGLE_SITE_VERIFICATION = <that value>
-   ```
-4. **Redeploy.** The tag is already wired in `app/layout.tsx`; it only appears once the variable exists.
-5. Confirm it is live before clicking verify:
-   ```bash
-   curl -s https://mehfilmusic.vercel.app | grep google-site-verification
-   ```
-6. Click **Verify** in Search Console.
-7. **Sitemaps** → submit `sitemap.xml`
-8. **URL Inspection** → paste the homepage URL → **Request Indexing**
+*15 minutes. The highest-value action in this document.*
 
-Step 8 is the one people skip. It puts you in a priority crawl queue instead of
-waiting to be discovered. Indexing typically follows in 2–7 days.
+Go to <https://search.google.com/search-console> and sign in with the Google
+account you want to own this permanently.
 
-### 2. Bing Webmaster Tools (10 min)
+Click **Add property**. You get two choices — pick the right one:
 
-Worth doing for a reason most people miss: Bing's index feeds **DuckDuckGo,
-Ecosia, and ChatGPT search**. That is a real slice of traffic, and Bing indexes
-new sites noticeably faster than Google.
+- **URL prefix** ← use this. Paste `https://mehfilmusic.vercel.app` exactly,
+  with `https://` and no trailing slash.
+- **Domain** ← you cannot use this. It verifies by DNS TXT record on
+  `vercel.app`, and Vercel controls that zone, not you.
 
-[bing.com/webmasters](https://www.bing.com/webmasters) → you can **import
-directly from Search Console**, which skips verification entirely. Otherwise set
-`BING_SITE_VERIFICATION` the same way as above (it renders as `msvalidate.01`,
-already wired).
+On the verification screen, expand **HTML tag**. You will see:
 
-Then submit the sitemap and use **Submit URLs** for the homepage.
+```html
+<meta name="google-site-verification" content="AbC123xyz..." />
+```
 
-### 3. Confirm it worked
+Copy **only the value inside `content="..."`** — not the whole tag. Leave the
+browser tab open; you come back to click Verify in step 3.
 
-After ~5 days, in Google:
+### ☐ 2. Put that value into Vercel and redeploy
+
+*5 minutes.*
+
+The meta tag is already wired into `app/layout.tsx`. It renders empty until this
+variable exists.
+
+```
+Vercel → your project → Settings → Environment Variables
+```
+
+- **Key:** `GOOGLE_SITE_VERIFICATION`
+- **Value:** the string you copied
+- **Environments:** tick all three (Production, Preview, Development)
+
+Save. **Now redeploy** — this is the step people miss, because environment
+variables do not apply to deployments that already exist.
+
+```
+Deployments → newest one → ⋯ menu → Redeploy
+```
+
+In the dialog, **untick "Use existing Build Cache"**. The tag is baked in at
+build time, so a cached build ships without it.
+
+### ☐ 3. Confirm the tag is live, then click Verify
+
+*2 minutes.* Check before clicking Verify — a failed attempt sends you round the
+loop for no reason.
+
+```bash
+curl -s https://mehfilmusic.vercel.app | grep google-site-verification
+```
+
+You want a line back containing your value. Nothing means the redeploy did not
+pick up the variable — go back and redeploy without cache.
+
+No terminal? Open the site, `Ctrl/Cmd+U` to view source, `Ctrl/Cmd+F` for
+`google-site-verification`.
+
+Once it is there, hit **Verify** in the Search Console tab.
+
+### ☐ 4. Submit the sitemap
+
+*2 minutes.*
+
+```
+Search Console → left sidebar → Sitemaps
+```
+
+The field already shows your domain as a prefix. Type just:
+
+```
+sitemap.xml
+```
+
+Submit. Status should read **Success** with 1 discovered URL. One is correct —
+the site has a single page today. Phase 5 changes that.
+
+### ☐ 5. Request indexing by hand
+
+*2 minutes. Do not skip this one.*
+
+Submitting a sitemap only tells Google the page exists. This asks it to go and
+fetch it now.
+
+1. Paste `https://mehfilmusic.vercel.app` into the search bar at the very top of
+   Search Console (the one reading "Inspect any URL")
+2. Wait for the result, then click **Request Indexing**
+3. It tests the live URL for about a minute, then confirms it is queued
+
+**Why it matters:** a sitemap puts you in a queue read whenever Google feels
+like it. Requesting indexing puts you in a priority queue. This is the
+difference between being found in days and being found in months.
+
+### ☐ 6. Add Bing Webmaster Tools
+
+*10 minutes. Feeds DuckDuckGo and ChatGPT search.*
+
+Go to <https://www.bing.com/webmasters> and choose **Import from Google Search
+Console**. It carries the property and its verification across, so there is
+nothing to verify by hand.
+
+If you would rather not connect the accounts, use `BING_SITE_VERIFICATION`
+instead — same Vercel steps as above. The site already renders it as
+`msvalidate.01`.
+
+Then submit `sitemap.xml` under **Sitemaps**, and paste your homepage into
+**URL Submission**.
+
+**Worth the ten minutes:** Bing's index is what DuckDuckGo, Ecosia and ChatGPT
+search read from, and it indexes brand-new sites noticeably faster than Google —
+so this is often where you first appear.
+
+### ☐ 7. Check back in five days
+
+Search Google for exactly this:
 
 ```
 site:mehfilmusic.vercel.app
 ```
 
-- **Result appears** → you are indexed. Move to the backlinks section.
-- **Nothing** → Search Console → **Pages** will say exactly why (Discovered but
-  not crawled / Crawled but not indexed / Excluded). Send me the reason.
+Your homepage appearing means you are in — move to Phase 2. Nothing back?
+Search Console → **Pages** tells you why:
 
-Then check where you actually stand:
-
-```
-mehfil music playlist player
-"mehfilmusic.vercel.app"
-```
-
----
-
-## Week 2 onwards — backlinks
-
-This is the whole game for a new site, and every one of these is free. Ordered
-by value-per-effort.
-
-### Do these today (20 minutes, permanent)
-
-- **Your GitHub repo's "Website" field.** Open [github.com/Vermasaiyam/player](https://github.com/Vermasaiyam/player)
-  → gear icon next to About → paste the URL. `github.com` is one of the
-  highest-authority domains on the web. This is the best free link you will ever
-  get and it takes ten seconds.
-- **Repo README** — put the live link at the top, above the fold, with a
-  screenshot. Also add repo **topics**: `music-player`, `nextjs`, `youtube-api`,
-  `spotify`, `pwa`.
-- **Your portfolio** — [saiyam05.vercel.app](https://saiyam05.vercel.app/)
-  already exists and is already linked from your JSON-LD `author.sameAs`. Link
-  *back* to Mehfil from it. Mutual links between your own properties are
-  legitimate and they help Google build the entity graph around you.
-- **LinkedIn** — the Featured section on your profile, plus the website field.
-- **GitHub profile README** — pin the project.
-
-### High-value launches (one shot each — prepare properly)
-
-You get one good launch per platform. Screenshots and the first line matter more
-than anything else.
-
-- **Product Hunt** — schedule for 00:01 PST. Needs a 240×240 logo, a gallery,
-  and a one-line pitch. A decent launch is a permanent high-authority link plus
-  a traffic spike.
-- **Show HN** on [news.ycombinator.com](https://news.ycombinator.com) — title
-  format `Show HN: Mehfil – play any playlist start to finish, distraction-free`.
-  Post 08:00–10:00 ET on a weekday. Be in the comments all day; that is what
-  decides whether it moves.
-- **Reddit** — read each sub's rules first, and post as a maker, not an ad:
-  `r/SideProject`, `r/InternetIsBeautiful`, `r/webdev`, `r/reactjs`,
-  `r/developersIndia`, `r/india`. Space them out over days.
-- **Peerlist Launchpad** — strong for Indian developers, high acceptance.
-- **Indie Hackers** — a "what I built and why" post.
-
-### Steady, low-effort listings
-
-Each is a real link. Do a few a week rather than all at once — a burst of new
-links on a brand-new site looks unnatural.
-
-- **AlternativeTo** — list Mehfil as an alternative to Spotify/YouTube Music.
-  Genuinely good discovery traffic, not just a link.
-- **SaaSHub**, **OpenAlternative**, **Toolify**, **There's An AI For That** (if applicable)
-- **dev.to / Hashnode / Medium** — write the build story. Real technical
-  content, and every one carries a followed link. Good angles you actually have:
-  *"Why I stopped using the YouTube iframe on phones"*, *"Getting media keys to
-  work on a web page"*, *"Syncing playback across devices with Firestore"*. That
-  last one is a genuinely interesting post — the jam feature is not common.
-- **Awesome-list PRs** — find `awesome-music`, `awesome-selfhosted`,
-  `awesome-nextjs` and open a PR. Read contribution guidelines; a sloppy PR gets
-  closed.
-- **Answer real questions** on Reddit and Quora where someone is genuinely
-  asking for what Mehfil does ("how do I play a Spotify playlist on YouTube",
-  "music player without distractions"). Answer the question properly and mention
-  the tool. Drive-by link drops get removed and can get you banned.
-
----
-
-## The structural ceiling: you have one page
-
-This is the biggest limit on how much traffic you can ever get, and the only one
-that needs code.
-
-One URL competes for one cluster of intent. Right now everything — the brand
-name, "spotify to youtube", "distraction free player", "background playback" —
-is crowded onto `/`, and they dilute each other.
-
-The fix is real content pages, each targeting one thing someone actually types:
-
-| Page | Query it targets | Why you can win it |
-|---|---|---|
-| `/spotify-to-youtube` | *play spotify playlist on youtube free* | High intent, low competition, and it is literally a feature you have |
-| `/how-it-works` | *how to play a playlist without suggestions* | Explains the core idea |
-| `/faq` | long-tail questions | Content already exists in `lib/faq.ts` — just needs its own crawlable route |
-| `/download` | *mehfil apk*, *playlist player android* | Sends people to the Android app |
-
-These are winnable because they are specific. "Mehfil music" is not, and
-"music player" never will be.
-
-**Say the word and I will build them.** They are static pages sharing the
-existing layout, they add nothing to the client bundle, and they multiply your
-sitemap by four. This is the highest-value code work left on the whole project.
-
----
-
-## The honest part: SEO is not how this gets famous
-
-Everything above is worth doing. But if the goal is *famous* rather than
-*findable*, Google is not the lever for a consumer music app. Two channels will
-outperform all of the above combined:
-
-### 1. Ship the Android app to the Play Store — do this first
-
-You have already built it. Publishing it gets you:
-
-- **A discovery channel of its own.** Play Store search is where people look for
-  a music app. Nobody Googles "music player web app".
-- **A high-authority backlink** from `play.google.com`.
-- **A second thing that ranks in Google.** Play listings rank for app-name
-  queries, often above the developer's own site.
-- **Retention nothing on the web can match** — background audio, lock screen,
-  Android Auto, the voice-assistant integration we just built.
-
-It costs $25 once, which is the only non-free thing in this document, and it is
-the single highest-leverage move available to you. Everything is ready:
-`assetlinks.json` is hosted, App Links are configured, Siri/Assistant/Bixby
-work, and the release build is clean.
-
-### 2. Short-form video
-
-For a music app in India, one good reel will beat six months of SEO. What
-demonstrates well in fifteen seconds:
-
-- Paste a Spotify link → it plays instantly. That is the whole pitch, and it is
-  visual.
-- **The jam feature.** Several phones playing the same song in sync, in a room,
-  is genuinely arresting on camera. Nothing else you have looks as good.
-- Lock the phone, music keeps playing — the thing a web page cannot do.
-- Voice: "Hey Google, play Tum Se Hi on Mehfil."
-
-Post to Instagram Reels, YouTube Shorts, and X. Put the URL in the bio, not in
-the caption. Every video is also a backlink.
-
-### 3. Word of mouth is already built in
-
-The share feature is your real growth loop, and it already works: a shared
-playlist link opens the exact playlist, and opens directly in the app for anyone
-who has it installed. Every listener who shares a playlist is doing distribution
-for you. Get the first hundred users and that compounds; SEO will not get you
-those hundred.
-
----
-
-## What not to do
-
-Each of these is worse than doing nothing.
-
-- **Never buy links** or use "1000 backlinks for $5" services. This is the one
-  mistake that is genuinely hard to recover from.
-- **Never stuff keywords.** The current title and description are honest and
-  well-written; making them keyword soup would actively hurt.
-- **Do not blast auto-directory submitters.** Hundreds of junk links overnight
-  on a brand-new site is a textbook spam signal.
-- **Do not post the same text to twenty subreddits.** You will be shadowbanned
-  and the links removed.
-- **Do not fake reviews or testimonials.**
-- **Do not re-verify or re-submit Search Console daily.** It changes nothing.
-  Crawling takes the time it takes.
-
----
-
-## Realistic timeline
-
-| When | What to expect |
+| Status | Meaning |
 |---|---|
-| Days 2–7 | Indexed. `site:` query returns the homepage. |
-| Week 2 | Ranking for `mehfilmusic`, and for long-tail phrases nobody else targets. |
-| Month 1–2 | Page 1 for specific queries like *play spotify playlist on youtube free* — **if** the content pages exist. |
-| Month 3–6 | Competitive for "mehfil music", depending entirely on backlinks. |
-| Never, from SEO alone | Top for "music player". Do not aim here. |
+| Discovered — currently not indexed | Google knows, has not crawled yet. Wait. |
+| Crawled — currently not indexed | Crawled and judged not worth indexing. Phase 2 is the cure. |
+| Excluded by 'noindex' | Should be impossible here — tell me if you see it. |
 
-**The first real users will not come from Google.** They come from a Show HN
-comment thread, a reel that lands, or one friend sharing a playlist. SEO
-compounds slowly in the background while those bring the actual people.
+---
+
+# Phase 2 — Permanent free links
+
+Twenty minutes, once, and they stay forever.
+
+### ☐ 8. Put the URL in your GitHub repo's Website field
+
+*10 seconds. The best free link you will ever get.*
+
+1. Open <https://github.com/Vermasaiyam/player>
+2. Top right, next to **About**, click the **⚙ gear icon**
+3. In **Website**, paste `https://mehfilmusic.vercel.app`
+4. While you are there add **Topics**: `music-player`, `nextjs`, `spotify`,
+   `youtube`, `pwa`
+5. Save changes
+
+**Why this first:** `github.com` is among the highest-authority domains on the
+web. Ten seconds of work for the strongest free link available to you — and the
+topics make the repo itself discoverable inside GitHub search.
+
+### ☐ 9. Rewrite the top of your README
+
+*15 minutes.* First screen, before anything technical:
+
+- One sentence on what it does, in plain words
+- A **screenshot or GIF** — this decides whether anyone reads on
+- A prominent live link
+
+Record the GIF on your phone: paste a Spotify link, it plays. That single image
+does more work than any paragraph.
+
+### ☐ 10. Link it from your own sites
+
+*10 minutes.*
+
+- **Portfolio** — <https://saiyam05.vercel.app/> is already named in Mehfil's
+  structured data as the author. Link back to Mehfil from it so the
+  relationship points both ways.
+- **GitHub profile README** — pin the project with the live link.
+- **LinkedIn** — add it to **Featured** on your profile, and to the website
+  field in Contact info.
+- **X / Instagram bio** — the URL, plain.
+
+**Not self-dealing:** linking between properties you genuinely own is how Google
+works out that a person and their projects are one entity. Expected, not gamed.
+
+---
+
+# Phase 3 — Launches
+
+One shot per platform, so prepare properly. Screenshots and your first line
+decide the outcome. Space them over two weeks.
+
+### ☐ 11. Show HN
+
+*Free. The biggest single traffic spike available to you.*
+
+Submit at <https://news.ycombinator.com/submit>.
+
+- **Title:** `Show HN: Mehfil – play any playlist start to finish, distraction-free`
+  — en dash, no marketing words, under 80 characters
+- **URL:** the site, not the repo
+- **Timing:** 08:00–10:00 US Eastern, Tuesday to Thursday
+- **First comment:** post it yourself immediately — why you built it, what is
+  technically interesting. The background-audio problem and the multi-device
+  sync are both genuinely good material for this crowd.
+
+Then **stay in the thread all day**. Answering every comment properly is what
+separates a post that lands from one that dies at three points.
+
+### ☐ 12. Product Hunt
+
+*Free. A permanent high-authority link.*
+
+Prepare before creating anything at <https://www.producthunt.com/>:
+
+- Logo, **240×240px**
+- Gallery images, **1270×760px** — at least three
+- Tagline, 60 characters maximum
+- A first comment explaining why you built it
+
+**Schedule for 00:01 Pacific Time.** Ranking is per-day, so launching later
+throws away hours of the only day that counts.
+
+### ☐ 13. Reddit — one subreddit at a time
+
+*Free. Read each sub's rules first.* Post as a maker sharing something, never as
+an advert, and write fresh text each time.
+
+| Subreddit | Angle to lead with |
+|---|---|
+| r/SideProject | What you built and why |
+| r/InternetIsBeautiful | The distraction-free idea itself |
+| r/webdev | Background audio on the web, and how you solved it |
+| r/reactjs | Next.js architecture, the sync engine |
+| r/developersIndia | Built in India, JioSaavn and Gaana support |
+| r/india | Hindi playlists, works on a weak connection |
+
+**Two to three days apart.** The same text across six subs in one evening is the
+definition of the spam pattern, and it ends in a shadowban with every link
+removed.
+
+### ☐ 14. Peerlist and Indie Hackers
+
+*Free, 20 minutes each.*
+
+- <https://peerlist.io/> Launchpad — strong reach among Indian developers, high
+  acceptance rate, far less competitive than Product Hunt
+- <https://www.indiehackers.com/> — a "what I built and why" post
+
+---
+
+# Phase 4 — Steady listings
+
+A few each week, not all at once. A hundred new links overnight on a brand-new
+site reads as bought.
+
+### ☐ 15. AlternativeTo
+
+*Free. Real traffic, not just a link.*
+
+At <https://alternativeto.net/>, add Mehfil as an alternative to **Spotify**,
+**YouTube Music** and **SoundCloud**. People search that site with real intent —
+"free alternative to Spotify" is someone already looking for what you made.
+
+### ☐ 16. Write one real technical post
+
+*Free, about two hours. The best link you can author yourself.*
+
+On <https://dev.to/> or <https://hashnode.com/> — both give followed links and
+have their own readerships. Three angles you genuinely have, in order of how
+interesting they are to other developers:
+
+1. **"Keeping several phones playing the same song in sync"** — the jam feature.
+   Shared clock, rate nudging instead of seeking. Genuinely uncommon, and the
+   best story you have.
+2. **"Why media keys ignored my web player"** — that an AudioContext is audible
+   but has no transport, so the OS will not route keys to it. A real, surprising
+   bug with a clean resolution.
+3. **"Playing audio in the background on a phone browser"** — the whole reason
+   the native app exists.
+
+Write the post for its own sake and link Mehfil naturally. A genuinely good post
+keeps sending people for years.
+
+### ☐ 17. Directory listings
+
+*Free, 10 minutes each, spread out.*
+
+- <https://www.saashub.com/>
+- <https://openalternative.co/> — for open-source projects specifically
+- A Product Hunt profile, separate from the launch
+- **Awesome-list pull requests** — search GitHub for `awesome-music`,
+  `awesome-nextjs`, `awesome-selfhosted`. Read each one's contributing guide; a
+  sloppy PR gets closed unmerged.
+
+### ☐ 18. Answer questions people are actually asking
+
+*Free, ongoing.* Search Reddit and Quora for what Mehfil solves:
+
+- "how to play a Spotify playlist on YouTube"
+- "music player without recommendations"
+- "play YouTube in the background free"
+
+**Answer the question properly first.** Mention Mehfil as one option and
+disclose that you made it. A helpful answer earns upvotes and stays up for
+years; a link drop gets removed within the hour.
+
+---
+
+# Phase 5 — The one thing that needs code
+
+### ☐ 19. Ask me for the four content pages
+
+*Free. You write nothing.*
+
+The site has exactly one route today, so the brand name and every feature phrase
+compete on the same URL. Four static pages, each aimed at one thing someone
+types:
+
+| Page | Query it goes after |
+|---|---|
+| `/spotify-to-youtube` | play spotify playlist on youtube free |
+| `/how-it-works` | music player without suggestions |
+| `/faq` | long-tail questions (content already exists in `lib/faq.ts`) |
+| `/download` | mehfil apk, playlist player android |
+
+Static, sharing the existing layout, nothing added to the client bundle — and it
+multiplies the sitemap by four. These are winnable precisely because they are
+specific, in a way "mehfil music" is not.
+
+---
+
+## The one thing here that costs money
+
+**Google Play Store — $25, once, for life.** You asked for free only, so this
+sits outside the checklist. But it is the highest-leverage move available and
+the app is already built and ready, so you should know what you are choosing
+between.
+
+Play Store search is where people actually look for a music app — nobody googles
+"music player web app". It also gives you a `play.google.com` backlink, a second
+listing that ranks in Google for your brand name, and background audio and
+lock-screen control that no web page is permitted to do.
+
+## And the part SEO cannot do
+
+Your first hundred users will not come from Google. They will come from a Show
+HN thread, or a reel that lands, or one friend sending a playlist link — and
+that share loop already works properly.
+
+Phase 1 is worth an hour of your evening because being absent from the index is
+absurd. But the fastest thing you own is a video of several phones in a room
+playing the same song in sync. Nothing else you have built looks that good in
+fifteen seconds.
+
+## Never do these
+
+- **Buy links.** "1000 backlinks for $5" is the one mistake that is genuinely
+  hard to recover from.
+- **Stuff keywords.** The current title and description are honest and well
+  written; turning them into keyword soup would actively lose you ranking.
+- **Use auto-submit directory tools.** Hundreds of junk links overnight is a
+  textbook spam signal.
+- **Post identical text to many subreddits.** Shadowban, every link removed.
+- **Fake reviews or testimonials.**
+- **Re-verify Search Console daily.** It changes nothing. Crawling takes the
+  time it takes.
 
 ---
 
 ## This week, in order
 
-1. Search Console: verify → submit sitemap → **Request Indexing**
-2. Bing Webmaster Tools: import from Search Console
-3. GitHub repo Website field + README link + topics *(10 minutes, permanent)*
-4. Link Mehfil from your portfolio and LinkedIn
-5. Ask me to build the four content pages
-6. Start the Play Store listing
+1. Steps 1–5 — Search Console: verify, submit sitemap, **Request Indexing**
+2. Step 6 — Bing, imported from Search Console
+3. Step 8 — the GitHub Website field *(10 seconds, permanent)*
+4. Step 10 — portfolio and LinkedIn
+5. Step 19 — ask me to build the content pages
 
 Everything else follows from those.

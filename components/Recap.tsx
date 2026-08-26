@@ -7,7 +7,7 @@ import { readPlayLog } from '@/lib/playLog';
 import { openSong } from '@/lib/actions';
 import { caps } from '@/lib/device';
 import { thumbUrl } from '@/lib/format';
-import { computeInsights, humanTime } from '@/lib/insights';
+import { computeInsights, humanTime, recapReady } from '@/lib/insights';
 import { Close } from '@/components/icons';
 
 /**
@@ -40,8 +40,10 @@ export default function Recap() {
   const startedRef = useRef(false);
 
   // Play the #1 song in the background when the recap opens — the soundtrack.
+  // Only when there is a real recap to show; otherwise opening it would hijack
+  // playback for a screen that just says "keep listening".
   useEffect(() => {
-    if (open && top[0]?.videoId) {
+    if (open && recapReady(data) && top[0]?.videoId) {
       openSong({ id: top[0].videoId, title: top[0].title ?? '', list: '' });
       startedRef.current = true;
     }
@@ -87,12 +89,13 @@ export default function Recap() {
         <Close />
       </button>
 
-      {data.isEmpty ? (
+      {!recapReady(data) ? (
         <div className="grid h-full place-items-center px-8 text-center">
           <div>
             <p className="font-display text-2xl font-black text-white">Your recap is warming up</p>
             <p className="mt-2 text-sm text-white/70">
-              Play some songs and come back — your recap builds from what you actually listen to.
+              Keep listening — your recap unlocks once you have a real top five, built from
+              the songs you actually play.
             </p>
           </div>
         </div>
