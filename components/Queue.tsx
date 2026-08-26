@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { truncationNote } from '@/lib/limits';
+import { playRecommended, recommendedList } from '@/lib/actions';
+import { thumbUrl } from '@/lib/format';
+import { caps } from '@/lib/device';
 import AddToQueue from '@/components/AddToQueue';
 import Artwork from '@/components/Artwork';
 import Sheet from '@/components/Sheet';
@@ -220,11 +223,7 @@ export default function Queue() {
         })}
       </ol>
 
-      {!tracks.length && (
-        <p className="px-3 py-10 text-center text-[0.8125rem] leading-relaxed text-cream-600">
-          Load a playlist and every track lands here.
-        </p>
-      )}
+      {!tracks.length && <EmptyQueue />}
 
       {truncated && (
         <div className="mt-4 rounded-2xl bg-white/[0.04] px-4 py-3">
@@ -241,5 +240,60 @@ export default function Queue() {
         </div>
       )}
     </Sheet>
+  );
+}
+
+/**
+ * With nothing loaded, "Up next" offers your On Repeat mix — the songs you play
+ * the most — so there is always something one tap away instead of a dead end.
+ * Falls back to a hint when there is too little listening to build one.
+ */
+function EmptyQueue() {
+  const recs = recommendedList();
+  if (recs.length < 4) {
+    return (
+      <p className="px-3 py-10 text-center text-[0.8125rem] leading-relaxed text-cream-600">
+        Load a playlist and every track lands here.
+      </p>
+    );
+  }
+  const slow = caps().slowNetwork;
+  return (
+    <div>
+      <p className="mb-2 px-1 text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-cream-400">
+        On Repeat · your most played
+      </p>
+      <ol className="space-y-0.5">
+        {recs.slice(0, 30).map((r, i) => (
+          <li key={`${r.id}-${i}`}>
+            <button
+              type="button"
+              onClick={() => playRecommended(i)}
+              className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.05]"
+            >
+              <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-ink-600">
+                {r.id && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={r.art ?? thumbUrl(r.id, slow)}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[0.9rem] font-semibold text-cream-50">
+                  {r.title ?? 'Unknown'}
+                </span>
+                {r.artist && (
+                  <span className="block truncate text-xs text-cream-400">{r.artist}</span>
+                )}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

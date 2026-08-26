@@ -2391,7 +2391,7 @@ export function recommendedList() {
  * play log each time, so it stays current and is never stored. Returns false
  * when there is too little listening to make a worthwhile mix.
  */
-export function playRecommended(): boolean {
+export function playRecommended(startIndex = 0): boolean {
   const recs = recommendedList();
   if (recs.length < 4) return false;
   const tracks: Track[] = recs.map((r) => ({
@@ -2410,7 +2410,7 @@ export function playRecommended(): boolean {
     listArt: null,
     sourceUrl: null,
     tracks,
-    index: 0,
+    index: Math.min(Math.max(0, startIndex), tracks.length - 1),
     position: 0,
     truncated: false,
     error: null,
