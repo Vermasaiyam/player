@@ -11,6 +11,7 @@ import NowPlayingShelf from '@/components/NowPlayingShelf';
 import Queue from '@/components/Queue';
 import LibrarySheet from '@/components/LibrarySheet';
 import Insights from '@/components/Insights';
+import Recap from '@/components/Recap';
 import AddToPlaylist from '@/components/AddToPlaylist';
 import AuthSheet from '@/components/AuthSheet';
 import MergeChoice from '@/components/MergeChoice';
@@ -125,6 +126,7 @@ export default function Page() {
       <Queue />
       <LibrarySheet />
       <Insights />
+      <Recap />
       <AddToPlaylist />
       <AuthSheet />
       <JamSheet />

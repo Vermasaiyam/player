@@ -48,6 +48,17 @@ export default function Insights() {
 
   return (
     <Sheet open={open} onClose={() => set({ insightsOpen: false })} title="Insights">
+      <button
+        onClick={() => set({ insightsOpen: false, recapOpen: true })}
+        className="mb-4 flex w-full items-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF2D55] to-[#6A00F4] px-4 py-3 text-left text-[0.9375rem] font-extrabold text-white transition hover:brightness-110"
+      >
+        <span aria-hidden>▶</span>
+        Play your Recap
+        <span aria-hidden className="ml-auto">
+          →
+        </span>
+      </button>
+
       {/* Range selector */}
       <div className="-mx-1 mb-5 flex gap-1.5 overflow-x-auto pb-1">
         {RANGES.map((r) => (
