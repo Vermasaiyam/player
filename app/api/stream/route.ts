@@ -88,11 +88,20 @@ export async function GET(request: Request) {
         downloadMode: 'audio',
         audioFormat: 'best',
       }),
-      signal: AbortSignal.timeout(12_000),
+      // FAIL FAST. This extractor is an optional, best-effort fallback that most
+      // deployments do not run — and a STREAM_ENDPOINT left pointing at a dead
+      // or wrong host (a stale env var, a DNS that no longer resolves) must not
+      // hold a listener on a stalled player. If it cannot answer in a few
+      // seconds it is not going to, so give up and let the client fall back to
+      // the YouTube embed (its normal path for a JioSaavn miss) right away. A
+      // real cobalt instance answers well inside this.
+      signal: AbortSignal.timeout(3_500),
     });
 
     if (!res.ok) {
-      return NextResponse.json({ error: 'stream unavailable' }, { status: 502 });
+      // Same shape as a JioSaavn miss, so the client treats it identically:
+      // "no audio here" → play it on the embed instead of erroring out.
+      return NextResponse.json({ error: 'no audio for this track' }, { status: 404 });
     }
 
     const data = (await res.json()) as { status?: string; url?: string };
@@ -110,6 +119,8 @@ export async function GET(request: Request) {
       headers: { 'Cache-Control': 'private, max-age=60' },
     });
   } catch {
-    return NextResponse.json({ error: 'stream service did not respond' }, { status: 504 });
+    // Timed out or the host did not resolve (a dead/misconfigured endpoint).
+    // Treat it as a plain miss so the client falls back to the embed at once.
+    return NextResponse.json({ error: 'no audio for this track' }, { status: 404 });
   }
 }
