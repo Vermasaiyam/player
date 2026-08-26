@@ -10,6 +10,7 @@ import {
   parseSource,
 } from './importParse.ts';
 import { findEntity } from './spotifyEntity.ts';
+import { mapApiTrack } from './spotifyApi.ts';
 
 /**
  * Every parser here reads a third party's page or endpoint, and all of them
@@ -57,6 +58,20 @@ test('a playlist entity still wins over any nested track node', () => {
   const e = findEntity(playlistPage);
   assert.ok(Array.isArray(e?.trackList));
   assert.equal(e?.name, 'My List');
+});
+
+test('the official Spotify API track mapper joins artists and keeps the id', () => {
+  const m = mapApiTrack({ name: 'Song A ', duration_ms: 200000, id: 'abc', artists: [{ name: 'X' }, { name: 'Y' }] });
+  assert.equal(m?.title, 'Song A');
+  assert.equal(m?.artist, 'X, Y');
+  assert.equal(m?.durationMs, 200000);
+  assert.equal(m?.sid, 'abc');
+});
+
+test('the API mapper skips an item with no track name (removed/unavailable)', () => {
+  assert.equal(mapApiTrack({ duration_ms: 1000 }), null);
+  assert.equal(mapApiTrack(null), null);
+  assert.equal(mapApiTrack(undefined), null);
 });
 
 // ── links ───────────────────────────────────────────────────────────────────

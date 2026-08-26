@@ -12,6 +12,7 @@
 
 import { singleflight } from './singleflight';
 import { findEntity, type EmbedEntity } from './spotifyEntity';
+import { fetchSpotifyListViaApi, spotifyApiConfigured } from './spotifyApi';
 
 export type SpotifyKind = 'playlist' | 'album' | 'track';
 export type SpotifyTrack = {
@@ -88,7 +89,17 @@ export function fetchSpotifyList(
 ): Promise<SpotifyList | null> {
   // One shared fetch per playlist: a link doing the rounds in a group chat is
   // the exact case where everyone arrives within the same few seconds.
-  return singleflight(`spotify:${kind}:${id}:${limit}`, () => readEmbed(kind, id, limit));
+  return singleflight(`spotify:${kind}:${id}:${limit}`, async () => {
+    // OFFICIAL API FIRST when configured — the only source that GUARANTEES the
+    // complete playlist (deterministic limit/offset/`next` pagination). The
+    // embed reader below is keyless but can server-render a partial track list,
+    // so it is the fallback, used only when the API is unconfigured or fails.
+    if (spotifyApiConfigured()) {
+      const viaApi = await fetchSpotifyListViaApi(kind, id);
+      if (viaApi) return viaApi;
+    }
+    return readEmbed(kind, id, limit);
+  });
 }
 
 /**
