@@ -5,6 +5,8 @@ import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
+import { readPlayLog } from '@/lib/playLog';
+import { recommendTracks } from '@/lib/recommend';
 import { PLATFORM_NAME, parseSource, unwrapSelfLink, type Platform } from '@/lib/importParse';
 import { trackLimit } from '@/lib/limits';
 import { cacheGet, cacheSet } from '@/lib/trackCache';
@@ -2373,3 +2375,47 @@ export function continueIntoLibrary(): boolean {
 // (that lives here), so it calls this through an injected hook. Set once, now
 // that both sides exist.
 usePlayer.setState({ continueBeyondQueue: continueIntoLibrary });
+
+/** The synthetic list id/title for the generated "On Repeat" queue. */
+export const ON_REPEAT_ID = 'mehfil:on-repeat';
+
+/** The current "On Repeat" recommendation, from this browser's play log — the
+ *  UI reads it to decide whether to show the card and what cover to use. */
+export function recommendedList() {
+  return recommendTracks(readPlayLog(), usePlayer.getState().songs, Date.now());
+}
+
+/**
+ * Plays "On Repeat" — the songs you play the most, as a queue of their own (see
+ * lib/recommend). A generated playlist, not a saved one: it is rebuilt from the
+ * play log each time, so it stays current and is never stored. Returns false
+ * when there is too little listening to make a worthwhile mix.
+ */
+export function playRecommended(): boolean {
+  const recs = recommendedList();
+  if (recs.length < 4) return false;
+  const tracks: Track[] = recs.map((r) => ({
+    ...(r.id ? { id: r.id } : {}),
+    title: r.title ?? 'Unknown',
+    ...(r.artist ? { artist: r.artist } : {}),
+    ...(r.art ? { art: r.art } : {}),
+    query: trackQuery(r.title ?? '', r.artist),
+  }));
+  window.history.replaceState(null, '', window.location.pathname);
+  usePlayer.getState().set({
+    status: 'ready',
+    mode: 'virtual',
+    listId: ON_REPEAT_ID,
+    listTitle: 'On Repeat',
+    listArt: null,
+    sourceUrl: null,
+    tracks,
+    index: 0,
+    position: 0,
+    truncated: false,
+    error: null,
+    backgroundUnavailable: false,
+    intent: 'play',
+  });
+  return true;
+}

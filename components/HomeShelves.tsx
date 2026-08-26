@@ -1,7 +1,7 @@
 'use client';
 
 import { likedSongs, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
-import { openSaved, openSong } from '@/lib/actions';
+import { ON_REPEAT_ID, openSaved, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
 import { Heart, Pause, Play, Plus } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
@@ -48,7 +48,16 @@ export default function HomeShelves() {
   const liked = likedSongs(songs).slice(0, 24);
   const recent = recentSongs(songs).slice(0, 24);
 
-  if (!playlists.length && !liked.length && !recent.length) return null;
+  // "On Repeat" — a generated playlist of your most-played songs (lib/recommend).
+  // Recomputed here from the play log; `songs` above keeps this re-rendering as
+  // you listen. Shown only once there is enough to make a real mix.
+  const recs = recommendedList();
+  const onRepeat = recs.length >= 4;
+  const onRepeatArt =
+    recs[0]?.art ?? (recs[0]?.id ? `https://i.ytimg.com/vi/${recs[0].id}/mqdefault.jpg` : null);
+  const onRepeatActive = isActiveList(ON_REPEAT_ID);
+
+  if (!playlists.length && !liked.length && !recent.length && !onRepeat) return null;
 
   // First known video id per list, for a playlist cover. Built once from the
   // song index (localStorage), newest sighting first so we keep the earliest.
@@ -59,6 +68,57 @@ export default function HomeShelves() {
 
   return (
     <div className="mx-auto mt-12 w-full max-w-3xl space-y-8 px-1 text-left">
+      {onRepeat && (
+        <Shelf title="Made for you">
+          <button
+            type="button"
+            onClick={() => (onRepeatActive ? toggle() : playRecommended())}
+            aria-current={onRepeatActive ? 'true' : undefined}
+            className="group w-40 shrink-0 text-left"
+          >
+            <span
+              className={`relative grid aspect-square w-40 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#FF2D55] to-[#6A00F4] ring-1 transition ${
+                onRepeatActive ? 'ring-2 ring-gold-400' : 'ring-white/10'
+              }`}
+            >
+              {onRepeatArt && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={onRepeatArt}
+                  alt=""
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover opacity-45 transition group-hover:scale-[1.03]"
+                />
+              )}
+              <span className="pointer-events-none absolute left-3 top-3 font-display text-[0.8125rem] font-black uppercase tracking-widest text-white/90">
+                On
+                <br />
+                Repeat
+              </span>
+              <span
+                className={`relative grid h-11 w-11 place-items-center rounded-full bg-ink-900/55 backdrop-blur-sm ${
+                  onRepeatActive ? 'text-gold-400' : 'text-cream-50'
+                }`}
+              >
+                {onRepeatActive && playing ? (
+                  <Pause className="text-[1.2rem]" />
+                ) : (
+                  <Play className="text-[1.2rem]" />
+                )}
+              </span>
+            </span>
+            <span
+              className={`mt-2 block truncate text-[0.8125rem] ${onRepeatActive ? 'text-gold-400' : 'text-cream-100'}`}
+            >
+              On Repeat
+            </span>
+            <span className="block truncate text-[0.6875rem] text-cream-600">
+              {recs.length} songs · your most played
+            </span>
+          </button>
+        </Shelf>
+      )}
+
       {playlists.length > 0 && (
         <Shelf title="Your playlists">
           {playlists.map((l) => {

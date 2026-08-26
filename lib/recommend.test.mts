@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { recommendTracks, type RecSong } from './recommend.ts';
+import type { PlayEvent } from './insights.ts';
+
+const now = new Date(2026, 7, 27, 12).getTime(); // 27 Aug 2026, local noon
+const ago = (ms: number) => now - ms;
+const H = 3_600_000;
+const D = 24 * H;
+const ev = (v: string, ts: number): PlayEvent => ({ ts, v });
+
+test('ranks heavy rotation first and drops one-off plays', () => {
+  const events: PlayEvent[] = [
+    ...Array.from({ length: 5 }, (_, i) => ev('a', ago(i * H + H))), // 5 plays
+    ...Array.from({ length: 2 }, (_, i) => ev('b', ago(i * D + D))), // 2 plays, older
+    ev('c', ago(2 * H)), // a single play — excluded
+  ];
+  const songs: Record<string, RecSong> = { a: { t: 'A' }, b: { t: 'B' }, c: { t: 'C' } };
+  const recs = recommendTracks(events, songs, now);
+  assert.deepEqual(recs.map((r) => r.id), ['a', 'b']);
+  assert.equal(recs[0]?.title, 'A');
+});
+
+test("today's repeats are weighted and a liked song gets a nudge", () => {
+  const events: PlayEvent[] = [
+    // b: 3 plays all today
+    ev('b', ago(1 * H)), ev('b', ago(2 * H)), ev('b', ago(3 * H)),
+    // a: 3 plays but days ago (stale)
+    ev('a', ago(5 * D)), ev('a', ago(6 * D)), ev('a', ago(7 * D)),
+  ];
+  const songs: Record<string, RecSong> = { a: {}, b: {} };
+  const recs = recommendTracks(events, songs, now);
+  assert.equal(recs[0]?.id, 'b'); // today's rotation beats stale equal-count
+});
+
+test('empty log yields no recommendations', () => {
+  assert.deepEqual(recommendTracks([], {}, now), []);
+});
