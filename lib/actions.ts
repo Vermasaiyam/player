@@ -6,6 +6,7 @@ import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { readPlayLog } from '@/lib/playLog';
+import type { PlayEvent } from '@/lib/insights';
 import { recommendTracks } from '@/lib/recommend';
 import { PLATFORM_NAME, parseSource, unwrapSelfLink, type Platform } from '@/lib/importParse';
 import { trackLimit } from '@/lib/limits';
@@ -2392,12 +2393,24 @@ export const ON_REPEAT_ID = 'mehfil:on-repeat';
 export function recommendedList() {
   const s = usePlayer.getState();
   const seen = new Set<string>();
-  const events = [...s.recEvents, ...readPlayLog()].filter((e) => {
+  const events: PlayEvent[] = [];
+  const add = (e: PlayEvent) => {
     const k = `${e.v}|${e.ts}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+    if (e.v && e.ts > 0 && !seen.has(k)) {
+      seen.add(k);
+      events.push(e);
+    }
+  };
+  for (const e of [...s.recEvents, ...readPlayLog()]) add(e);
+  // Seed from the synced song history too. Listening recorded before the
+  // play-log existed (or that only ever synced as per-song history) has a
+  // playedAt/like but no event — without this a returning listener with plenty
+  // of history but few events gets an empty mix. One synthetic event per song
+  // lets the recency/liked filter float it in; real repeats still rank higher.
+  for (const song of Object.values(s.songs)) {
+    const ts = song.p ?? (typeof song.l === 'number' && song.l > 0 ? song.l : 0);
+    add({ ts, v: song.v, ...(song.t ? { t: song.t } : {}), ...(song.a ? { a: song.a } : {}) });
+  }
   return recommendTracks(events, s.songs, Date.now());
 }
 
