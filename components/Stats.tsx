@@ -17,6 +17,7 @@ import { humanTime, readStats, type Stats as Numbers } from '@/lib/stats';
  */
 export default function Stats() {
   const library = usePlayer((s) => s.library);
+  const set = usePlayer((s) => s.set);
   const [numbers, setNumbers] = useState<Numbers | null>(null);
 
   useEffect(() => {
@@ -58,6 +59,13 @@ export default function Stats() {
           </div>
         ))}
       </dl>
+      <button
+        onClick={() => set({ insightsOpen: true })}
+        className="glass mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-[0.8125rem] font-semibold text-cream-100 transition hover:brightness-110"
+      >
+        See your Insights
+        <span aria-hidden>→</span>
+      </button>
       <p className="mt-2 px-1 text-[0.6875rem] leading-relaxed text-cream-600">
         Counted on this device only. Nothing here has been sent anywhere.
       </p>

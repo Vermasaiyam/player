@@ -334,6 +334,8 @@ type State = {
   queueOpen: boolean;
   libraryOpen: boolean;
   lyricsOpen: boolean;
+  /** The Insights panel (Mehfil Wrapped, any day) is open. */
+  insightsOpen: boolean;
   /** The guided tour is running. */
   tourOpen: boolean;
 };
@@ -453,6 +455,7 @@ export const usePlayer = create<State & Actions>()(
       queueOpen: false,
       libraryOpen: false,
       lyricsOpen: false,
+      insightsOpen: false,
       tourOpen: false,
 
       set: (patch) => set(patch),

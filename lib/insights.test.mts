@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { computeInsights, humanTime, type InsightsSong } from './insights.ts';
+
+const now = new Date(2026, 7, 26, 12); // 26 Aug 2026, local noon
+const ago = (ms: number) => now.getTime() - ms;
+const H = 3_600_000;
+const D = 24 * H;
+const song = (v: string, a: string, o: { p?: number; l?: number } = {}): InsightsSong => ({
+  v, t: v, a, p: o.p, l: o.l,
+});
+
+test('all-time headline figures come straight from stats', () => {
+  const s = computeInsights([], { songs: 42, seconds: 3600, days: 7, since: 0 }, 'all', now);
+  assert.equal(s.allTimeSongs, 42);
+  assert.equal(s.allTimeSeconds, 3600);
+  assert.equal(s.isEmpty, false);
+  assert.equal(computeInsights([], { songs: 0, seconds: 0, days: 0, since: 0 }, 'all', now).isEmpty, true);
+});
+
+test('top artists rank by distinct songs played in the range', () => {
+  const s = computeInsights(
+    [song('a', 'Arijit Singh', { p: ago(H) }), song('b', 'Arijit Singh', { p: ago(2 * H) }), song('c', 'The Weeknd', { p: ago(3 * H) })],
+    { songs: 0, seconds: 0, days: 0, since: 0 },
+    'all',
+    now,
+  );
+  assert.equal(s.topArtists[0]?.artist, 'Arijit Singh');
+  assert.equal(s.topArtists[0]?.songs, 2);
+  assert.equal(s.uniqueArtists, 2);
+});
+
+test('a range excludes plays before its window', () => {
+  const s = computeInsights(
+    [song('today', 'A', { p: ago(2 * H) }), song('old', 'B', { p: ago(8 * D) })],
+    { songs: 0, seconds: 0, days: 0, since: 0 },
+    'today',
+    now,
+  );
+  assert.equal(s.songsInRange, 1);
+  assert.equal(s.recentlyPlayed[0]?.v, 'today');
+});
+
+test('liked count uses the signed like time: positive and in range only', () => {
+  const s = computeInsights(
+    [song('x', 'A', { l: ago(H) }), song('y', 'B', { l: -ago(H) }), song('z', 'C', { l: ago(40 * D) })],
+    { songs: 0, seconds: 0, days: 0, since: 0 },
+    'month',
+    now,
+  );
+  assert.equal(s.likedCount, 1); // x only: y is an unlike, z is older than a month
+});
+
+test('humanTime formats hours and minutes', () => {
+  assert.equal(humanTime(3600), '1h 0m');
+  assert.equal(humanTime(150), '2m');
+  assert.equal(humanTime(0), '0m');
+});

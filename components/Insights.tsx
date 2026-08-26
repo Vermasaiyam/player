@@ -1,0 +1,188 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Sheet from '@/components/Sheet';
+import Artwork from '@/components/Artwork';
+import { usePlayer } from '@/store/player';
+import { readStats } from '@/lib/stats';
+import {
+  computeInsights,
+  humanTime,
+  RANGES,
+  RANGE_LABEL,
+  type InsightsRange,
+} from '@/lib/insights';
+
+/**
+ * MEHFIL Insights — your listening, any day. The web twin of the app's
+ * InsightsScreen, sharing lib/insights so the two show the same figures.
+ * Everything is read from this browser; nothing is invented (see lib/insights).
+ */
+export default function Insights() {
+  const open = usePlayer((s) => s.insightsOpen);
+  const songs = usePlayer((s) => s.songs);
+  const listArt = usePlayer((s) => s.listArt);
+  const set = usePlayer((s) => s.set);
+  const [range, setRange] = useState<InsightsRange>('all');
+
+  // Re-read stats each time the panel opens; they change at most every 15s.
+  const data = useMemo(
+    () =>
+      computeInsights(
+        Object.values(songs),
+        readStats(),
+        range,
+        // eslint-disable-next-line no-restricted-syntax -- a real clock is correct for "today"
+        new Date(),
+      ),
+    [songs, range, open],
+  );
+
+  const label = RANGE_LABEL[range];
+
+  return (
+    <Sheet open={open} onClose={() => set({ insightsOpen: false })} title="Insights">
+      {/* Range selector */}
+      <div className="-mx-1 mb-5 flex gap-1.5 overflow-x-auto pb-1">
+        {RANGES.map((r) => (
+          <button
+            key={r}
+            onClick={() => setRange(r)}
+            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              range === r ? 'bg-cream-100 text-ink-900' : 'glass text-cream-400'
+            }`}
+          >
+            {RANGE_LABEL[r]}
+          </button>
+        ))}
+      </div>
+
+      {data.isEmpty ? (
+        <div className="mt-16 text-center">
+          <p className="font-display text-lg text-cream-100">Nothing to show yet</p>
+          <p className="mt-2 text-sm text-cream-400">
+            Play a few songs and your listening will gather here.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Headline */}
+          <p className="text-sm text-cream-400">You have listened for</p>
+          <p className="font-display text-4xl font-extrabold leading-tight text-cream-100">
+            {humanTime(data.allTimeSeconds)}
+          </p>
+          <p className="mt-0.5 text-[0.8125rem] text-cream-600">
+            {data.allTimeSongs} songs · {data.activeDays} days with Mehfil
+          </p>
+
+          {/* Range overview */}
+          <div className="mt-5 grid grid-cols-3 gap-2">
+            {[
+              [data.songsInRange, 'songs played'],
+              [data.uniqueArtists, 'artists'],
+              [data.likedCount, 'liked'],
+            ].map(([value, l]) => (
+              <div key={l} className="glass rounded-2xl px-2 py-3 text-center">
+                <div className="font-display text-xl font-bold text-cream-100">{value}</div>
+                <div className="text-[0.6875rem] text-cream-400">{l}</div>
+                <div className="text-[0.625rem] text-cream-600">
+                  {range === 'all' ? 'all time' : label.toLowerCase()}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {data.topArtists.length > 0 && (
+            <Section title="Top artists" range={label}>
+              {data.topArtists.slice(0, 10).map((a, i) => (
+                <div key={a.artist} className="flex items-center gap-3 py-1.5">
+                  <span
+                    className={`w-6 text-right font-display text-base font-extrabold ${
+                      i < 3 ? 'text-cream-100' : 'text-cream-600'
+                    }`}
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold text-cream-100">
+                    {a.artist}
+                  </span>
+                  <span className="text-xs text-cream-400">
+                    {a.songs} {a.songs === 1 ? 'song' : 'songs'}
+                  </span>
+                </div>
+              ))}
+            </Section>
+          )}
+
+          {data.recentlyPlayed.length > 0 && (
+            <Section title="Recently played" range={label}>
+              {data.recentlyPlayed.slice(0, 10).map((s) => (
+                <SongRow key={s.v} s={s} listArt={listArt} />
+              ))}
+            </Section>
+          )}
+
+          {data.mostRecentLiked.length > 0 && (
+            <Section title="Recently liked" range={label}>
+              {data.mostRecentLiked.slice(0, 10).map((s) => (
+                <SongRow key={s.v} s={s} listArt={listArt} />
+              ))}
+            </Section>
+          )}
+
+          <p className="mt-6 text-[0.6875rem] leading-relaxed text-cream-600">
+            Counted on this device from your listening. Top artists are ranked by how many of their
+            songs you have played.
+          </p>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function Section({
+  title,
+  range,
+  children,
+}: {
+  title: string;
+  range: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-7">
+      <div className="mb-2 flex items-baseline justify-between">
+        <h3 className="font-display text-lg font-bold text-cream-100">{title}</h3>
+        <span className="text-xs text-cream-600">{range}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function SongRow({
+  s,
+  listArt,
+}: {
+  s: { v: string; t?: string; a?: string; u?: string };
+  listArt: string | null;
+}) {
+  return (
+    <div className="flex items-center gap-3 py-1.5">
+      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg">
+        <Artwork
+          track={{ id: s.v, title: s.t ?? '', art: s.u } as never}
+          listArt={listArt}
+          className="h-full w-full object-cover"
+          width={44}
+          height={44}
+          fallback={<div className="h-full w-full bg-ink-600" />}
+        />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[0.9rem] font-semibold text-cream-100">{s.t}</div>
+        {s.a && <div className="truncate text-xs text-cream-400">{s.a}</div>}
+      </div>
+    </div>
+  );
+}
