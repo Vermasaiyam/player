@@ -338,7 +338,8 @@ export default function PlayerHost() {
      * is also what makes returning to an idle tab correct without a refresh.
      */
     const reconcile = () => {
-      const { player, playing, position, duration, intent, stalled, engine, set } = usePlayer.getState();
+      const { player, playing, position, duration, intent, stalled, engine, set, tracks, index } =
+        usePlayer.getState();
       /**
        * IS THERE STILL AN EMBED?
        *
@@ -416,14 +417,29 @@ export default function PlayerHost() {
        * for good, and the seek bar had no scale to draw on: the thumb pinned
        * itself to the far right while the fill correctly showed 0%.
        */
+      /**
+       * A time and a length belong to a SPECIFIC video. During a track change
+       * the embed still reports the OUTGOING one for a beat (its player has not
+       * switched yet), and stamping that onto the new song is the "progress and
+       * duration belong to the previous song" bug. So trust the numbers only
+       * when the player is actually on the track the queue expects — until then
+       * the values `playVirtual`/`next` reset to 0 stand, and the seek bar reads
+       * 0:00 for the new song instead of the last one's time. (The audio engine
+       * zeroes its own `currentTime` synchronously on load, so it passes this at
+       * once and simply reads 0.)
+       */
+      const expectedId = tracks[index]?.id;
+      const playingId = player.getVideoData?.()?.video_id;
+      const onExpectedTrack = !expectedId || !playingId || playingId === expectedId;
+
       const reportedDuration = player.getDuration?.() ?? 0;
-      if (reportedDuration > 0 && reportedDuration !== duration) {
+      if (onExpectedTrack && reportedDuration > 0 && reportedDuration !== duration) {
         patch.duration = reportedDuration;
       }
 
       // Position, though, is only meaningful while playing or paused —
       // buffering and cued report a time that jumps around.
-      if (state === PLAYER_STATE.PLAYING || state === PLAYER_STATE.PAUSED) {
+      if (onExpectedTrack && (state === PLAYER_STATE.PLAYING || state === PLAYER_STATE.PAUSED)) {
         const at = player.getCurrentTime() || 0;
         if (Math.abs(at - position) > 0.25) patch.position = at;
         publishPosition(at, reportedDuration || duration);

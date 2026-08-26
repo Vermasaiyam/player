@@ -501,7 +501,7 @@ export const usePlayer = create<State & Actions>()(
 
       next: () => {
         const { mode, index, tracks, shuffle, playVirtual, player } = get();
-        set({ unlocked: true, intent: 'play', position: 0, stalled: false });
+        set({ unlocked: true, intent: 'play', position: 0, duration: 0, stalled: false });
         track('skip_next');
 
         /**
@@ -532,7 +532,7 @@ export const usePlayer = create<State & Actions>()(
 
       prev: () => {
         const { mode, player, position, index, playVirtual } = get();
-        set({ unlocked: true, intent: 'play', position: 0, stalled: false });
+        set({ unlocked: true, intent: 'play', position: 0, duration: 0, stalled: false });
         track('skip_prev');
 
         // Restart the track first, like every real player does.
@@ -683,7 +683,7 @@ export const usePlayer = create<State & Actions>()(
         if (mode === 'virtual') return void playVirtual(index);
         if (!player) return;
         player.playVideoAt(index);
-        set({ index, position: 0, unlocked: true, playing: true, intent: 'play', stalled: false });
+        set({ index, position: 0, duration: 0, unlocked: true, playing: true, intent: 'play', stalled: false });
       },
 
       /**
