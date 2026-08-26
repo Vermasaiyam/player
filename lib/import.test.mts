@@ -9,6 +9,7 @@ import {
   parseSaavn,
   parseSource,
 } from './importParse.ts';
+import { findEntity } from './spotifyEntity.ts';
 
 /**
  * Every parser here reads a third party's page or endpoint, and all of them
@@ -18,6 +19,45 @@ import {
  * same shapes as the track list, which is how a naive parser comes back with a
  * plausible list of the wrong songs.
  */
+
+// ── Spotify embed entity ─────────────────────────────────────────────────────
+
+test('a single Spotify track is found even though it has no trackList', () => {
+  // Regression: a /track/ embed carries the track AS the entity (no trackList),
+  // so findEntity used to return null and the import failed as "not a readable
+  // playlist". A track URI with a title is a valid entity.
+  const trackPage = {
+    props: {
+      pageProps: {
+        state: {
+          data: {
+            entity: {
+              uri: 'spotify:track:5yvxOWJcuqb8PiJxRHFKXx',
+              title: 'Kar Do Kar Do Beda Paar Radhe Albeli Sarkar',
+              subtitle: 'Some Artist',
+              duration: 476682,
+            },
+          },
+        },
+      },
+    },
+  };
+  const e = findEntity(trackPage);
+  assert.equal(e?.title, 'Kar Do Kar Do Beda Paar Radhe Albeli Sarkar');
+  assert.equal(e?.trackList, undefined);
+});
+
+test('a playlist entity still wins over any nested track node', () => {
+  const playlistPage = {
+    entity: {
+      name: 'My List',
+      trackList: [{ uri: 'spotify:track:a', title: 'One' }],
+    },
+  };
+  const e = findEntity(playlistPage);
+  assert.ok(Array.isArray(e?.trackList));
+  assert.equal(e?.name, 'My List');
+});
 
 // ── links ───────────────────────────────────────────────────────────────────
 

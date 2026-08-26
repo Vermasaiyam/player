@@ -11,6 +11,7 @@
  */
 
 import { singleflight } from './singleflight';
+import { findEntity, type EmbedEntity } from './spotifyEntity';
 
 export type SpotifyKind = 'playlist' | 'album' | 'track';
 export type SpotifyTrack = {
@@ -57,15 +58,6 @@ export function parseSpotify(input: string): { kind: SpotifyKind; id: string } |
   return null;
 }
 
-type EmbedEntity = {
-  name?: string;
-  title?: string;
-  subtitle?: string;
-  duration?: number;
-  coverArt?: { sources?: { url?: string; width?: number; height?: number }[] };
-  uri?: string;
-  trackList?: { title?: string; subtitle?: string; duration?: number; uri?: string }[];
-};
 
 /**
  * The smallest cover at least 200px wide — big enough for a 56px row on a
@@ -87,29 +79,6 @@ export function trackId(uri: string | undefined): string | null {
 }
 
 /** Bounded search for the entity blob, in case the page shape shifts. */
-function findEntity(node: unknown, depth = 0): EmbedEntity | null {
-  if (depth > 8 || !node || typeof node !== 'object') return null;
-
-  if (!Array.isArray(node)) {
-    const record = node as Record<string, unknown>;
-    if (Array.isArray(record.trackList)) return record as EmbedEntity;
-    if (record.entity && typeof record.entity === 'object') {
-      const found = findEntity(record.entity, depth + 1);
-      if (found) return found;
-    }
-    for (const value of Object.values(record)) {
-      const found = findEntity(value, depth + 1);
-      if (found) return found;
-    }
-    return null;
-  }
-
-  for (const value of node) {
-    const found = findEntity(value, depth + 1);
-    if (found) return found;
-  }
-  return null;
-}
 
 export function fetchSpotifyList(
   kind: SpotifyKind,
