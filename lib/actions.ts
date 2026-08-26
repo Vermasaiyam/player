@@ -2384,10 +2384,21 @@ usePlayer.setState({ continueBeyondQueue: continueIntoLibrary });
 /** The synthetic list id/title for the generated "On Repeat" queue. */
 export const ON_REPEAT_ID = 'mehfil:on-repeat';
 
-/** The current "On Repeat" recommendation, from this browser's play log — the
- *  UI reads it to decide whether to show the card and what cover to use. */
+/** The current "On Repeat" recommendation — the UI reads it to decide whether
+ *  to show the card and what cover to use. Built from the ACCOUNT's combined
+ *  cross-device log (store.recEvents, warmed on sign-in) merged with this
+ *  browser's live log, so it reflects all your listening the way the stats do —
+ *  not just what happened to be played in this one browser. */
 export function recommendedList() {
-  return recommendTracks(readPlayLog(), usePlayer.getState().songs, Date.now());
+  const s = usePlayer.getState();
+  const seen = new Set<string>();
+  const events = [...s.recEvents, ...readPlayLog()].filter((e) => {
+    const k = `${e.v}|${e.ts}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return recommendTracks(events, s.songs, Date.now());
 }
 
 /**

@@ -54,8 +54,10 @@ export default function HomeShelves() {
   const recent = recentSongs(songs).slice(0, 24);
 
   // "On Repeat" — a generated playlist of your most-played songs (lib/recommend).
-  // Recomputed here from the play log; `songs` above keeps this re-rendering as
-  // you listen. Shown only once there is enough to make a real mix.
+  // Recomputed here from the play log; subscribing to `songs` and `recEvents`
+  // keeps this re-rendering as you listen and once the cross-device log arrives.
+  // Shown only once there is enough to make a real mix.
+  usePlayer((s) => s.recEvents);
   const recs = recommendedList();
   const onRepeat = recs.length >= 4;
   const onRepeatArt =

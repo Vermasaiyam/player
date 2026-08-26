@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { recordOurs } from '@/lib/diagnostics';
 import type { Account } from '@/lib/auth';
+import type { PlayEvent } from '@/lib/insights';
 import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
@@ -324,6 +325,13 @@ type State = {
   deletedLists: string[];
   /** Personal song store: play history + liked songs, keyed by video id. */
   songs: Record<string, SongEntry>;
+  /**
+   * Play events used to build the "On Repeat" recommendations. Warmed with the
+   * ACCOUNT's combined, cross-device log when signed in (so the mix reflects all
+   * your listening, like the stats do) and merged with this browser's live log
+   * at read time. Not persisted — a derived cache re-fetched per session.
+   */
+  recEvents: PlayEvent[];
   stations: Station[];
 
   /**
@@ -467,6 +475,7 @@ export const usePlayer = create<State & Actions>()(
       library: [],
       deletedLists: [],
       songs: {},
+      recEvents: [],
       stations: [],
 
       user: null,

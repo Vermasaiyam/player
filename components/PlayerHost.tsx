@@ -23,10 +23,10 @@ import { SAFE_MODE } from '@/lib/safeMode';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
-import { recordPlay } from '@/lib/playLog';
+import { readPlayLog, recordPlay } from '@/lib/playLog';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
-import { clearLocalAfterSignOut, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
+import { clearLocalAfterSignOut, fetchCombinedInsights, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import Artwork from '@/components/Artwork';
 import { VideoTapLayer } from '@/components/VideoTapLayer';
@@ -849,6 +849,25 @@ export default function PlayerHost() {
       }
     });
   }, []);
+
+  /**
+   * Warm the "On Repeat" recommendation source. A guest, or the moment before a
+   * sign-in resolves, uses this browser's own log; signed in, we pull the
+   * account's combined cross-device log so the mix reflects ALL your listening —
+   * the same numbers the stats show — not just this one browser's plays.
+   */
+  const user = usePlayer((s) => s.user);
+  useEffect(() => {
+    usePlayer.setState({ recEvents: readPlayLog() });
+    if (!user) return;
+    let live = true;
+    void fetchCombinedInsights().then((c) => {
+      if (live && c?.events?.length) usePlayer.setState({ recEvents: c.events });
+    });
+    return () => {
+      live = false;
+    };
+  }, [user]);
 
   /**
    * Remember every playlist that actually opens.

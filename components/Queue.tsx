@@ -249,6 +249,7 @@ export default function Queue() {
  * Falls back to a hint when there is too little listening to build one.
  */
 function EmptyQueue() {
+  usePlayer((s) => s.recEvents); // re-render once the cross-device log warms in
   const recs = recommendedList();
   if (recs.length < 4) {
     return (
