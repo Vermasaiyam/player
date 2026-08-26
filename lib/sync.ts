@@ -16,6 +16,15 @@ import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
 import { readStats, type Stats } from '@/lib/stats';
 import { usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { mergeLibraries, mergeTotals } from '@/lib/syncMerge';
+import {
+  mergeDeviceStats,
+  type Baseline,
+  type DeviceDoc,
+  type InsightsStats,
+  type PlayEvent,
+} from '@/lib/insights';
+import { readPlayLog } from '@/lib/playLog';
+import { getDeviceId } from '@/lib/deviceId';
 import { EMPTY_PUSHED, fingerprintList, planPush, type PushedState } from '@/lib/syncPlan';
 import { toast } from '@/lib/toast';
 
@@ -383,6 +392,148 @@ export async function pullSongs(): Promise<void> {
 }
 
 /**
+ * PER-DEVICE LISTENING — combined across a listener's devices.
+ *
+ * Totals used to merge by MAX, so time on a phone and a laptop never added up,
+ * and the play patterns came from a device-local log that never synced. Each
+ * device now writes its own slot at `users/{uid}/devices/{deviceId}`: its delta
+ * since a frozen historical baseline, plus its capped play log. The account view
+ * (fetchCombinedInsights) is `baseline + Σ deltas`, with the logs unioned — exact
+ * for everything new, never double-counted on re-sync. See lib/insights
+ * mergeDeviceStats for the model and why the baseline is frozen once.
+ */
+const deviceStatsPushedKey = (id: string) => `mehfil.deviceStats.pushed.${id}`;
+const deviceBaseKey = (id: string) => `mehfil.deviceBase.${id}`;
+
+/**
+ * This device's own totals at the moment it began per-device counting, frozen
+ * once. Its delta since (current stats minus this) is what the device adds on
+ * top of the baseline — so the shared history the baseline already holds is
+ * never counted twice.
+ */
+function readDeviceBase(id: string): { seconds: number; songs: number } {
+  try {
+    const raw = localStorage.getItem(deviceBaseKey(id));
+    if (raw) {
+      const p = JSON.parse(raw) as { seconds?: number; songs?: number };
+      return { seconds: Number(p.seconds) || 0, songs: Number(p.songs) || 0 };
+    }
+  } catch {
+    /* fall through to freeze a fresh base */
+  }
+  const s = readStats();
+  const base = { seconds: s.seconds, songs: s.songs };
+  try {
+    localStorage.setItem(deviceBaseKey(id), JSON.stringify(base));
+  } catch {
+    /* storage disabled — base defaults to current stats, i.e. delta ~0 */
+  }
+  return base;
+}
+
+/**
+ * The account's historical floor, frozen ONCE. The old `totals` were merged by
+ * MAX across devices, so every synced device holds roughly the same inflated
+ * number and summing them would multiply it. Freezing that number once, and
+ * counting only per-device deltas afterwards, gives an exact combined total
+ * going forward. Guarded on the field being absent so the first device to run
+ * this writes it and no other overwrites it.
+ */
+async function ensureBaseline(
+  mod: typeof import('firebase/firestore'),
+  db: Db,
+  id: string,
+): Promise<Baseline> {
+  const ref = mod.doc(db, 'users', id);
+  const snap = await mod.getDoc(ref);
+  const existing = snap.data()?.baseline as Baseline | undefined;
+  if (existing && typeof existing.seconds === 'number') return existing;
+
+  const totals = (snap.data()?.totals ?? null) as Stats | null;
+  const local = readStats();
+  const since = Math.min(local.since || Infinity, totals?.since || Infinity);
+  const baseline: Baseline = {
+    seconds: Math.max(local.seconds, totals?.seconds ?? 0),
+    songs: Math.max(local.songs, totals?.songs ?? 0),
+    days: Math.max(local.days, totals?.days ?? 0),
+    since: since === Infinity ? 0 : since,
+    migratedAt: Date.now(),
+  };
+  await mod.setDoc(ref, { baseline }, { merge: true });
+  return baseline;
+}
+
+function deviceStatsFingerprint(dSeconds: number, dSongs: number, events: PlayEvent[]): string {
+  return `${dSeconds}:${dSongs}:${events.length}:${events[events.length - 1]?.ts ?? 0}`;
+}
+
+/**
+ * Send THIS device's listening — its delta since the baseline, plus its capped
+ * play log — to its own slot. One write, on the same cadence as songs, never per
+ * play. Skips itself when nothing changed unless forced.
+ */
+export async function pushDeviceStats(force = false): Promise<boolean> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return false;
+  const s = readStats();
+  const base = readDeviceBase(id);
+  const events = readPlayLog();
+  const dSeconds = Math.max(0, s.seconds - base.seconds);
+  const dSongs = Math.max(0, s.songs - base.songs);
+  const print = deviceStatsFingerprint(dSeconds, dSongs, events);
+  try {
+    if (!force && localStorage.getItem(deviceStatsPushedKey(id)) === print) return false;
+    const { mod, db } = await firestore();
+    await ensureBaseline(mod, db, id);
+    const doc: DeviceDoc = { dSeconds, dSongs, since: s.since || undefined, events };
+    await mod.setDoc(mod.doc(db, 'users', id, 'devices', getDeviceId()), {
+      ...doc,
+      updatedAt: mod.serverTimestamp(),
+    });
+    localStorage.setItem(deviceStatsPushedKey(id), print);
+    return true;
+  } catch (error) {
+    console.warn("[mehfil] could not send this device's listening to your account", error);
+    return false;
+  }
+}
+
+/**
+ * The account's combined listening + unioned play log, across every device.
+ * Insights and the Recap use this when signed in; a guest, or a read that fails
+ * offline, falls back to this browser's own stats and log.
+ */
+export async function fetchCombinedInsights(): Promise<{
+  stats: InsightsStats;
+  events: PlayEvent[];
+} | null> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return null;
+  try {
+    const { mod, db } = await firestore();
+    const [userSnap, devSnap] = await Promise.all([
+      mod.getDoc(mod.doc(db, 'users', id)),
+      mod.getDocs(mod.collection(db, 'users', id, 'devices')),
+    ]);
+    const baseline = (userSnap.data()?.baseline ?? null) as Baseline | null;
+    const docs = devSnap.docs.map((d) => d.data() as DeviceDoc);
+    // No baseline yet (the first push on any device writes it) — fall back to the
+    // account totals so a figure still shows in the meantime.
+    const totals = (userSnap.data()?.totals ?? null) as Stats | null;
+    const bl: Baseline = baseline ?? {
+      seconds: totals?.seconds ?? 0,
+      songs: totals?.songs ?? 0,
+      days: totals?.days ?? 0,
+      since: totals?.since ?? 0,
+      migratedAt: Date.now(),
+    };
+    return mergeDeviceStats(bl, docs);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Everything that happens when somebody signs in.
  *
  * READ BEFORE WRITING: reading first lets the account win when it has something
@@ -403,6 +554,8 @@ export async function syncOnSignIn(): Promise<void> {
   // reconcile them up front — this device keeps whatever the account already has.
   await pullSongs();
   await pushSongs(true);
+  // This device's listening slot, so the combined figure includes it at once.
+  await pushDeviceStats(true);
 
   const remote = await fetchRemote();
   if (!remote) return;
@@ -472,6 +625,7 @@ export async function syncNow(): Promise<number> {
   if (!firebaseEnabled || !id) return -1;
   const lists = await pushEverything(true);
   const songs = (await pushSongs(true)) ? 1 : 0;
+  await pushDeviceStats(true);
   await pullEverything();
   await pullSongs();
   return lists + songs;
@@ -484,6 +638,7 @@ export function syncOnLeave(): () => void {
     // limits the rest. Hiding a tab is not, by itself, news.
     void pushEverything();
     void pushSongs(); // skips itself when the fingerprint is unchanged
+    void pushDeviceStats(); // same: only writes when this device's listening moved
   };
   document.addEventListener('visibilitychange', onHide);
   return () => document.removeEventListener('visibilitychange', onHide);
@@ -515,6 +670,7 @@ export async function maybeDailySync(hour = 3): Promise<void> {
     await pullEverything();
     await pushSongs();
     await pullSongs();
+    await pushDeviceStats();
     localStorage.setItem(DAILY_KEY, String(now.getTime()));
   } catch {
     /* a missed daily reconcile is harmless — the next open catches it */
