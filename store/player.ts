@@ -349,6 +349,14 @@ type Actions = {
   next: () => void;
   prev: () => void;
   playAt: (index: number) => void;
+  /**
+   * Opens the most recent saved playlist that isn't the one already playing, so
+   * a lone song (from search or a one-song link) that ends or is skipped past
+   * flows into the library instead of stranding the listener. Returns true when
+   * it started something. Injected by lib/actions (the store cannot open a saved
+   * list itself — that lives there); defaults to a no-op until it is.
+   */
+  continueBeyondQueue: () => boolean;
   /** Reorders the queue. `from` and `to` are indices in `tracks`. */
   moveTrack: (from: number, to: number) => void;
   /** Appends songs to the queue. Returns how many were actually new. */
@@ -463,6 +471,9 @@ export const usePlayer = create<State & Actions>()(
 
       set: (patch) => set(patch),
 
+      // Overridden by lib/actions once it loads (it owns opening saved lists).
+      continueBeyondQueue: () => false,
+
       toggle: () => {
         const { player, playing, position } = get();
         /**
@@ -506,9 +517,15 @@ export const usePlayer = create<State & Actions>()(
       },
 
       next: () => {
-        const { mode, index, tracks, shuffle, playVirtual, player } = get();
+        const { mode, index, tracks, shuffle, playVirtual, player, continueBeyondQueue } = get();
         set({ unlocked: true, intent: 'play', position: 0, duration: 0, stalled: false });
         track('skip_next');
+
+        // A lone song (opened from search or a one-song link) has nothing to
+        // advance to — replaying it on Next is the "stuck on one song" report.
+        // Flow into the most recent saved playlist instead. Only for a single
+        // song: a real queue's Next still moves within it / wraps, as before.
+        if (tracks.length <= 1 && continueBeyondQueue()) return;
 
         /**
          * The queue is a loop in both directions: Next on the last song goes to
@@ -537,7 +554,7 @@ export const usePlayer = create<State & Actions>()(
       },
 
       prev: () => {
-        const { mode, player, position, index, playVirtual } = get();
+        const { mode, player, position, index, playVirtual, continueBeyondQueue } = get();
         set({ unlocked: true, intent: 'play', position: 0, duration: 0, stalled: false });
         track('skip_prev');
 
@@ -547,6 +564,10 @@ export const usePlayer = create<State & Actions>()(
           return;
         }
         const { tracks } = get();
+
+        // Same as Next: a lone song has nothing before it, so Previous flows into
+        // the saved library rather than replaying the one song forever.
+        if (tracks.length <= 1 && continueBeyondQueue()) return;
         if (mode === 'yt') {
           // previousVideo() does not wrap either.
           if (index > 0) player?.previousVideo();

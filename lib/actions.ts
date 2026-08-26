@@ -1115,6 +1115,11 @@ function onStateChange(player: YT.Player, state: number): void {
       return;
     }
 
+    // A LONE SONG THAT JUST ENDED flows into the saved library rather than
+    // stopping dead — the "stuck on one song" case, for both engines. Only a
+    // single-song queue with Repeat off: a real playlist keeps its own ending.
+    if (s.tracks.length <= 1 && s.repeat === 'off' && continueIntoLibrary()) return;
+
     if (s.mode === 'virtual') {
       // Shuffle has no last track, so it never stops here — the same as every
       // player where shuffling means "keep going, in some order".
@@ -2340,3 +2345,31 @@ export function openSaved(entry: SavedList): void {
   }
   loadList(entry.list, true);
 }
+
+/**
+ * KEEP THE MUSIC GOING PAST A LONE SONG.
+ *
+ * A song opened on its own — searched, or a one-song link — is a queue of one.
+ * Ending it, or pressing Next/Previous, used to replay that same song, which is
+ * the "stuck on one song" report. Instead, flow into the listener's most recent
+ * saved playlist (the one they last played), so the music simply carries on.
+ *
+ * Skips the list already playing, so this can never reopen the very thing that
+ * ran out and loop on it. Returns false — leaving the caller's own behaviour —
+ * when there is no other saved playlist to move to.
+ */
+export function continueIntoLibrary(): boolean {
+  const s = usePlayer.getState();
+  const currentKey = s.sourceUrl ?? s.listId ?? '';
+  const entry = [...s.library]
+    .sort((a, b) => (b.playedAt ?? b.savedAt ?? 0) - (a.playedAt ?? a.savedAt ?? 0))
+    .find((e) => e.list !== currentKey);
+  if (!entry) return false;
+  openSaved(entry);
+  return true;
+}
+
+// The store owns Next/Previous/queue-end but cannot open a saved list itself
+// (that lives here), so it calls this through an injected hook. Set once, now
+// that both sides exist.
+usePlayer.setState({ continueBeyondQueue: continueIntoLibrary });
