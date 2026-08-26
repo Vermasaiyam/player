@@ -49,7 +49,10 @@ export default function NowPlaying() {
   }, []);
 
   const track = tracks[index];
-  const liked = usePlayer((s) => Boolean(track?.id && s.songs[track.id]?.l != null));
+  // Positive only: a negative `l` is an UNLIKE tombstone, not a like. Reading it
+  // as liked left the heart filled after an unlike, so the next tap re-liked the
+  // song — which then synced up and "came back" after a sign out/in.
+  const liked = usePlayer((s) => Boolean(track?.id && (s.songs[track.id]?.l ?? 0) > 0));
   if (!track) return null;
 
   const query = encodeURIComponent(`${track.title ?? ''} ${track.artist ?? ''}`.trim());
