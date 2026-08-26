@@ -1146,6 +1146,17 @@ const unplayableVideos = new Set<string>();
 const retriesByQuery = new Map<string, number>();
 
 /**
+ * The queue index a retry/skip pipeline is currently handling, or null. Two
+ * detectors fire for the same stuck track — `onError` and the stall watchdog —
+ * and each ends in "retry, else skip". Without this, a second one starting
+ * while the first is still awaiting its search would walk another ladder step,
+ * load a second alternate, and — since both end in `next()` on a miss — skip
+ * two tracks at once. Claimed synchronously before the first `await`, so the
+ * second caller always sees the claim (see retryUnplayable).
+ */
+let retryInFlight: number | null = null;
+
+/**
  * A track that will not start gets more chances before it is skipped, each a
  * step down a ladder:
  *
@@ -1165,35 +1176,47 @@ export async function retryUnplayable(): Promise<boolean> {
   const s = usePlayer.getState();
   if (s.mode !== 'virtual') return false;
   const at = s.index;
-  const entry = s.tracks[at];
-  if (!entry) return false;
 
-  const query = entry.query ?? trackQuery(entry.title ?? '', entry.artist);
-  if (!query.trim()) return false;
-  if (entry.id) unplayableVideos.add(entry.id);
-
-  const attempts = (retriesByQuery.get(query) ?? 0) + 1;
-  if (attempts > 3) return false;
-  retriesByQuery.set(query, attempts);
-
-  const variant = attempts === 1 ? query : `${query} lyrics`;
-  const id = await resolveQuery(variant, [...unplayableVideos]);
-  // The listener may have moved on while we searched; do not yank them back.
-  if (!id || unplayableVideos.has(id) || usePlayer.getState().index !== at) return false;
-
-  usePlayer.getState().set({
-    tracks: usePlayer.getState().tracks.map((t, i) => (i === at ? { ...t, id } : t)),
-  });
-  recordOurs('retry:alternate', { was: entry.id ?? null, now: id, attempt: attempts, variant: attempts > 1 });
-  logEvent('track_realternated', { attempt: attempts });
+  // Another pipeline is already handling this exact track (see retryInFlight).
+  // Report "handled" (true) so the loser does not also skip — a false here would
+  // send it down its own `next()`, advancing the queue a second time. `=== at`,
+  // not truthiness, so index 0 is claimed like any other. Claimed below BEFORE
+  // the first await, which in a single-threaded runtime makes this airtight.
+  if (retryInFlight === at) return true;
+  retryInFlight = at;
   try {
-    usePlayer.getState().player?.loadVideoById(id);
-  } catch {
-    return false;
+    const entry = s.tracks[at];
+    if (!entry) return false;
+
+    const query = entry.query ?? trackQuery(entry.title ?? '', entry.artist);
+    if (!query.trim()) return false;
+    if (entry.id) unplayableVideos.add(entry.id);
+
+    const attempts = (retriesByQuery.get(query) ?? 0) + 1;
+    if (attempts > 3) return false;
+    retriesByQuery.set(query, attempts);
+
+    const variant = attempts === 1 ? query : `${query} lyrics`;
+    const id = await resolveQuery(variant, [...unplayableVideos]);
+    // The listener may have moved on while we searched; do not yank them back.
+    if (!id || unplayableVideos.has(id) || usePlayer.getState().index !== at) return false;
+
+    usePlayer.getState().set({
+      tracks: usePlayer.getState().tracks.map((t, i) => (i === at ? { ...t, id } : t)),
+    });
+    recordOurs('retry:alternate', { was: entry.id ?? null, now: id, attempt: attempts, variant: attempts > 1 });
+    logEvent('track_realternated', { attempt: attempts });
+    try {
+      usePlayer.getState().player?.loadVideoById(id);
+    } catch {
+      return false;
+    }
+    // Confirmed playable only once PLAYING arrives; adoptGoodResolve does that.
+    pendingGoodResolve = { query, id, index: at };
+    return true;
+  } finally {
+    retryInFlight = null;
   }
-  // Confirmed playable only once PLAYING arrives; adoptGoodResolve does that.
-  pendingGoodResolve = { query, id, index: at };
-  return true;
 }
 
 /**
