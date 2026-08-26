@@ -99,6 +99,17 @@ export function createAudioEngine(opts: Options) {
    */
   let retries = 0;
   const MAX_RETRIES = 4;
+  /**
+   * A timer set to fire at the exact END of the current track. THE ONE BACKSTOP
+   * THAT SURVIVES A LOCKED SCREEN. The native `ended` event is unreliable for a
+   * streamed source behind a lock, and the `timeupdate` watchdog below stops
+   * getting events at all when the tab is backgrounded — so on a locked phone
+   * the song finished and the queue sat there. A page that is playing audio is
+   * exempt from background-timer freezing, so a single long `setTimeout` still
+   * fires (within about a second of its target) with no `timeupdate` ticks at
+   * all. Re-armed whenever playback starts or the position jumps.
+   */
+  let endTimer: ReturnType<typeof setTimeout> | undefined;
 
   const emit = (code: number) => opts.onState(code);
 
@@ -141,9 +152,13 @@ export function createAudioEngine(opts: Options) {
   el.addEventListener('playing', () => {
     retries = 0; // sound is out — the network is back
     settling = false; // the handover is complete: this track is really playing
+    armEndTimer(); // schedule the end from here, so a lock cannot miss it
     emit(PLAYER_STATE.PLAYING);
   });
   el.addEventListener('pause', () => {
+    // A paused track must not auto-advance; the end timer is re-armed the moment
+    // it plays again.
+    clearEndTimer();
     // The pause the element fires as it ends is not a real pause — ENDED covers
     // it — and neither is the one that fires while a new track is being swapped
     // in (`settling`). Forwarding either makes the queue think the listener
@@ -159,6 +174,7 @@ export function createAudioEngine(opts: Options) {
   const fireEndedOnce = () => {
     if (endedFired) return;
     endedFired = true;
+    clearEndTimer();
     // Enter the handover: the next track's `load()` is about to swap the source
     // on this still-playing element, and the resulting pause must not be read as
     // the listener stopping. Cleared when the next track actually plays.
@@ -166,6 +182,40 @@ export function createAudioEngine(opts: Options) {
     emit(PLAYER_STATE.ENDED);
   };
   el.addEventListener('ended', fireEndedOnce);
+
+  function clearEndTimer() {
+    if (endTimer !== undefined) {
+      clearTimeout(endTimer);
+      endTimer = undefined;
+    }
+  }
+
+  /**
+   * Schedule ENDED for the moment this track runs out. The end is the element's
+   * own finite duration, or the length the queue passed in for this id when the
+   * stream is served without one — the same end `reachedEnd` uses. Re-armed on
+   * every `playing`/`seeked`/`durationchange`, so a mid-track stall-then-resume
+   * or a seek resets it to the real remaining time. Never while paused.
+   */
+  function armEndTimer() {
+    clearEndTimer();
+    if (el.paused || endedFired) return;
+    const d = el.duration;
+    const end = Number.isFinite(d) && d > 0 ? d : opts.expected(currentId);
+    if (!end || end <= 0) return; // unknown length: timeupdate/ended still cover it
+    const rate = el.playbackRate || 1;
+    const remaining = (end - el.currentTime) / rate;
+    if (!Number.isFinite(remaining)) return;
+    // 300ms past the end: inaudible, and it lands after the last sample rather
+    // than clipping it. A backgrounded timer may fire up to ~1s late, which is
+    // fine — the track has truly finished by then.
+    endTimer = setTimeout(fireEndedOnce, Math.max(0, remaining * 1000 + 300));
+  }
+
+  // Position jumped or the real length arrived after playback began — recompute.
+  el.addEventListener('seeked', armEndTimer);
+  el.addEventListener('durationchange', armEndTimer);
+  el.addEventListener('ratechange', armEndTimer);
 
   /**
    * BACKSTOP FOR A MISSING `ended`. The end of the track is known — either the
@@ -219,6 +269,7 @@ export function createAudioEngine(opts: Options) {
     currentId = id;
     started = false;
     endedFired = false;
+    clearEndTimer(); // the old track's end is no longer ours to fire
     // Swapping the source pauses the old track; that pause is part of the
     // handover, not a stop. Held until the new track's `playing` fires.
     settling = true;
@@ -248,6 +299,7 @@ export function createAudioEngine(opts: Options) {
     pauseVideo: () => el.pause(),
     stopVideo: () => {
       settling = false;
+      clearEndTimer();
       el.pause();
       // Empty the buffer so a backgrounded element is not holding a stream.
       el.removeAttribute('src');
@@ -306,6 +358,7 @@ export function createAudioEngine(opts: Options) {
 
     destroy: () => {
       try {
+        clearEndTimer();
         el.pause();
         el.removeAttribute('src');
         el.load();
