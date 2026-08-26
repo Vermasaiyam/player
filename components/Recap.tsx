@@ -1,13 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { readStats } from '@/lib/stats';
 import { readPlayLog } from '@/lib/playLog';
+import { fetchCombinedInsights } from '@/lib/sync';
 import { openSong } from '@/lib/actions';
 import { caps } from '@/lib/device';
 import { thumbUrl } from '@/lib/format';
-import { computeInsights, humanTime, recapReady } from '@/lib/insights';
+import {
+  computeInsights,
+  humanTime,
+  recapReady,
+  type InsightsStats,
+  type PlayEvent,
+} from '@/lib/insights';
 import { Close } from '@/components/icons';
 
 /**
@@ -18,19 +25,39 @@ import { Close } from '@/components/icons';
 export default function Recap() {
   const open = usePlayer((s) => s.recapOpen);
   const songs = usePlayer((s) => s.songs);
+  const user = usePlayer((s) => s.user);
   const set = usePlayer((s) => s.set);
+
+  // The ACCOUNT view when signed in — every device's listening combined (see
+  // lib/sync). Falls back to this browser's own until it lands, or for a guest.
+  const [combined, setCombined] = useState<{ stats: InsightsStats; events: PlayEvent[] } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!open || !user) {
+      setCombined(null);
+      return;
+    }
+    let live = true;
+    void fetchCombinedInsights().then((c) => {
+      if (live) setCombined(c);
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, user]);
 
   const data = useMemo(
     () =>
       computeInsights(
         Object.values(songs),
-        readStats(),
+        combined?.stats ?? readStats(),
         'all',
         // eslint-disable-next-line no-restricted-syntax -- a real clock is correct here
         new Date(),
-        readPlayLog(),
+        combined?.events ?? readPlayLog(),
       ),
-    [songs, open],
+    [songs, open, combined],
   );
 
   const top = data.plays?.topSongs ?? [];
@@ -39,16 +66,17 @@ export default function Recap() {
   // — not the user's own music when the recap had nothing to play.
   const startedRef = useRef(false);
 
-  // Play the #1 song in the background when the recap opens — the soundtrack.
-  // Only when there is a real recap to show; otherwise opening it would hijack
-  // playback for a screen that just says "keep listening".
+  // Play the #1 song in the background — the soundtrack. Started once, only when
+  // there is a real recap to show, and keyed on the resolved data so a signed-in
+  // listener plays the COMBINED #1 (once the account view lands) rather than this
+  // device's. Reset on close, so reopening plays again.
   useEffect(() => {
-    if (open && recapReady(data) && top[0]?.videoId) {
+    if (open && !startedRef.current && recapReady(data) && top[0]?.videoId) {
       openSong({ id: top[0].videoId, title: top[0].title ?? '', list: '' });
       startedRef.current = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, data]);
 
   // The soundtrack ends with the recap: leaving it playing hijacked whatever the
   // listener had going, so closing pauses the song we started.

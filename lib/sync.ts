@@ -15,7 +15,7 @@
 import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
 import { readStats, type Stats } from '@/lib/stats';
 import { usePlayer, type SavedList, type SongEntry } from '@/store/player';
-import { mergeLibraries, mergeTotals } from '@/lib/syncMerge';
+import { mergeLibraries } from '@/lib/syncMerge';
 import {
   mergeDeviceStats,
   type Baseline,
@@ -253,28 +253,15 @@ export async function pullEverything(): Promise<{ playlists: number } | null> {
       at: Date.now(),
     });
 
-    /**
-     * Totals are taken as the HIGHER of the two, per field, rather than the
-     * remote winning. Two devices both counting is not a conflict to resolve —
-     * whichever has heard more has the truer number, and overwriting a bigger
-     * local figure with a smaller remote one would make a listener's stats go
-     * backwards for no reason they could see.
-     */
-    const remoteTotals = (userSnap.data()?.totals ?? null) as Stats | null;
-    if (remoteTotals) writeTotals(mergeTotals(readStats(), remoteTotals));
+    // Totals are NO LONGER merged into local stats. Local stays this device's
+    // own count; the account-wide figure is the frozen baseline plus every
+    // device's slot (fetchCombinedInsights). Folding the account max back into
+    // local here is exactly what would inflate this device's delta and
+    // double-count on the next push — so it is deliberately gone.
 
     return { playlists: remote.length };
   } catch {
     return null;
-  }
-}
-
-/** Stats live in localStorage; `lib/stats.ts` owns the key and the shape. */
-function writeTotals(merged: Stats): void {
-  try {
-    localStorage.setItem('mehfil.stats.v1', JSON.stringify(merged));
-  } catch {
-    /* storage is full or unavailable; the session is unaffected */
   }
 }
 
@@ -579,7 +566,7 @@ export async function syncOnSignIn(): Promise<void> {
     // The browser shows the account, exactly. Device-only lists are set aside.
     state.set({ library: remote.lists });
     recordPushed(id, remote.lists);
-    if (remote.totals) writeTotals(mergeTotals(readStats(), remote.totals));
+    // Totals are not folded into local — see the note in the adopt path above.
     restored(remote.lists.length);
     return;
   }
@@ -595,7 +582,7 @@ export async function syncOnSignIn(): Promise<void> {
   // merge — the union, keeping both sides.
   state.set({ library: mergeLibraries(local, remote.lists) });
   recordPushed(id, remote.lists);
-  if (remote.totals) writeTotals(mergeTotals(readStats(), remote.totals));
+  // Totals are not folded into local — see the note in the adopt path above.
   await pushEverything(true); // send the difference back up
   if (remoteHas) restored(remote.lists.length);
 }

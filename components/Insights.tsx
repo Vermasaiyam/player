@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Sheet from '@/components/Sheet';
 import Artwork from '@/components/Artwork';
 import { usePlayer } from '@/store/player';
 import { readStats } from '@/lib/stats';
 import { readPlayLog } from '@/lib/playLog';
+import { fetchCombinedInsights } from '@/lib/sync';
 import {
   computeInsights,
   humanTime,
@@ -13,6 +14,8 @@ import {
   RANGE_LABEL,
   recapReady,
   type InsightsRange,
+  type InsightsStats,
+  type PlayEvent,
   type PlayStats,
 } from '@/lib/insights';
 
@@ -28,21 +31,43 @@ export default function Insights() {
   const open = usePlayer((s) => s.insightsOpen);
   const songs = usePlayer((s) => s.songs);
   const listArt = usePlayer((s) => s.listArt);
+  const user = usePlayer((s) => s.user);
   const set = usePlayer((s) => s.set);
   const [range, setRange] = useState<InsightsRange>('all');
 
-  // Re-read stats each time the panel opens; they change at most every 15s.
+  // Signed in: the ACCOUNT view — every device's listening summed and their play
+  // logs unioned (see lib/sync fetchCombinedInsights). Until it lands, and for a
+  // guest, this browser's own figures show — so the panel is never blank while
+  // the account reads. Re-fetched each open; a couple of doc reads, well inside
+  // the free tier.
+  const [combined, setCombined] = useState<{ stats: InsightsStats; events: PlayEvent[] } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!open || !user) {
+      setCombined(null);
+      return;
+    }
+    let live = true;
+    void fetchCombinedInsights().then((c) => {
+      if (live) setCombined(c);
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, user]);
+
   const data = useMemo(
     () =>
       computeInsights(
         Object.values(songs),
-        readStats(),
+        combined?.stats ?? readStats(),
         range,
         // eslint-disable-next-line no-restricted-syntax -- a real clock is correct for "today"
         new Date(),
-        readPlayLog(),
+        combined?.events ?? readPlayLog(),
       ),
-    [songs, range, open],
+    [songs, range, open, combined],
   );
 
   const label = RANGE_LABEL[range];

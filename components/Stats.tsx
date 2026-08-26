@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { humanTime, readStats, type Stats as Numbers } from '@/lib/stats';
+import { fetchCombinedInsights } from '@/lib/sync';
+import type { InsightsStats } from '@/lib/insights';
 
 /**
  * Your listening, in four numbers.
@@ -17,6 +19,7 @@ import { humanTime, readStats, type Stats as Numbers } from '@/lib/stats';
  */
 export default function Stats() {
   const library = usePlayer((s) => s.library);
+  const user = usePlayer((s) => s.user);
   const set = usePlayer((s) => s.set);
   const [numbers, setNumbers] = useState<Numbers | null>(null);
 
@@ -29,13 +32,35 @@ export default function Stats() {
     return () => window.clearInterval(id);
   }, []);
 
-  if (!numbers || (!numbers.songs && !numbers.seconds && !library.length)) return null;
+  // Signed in: the ACCOUNT total, every device's listening combined. Fetched
+  // once (not polled — a cross-device total does not need per-minute freshness,
+  // and this keeps reads negligible); falls back to this device's own figures.
+  const [combined, setCombined] = useState<InsightsStats | null>(null);
+  useEffect(() => {
+    if (!user) {
+      setCombined(null);
+      return;
+    }
+    let live = true;
+    void fetchCombinedInsights().then((c) => {
+      if (live && c) setCombined(c.stats);
+    });
+    return () => {
+      live = false;
+    };
+  }, [user]);
+
+  const songs = combined?.songs ?? numbers?.songs ?? 0;
+  const seconds = combined?.seconds ?? numbers?.seconds ?? 0;
+  const days = combined?.days ?? numbers?.days ?? 0;
+
+  if (!numbers || (!songs && !seconds && !library.length)) return null;
 
   const cells: [string, string][] = [
-    ['Songs', String(numbers.songs)],
-    ['Listening', humanTime(numbers.seconds)],
+    ['Songs', String(songs)],
+    ['Listening', humanTime(seconds)],
     ['Playlists', String(library.length)],
-    ['Days', String(Math.max(numbers.days, 1))],
+    ['Days', String(Math.max(days, 1))],
   ];
 
   return (
@@ -67,7 +92,9 @@ export default function Stats() {
         <span aria-hidden>→</span>
       </button>
       <p className="mt-2 px-1 text-[0.6875rem] leading-relaxed text-cream-600">
-        Counted on this device only. Nothing here has been sent anywhere.
+        {combined
+          ? 'Counted across your devices, from your listening.'
+          : 'Counted on this device only. Nothing here has been sent anywhere.'}
       </p>
     </section>
   );
