@@ -145,6 +145,26 @@ export default function HomeShelves() {
 
   return (
     <div className="mx-auto mt-12 w-full max-w-3xl space-y-8 px-1 text-left">
+      {/* Your Recap (Wrapped), surfaced on Home the way Spotify does — not
+          buried under Insights. Shown once there is enough listening. */}
+      {recs.length >= 5 && (
+        <button
+          type="button"
+          onClick={() => usePlayer.getState().set({ recapOpen: true, insightsOpen: false })}
+          className="flex w-full items-center gap-4 rounded-2xl bg-gradient-to-br from-[#4A2E6E] to-[#1C1826] p-4 text-left transition hover:brightness-110 active:scale-[0.99]"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold-400/20 text-gold-400">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+              <path d="M12 2l1.9 5.6L19.5 9l-4.5 3.3 1.7 5.7L12 14.8 7.3 18l1.7-5.7L4.5 9l5.6-1.4z" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.95rem] font-bold text-cream-50">Your Recap</span>
+            <span className="block text-[0.8125rem] text-cream-200">Your top songs &amp; artists, wrapped up</span>
+          </span>
+          <span className="text-cream-200" aria-hidden>›</span>
+        </button>
+      )}
       {onRepeat && (
         <Shelf title="Made for you">
           <button
