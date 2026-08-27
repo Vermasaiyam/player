@@ -363,9 +363,25 @@ export default function PlayerHost() {
      * a stalled network), so the UI has to re-derive rather than assume. This
      * is also what makes returning to an idle tab correct without a refresh.
      */
+    let lastResumeWrite = 0;
     const reconcile = () => {
       const { player, playing, position, duration, intent, stalled, engine, set, tracks, index } =
         usePlayer.getState();
+
+      // Keep the resume point LIVE in the URL — every few seconds, not only on
+      // track change or pagehide. pagehide+replaceState is raced by the reload on
+      // some browsers (a refresh "worked once then reset to track 1"), and
+      // reopening the source rewrites the URL and strips the point; a live write
+      // puts it straight back. Written whenever there is something to resume TO
+      // (playing, or a restored track/position) so a fresh cold load is never
+      // clobbered with track 0 at 0:00.
+      if (
+        (playing || index > 0 || position > 3) &&
+        Date.now() - lastResumeWrite > 4000
+      ) {
+        lastResumeWrite = Date.now();
+        writeResumeToUrl();
+      }
       /**
        * IS THERE STILL AN EMBED?
        *
