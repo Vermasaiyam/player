@@ -284,6 +284,7 @@ function MoreMenu({
         type="button"
         className="pill !py-1.5 !text-[0.71875rem]"
         aria-expanded={open}
+        data-tour="change-list"
         {...labelled('More actions')}
         onClick={() => setOpen((v) => !v)}
       >
@@ -296,7 +297,6 @@ function MoreMenu({
           <button
             type="button"
             className={row}
-            data-tour="change-list"
             onClick={() => {
               set({ libraryOpen: true });
               setOpen(false);

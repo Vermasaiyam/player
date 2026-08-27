@@ -51,7 +51,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'welcome',
     target: null,
     title: 'Welcome to Mehfil',
-    body: 'A quiet place to play the playlists you already have. This short tour points out everything, and you can leave at any time — press Escape, or use Skip.',
+    body: 'Every app’s premium, free, in one place — your playlists from six services, audio or video, and jams with friends. If you know Spotify, you already know your way around. This short tour points out everything; leave any time — press Escape, or use Skip.',
   },
   {
     id: 'paste',
@@ -125,9 +125,10 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'change',
+    // NOTE: targets the player's "More" button (data-tour="change-list").
     target: 'change-list',
-    title: 'Something else',
-    body: 'Done with this playlist? This clears it and brings back the box to paste a new link.',
+    title: 'More to do here',
+    body: 'The heart likes a song; this “More” button holds the rest — change playlist, add to a playlist, save, share and open elsewhere — grouped where Spotify keeps them.',
     needsTrack: true,
     place: 'top',
     before: closePanels,
