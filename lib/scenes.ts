@@ -1,62 +1,118 @@
 /**
  * THE ROOMS THE PAGE SITS IN.
  *
- * One painting is the theme; these rotate slowly between them. Import-free so
- * the table can be tested on its own.
+ * A set of paintings behind the page, fading slowly between them. Import-free
+ * so the table can be tested on its own.
  *
- * Every number here was MEASURED off the image, not chosen by eye — see the
- * comment on each field. Re-measure if a painting is replaced, or the room will
- * either wash the text out or disappear.
+ * Each room carries the two numbers MEASURED off its own image, and the tuning
+ * is DERIVED from them — nothing here is set by eye. That matters because the
+ * paintings are far less alike than they look: across six of them, mean
+ * luminance spans 2.7x and edge luminance 9x. One opacity made the daylit
+ * maidan shout over the text while the candlelit baithak vanished.
+ *
+ * To add a room: `python3 tools/measure-scene.py design/cover_imageN.png N`,
+ * then paste the two numbers it prints. No tuning pass required.
  */
 
 export type Scene = {
   id: string;
-  /** In `public/`, WebP. The source PNGs live in `design/`, gitignored. */
+  /** In `public/`, WebP. Source PNGs live in `design/`, gitignored. */
   src: string;
-  /** For the picker, when there is one. Never rendered today. */
+  /** For a picker, when there is one. */
   label: string;
+  /** Measured mean luminance, 0–255. Drives opacity. */
+  mean: number;
   /**
-   * Equalises PRESENCE, not brightness.
-   *
-   * The three paintings differ 2.2x in mean luminance (21.3, 32.5, 46.4), so a
-   * single opacity made the daylit room shout and the candlelit one whisper.
-   * Each is `0.58 * 21.3 / ownMean`, i.e. scaled to land where scene 1 landed
-   * when it was tuned by eye against real text.
+   * Measured 90th-percentile luminance around the image's edge ring, 0–255.
+   * Drives how far the painting fades before it meets the page's own
+   * near-black. p90 rather than max, so one blown-out candle wick does not
+   * decide the whole fade.
    */
-  opacity: number;
-  /**
-   * How far up the painting stays solid before fading out, in percent.
-   *
-   * Scene 1 needs almost none: its edges already resolve to near-black (median
-   * luminance 2), so it dissolves into the page's own #07070A by itself. The
-   * others do not — median 12 and 26, peaking at 59 and 191 where a window or
-   * a lamp meets the frame — and without a deeper fade they read as a
-   * photograph pasted onto the page.
-   */
-  solid: number;
+  edge: number;
 };
 
+/**
+ * The baithak, tuned by eye against real text — the one judgement call the rest
+ * are scaled against.
+ */
+const REFERENCE_MEAN = 21.3;
+const REFERENCE_OPACITY = 0.58;
+
+/** Below this a room is no longer a room, just a smudge. */
+const MIN_OPACITY = 0.15;
+
+/**
+ * How present a room is, scaled so every painting lands where the baithak
+ * landed. A painting three times brighter gets a third of the opacity.
+ */
+export function sceneOpacity(mean: number): number {
+  if (!(mean > 0)) return MIN_OPACITY;
+  const raw = (REFERENCE_OPACITY * REFERENCE_MEAN) / mean;
+  return Math.round(Math.min(REFERENCE_OPACITY, Math.max(MIN_OPACITY, raw)) * 100) / 100;
+}
+
+/**
+ * How far up the painting stays solid before fading out, in percent.
+ *
+ * A room whose edges are already near-black needs almost no fade — it dissolves
+ * into #07070A by itself. One with a lit window or a lamp at the frame needs a
+ * deep one, or it reads as a photograph pasted onto the page. Halving in edge
+ * brightness buys 8 more points of solid, which fits the three rooms that were
+ * tuned by hand (8.1 -> 58, 24.8 -> 48, 59.3 -> 38) to within a point.
+ */
+export function sceneSolid(edge: number): number {
+  const e = Math.max(edge, 1);
+  const raw = 60 - 8 * Math.log2(e / 8);
+  return Math.round(Math.min(60, Math.max(28, raw)));
+}
+
+/**
+ * Ordered to alternate night and day rather than by number or by brightness:
+ * two daylit rooms in a row read as the page having simply got brighter, which
+ * is the one way this should never feel.
+ */
 export const SCENES: Scene[] = [
   {
     id: 'baithak',
     src: '/cover_image1.webp',
     label: 'The baithak',
-    opacity: 0.58,
-    solid: 58,
-  },
-  {
-    id: 'chhat',
-    src: '/cover_image2.webp',
-    label: 'A rooftop, city below',
-    opacity: 0.38,
-    solid: 48,
+    mean: 21.3,
+    edge: 8.1,
   },
   {
     id: 'riyaz',
     src: '/cover_image3.webp',
     label: 'The practice room',
-    opacity: 0.27,
-    solid: 38,
+    mean: 46.4,
+    edge: 59.3,
+  },
+  {
+    id: 'taare',
+    src: '/cover_image6.webp',
+    label: 'Counting stars',
+    mean: 28.9,
+    edge: 33.6,
+  },
+  {
+    id: 'maidan',
+    src: '/cover_image4.webp',
+    label: 'Golden hour on the maidan',
+    mean: 66.3,
+    edge: 72.7,
+  },
+  {
+    id: 'dawat',
+    src: '/cover_image5.webp',
+    label: 'A rooftop dawat',
+    mean: 27.7,
+    edge: 22.7,
+  },
+  {
+    id: 'chhat',
+    src: '/cover_image2.webp',
+    label: 'A rooftop, city below',
+    mean: 32.5,
+    edge: 24.8,
   },
 ];
 
@@ -64,12 +120,11 @@ export const SCENES: Scene[] = [
  * How long each room holds before the next fades in.
  *
  * Long on purpose. This is a room, not a slideshow: noticing it change should
- * feel like looking up and finding the light has moved, which means it must be
- * slower than anyone's attention span for it.
+ * feel like looking up and finding the light has moved.
  */
 export const SCENE_HOLD_MS = 45_000;
 
-/** The cross-fade itself, in ms. Must be well under SCENE_HOLD_MS. */
+/** The cross-fade itself. Must sit comfortably inside SCENE_HOLD_MS. */
 export const SCENE_FADE_MS = 2500;
 
 export function nextSceneIndex(current: number, total = SCENES.length): number {

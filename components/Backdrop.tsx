@@ -3,7 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { caps } from '@/lib/device';
-import { SCENES, SCENE_FADE_MS, SCENE_HOLD_MS, nextSceneIndex } from '@/lib/scenes';
+import {
+  SCENES,
+  SCENE_FADE_MS,
+  SCENE_HOLD_MS,
+  nextSceneIndex,
+  sceneOpacity,
+  sceneSolid,
+} from '@/lib/scenes';
 
 /**
  * The room the player sits in: a real 3D scene rather than a flat gradient.
@@ -31,6 +38,18 @@ export default function Backdrop() {
    */
   const [room, setRoom] = useState(0);
 
+  /**
+   * Which rooms have been mounted at all.
+   *
+   * Six paintings are 809KB. Rendering them all up front spends that before a
+   * note has played, on a page whose whole promise is that it works on a weak
+   * connection — and five of them are invisible for the first three quarters of
+   * an hour. A room is mounted when it is about to be lit, and never unmounted:
+   * once fetched it is in the browser's cache, and keeping the element means the
+   * cross-fade back to it has something to fade.
+   */
+  const [seen, setSeen] = useState<number[]>([0]);
+
   useEffect(() => {
     // Lite mode (slow network, few cores, little RAM, or reduce-motion) keeps
     // the first room and never changes it. The painting stays — it is the
@@ -41,7 +60,15 @@ export default function Backdrop() {
       // A hidden tab must not cross-fade: the work is invisible, and on a phone
       // this is exactly the sort of background timer that gets the page frozen.
       if (typeof document !== 'undefined' && document.hidden) return;
-      setRoom((n) => nextSceneIndex(n));
+      setRoom((n) => {
+        const next = nextSceneIndex(n);
+        // Mount it in the same batch as lighting it. The fade runs for 2.5s
+        // from zero opacity, so a fetch that lands inside that window is
+        // invisible; one that lands later simply arrives a moment into the
+        // fade, which is still a fade and not a pop.
+        setSeen((was) => (was.includes(next) ? was : [...was, next]));
+        return next;
+      });
     }, SCENE_HOLD_MS);
 
     return () => window.clearInterval(id);
@@ -147,31 +174,33 @@ export default function Backdrop() {
          * no room at all. Lite mode drops its parallax instead (globals.css).
          */}
         <div className="room depth-room absolute inset-x-0 bottom-0 h-[46vh] select-none overflow-hidden md:h-[62vh]">
-          {SCENES.map((s, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={s.id}
-              src={s.src}
-              alt=""
-              aria-hidden
-              fetchPriority={i === 0 ? 'high' : 'low'}
-              decoding="async"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom transition-opacity ease-in-out motion-reduce:transition-none"
-              style={{
-                /**
-                 * `--room-dim` is 0.78 below md and 1 above (globals.css), so
-                 * the phone gets a fainter room without duplicating the
-                 * measured opacities into a second breakpoint's worth of
-                 * classes. The crop puts the lamplight behind the faintest
-                 * text on the page there.
-                 */
-                opacity: i === room ? `calc(var(--room-dim, 1) * ${s.opacity})` : 0,
-                transitionDuration: `${SCENE_FADE_MS}ms`,
-                maskImage: `linear-gradient(to top, #000 ${s.solid}%, transparent 100%)`,
-                WebkitMaskImage: `linear-gradient(to top, #000 ${s.solid}%, transparent 100%)`,
-              }}
-            />
-          ))}
+          {SCENES.map((s, i) =>
+            seen.includes(i) ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={s.id}
+                src={s.src}
+                alt=""
+                aria-hidden
+                fetchPriority={i === 0 ? 'high' : 'low'}
+                decoding="async"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom transition-opacity ease-in-out motion-reduce:transition-none"
+                style={{
+                  /**
+                   * `--room-dim` is 0.78 below md and 1 above (globals.css), so
+                   * a phone gets a fainter room without a second breakpoint's
+                   * worth of classes: the crop puts the painting's brightest
+                   * light behind the faintest text on the page there.
+                   */
+                  opacity:
+                    i === room ? `calc(var(--room-dim, 1) * ${sceneOpacity(s.mean)})` : 0,
+                  transitionDuration: `${SCENE_FADE_MS}ms`,
+                  maskImage: `linear-gradient(to top, #000 ${sceneSolid(s.edge)}%, transparent 100%)`,
+                  WebkitMaskImage: `linear-gradient(to top, #000 ${sceneSolid(s.edge)}%, transparent 100%)`,
+                }}
+              />
+            ) : null,
+          )}
         </div>
 
         {/* The artwork tints the whole room, closest to the camera so it drifts
