@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Instrument_Serif, Tiro_Devanagari_Hindi } from 'next/font/google';
 import { FAQS } from '@/lib/faq';
+import GetAppPrompt from '@/components/GetAppPrompt';
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -255,7 +256,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <GetAppPrompt />
+        {children}
+      </body>
     </html>
   );
 }
