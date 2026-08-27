@@ -96,13 +96,13 @@ export function addSong(id: string): Stats {
   return next;
 }
 
-/** "3 hours 12 minutes", "12 minutes", "under a minute" — never "0h 0m". */
+/** Compact: "4 hr 51 min", "12 min", "under a minute" — never "0h 0m". The long
+ *  form ("4 hours, 51 minutes") ran too wide wherever a total is shown. */
 export function humanTime(seconds: number): string {
   if (seconds < 60) return 'under a minute';
   const mins = Math.floor(seconds / 60);
-  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'}`;
+  if (mins < 60) return `${mins} min`;
   const hours = Math.floor(mins / 60);
   const rest = mins % 60;
-  const h = `${hours} hour${hours === 1 ? '' : 's'}`;
-  return rest ? `${h} ${rest} minute${rest === 1 ? '' : 's'}` : h;
+  return rest ? `${hours} hr ${rest} min` : `${hours} hr`;
 }
