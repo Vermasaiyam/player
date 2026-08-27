@@ -81,12 +81,21 @@ export default function MiniPlayer() {
     if ((e.target as HTMLElement).closest('input, a, button:not([data-open])')) return;
     dragged.current = false;
     dragFrom.current = e.clientX;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    // NOT setPointerCapture here. Capturing on a plain click retargets the click
+    // to THIS div, so the "Back to the song" button's onClick never fired and
+    // tapping the bar did nothing. Capture only once a real drag begins (below).
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (dragFrom.current == null) return;
     const dx = e.clientX - dragFrom.current;
-    if (Math.abs(dx) > 6) dragged.current = true;
+    if (Math.abs(dx) > 6 && !dragged.current) {
+      dragged.current = true; // a real swipe now — take the pointer so it tracks
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        /* capture can fail if the pointer already ended */
+      }
+    }
     setDragX(dx);
   };
   const onPointerUp = () => {
