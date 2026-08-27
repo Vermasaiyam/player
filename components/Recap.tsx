@@ -135,10 +135,26 @@ export default function Recap() {
   }, [open, index, slides.length]);
 
   // Auto-advance like an Instagram/status story: each card holds ~6s, then the
-  // next slides in. Stops on the last (summary) card rather than closing.
+  // next slides in. On the last (summary) card it doesn't advance — instead the
+  // soundtrack stops when the hold elapses, so the recap ends rather than
+  // looping a song forever (Spotify doesn't keep playing at the end either).
   useEffect(() => {
-    if (!open || !ready || index >= slides.length - 1) return;
-    const t = setTimeout(() => setIndex((i) => i + 1), 6000);
+    if (!open || !ready) return;
+    const last = index >= slides.length - 1;
+    const t = setTimeout(() => {
+      if (last) {
+        const st = usePlayer.getState();
+        try {
+          st.player?.pauseVideo();
+        } catch {
+          /* no live player */
+        }
+        st.set({ playing: false, intent: 'pause' });
+        startedRef.current = false;
+      } else {
+        setIndex((i) => i + 1);
+      }
+    }, 6000);
     return () => clearTimeout(t);
   }, [open, ready, index, slides.length]);
 
@@ -158,7 +174,19 @@ export default function Recap() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black">
+    // A dimmed, blurred backdrop that CENTRES a phone-shaped story frame, so on a
+    // laptop/tablet the recap is the same tall phone layout (not stretched across
+    // the screen) with the rest of the app dimmed behind it. Clicking the
+    // backdrop (outside the frame) closes it. On a phone the frame fills the
+    // screen. Everything below is positioned relative to the frame, not the page.
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 sm:p-4 sm:backdrop-blur-sm"
+      onClick={close}
+    >
+      <div
+        className="relative h-full w-full overflow-hidden bg-black sm:h-[min(100%,880px)] sm:w-[min(100%,430px)] sm:rounded-3xl sm:shadow-2xl sm:ring-1 sm:ring-white/10"
+        onClick={(e) => e.stopPropagation()}
+      >
       <div className="absolute right-3 top-3 z-30 flex items-center gap-1">
         {ready && (
           <button
@@ -235,6 +263,7 @@ export default function Recap() {
           </button>
         </>
       )}
+      </div>
     </div>
   );
 }
