@@ -185,6 +185,26 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
+    /**
+     * SHARE BUNDLES — one short link that carries a whole library so someone can
+     * copy every playlist at once (see lib/playlistBundle). The link IS the
+     * secret: a random code nobody can guess or list, exactly like a jam code, so
+     * anyone with it may READ. Only a signed-in account may CREATE one (guests
+     * fall back to the self-contained long link), it is written once and never
+     * changed, and the payload is a single capped string so it cannot be abused
+     * to store arbitrary data. Nothing here identifies who made it.
+     */
+    match /shares/{code} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['b', 'at'])
+        && request.resource.data.b is string
+        && request.resource.data.b.size() > 0
+        && request.resource.data.b.size() <= 300000
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
     // Anything not named above is closed. New collections must be opened
     // deliberately, with their own checks, rather than inheriting a wildcard.
     match /{document=**} {

@@ -1,5 +1,6 @@
 import { usePlayer, type SavedList, type Track } from '@/store/player';
 import { fetchMeta } from '@/lib/meta';
+import { importSharedFromUrl } from '@/lib/playlistBundle';
 import { caps, touchDevice } from '@/lib/device';
 import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
@@ -1595,6 +1596,13 @@ function urlResumePoint(params: URLSearchParams): Resume | undefined {
 export function restoreSession(): void {
   const params = new URLSearchParams(window.location.search);
   const urlResume = urlResumePoint(params);
+
+  // A "copy all my playlists" link (?s=code or ?bundle=…) is not a request to
+  // play — import the whole library it carries and stop here.
+  if (params.has('s') || params.has('bundle')) {
+    void importSharedFromUrl(params.get('bundle'), params.get('s'));
+    return;
+  }
 
   const saved = usePlayer.getState();
 
