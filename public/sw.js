@@ -28,7 +28,7 @@
  * `/sw.js`, found the same bytes, and kept the old worker and its old policy.
  * A version bump is the only thing that makes an installed worker adopt one.
  */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL = `mehfil-shell-${VERSION}`;
 const STATIC = `mehfil-static-${VERSION}`;
 const IMAGES = `mehfil-img-${VERSION}`;
@@ -157,8 +157,18 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // Keep the shell fresh whenever the network does answer.
-          if (response.ok) {
+          /**
+           * Keep the shell fresh whenever the network does answer — but ONLY
+           * from the shell's own URL.
+           *
+           * This used to store every navigation under SHELL_URL, which was
+           * harmless while `/` was the only route: the response was always the
+           * player. It stopped being harmless the moment /faq, /download,
+           * /how-it-works and /spotify-to-youtube existed — visiting any of
+           * them online would overwrite the offline shell, and the next offline
+           * launch of `/` would serve that page's HTML instead of the player.
+           */
+          if (response.ok && url.pathname === SHELL_URL) {
             const copy = response.clone();
             void caches.open(SHELL).then((cache) => cache.put(SHELL_URL, copy));
           }
