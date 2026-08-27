@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SCENES,
+  soothingOrder,
   SCENE_HOLD_MS,
   SCENE_FADE_MS,
   nextSceneIndex,
@@ -83,4 +84,88 @@ test('rotation wraps, and visits every room before repeating', () => {
   assert.equal(seen.size, SCENES.length);
   assert.equal(i, 0, 'a full cycle returns to the first room');
   assert.equal(nextSceneIndex(0, 0), 0); // empty table must not divide by zero
+});
+
+// ── The rotation order ──────────────────────────────────────────────────────
+// Rotation is a loop, so the wrap from last back to first is a step like any
+// other, and the thing that tires eyes is a big jump in brightness.
+
+/** Every brightness step around the cycle, including the wrap. */
+function jumps(rooms: { mean: number }[]): number[] {
+  return rooms.map((r, i) => Math.abs(rooms[(i + 1) % rooms.length].mean - r.mean));
+}
+
+function worstJump(rooms: { mean: number }[]): number {
+  return Math.max(...jumps(rooms));
+}
+
+function permutations<T>(items: T[]): T[][] {
+  if (items.length <= 1) return [items];
+  const out: T[][] = [];
+  items.forEach((item, i) => {
+    const rest = [...items.slice(0, i), ...items.slice(i + 1)];
+    for (const tail of permutations(rest)) out.push([item, ...tail]);
+  });
+  return out;
+}
+
+test('the shown order is exactly the rooms, once each', () => {
+  assert.equal(SCENES.length, new Set(SCENES.map((s) => s.id)).size);
+  assert.deepEqual(
+    [...SCENES].map((s) => s.id).sort(),
+    [...soothingOrder(SCENES)].map((s) => s.id).sort(),
+  );
+});
+
+test('it opens on the dimmest room', () => {
+  const dimmest = [...SCENES].sort((a, b) => a.mean - b.mean)[0];
+  assert.equal(SCENES[0].id, dimmest.id);
+});
+
+test('no order of these rooms is gentler than the one shown', () => {
+  // Brute force. The claim is that soothingOrder minimises the LARGEST jump, so
+  // prove it against every alternative rather than trusting the reasoning.
+  if (SCENES.length > 8) return; // 9! and up is not worth the seconds
+  const best = Math.min(...permutations(SCENES).map(worstJump));
+  assert.equal(
+    worstJump(SCENES),
+    best,
+    `shown order jumps ${worstJump(SCENES).toFixed(1)}, best possible is ${best.toFixed(1)}`,
+  );
+});
+
+test('it beats the two orders that look reasonable and are not', () => {
+  const sortedWithWrap = [...SCENES].sort((a, b) => a.mean - b.mean);
+  // Alternating dark/bright — what this used to do, to make consecutive rooms
+  // feel distinct. That is the flicker, not the cure.
+  const alternating = (() => {
+    const asc = [...SCENES].sort((a, b) => a.mean - b.mean);
+    const dark = asc.slice(0, Math.ceil(asc.length / 2));
+    const light = asc.slice(Math.ceil(asc.length / 2));
+    return dark.flatMap((d, i) => (light[i] ? [d, light[i]] : [d]));
+  })();
+  assert.ok(worstJump(SCENES) < worstJump(sortedWithWrap));
+  assert.ok(worstJump(SCENES) <= worstJump(alternating));
+});
+
+test('soothingOrder survives degenerate tables', () => {
+  assert.deepEqual(soothingOrder([]), []);
+  const one = [{ id: 'a', src: '/a.webp', label: 'A', mean: 10, edge: 1 }];
+  assert.deepEqual(soothingOrder(one), one);
+  // All equally bright: any order is fine, but it must still be a permutation.
+  const flat = [10, 10, 10].map((mean, i) => ({
+    id: `r${i}`,
+    src: `/r${i}.webp`,
+    label: `R${i}`,
+    mean,
+    edge: 1,
+  }));
+  assert.equal(soothingOrder(flat).length, 3);
+  assert.equal(worstJump(soothingOrder(flat)), 0);
+});
+
+test('soothingOrder does not mutate what it is given', () => {
+  const before = SCENES.map((s) => s.id);
+  soothingOrder(SCENES);
+  assert.deepEqual(SCENES.map((s) => s.id), before);
 });
