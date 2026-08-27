@@ -23,6 +23,7 @@ import Lyrics from '@/components/Lyrics';
 import About from '@/components/About';
 import Announcer from '@/components/Announcer';
 import Faq from '@/components/Faq';
+import FaqSchema from '@/components/FaqSchema';
 import Feedback from '@/components/Feedback';
 import Footer from '@/components/Footer';
 import Tour from '@/components/Tour';
@@ -117,6 +118,9 @@ export default function Page() {
         <About />
       </div>
       <Faq />
+      {/* The FAQPage markup for the answers Faq renders above. Only the two
+          pages that show them may carry it — see components/FaqSchema.tsx. */}
+      <FaqSchema />
       <Feedback />
       <Footer />
 

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Instrument_Serif, Tiro_Devanagari_Hindi } from 'next/font/google';
-import { FAQS } from '@/lib/faq';
 import GetAppPrompt from '@/components/GetAppPrompt';
 import {
   SITE_DESCRIPTION,
@@ -208,20 +207,6 @@ const structuredData = {
       description: SITE_DESCRIPTION,
       inLanguage: 'en',
       publisher: { '@id': absolute('/#app') },
-    },
-    {
-      /**
-       * Built from the SAME array the visible FAQ section renders, so the
-       * markup can never describe an answer that is not on the page — which is
-       * a guidelines violation, and gets the whole block ignored.
-       */
-      '@type': 'FAQPage',
-      '@id': absolute('/#faq'),
-      mainEntity: FAQS.map(({ q, a }) => ({
-        '@type': 'Question',
-        name: q,
-        acceptedAnswer: { '@type': 'Answer', text: a },
-      })),
     },
   ],
 };
