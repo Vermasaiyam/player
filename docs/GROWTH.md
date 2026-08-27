@@ -3,14 +3,33 @@
 Staying on `https://mehfilmusic.vercel.app`. Every step here is free of charge,
 in the order it has to happen. Tick them off as you go.
 
-**Phase 1 gates everything.** Until Google has the site in its index, nothing
-else you do registers anywhere.
+## Where you are right now
+
+**Last updated: 27 August 2026.** Phase 1 is done — the site is verified in
+Search Console and the homepage is in Google's index. Phase 5 is done — the four
+content pages are built and live. What is left is off-page, and none of it needs
+code.
+
+| | |
+|---|---|
+| In Google's index | ✓ homepage, confirmed by `site:mehfilmusic.vercel.app` |
+| Pages live | 5 — the player and four content pages |
+| Sitemap | 5 URLs, served and valid |
+| Search Console | verified, reporting |
+| Bing | not done — step 6 |
+| Backlinks | still essentially zero — Phase 2 |
+
+**Do these four things next, in this order:** step 20 (request indexing for the
+four new pages), step 4 again (resubmit the sitemap so it reads 5 URLs), step 6
+(Bing), step 8 (the GitHub Website field). The full ordered list is at the
+bottom under [Next, in order](#next-in-order).
 
 ---
 
 ## The diagnosis
 
-Every technical check passes. Verified against the live site:
+The original diagnosis, kept because the reasoning still holds — with the two
+items that have since been fixed struck through. Verified against the live site:
 
 | Check | State |
 |---|---|
@@ -24,19 +43,22 @@ Every technical check passes. Verified against the live site:
 | 8,861 characters of server-rendered text | ✓ |
 | FAQ answers present in the HTML, not only in JSON-LD | ✓ |
 | Search Console verification wired to an env var | ✓ |
-| **Indexed by Google** | **✗** |
+| A separate document per query, not one URL for all of them | ✓ *(step 19)* |
+| Each content page canonicalising to itself, not to `/` | ✓ *(step 19)* |
+| **Indexed by Google** | **✓ homepage** — the four new pages are pending step 20 |
 
 **There is no technical SEO work left**, which is worth saying plainly: no code
-change will help from here. Three things are holding the site back and all three
-are off-page.
+change will help from here. Of the three things that were holding the site back,
+two are now fixed and the third is the only one that matters.
 
-1. **Not in the index.** `site:mehfilmusic.vercel.app` returns nothing. Google
-   has never been told the site exists. Easiest of the three to fix.
-2. ~~**One page.**~~ Fixed in step 19: four content pages now exist, each
-   aimed at one phrase, so they no longer compete with the brand name on a
-   single URL.
-3. **Zero backlinks.** For a new site with no history, links are essentially the
-   only evidence Google has that it is real.
+1. ~~**Not in the index.**~~ Fixed. `site:mehfilmusic.vercel.app` returns the
+   homepage, with the correct title and description.
+2. ~~**One page.**~~ Fixed in step 19. Four content pages now exist, each aimed
+   at one phrase, so they no longer compete with the brand name on a single URL.
+3. **Zero backlinks.** Still true, and now the whole game. For a new site with no
+   history, links are essentially the only evidence Google has that it is real —
+   which makes Phase 2 and Phase 3, not more code, the thing that moves ranking
+   from here.
 
 One thing you cannot fix: **"mehfil music" is not a distinctive name.** *Mehfil*
 is a common Urdu/Hindi word — you are up against restaurants, wedding bands,
@@ -47,12 +69,19 @@ week one.
 
 # Phase 1 — Get into the index
 
-About an hour. Do this before anything else: a backlink pointing at a page
-Google has never crawled is worth nothing.
+**Done, except Bing (step 6), and step 4 needs one more submission.** Kept in
+full: the reasoning is on record, and it is what you would follow again for a
+custom domain, which counts as a separate property.
 
-### ☐ 1. Add the site to Google Search Console
+The original note still holds — a backlink pointing at a page Google has never
+crawled is worth nothing, which is why this came first.
+
+### ☑ 1. Add the site to Google Search Console — done
 
 *15 minutes. The highest-value action in this document.*
+
+**Already done** — the property exists and is verified. Kept here so the
+reasoning is on record, and in case the property ever has to be recreated.
 
 Go to <https://search.google.com/search-console> and sign in with the Google
 account you want to own this permanently.
@@ -73,7 +102,7 @@ On the verification screen, expand **HTML tag**. You will see:
 Copy **only the value inside `content="..."`** — not the whole tag. Leave the
 browser tab open; you come back to click Verify in step 3.
 
-### ☐ 2. Put that value into Vercel and redeploy
+### ☑ 2. Put that value into Vercel and redeploy — done
 
 *5 minutes.*
 
@@ -98,7 +127,7 @@ Deployments → newest one → ⋯ menu → Redeploy
 In the dialog, **untick "Use existing Build Cache"**. The tag is baked in at
 build time, so a cached build ships without it.
 
-### ☐ 3. Confirm the tag is live, then click Verify
+### ☑ 3. Confirm the tag is live, then click Verify — done
 
 *2 minutes.* Check before clicking Verify — a failed attempt sends you round the
 loop for no reason.
@@ -115,9 +144,13 @@ No terminal? Open the site, `Ctrl/Cmd+U` to view source, `Ctrl/Cmd+F` for
 
 Once it is there, hit **Verify** in the Search Console tab.
 
-### ☐ 4. Submit the sitemap
+**Confirmed live:** the tag renders on production, and the property is verified.
+Nothing to redo here unless the Vercel environment variable is ever removed.
 
-*2 minutes.*
+### ◐ 4. Submit the sitemap — done once, **do it again now**
+
+*2 minutes.* It was submitted when the site had one URL. The sitemap now has
+five, and Google will not notice until it is resubmitted.
 
 ```
 Search Console → left sidebar → Sitemaps
@@ -132,7 +165,7 @@ sitemap.xml
 Submit. Status should read **Success** with **5 discovered URLs** — the player
 and the four content pages.
 
-### ☐ 5. Request indexing by hand
+### ☑ 5. Request indexing by hand — done for the homepage
 
 *2 minutes. Do not skip this one.*
 
@@ -147,6 +180,9 @@ fetch it now.
 **Why it matters:** a sitemap puts you in a queue read whenever Google feels
 like it. Requesting indexing puts you in a priority queue. This is the
 difference between being found in days and being found in months.
+
+**Done for the homepage, which worked** — it is in the index. The four content
+pages built in step 19 each need the same treatment: that is step 20.
 
 ### ☐ 6. Add Bing Webmaster Tools
 
@@ -167,28 +203,33 @@ Then submit `sitemap.xml` under **Sitemaps**, and paste your homepage into
 search read from, and it indexes brand-new sites noticeably faster than Google —
 so this is often where you first appear.
 
-### ☐ 7. Check back in five days
+### ☑ 7. Check back in five days — done, you are in
 
-Search Google for exactly this:
+`site:mehfilmusic.vercel.app` returns the homepage, with the real title and
+description rather than a Vercel default. That is the gate cleared: everything
+in Phase 2 onwards now counts for something.
 
-```
-site:mehfilmusic.vercel.app
-```
+**One page indexed is not the same as ranking**, and the two are worth keeping
+apart in your head. Being in the index means you are *eligible* to appear.
+Where you appear for a given phrase is decided by everything in Phase 2 and 3.
 
-Your homepage appearing means you are in — move to Phase 2. Nothing back?
-Search Console → **Pages** tells you why:
+Re-run the same search whenever you want a count. Once step 20 has gone through
+it should return five results rather than one. If a page you submitted is still
+missing after a week, Search Console → **Pages** tells you why:
 
 | Status | Meaning |
 |---|---|
 | Discovered — currently not indexed | Google knows, has not crawled yet. Wait. |
-| Crawled — currently not indexed | Crawled and judged not worth indexing. Phase 2 is the cure. |
+| Crawled — currently not indexed | Crawled and judged not worth indexing. Backlinks (Phase 2) are the cure, not edits to the page. |
 | Excluded by 'noindex' | Should be impossible here — tell me if you see it. |
 
 ---
 
 # Phase 2 — Permanent free links
 
-Twenty minutes, once, and they stay forever.
+**Nothing here is done yet, and this is now the most valuable phase in the
+document.** Backlinks are the only one of the three original problems still
+standing. Twenty minutes, once, and they stay forever.
 
 ### ☐ 8. Put the URL in your GitHub repo's Website field
 
@@ -355,7 +396,10 @@ years; a link drop gets removed within the hour.
 
 ---
 
-# Phase 5 — The one thing that needs code
+# Phase 5 — The one thing that needed code
+
+**Built and live.** Steps 20 and 21 are yours, and step 20 is the most useful
+thing you can do today.
 
 ### ☑ 19. The four content pages — done
 
@@ -372,6 +416,32 @@ Each one is a separate document with its own title, description and canonical
 URL, all four are linked from the homepage footer, and the sitemap now carries
 five URLs instead of one.
 
+**Checked on production after deploying:**
+
+| Check | State |
+|---|---|
+| All four return `HTTP 200` | ✓ |
+| Each canonical points at itself, not at `/` | ✓ |
+| `sitemap.xml` lists 5 URLs | ✓ |
+| All four linked from the homepage footer | ✓ |
+| One `<h1>` per page, plus BreadcrumbList | ✓ |
+| FAQPage markup only where the answers are visible | ✓ |
+| Fits a 390px phone with no sideways scroll | ✓ |
+
+The canonical row is the one that mattered: the player deliberately
+canonicalises every `?list=` share URL onto `/`, and a content page that
+inherited that would have been indexed *as the homepage* and ranked for
+nothing, while looking completely finished. A test now fails if that breaks.
+
+Two things worth knowing about these pages, for later:
+
+- **They are why the app's offline shell was fixed.** The service worker had
+  been caching every page you visited as the offline homepage. Harmless with one
+  route; with five it meant an offline launch could open the FAQ instead of the
+  player.
+- **Adding a fifth page is one file.** Everything — sitemap, footer links,
+  canonical, breadcrumbs — follows from a single entry in `lib/pages.ts`.
+
 ### ☐ 20. Request indexing for each of them, by hand
 
 *10 minutes, and it is the whole point of the four pages.*
@@ -380,15 +450,31 @@ A page in the sitemap joins a queue Google reads whenever it feels like it.
 Requesting indexing puts it in a priority queue — this is the difference between
 days and months, and it is the same step 5 that got the homepage in.
 
-For **each** of the four URLs:
+For **each** of these five URLs — the four new pages, and the homepage again
+because its footer changed and that is how Google reaches the other four:
 
-1. Paste the full URL into the search bar at the top of Search Console
-   ("Inspect any URL") — e.g. `https://mehfilmusic.vercel.app/how-it-works`
-2. Wait for the result, then click **Request Indexing**
-3. Repeat for the next one
+```
+https://mehfilmusic.vercel.app/spotify-to-youtube
+https://mehfilmusic.vercel.app/how-it-works
+https://mehfilmusic.vercel.app/faq
+https://mehfilmusic.vercel.app/download
+https://mehfilmusic.vercel.app/
+```
 
-There is a daily quota of about ten of these, so four is comfortable. Then
-resubmit `sitemap.xml` under **Sitemaps** so the new count is picked up.
+1. Paste one full URL into the bar at the very top of Search Console
+   ("Inspect any URL")
+2. Wait for the live test — about a minute — then click **Request Indexing**
+3. Repeat with the next URL
+
+There is a daily quota of roughly ten, so five is comfortable. It is normal for
+the result to say "URL is not on Google" before you submit; that is what you are
+fixing.
+
+Then resubmit `sitemap.xml` under **Sitemaps** (step 4) so the discovered count
+goes from 1 to 5.
+
+**Expect 2–7 days** for these to appear. Re-running
+`site:mehfilmusic.vercel.app` is the check.
 
 ### ☐ 21. Read the query report once it fills
 
@@ -444,12 +530,38 @@ fifteen seconds.
 
 ---
 
-## This week, in order
+## Next, in order
 
-1. Steps 1–5 — Search Console: verify, submit sitemap, **Request Indexing**
-2. Step 6 — Bing, imported from Search Console
-3. Step 8 — the GitHub Website field *(10 seconds, permanent)*
-4. Step 10 — portfolio and LinkedIn
-5. Step 19 — ask me to build the content pages
+Phase 1 and Phase 5 are done. This is what is actually left, shortest first.
 
-Everything else follows from those.
+### Today — about 25 minutes
+
+| | Step | Why now |
+|---|---|---|
+| 1 | **Step 20** — request indexing for the four new pages + the homepage | The pages are live but unknown to Google. This is the priority queue rather than the "whenever we feel like it" queue. |
+| 2 | **Step 4 again** — resubmit `sitemap.xml` | It still reads 1 discovered URL. It should read 5. |
+| 3 | **Step 8** — the GitHub repo Website field and Topics | 10 seconds, and `github.com` is the highest-authority free link you will ever get. |
+| 4 | **Step 6** — Bing, imported from Search Console | Feeds DuckDuckGo, Ecosia and ChatGPT search, and indexes new sites faster than Google. Often where you appear first. |
+
+### This week
+
+| | Step | Why |
+|---|---|---|
+| 5 | **Step 10** — link it from your portfolio, GitHub profile, LinkedIn | Backlinks are now the only thing holding ranking back. Start with the ones you own outright. |
+| 6 | **Step 9** — a screenshot or GIF at the top of the README | Decides whether anyone who lands on the repo reads on. |
+
+### Four days after step 20
+
+| | Step | Why |
+|---|---|---|
+| 7 | **Step 21** — read Performance → Queries | The only honest list of what people type to reach you. Worth more than any keyword guess, including mine. |
+
+### Then, one at a time
+
+Phase 3 (Show HN, Product Hunt, Reddit, Peerlist) and Phase 4 (AlternativeTo, a
+technical post, directories, answering real questions). One per platform, spaced
+out — these are the ones that actually move "mehfil music", and they are worth
+preparing properly rather than rushing.
+
+**What not to bother with:** more code. Every technical check passes, and
+nothing in the site's markup is what is holding it back now.
