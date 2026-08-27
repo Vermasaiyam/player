@@ -36,6 +36,43 @@ caches and the resume point all live in the visitor's own `localStorage`.
 `lib/actions.ts:createPlayer` and never re-parented. Everything else is chrome
 around it.
 
+## 1b. The routes — one app, four documents
+
+`app/page.tsx` is the app: the player, and every `?list=` share link is that
+same document with a different queue loaded client side. It canonicalises to
+`/` for exactly that reason.
+
+Four static pages exist alongside it, and they are **not** part of the player:
+
+| Route | The query it exists to answer |
+| --- | --- |
+| `/spotify-to-youtube` | play spotify playlist on youtube free |
+| `/how-it-works` | music player without suggestions |
+| `/faq` | the long-tail questions (`lib/faq.ts`) |
+| `/download` | mehfil apk, playlist player android |
+
+They share `components/PageShell.tsx` and are registered once in
+`lib/pages.ts`, which `app/sitemap.ts` and the homepage footer both read.
+
+**Three rules, all of which have a silent failure mode:**
+
+1. **Add a page to `lib/pages.ts` and nowhere else.** The sitemap and the footer
+   follow from it. A page missing from the footer is an orphan Google largely
+   ignores; missing from the sitemap, it may never be crawled.
+2. **Use `pageMeta(slug)` for the page's `metadata`.** The root layout sets
+   `canonical: '/'`, so a page that does not override it is indexed *as the
+   homepage* and ranks for nothing — while looking completely finished.
+   `lib/pages.test.mts` fails if this breaks.
+3. **These pages stay server components.** No `'use client'`, and do not reuse
+   `TopBar`, `Backdrop` or `Footer` — all three read the store and would drag
+   the whole player onto a page that never plays anything. They currently ship
+   ~148 B of page JS each against the player's 85 kB.
+
+**FAQPage structured data may only appear where the answers are visible** —
+Google's rule, and it is why `components/FaqSchema.tsx` is rendered by `/` and
+`/faq` rather than sitting in the root layout's graph, where it applied to
+every route.
+
 ## 2. The two queue modes — the single most important concept
 
 `store/player.ts` has `mode: 'yt' | 'virtual'`.

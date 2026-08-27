@@ -29,7 +29,18 @@ export default function Faq() {
         Everything worth asking first
       </h2>
 
-      <div className="mt-8 flex flex-col gap-2.5">
+      <FaqList className="mt-8" />
+    </section>
+  );
+}
+
+/**
+ * Just the questions, no section heading — shared with `/faq`, which supplies
+ * its own. One copy of the markup, so the two can never look different.
+ */
+export function FaqList({ className = '' }: { className?: string }) {
+  return (
+    <div className={`flex flex-col gap-2.5 ${className}`}>
         {FAQS.map(({ q, a }) => (
           <div key={q} className="card-3d">
             <details className="glass group rounded-2xl px-5 py-4 sm:px-6">
@@ -50,7 +61,6 @@ export default function Faq() {
             </details>
           </div>
         ))}
-      </div>
-    </section>
+    </div>
   );
 }

@@ -32,8 +32,9 @@ are off-page.
 
 1. **Not in the index.** `site:mehfilmusic.vercel.app` returns nothing. Google
    has never been told the site exists. Easiest of the three to fix.
-2. **One page.** `app/page.tsx` is the only route, so the brand name and every
-   feature phrase compete on the same URL and dilute each other.
+2. ~~**One page.**~~ Fixed in step 19: four content pages now exist, each
+   aimed at one phrase, so they no longer compete with the brand name on a
+   single URL.
 3. **Zero backlinks.** For a new site with no history, links are essentially the
    only evidence Google has that it is real.
 
@@ -128,8 +129,8 @@ The field already shows your domain as a prefix. Type just:
 sitemap.xml
 ```
 
-Submit. Status should read **Success** with 1 discovered URL. One is correct —
-the site has a single page today. Phase 5 changes that.
+Submit. Status should read **Success** with **5 discovered URLs** — the player
+and the four content pages.
 
 ### ☐ 5. Request indexing by hand
 
@@ -356,24 +357,52 @@ years; a link drop gets removed within the hour.
 
 # Phase 5 — The one thing that needs code
 
-### ☐ 19. Ask me for the four content pages
+### ☑ 19. The four content pages — done
 
-*Free. You write nothing.*
+*Built. Live at:*
 
-The site has exactly one route today, so the brand name and every feature phrase
-compete on the same URL. Four static pages, each aimed at one thing someone
-types:
-
-| Page | Query it goes after |
+| Page | The query it goes after |
 |---|---|
 | `/spotify-to-youtube` | play spotify playlist on youtube free |
 | `/how-it-works` | music player without suggestions |
-| `/faq` | long-tail questions (content already exists in `lib/faq.ts`) |
+| `/faq` | the long-tail questions |
 | `/download` | mehfil apk, playlist player android |
 
-Static, sharing the existing layout, nothing added to the client bundle — and it
-multiplies the sitemap by four. These are winnable precisely because they are
-specific, in a way "mehfil music" is not.
+Each one is a separate document with its own title, description and canonical
+URL, all four are linked from the homepage footer, and the sitemap now carries
+five URLs instead of one.
+
+### ☐ 20. Request indexing for each of them, by hand
+
+*10 minutes, and it is the whole point of the four pages.*
+
+A page in the sitemap joins a queue Google reads whenever it feels like it.
+Requesting indexing puts it in a priority queue — this is the difference between
+days and months, and it is the same step 5 that got the homepage in.
+
+For **each** of the four URLs:
+
+1. Paste the full URL into the search bar at the top of Search Console
+   ("Inspect any URL") — e.g. `https://mehfilmusic.vercel.app/how-it-works`
+2. Wait for the result, then click **Request Indexing**
+3. Repeat for the next one
+
+There is a daily quota of about ten of these, so four is comfortable. Then
+resubmit `sitemap.xml` under **Sitemaps** so the new count is picked up.
+
+### ☐ 21. Read the query report once it fills
+
+*5 minutes, four days after step 20.*
+
+Search Console → **Performance** → **Queries** is the only honest list of what
+people actually type to reach you. What to look for:
+
+- **Impressions but no clicks** — you are appearing and being passed over. The
+  title or description for that page is the thing to change.
+- **A query you did not expect** — that is a page worth writing. It beats
+  guessing at keywords.
+- **"mehfil music" with a position in the 30s or worse** — normal for a new
+  site against a common word. It moves with links, not with edits.
 
 ---
 

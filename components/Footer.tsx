@@ -1,6 +1,7 @@
 'use client';
 
 import ShareButton from '@/components/ShareButton';
+import { CONTENT_PAGES } from '@/lib/pages';
 
 /**
  * Who made this, and how to reach them. Brand marks are inline paths rather
@@ -88,6 +89,24 @@ export default function Footer() {
           className="pill inline-flex items-center !px-3.5 !py-1.5 !text-[0.71875rem] text-cream-300"
         />
       </div>
+
+      {/*
+        THE ONLY PATH TO THE CONTENT PAGES, for a person and for a crawler.
+        Four pages nothing links to are four pages Google treats as orphans and
+        largely ignores, so this row is not decoration — it is what makes them
+        worth having. Plain anchors, from the registry in lib/pages.ts.
+      */}
+      <nav aria-label="More about Mehfil" className="mt-6 flex flex-wrap justify-center gap-2">
+        {CONTENT_PAGES.map((page) => (
+          <a
+            key={page.slug}
+            href={page.slug}
+            className="pill !px-3.5 !py-1.5 !text-[0.71875rem] text-cream-300"
+          >
+            {page.nav}
+          </a>
+        ))}
+      </nav>
 
       <div className="mt-8 flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="text-center sm:text-left">
