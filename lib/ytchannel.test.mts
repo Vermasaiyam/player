@@ -21,6 +21,11 @@ test('the shapes people actually paste are accepted', () => {
   assert.equal(channelPath('UCq-Fj5jknLsUf-MWSy4_brA'), 'channel/UCq-Fj5jknLsUf-MWSy4_brA');
   assert.equal(channelPath('https://www.youtube.com/user/tseries'), 'user/tseries');
   assert.equal(channelPath('https://www.youtube.com/c/tseries'), 'c/tseries');
+  // The @ or the domain left off — all still accepted as the handle.
+  assert.equal(channelPath('saiyam5'), '@saiyam5', 'a bare name, no @ and no domain');
+  assert.equal(channelPath('youtube.com/saiyam5'), '@saiyam5', 'no @ in the path');
+  assert.equal(channelPath('https://www.youtube.com/saiyam5'), '@saiyam5', 'no @, full url');
+  assert.equal(channelPath('@saiyam5'), '@saiyam5');
 });
 
 test('nothing that could redirect the fetch gets through', () => {

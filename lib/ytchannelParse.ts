@@ -36,14 +36,30 @@ export type ChannelPage = {
 export function channelPath(input: string): string | null {
   const raw = input.trim().slice(0, 2048);
   if (!raw) return null;
+  // Path traversal never survives into a channel handle — reject outright rather
+  // than relying on URL normalisation to collapse it.
+  if (raw.includes('..')) return null;
 
   const handle = /^@[A-Za-z0-9_.-]{1,60}$/;
   const name = /^[A-Za-z0-9_.-]{1,80}$/;
   const channelId = /^UC[A-Za-z0-9_-]{22}$/;
+  // YouTube's own routes — never a channel handle, so a bare one of these is not
+  // treated as "@word" (else youtube.com/watch would read as the channel @watch).
+  const reserved = new Set([
+    'watch', 'playlist', 'results', 'feed', 'shorts', 'embed', 'live', 'hashtag',
+    'channel', 'c', 'user', 'gaming', 'premium', 'account', 'oembed', 'v', 'about',
+  ]);
+  const asName = (s: string): string | null =>
+    name.test(s) && !reserved.has(s.toLowerCase()) ? `@${s}` : null;
 
   // A bare handle, which is what people copy out of the YouTube app.
   if (handle.test(raw)) return raw;
   if (channelId.test(raw)) return `channel/${raw}`;
+
+  // Not a URL — treat a bare name as the handle they forgot to prefix with @,
+  // so "saiyam5" works exactly like "@saiyam5" or "youtube.com/@saiyam5".
+  const looksUrl = raw.includes('/') || /^https?:/i.test(raw) || /youtube\.com/i.test(raw);
+  if (!looksUrl) return asName(raw);
 
   let url: URL;
   try {
@@ -63,7 +79,9 @@ export function channelPath(input: string): string | null {
     const ok = parts[0] === 'channel' ? channelId.test(segment) : name.test(segment);
     return ok ? `${parts[0]}/${segment}` : null;
   }
-  return null;
+  // A bare name in the path (youtube.com/saiyam5) — the @ they left off. Not a
+  // reserved route like /watch or /playlist.
+  return asName(parts[0]);
 }
 
 /** Pulls the data blob out of a channel page, then reads it. */
