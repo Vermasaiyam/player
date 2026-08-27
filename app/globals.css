@@ -234,6 +234,17 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
    as a room. */
 .depth-room {
   transform: translateZ(-560px) translateY(calc(var(--sy) * -34px)) scale(1.06);
+  /* Fainter on a phone: the crop there puts the painting's lamplight directly
+     behind the caption under the paste box, which is the faintest text on the
+     page. Read by each room's inline opacity so the MEASURED values in
+     lib/scenes.ts stay the single source of truth. */
+  --room-dim: 0.78;
+}
+
+@media (min-width: 768px) {
+  .depth-room {
+    --room-dim: 1;
+  }
 }
 
 /* ── Theater mode ────────────────────────────────────────────────────────

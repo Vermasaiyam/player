@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { caps } from '@/lib/device';
+import { SCENES, SCENE_FADE_MS, SCENE_HOLD_MS, nextSceneIndex } from '@/lib/scenes';
 
 /**
  * The room the player sits in: a real 3D scene rather than a flat gradient.
@@ -19,6 +20,32 @@ import { caps } from '@/lib/device';
 export default function Backdrop() {
   const artId = usePlayer((s) => s.tracks[s.index]?.id);
   const scene = useRef<HTMLDivElement>(null);
+
+  /**
+   * Which room is lit. Rotates on its own — see SCENE_HOLD_MS.
+   *
+   * Always starts at 0 rather than a random room: the server renders this too,
+   * and a random first index would differ between the server's HTML and the
+   * client's first paint, which React reports as a hydration mismatch and
+   * resolves by throwing the server's markup away.
+   */
+  const [room, setRoom] = useState(0);
+
+  useEffect(() => {
+    // Lite mode (slow network, few cores, little RAM, or reduce-motion) keeps
+    // the first room and never changes it. The painting stays — it is the
+    // identity — but nothing about it moves.
+    if (caps().lite || SCENES.length < 2) return;
+
+    const id = window.setInterval(() => {
+      // A hidden tab must not cross-fade: the work is invisible, and on a phone
+      // this is exactly the sort of background timer that gets the page frozen.
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setRoom((n) => nextSceneIndex(n));
+    }, SCENE_HOLD_MS);
+
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (caps().lite) return; // nothing to drive
@@ -119,22 +146,32 @@ export default function Backdrop() {
          * leave a cheap phone — or anyone who asked for reduced motion — with
          * no room at all. Lite mode drops its parallax instead (globals.css).
          */}
-        <div
-          className="room depth-room pointer-events-none absolute inset-x-0 bottom-0 h-[46vh] select-none overflow-hidden opacity-[0.45] md:h-[62vh] md:opacity-[0.58]"
-          style={{
-            maskImage: 'linear-gradient(to top, #000 58%, transparent 100%)',
-            WebkitMaskImage: 'linear-gradient(to top, #000 58%, transparent 100%)',
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/cover_image1.webp"
-            alt=""
-            aria-hidden
-            fetchPriority="low"
-            decoding="async"
-            className="h-full w-full object-cover object-bottom"
-          />
+        <div className="room depth-room absolute inset-x-0 bottom-0 h-[46vh] select-none overflow-hidden md:h-[62vh]">
+          {SCENES.map((s, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={s.id}
+              src={s.src}
+              alt=""
+              aria-hidden
+              fetchPriority={i === 0 ? 'high' : 'low'}
+              decoding="async"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom transition-opacity ease-in-out motion-reduce:transition-none"
+              style={{
+                /**
+                 * `--room-dim` is 0.78 below md and 1 above (globals.css), so
+                 * the phone gets a fainter room without duplicating the
+                 * measured opacities into a second breakpoint's worth of
+                 * classes. The crop puts the lamplight behind the faintest
+                 * text on the page there.
+                 */
+                opacity: i === room ? `calc(var(--room-dim, 1) * ${s.opacity})` : 0,
+                transitionDuration: `${SCENE_FADE_MS}ms`,
+                maskImage: `linear-gradient(to top, #000 ${s.solid}%, transparent 100%)`,
+                WebkitMaskImage: `linear-gradient(to top, #000 ${s.solid}%, transparent 100%)`,
+              }}
+            />
+          ))}
         </div>
 
         {/* The artwork tints the whole room, closest to the camera so it drifts
