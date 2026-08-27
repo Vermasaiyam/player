@@ -17,7 +17,8 @@ import {
   type PlayStat,
   type PlayStats,
 } from '@/lib/insights';
-import { Close } from '@/components/icons';
+import { Close, Share } from '@/components/icons';
+import { toast } from '@/lib/toast';
 
 /**
  * MEHFIL Recap — a Spotify-Wrapped-style story of your listening, built from the
@@ -182,13 +183,37 @@ export default function Recap() {
               />
             ))}
           </div>
+
+          {/* "Share this story", bottom-centre — the same place Spotify puts it. */}
+          <button
+            type="button"
+            onClick={() => shareStory(slides[index]?.share ?? 'My Mehfil Recap 🎶')}
+            className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-black transition hover:brightness-95 active:scale-95"
+          >
+            <Share className="text-[0.9rem]" />
+            Share this story
+          </button>
         </>
       )}
     </div>
   );
 }
 
-type Slide = { node: React.ReactNode; song: PlayStat | null };
+/** Share the current story as text — the Web Share sheet, or clipboard as a fallback. */
+async function shareStory(text: string): Promise<void> {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      await navigator.share({ text, title: 'My Mehfil Recap' });
+    } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+      toast('Recap copied to clipboard', 'ok');
+    }
+  } catch {
+    /* the user dismissed the share sheet — nothing to do */
+  }
+}
+
+type Slide = { node: React.ReactNode; song: PlayStat | null; share: string };
 
 function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
   const p = data.plays;
@@ -196,12 +221,14 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
   const topSong = top[0] ?? null;
   const slides: Slide[] = [];
   const thumb = (id?: string) => (id ? thumbUrl(id, caps().slowNetwork) : '');
+  const nowOf = (s?: PlayStat | null) => s?.title ?? undefined;
 
   // Intro
   slides.push({
     song: topSong,
+    share: `My Mehfil Recap 🎶 — ${humanTime(data.allTimeSeconds)} of listening, ${data.allTimeSongs} songs, ${data.uniqueArtists} artists.`,
     node: (
-      <Card className="from-[#FF2D55] to-[#0A0A0F]">
+      <StoryCard grad="from-[#3A2352] to-[#0C0A12]" now={nowOf(topSong)}>
         <h1 className="font-display text-4xl font-black leading-none text-white">
           YOUR
           <br />
@@ -213,8 +240,8 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
           {data.allTimeSongs} songs · {data.uniqueArtists} artists
           {(p?.currentStreak ?? 0) > 0 ? ` · 🔥 ${p!.currentStreak}-day streak` : ''}
         </p>
-        <p className="mt-auto text-sm text-white/70">Tap to continue →</p>
-      </Card>
+        <p className="mt-5 text-sm text-white/60">Tap to continue →</p>
+      </StoryCard>
     ),
   });
 
@@ -222,18 +249,16 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
   const lvl = levelOf(data.allTimeSeconds);
   slides.push({
     song: topSong,
+    share: `I'm in the ${lvl.pct} of Mehfil listeners — a ${lvl.tier} with ${humanTime(data.allTimeSeconds)} of listening. 🎶`,
     node: (
-      <Card className={lvl.grad}>
-        <div className="flex flex-1 flex-col justify-center">
-          <p className="text-xl font-semibold text-white/90">You&rsquo;re in the</p>
-          <p className="font-display text-7xl font-black leading-none text-white">{lvl.pct}</p>
-          <p className="text-xl font-semibold text-white/90">of Mehfil listeners</p>
-          <p className="mt-5 inline-flex w-fit rounded-full bg-white/20 px-4 py-2 text-sm font-bold text-white">
-            {lvl.tier} · {humanTime(data.allTimeSeconds)}
-          </p>
-        </div>
-        <p className="font-display text-lg font-black tracking-widest text-white">MEHFIL</p>
-      </Card>
+      <StoryCard grad={lvl.grad} now={nowOf(topSong)}>
+        <p className="text-xl font-semibold text-white/90">You&rsquo;re in the</p>
+        <p className="font-display text-7xl font-black leading-none text-white">{lvl.pct}</p>
+        <p className="text-xl font-semibold text-white/90">of Mehfil listeners</p>
+        <p className="mt-5 inline-flex w-fit rounded-full bg-white/20 px-4 py-2 text-sm font-bold text-white">
+          {lvl.tier} · {humanTime(data.allTimeSeconds)}
+        </p>
+      </StoryCard>
     ),
   });
 
@@ -241,8 +266,9 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
   if (p && p.topSongs.length > 0) {
     slides.push({
       song: p.topSongs[0],
+      share: `My top song on Mehfil: ${p.topSongs[0].title ?? 'Unknown'}${p.topSongs[0].artist ? ` — ${p.topSongs[0].artist}` : ''}. 🎶`,
       node: (
-        <Card className="from-[#FF3B30] to-[#7A0010]">
+        <StoryCard grad="from-[#8E2438] to-[#1A0A10]" now={nowOf(p.topSongs[0])}>
           <h2 className="font-display text-2xl font-black text-white">My Top Songs</h2>
           <ol className="mt-5 space-y-2">
             {p.topSongs.slice(0, 5).map((s, i) => (
@@ -250,8 +276,7 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
                 sub={`${s.artist ?? ''} · ${s.count} plays`} />
             ))}
           </ol>
-          <p className="mt-auto font-display text-lg font-black tracking-widest text-white">MEHFIL</p>
-        </Card>
+        </StoryCard>
       ),
     });
   }
@@ -260,8 +285,9 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
   if (p && p.topArtists.length > 0) {
     slides.push({
       song: artistSong(p) ?? topSong,
+      share: `My top artist on Mehfil: ${p.topArtists[0].artist}. 🎶`,
       node: (
-        <Card className="from-[#00C2FF] to-[#2A00B7]">
+        <StoryCard grad="from-[#1E4E6E] to-[#0A1016]" now={nowOf(artistSong(p) ?? topSong)}>
           <h2 className="font-display text-2xl font-black text-white">My Top Artists</h2>
           <ol className="mt-5 space-y-2">
             {p.topArtists.slice(0, 5).map((a, i) => (
@@ -269,8 +295,7 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
                 sub={`${a.songs} ${a.songs === 1 ? 'play' : 'plays'}`} />
             ))}
           </ol>
-          <p className="mt-auto font-display text-lg font-black tracking-widest text-white">MEHFIL</p>
-        </Card>
+        </StoryCard>
       ),
     });
   }
@@ -279,8 +304,9 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
   if (p && p.hasData) {
     slides.push({
       song: topSong,
+      share: `My Mehfil listening habits 🎶 — most active at ${p.hourly.length ? hourLabel(p.favoriteHour) : ''}${p.weekday.length ? `, top day ${WEEKDAYS[p.favoriteWeekday]}` : ''}.`,
       node: (
-        <Card className="from-[#1DB954] to-[#07321C]">
+        <StoryCard grad="from-[#1E5E44] to-[#0A1610]" now={nowOf(topSong)}>
           <h2 className="font-display text-2xl font-black text-white">Your Listening</h2>
           <div className="mt-3 space-y-4">
             {p.hourly.length > 0 && <Stat big={hourLabel(p.favoriteHour)} label="is when you press play the most" />}
@@ -288,8 +314,7 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
             {p.discoveries > 0 && <Stat big={`${p.discoveries} new songs`} label="you discovered" />}
             {p.longestStreak > 0 && <Stat big={`${p.longestStreak}-day streak`} label="your longest run of listening" />}
           </div>
-          <p className="mt-auto font-display text-lg font-black tracking-widest text-white">MEHFIL</p>
-        </Card>
+        </StoryCard>
       ),
     });
   }
@@ -297,23 +322,23 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
   // Finale
   slides.push({
     song: topSong,
+    share: topSong
+      ? `My #1 on Mehfil: ${topSong.title ?? 'Unknown'}${topSong.artist ? ` — ${topSong.artist}` : ''} (${topSong.count} plays). 🎶`
+      : 'My Mehfil Recap 🎶',
     node: (
-      <Card className="from-[#6A00F4] to-[#FFDE00]">
+      <StoryCard grad="from-[#4A2A6E] to-[#140A1E]" now={nowOf(topSong)}>
         {topSong && (
-          <div className="grid flex-1 place-items-center text-center">
-            <div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={thumb(topSong.videoId)} alt="" width={180} height={180}
-                className="mx-auto h-44 w-44 rounded-xl object-cover" />
-              <p className="mt-5 font-semibold text-black">My Top Song</p>
-              <p className="font-display text-2xl font-black text-black">{topSong.title ?? 'Unknown'}</p>
-              <p className="text-black">{topSong.artist ?? ''}</p>
-              <p className="mt-2 text-sm text-black/70">{topSong.count} plays · now playing</p>
-            </div>
+          <div className="text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={thumb(topSong.videoId)} alt="" width={200} height={200}
+              className="mx-auto h-48 w-48 rounded-xl object-cover" />
+            <p className="mt-5 font-semibold text-white/80">My Top Song</p>
+            <p className="font-display text-2xl font-black text-white">{topSong.title ?? 'Unknown'}</p>
+            <p className="text-white/85">{topSong.artist ?? ''}</p>
+            <p className="mt-2 text-sm text-white/70">{topSong.count} plays</p>
           </div>
         )}
-        <p className="text-center font-display text-xl font-black tracking-widest text-black">MEHFIL</p>
-      </Card>
+      </StoryCard>
     ),
   });
 
@@ -323,15 +348,16 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
 /**
  * A Spotify-Wrapped-style "top X%" tier. HEURISTIC from the listener's OWN
  * all-time minutes (thresholds below), not a live cross-user ranking — the app
- * has no global data — so the sub-line grounds it in their listening.
+ * has no global data — so the sub-line grounds it in their listening. Muted, not
+ * neon, matching the app.
  */
 function levelOf(seconds: number): { pct: string; tier: string; grad: string } {
   const min = seconds / 60;
-  if (min >= 6000) return { pct: 'Top 1%', tier: 'Legend', grad: 'from-[#FFD86B] to-[#5A3A00]' };
-  if (min >= 3000) return { pct: 'Top 5%', tier: 'Superfan', grad: 'from-[#FF6FD8] to-[#3B0A6B]' };
-  if (min >= 1200) return { pct: 'Top 10%', tier: 'Devoted', grad: 'from-[#19E39A] to-[#063B2E]' };
-  if (min >= 300) return { pct: 'Top 25%', tier: 'Regular', grad: 'from-[#37B6FF] to-[#0A1F5A]' };
-  return { pct: 'Top 50%', tier: 'Explorer', grad: 'from-[#B98CFF] to-[#1C1030]' };
+  if (min >= 6000) return { pct: 'Top 1%', tier: 'Legend', grad: 'from-[#6E5A1E] to-[#14100A]' };
+  if (min >= 3000) return { pct: 'Top 5%', tier: 'Superfan', grad: 'from-[#6E2A55] to-[#150A12]' };
+  if (min >= 1200) return { pct: 'Top 10%', tier: 'Devoted', grad: 'from-[#1E6E52] to-[#0A1410]' };
+  if (min >= 300) return { pct: 'Top 25%', tier: 'Regular', grad: 'from-[#244E7A] to-[#0A0F16]' };
+  return { pct: 'Top 50%', tier: 'Explorer', grad: 'from-[#463A6E] to-[#100C18]' };
 }
 
 /** The top artist's own most-played song, so the Top Artists slide plays them. */
@@ -348,12 +374,31 @@ function hourLabel(h: number): string {
   return `${hh} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-function Card({ children, className }: { children: React.ReactNode; className: string }) {
+/**
+ * The card scaffold: focal content vertically CENTRED so it fills the screen
+ * (not crammed at the top), on a deep muted gradient (top→bottom), with a
+ * now-playing line and the MEHFIL wordmark at the foot. Extra bottom padding
+ * leaves room for the floating Share pill.
+ */
+function StoryCard({
+  grad,
+  now,
+  children,
+}: {
+  grad: string;
+  now?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section
-      className={`flex h-full w-full flex-col bg-gradient-to-br px-7 pb-10 pt-16 ${className}`}
-    >
-      {children}
+    <section className={`flex h-full w-full flex-col bg-gradient-to-b px-7 pb-24 pt-16 ${grad}`}>
+      <div className="flex flex-1 flex-col justify-center overflow-y-auto">{children}</div>
+      {now && (
+        <p className="mt-4 flex items-center gap-2 truncate text-xs text-white/70">
+          <span aria-hidden>▶</span>
+          <span className="truncate">Now playing · {now}</span>
+        </p>
+      )}
+      <p className="mt-3 font-display text-lg font-black tracking-widest text-white">MEHFIL</p>
     </section>
   );
 }
