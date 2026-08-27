@@ -10,6 +10,8 @@ import {
 } from '@/store/player';
 import { openSaved, openSong } from '@/lib/actions';
 import { pushTextScale } from '@/lib/sync';
+import { buildShareAllUrl } from '@/lib/playlistBundle';
+import { toast } from '@/lib/toast';
 import { PLATFORM_NAME, parseSource } from '@/lib/importParse';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
@@ -157,6 +159,19 @@ export default function LibrarySheet() {
       </Section>
 
       <Section label={`Your playlists${library.length ? ` · ${library.length}` : ''}`}>
+        {ordered.length > 0 && (
+          // Share the WHOLE library in one link — whoever opens it copies every
+          // playlist in one go.
+          <div className="mb-1 flex justify-end px-3">
+            <button
+              type="button"
+              onClick={() => shareAllPlaylists(library)}
+              className="pill !py-1 !text-[0.6875rem]"
+            >
+              Share all
+            </button>
+          </div>
+        )}
         {ordered.length ? (
           ordered.map((entry) => {
             const active = playing(entry);
@@ -295,6 +310,28 @@ export default function LibrarySheet() {
       </Section>
     </Sheet>
   );
+}
+
+/** Build the "copy all my playlists" link and share it (sheet, then clipboard). */
+async function shareAllPlaylists(library: SavedList[]): Promise<void> {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const url = await buildShareAllUrl(origin, library);
+  const n = library.length;
+  const text = `My ${n} Mehfil playlist${n === 1 ? '' : 's'} — open this to copy them all in one go: ${url}`;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      await navigator.share({ text, title: 'My Mehfil playlists' });
+      return;
+    }
+  } catch {
+    /* dismissed — fall through to clipboard */
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Link copied — anyone who opens it copies all your playlists', 'ok');
+  } catch {
+    /* nothing more we can do */
+  }
 }
 
 const SOURCE: Record<string, string> = { mix: 'Mix', youtube: 'YouTube', own: 'Yours' };
@@ -479,55 +516,49 @@ function Row({
         )}
       </button>
 
-      {onTogglePin && (
-        // A pinned row keeps its star lit and visible; an unpinned one shows the
-        // outline star on hover/focus like the other row actions.
+      {/* A pinned row keeps its star lit and at the edge. */}
+      {onTogglePin && pinned && (
         <button
           type="button"
           onClick={onTogglePin}
-          aria-pressed={pinned}
-          {...labelled(pinned ? `Unpin ${title}` : `Pin ${title} to the top`)}
-          className={`icon-btn h-8 w-8 shrink-0 text-[0.8125rem] focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 ${
-            pinned ? 'text-gold-400 opacity-100' : 'opacity-0'
-          }`}
+          aria-pressed
+          {...labelled(`Unpin ${title}`)}
+          className="icon-btn h-8 w-8 shrink-0 text-[0.8125rem] text-gold-400"
         >
-          <Star className={pinned ? 'fill-current' : ''} />
+          <Star className="fill-current" />
         </button>
       )}
 
-      {onShare && (
-        // Share the playlist straight from here — no need to open it first.
-        <button
-          type="button"
-          onClick={onShare}
-          {...labelled(`Share ${title}`)}
-          className="icon-btn h-8 w-8 shrink-0 text-[0.8125rem] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
-        >
-          <Share />
-        </button>
-      )}
-
-      {onRename && (
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          {...labelled(`Rename ${title}`)}
-          className="icon-btn h-8 w-8 shrink-0 text-[0.8125rem] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
-        >
-          <Pencil />
-        </button>
-      )}
-
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          {...labelled(`Remove ${title}`)}
-          className="icon-btn h-8 w-8 shrink-0 text-[0.9375rem] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
-        >
-          <Trash />
-        </button>
-      )}
+      {/* The rest of the actions reveal on hover (always shown on touch) and take
+          NO space until they do — so nothing floats with dead space beside it. */}
+      <div className="hidden shrink-0 items-center gap-1 group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex">
+        {onTogglePin && !pinned && (
+          <button
+            type="button"
+            onClick={onTogglePin}
+            aria-pressed={false}
+            {...labelled(`Pin ${title} to the top`)}
+            className="icon-btn h-8 w-8 text-[0.8125rem]"
+          >
+            <Star />
+          </button>
+        )}
+        {onShare && (
+          <button type="button" onClick={onShare} {...labelled(`Share ${title}`)} className="icon-btn h-8 w-8 text-[0.8125rem]">
+            <Share />
+          </button>
+        )}
+        {onRename && (
+          <button type="button" onClick={() => setEditing(true)} {...labelled(`Rename ${title}`)} className="icon-btn h-8 w-8 text-[0.8125rem]">
+            <Pencil />
+          </button>
+        )}
+        {onRemove && (
+          <button type="button" onClick={onRemove} {...labelled(`Remove ${title}`)} className="icon-btn h-8 w-8 text-[0.9375rem]">
+            <Trash />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
