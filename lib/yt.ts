@@ -128,14 +128,15 @@ export function isMix(listId: string): boolean {
 /**
  * The video a mix is built around.
  *
- * An auto-generated mix carries its seed in the id itself (`RD` + the 11-char
- * video id), which is what makes a bare `list=RD…` link openable with nothing
- * else. The curated ones (`RDCLAK5…`, `RDAMVM…`, `RDMM…`) do not, so those need
- * the `v=` from the link the listener actually pasted.
+ * An auto-generated mix carries its seed in the id itself, which is what makes a
+ * bare `list=RD…` link openable with nothing else: a plain auto-mix is
+ * `RD` + the 11-char video id, and a "My Mix" is `RDMM` + the 11-char video id —
+ * so the `MM` is optional. The curated ones (`RDCLAK5…`, `RDAMVM…`) do not carry
+ * a bare seed, so those still need the `v=` from the link that was pasted.
  */
 export function mixSeed(listId: string, fromUrl: string | null): string | null {
   if (fromUrl) return fromUrl;
-  const seed = /^RD([A-Za-z0-9_-]{11})$/.exec(listId);
+  const seed = /^RD(?:MM)?([A-Za-z0-9_-]{11})$/.exec(listId);
   return seed ? seed[1] : null;
 }
 

@@ -469,13 +469,14 @@ test('pickLyrics ignores entries with no lyrics in them at all', () => {
 });
 
 test('humanTime never says "0 hours 0 minutes"', () => {
+  // Compact units (the Recap/Insights display), never "0 hours 0 minutes".
   assert.equal(humanTime(0), 'under a minute');
   assert.equal(humanTime(59), 'under a minute');
-  assert.equal(humanTime(60), '1 minute');
-  assert.equal(humanTime(120), '2 minutes');
-  assert.equal(humanTime(3600), '1 hour');
-  assert.equal(humanTime(3660), '1 hour 1 minute');
-  assert.equal(humanTime(11_520), '3 hours 12 minutes');
+  assert.equal(humanTime(60), '1 min');
+  assert.equal(humanTime(120), '2 min');
+  assert.equal(humanTime(3600), '1 hr');
+  assert.equal(humanTime(3660), '1 hr 1 min');
+  assert.equal(humanTime(11_520), '3 hr 12 min');
 });
 
 test('fold makes searching ignore case, accents and punctuation', () => {
@@ -619,4 +620,16 @@ test('toasts keep at most three, newest kept', () => {
   dismissToast(first);
   assert.equal(current.length, 3, 'dismissing an already-dropped toast changes nothing');
   resetToasts();
+});
+
+test('a mix seed is read from the id, My-Mix (RDMM) prefix included', () => {
+  // A plain auto-mix: RD + the 11-char seed video.
+  assert.equal(mixSeed('RDY3_eC0MkkJY', null), 'Y3_eC0MkkJY');
+  // A "My Mix": RDMM + the 11-char seed video — the MM must not be swallowed
+  // into the seed (this is the bare-list case, no v= in the URL).
+  assert.equal(mixSeed('RDMMY3_eC0MkkJY', null), 'Y3_eC0MkkJY');
+  // A pasted v= always wins over the id.
+  assert.equal(mixSeed('RDMMY3_eC0MkkJY', 'abcdefghijk'), 'abcdefghijk');
+  // Curated lists carry no bare seed, so without a v= there is nothing to read.
+  assert.equal(mixSeed('RDCLAK5uy_kLWtDPHYt5MvXypQjV6d7A8Zf0abc123', null), null);
 });
