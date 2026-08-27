@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { usePlayer } from '@/store/player';
+import { useEffect, useRef, useState } from 'react';
+import { usePlayer, type Track } from '@/store/player';
 import { saveCurrentList } from '@/lib/actions';
 import ShareButton from '@/components/ShareButton';
 import {
@@ -9,6 +9,7 @@ import {
   Heart,
   Library,
   Lyrics as LyricsIcon,
+  More,
   Plus,
   Screen,
   Swap,
@@ -212,43 +213,102 @@ export default function NowPlaying() {
         </button>
       </div>
 
-      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-3">
         <p className="max-w-[190px] truncate text-[0.71875rem] text-cream-600">
           {listTitle || (listId ? 'Playlist' : 'Single track')} · {index + 1}/{tracks.length}
         </p>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            // Open the library to pick another saved playlist or add one, rather
-            // than clearing back to an empty screen.
-            onClick={() => set({ libraryOpen: true })}
-            {...labelled('Change playlist')}
-            data-tour="change-list"
-            className="icon-btn h-9 w-9 text-[1rem]"
-          >
-            <Swap />
-          </button>
+        <div className="flex items-center gap-2">
+          {/* Like, out of the old icon row and onto a labelled pill — the one
+              action worth a visible word, the way the app now shows it. */}
           {track.id && (
             <button
               type="button"
               onClick={() => toggleLikeSong(track)}
               aria-pressed={liked}
-              {...labelled(liked ? 'Remove from Liked Songs' : 'Add to Liked Songs')}
-              className={`icon-btn h-9 w-9 text-[1rem] ${liked ? 'text-gold-400' : ''}`}
+              className={`pill !py-1.5 !text-[0.71875rem] ${liked ? 'text-gold-400' : ''}`}
             >
-              <Heart className={liked ? 'fill-current' : ''} />
+              <Heart className={liked ? 'fill-current text-gold-400' : 'text-gold-400'} />
+              {liked ? 'Liked' : 'Like'}
             </button>
           )}
-          {/*
-            Next to the heart, because liking a song and filing it are the same
-            impulse a moment apart. Shown whether or not the track has a video
-            id yet: an imported song has only a title until the queue reaches
-            it, and that is enough to put on a list.
-          */}
+          {/* Everything else, once a row of unlabelled icons, now a menu whose
+              rows say what they do — no guessing what a glyph means. */}
+          <MoreMenu track={track} listId={listId} saved={saved} query={query} />
+        </div>
+      </div>
+
+      <div className="mt-5 flex justify-center">
+        <BufferingBadge />
+      </div>
+    </article>
+  );
+}
+
+/**
+ * The player's overflow menu — what used to be a row of unlabelled icons, now
+ * rows that say what they do: change playlist, add to a playlist, save, share,
+ * open on YouTube, find on Spotify. Mirrors the app's "⋯" menu so nobody has to
+ * decode a glyph. Popover pattern matches Settings (outside-tap closes).
+ */
+function MoreMenu({
+  track,
+  listId,
+  saved,
+  query,
+}: {
+  track: Track;
+  listId: string | null;
+  saved: boolean;
+  query: string;
+}) {
+  const set = usePlayer((s) => s.set);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]);
+
+  const row =
+    'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-[0.8125rem] text-cream-100 transition hover:bg-white/[0.06]';
+
+  return (
+    <div className="relative" ref={box}>
+      <button
+        type="button"
+        className="pill !py-1.5 !text-[0.71875rem]"
+        aria-expanded={open}
+        {...labelled('More actions')}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <More className="text-[0.9375rem] text-gold-400" />
+        More
+      </button>
+
+      {open && (
+        <div className="absolute bottom-[calc(100%+10px)] left-1/2 z-50 w-[236px] -translate-x-1/2 rounded-2xl border border-white/10 bg-ink-700 p-2 text-left shadow-lift">
           <button
             type="button"
-            onClick={() =>
+            className={row}
+            data-tour="change-list"
+            onClick={() => {
+              set({ libraryOpen: true });
+              setOpen(false);
+            }}
+          >
+            <Swap className="text-[0.9375rem] text-gold-400" />
+            Change playlist
+          </button>
+          <button
+            type="button"
+            className={row}
+            onClick={() => {
               set({
                 addingSong: {
                   ...(track.id ? { id: track.id } : {}),
@@ -257,50 +317,51 @@ export default function NowPlaying() {
                   ...(track.art ? { art: track.art } : {}),
                   ...(track.seconds ? { seconds: track.seconds } : {}),
                 },
-              })
-            }
-            {...labelled('Add this song to a playlist')}
-            className="icon-btn h-9 w-9 text-[1rem]"
+              });
+              setOpen(false);
+            }}
           >
-            <Plus />
+            <Plus className="text-[0.9375rem] text-gold-400" />
+            Add to a playlist
           </button>
           {listId && (
             <button
               type="button"
-              onClick={saveCurrentList}
-              {...labelled(saved ? 'Playlist saved to library' : 'Save playlist to library')}
-              className={`icon-btn h-9 w-9 text-[1rem] ${saved ? 'text-gold-400' : ''}`}
+              className={row}
+              onClick={() => {
+                saveCurrentList();
+                setOpen(false);
+              }}
             >
-              <Library />
+              <Library className={`text-[0.9375rem] ${saved ? 'text-gold-400' : 'text-gold-400'}`} />
+              {saved ? 'Saved to library' : 'Save to library'}
             </button>
           )}
-          {/* Sharing what is playing is the commonest reason to reach for this row. */}
-          <ShareButton className="icon-btn h-9 w-9 text-[1rem] text-cream-300" />
+          <ShareButton kind="playlist" label="Share" className={row} />
           {track.id && (
             <a
               href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}
               target="_blank"
               rel="noreferrer noopener"
-              className="icon-btn h-9 w-9 text-[1rem]"
-              {...labelled('Open on YouTube')}
+              className={row}
+              onClick={() => setOpen(false)}
             >
-              <External />
+              <External className="text-[0.9375rem] text-gold-400" />
+              Open on YouTube
             </a>
           )}
           <a
             href={`https://open.spotify.com/search/${query}`}
             target="_blank"
             rel="noreferrer noopener"
-            className="pill !px-3 !py-1.5 !text-[0.71875rem]"
+            className={row}
+            onClick={() => setOpen(false)}
           >
-            Spotify
+            <External className="text-[0.9375rem] text-gold-400" />
+            Find on Spotify
           </a>
         </div>
-      </div>
-
-      <div className="mt-5 flex justify-center">
-        <BufferingBadge />
-      </div>
-    </article>
+      )}
+    </div>
   );
 }
