@@ -247,7 +247,15 @@ let wentHiddenAt = 0;
 let frontSince = 0;
 if (typeof document !== 'undefined') {
   const sample = () => {
-    const front = !document.hidden && document.hasFocus();
+    // "In front" = VISIBLE, not window-focused. On a desktop a visible tab is
+    // not backgrounded just because another app (a terminal, an editor) holds
+    // the OS focus — and a media key (F8) pressed then is the listener's own
+    // pause, which must stick. Requiring focus here made that pause read as a
+    // background interruption, and the resume loop pressed play a beat later:
+    // "I pause with F8 and it plays again after a second." A real background —
+    // a tab switch or a phone lock — goes document.hidden, which this still
+    // catches, so background-playback fighting is unchanged.
+    const front = !document.hidden;
     if (!front) frontSince = 0;
     else if (!frontSince) frontSince = Date.now();
     // Stamped on the TRANSITION only, so repeated blur events do not keep
@@ -973,8 +981,10 @@ function onStateChange(player: YT.Player, state: number): void {
     const outside =
       s.intent === 'play' &&
       typeof document !== 'undefined' &&
+      // VISIBLE is enough — see `sample()` above. A media key pressed while the
+      // page shows but the window is unfocused (working in another app) is still
+      // the listener's own pause; requiring focus here made it resume itself.
       !document.hidden &&
-      document.hasFocus() &&
       frontSince > 0 &&
       Date.now() - frontSince >= SETTLED_MS &&
       /**
