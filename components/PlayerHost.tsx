@@ -1059,6 +1059,26 @@ export default function PlayerHost() {
   // ── keyboard ──────────────────────────────────────────────────────────────
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // Media keys FIRST, before the text-field guard: some browsers deliver the
+      // hardware prev/play/next keys (F7/F8/F9 on a laptop) as ordinary key
+      // events named like this, rather than through the MediaSession handlers.
+      // On the OSes that DO route them to MediaSession, those handlers fire and
+      // these never do — so this is a harmless second path, not a duplicate.
+      // (Where the OS forwards none of them to the page — macOS Chrome sends
+      // only play/pause — nothing here can help; the keys never reach the tab.)
+      if (event.key === 'MediaTrackNext') {
+        usePlayer.getState().next();
+        return;
+      }
+      if (event.key === 'MediaTrackPrevious') {
+        usePlayer.getState().prev();
+        return;
+      }
+      if (event.key === 'MediaPlayPause') {
+        usePlayer.getState().toggle();
+        return;
+      }
+
       const target = event.target as HTMLElement | null;
       if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) {
         return;
