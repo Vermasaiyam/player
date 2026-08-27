@@ -1,17 +1,12 @@
 'use client';
 
+import { APP_EXTRAS } from '@/lib/appExtras';
+
 /**
  * "Get the app" — a download for the Android app.
  *
- * EVERY LINE HERE IS SOMETHING THE BROWSER CANNOT DO, and every one was checked
- * against the app before it was written. That is the whole method: a page full
- * of things this page already does is not a reason to install anything, and a
- * claim that turns out to be false is worse than no page at all — the download
- * is the moment someone decides to trust this.
- *
- * Left out on purpose, because the website does them too: signing in and having
- * your library follow you, bringing a YouTube channel across, synced lyrics,
- * speed. Real features, no reason to install.
+ * The list of what the app adds lives in `lib/appExtras.ts`, shared with the
+ * /download page so the two can never promise different things.
  *
  * The link is an env var so this repo never hard-codes a release URL, and so
  * the whole section simply disappears until an app has actually been published:
@@ -23,33 +18,6 @@
  * is not surprised by it.
  */
 const APK_URL = process.env.NEXT_PUBLIC_APK_URL;
-
-const EXTRAS: { title: string; body: string }[] = [
-  {
-    title: 'Download the whole playlist',
-    body: 'One song, a handful, or every track in the list — as audio, or as the video. It downloads in the background and you can stop any of it at any point.',
-  },
-  {
-    title: 'Then play it with no signal',
-    body: 'On a flight, on the underground, out where there are no bars. What you have downloaded plays the same as it does here.',
-  },
-  {
-    title: 'Search for any song at all',
-    body: 'Not only the ones you have already played. Type a name, get the song, press play — no link to find, nothing to paste.',
-  },
-  {
-    title: 'Every song survives a locked screen',
-    body: 'Not most of them. Lock the phone or open something else and it carries on, with the song and the controls where you expect them.',
-  },
-  {
-    title: 'Watch it, then walk away',
-    body: 'Full screen, double-tap to skip, the same speed control. Leave the app mid-video and the song hands itself over to the audio and keeps going.',
-  },
-  {
-    title: 'On your home screen',
-    body: 'A small widget showing what is playing. Tap it and you are back where you were.',
-  },
-];
 
 export default function AppDownload() {
   if (!APK_URL) return null;
@@ -72,7 +40,7 @@ export default function AppDownload() {
         </p>
 
         <ul className="mx-auto mt-7 grid max-w-xl gap-x-6 gap-y-5 text-left sm:grid-cols-2">
-          {EXTRAS.map(({ title, body }) => (
+          {APP_EXTRAS.map(({ title, body }) => (
             <li key={title}>
               <p className="text-[0.8125rem] font-medium text-cream-50">{title}</p>
               <p className="mt-1 text-[0.75rem] leading-relaxed text-cream-400">{body}</p>
