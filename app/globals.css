@@ -22,7 +22,9 @@
    */
   html {
     -webkit-tap-highlight-color: transparent;
-    font-size: calc(100% * var(--text-scale, 1));
+    /* 105% base: normal type was reading a touch small. The user's Large/Larger
+       steps multiply on top of this. */
+    font-size: calc(105% * var(--text-scale, 1));
   }
 
   body {
