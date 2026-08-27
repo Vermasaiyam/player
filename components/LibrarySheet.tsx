@@ -16,8 +16,11 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
-import { Heart, Pause, Pencil, Play, Star, Trash } from '@/components/icons';
+import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
+import { listShareUrl, performShare } from '@/lib/shareClient';
+import { shareText } from '@/lib/share';
+import { shareQuote } from '@/lib/quotes';
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'],
@@ -147,6 +150,26 @@ export default function LibrarySheet() {
               onTogglePin={() => togglePin(entry.list)}
               onRename={(name) => rename(entry.list, name)}
               onRemove={() => remove(entry.list)}
+              // Only a list with a source to reopen from can be shared as a link
+              // — an own/Mixes list lives only in this browser, so no Share on it.
+              onShare={
+                listShareUrl(entry)
+                  ? () => {
+                      const url = listShareUrl(entry);
+                      if (!url) return;
+                      void performShare(
+                        shareText({
+                          kind: 'playlist',
+                          url,
+                          listTitle: entry.name || entry.title,
+                          count: entry.count,
+                          quote: shareQuote(),
+                        }),
+                        'playlist',
+                      );
+                    }
+                  : undefined
+              }
             />
           ))
         ) : (
@@ -324,6 +347,7 @@ function Row({
   onTogglePin,
   onRename,
   onRemove,
+  onShare,
 }: {
   title: string;
   meta: string;
@@ -335,6 +359,7 @@ function Row({
   onTogglePin?: () => void;
   onRename?: (name: string) => void;
   onRemove?: () => void;
+  onShare?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -402,6 +427,18 @@ function Row({
           }`}
         >
           <Star className={pinned ? 'fill-current' : ''} />
+        </button>
+      )}
+
+      {onShare && (
+        // Share the playlist straight from here — no need to open it first.
+        <button
+          type="button"
+          onClick={onShare}
+          {...labelled(`Share ${title}`)}
+          className="icon-btn h-8 w-8 shrink-0 text-[0.8125rem] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+        >
+          <Share />
         </button>
       )}
 
