@@ -17,6 +17,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
+import { SongPanel, songsForList, type PanelSong } from '@/components/HomeShelves';
 import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { listShareUrl, performShare } from '@/lib/shareClient';
@@ -88,6 +89,25 @@ export default function LibrarySheet() {
   const currentId = usePlayer((s) => s.tracks[s.index]?.id);
   const toggle = usePlayer((s) => s.toggle);
 
+  // Playlists drop down to show their songs in place, exactly like the home
+  // shelves — one open at a time, a second tap on the same row closes it. The
+  // live queue feeds the open list its real songs once it has loaded.
+  const tracks = usePlayer((s) => s.tracks);
+  const playAt = usePlayer((s) => s.playAt);
+  const liveSongs: PanelSong[] = tracks.map((t) => ({
+    id: t.id ?? '',
+    title: t.title ?? t.query ?? 'Loading…',
+    artist: t.artist,
+    art: t.art,
+  }));
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const isActiveList = (key: string) => key === listId || key === sourceUrl;
+  const openList = (l: SavedList) => {
+    if (openKey === l.list) return setOpenKey(null);
+    if (!isActiveList(l.list)) openSaved(l);
+    setOpenKey(l.list);
+  };
+
   return (
     <Sheet
       tourTarget="library-open"
@@ -138,41 +158,66 @@ export default function LibrarySheet() {
 
       <Section label={`Your playlists${library.length ? ` · ${library.length}` : ''}`}>
         {ordered.length ? (
-          ordered.map((entry) => (
-            <Row
-              key={entry.list}
-              title={entry.name || entry.title}
-              meta={meta(entry)}
-              active={playing(entry)}
-              isPlaying={isPlaying}
-              pinned={entry.pinned}
-              onPlay={() => openSaved(entry)}
-              onToggle={toggle}
-              onTogglePin={() => togglePin(entry.list)}
-              onRename={(name) => rename(entry.list, name)}
-              onRemove={() => remove(entry.list)}
-              // Only a list with a source to reopen from can be shared as a link
-              // — an own/Mixes list lives only in this browser, so no Share on it.
-              onShare={
-                listShareUrl(entry)
-                  ? () => {
-                      const url = listShareUrl(entry);
-                      if (!url) return;
-                      void performShare(
-                        shareText({
-                          kind: 'playlist',
-                          url,
-                          listTitle: entry.name || entry.title,
-                          count: entry.count,
-                          quote: shareQuote(),
-                        }),
-                        'playlist',
-                      );
+          ordered.map((entry) => {
+            const active = playing(entry);
+            const expanded = openKey === entry.list;
+            return (
+            <div key={entry.list}>
+              <Row
+                title={entry.name || entry.title}
+                meta={meta(entry)}
+                active={active}
+                isPlaying={isPlaying}
+                pinned={entry.pinned}
+                expanded={expanded}
+                // Tapping the row drops its songs down in place (and plays it),
+                // like the home shelves — not a straight play-and-forget.
+                onExpand={() => openList(entry)}
+                onPlay={() => openSaved(entry)}
+                onToggle={toggle}
+                onTogglePin={() => togglePin(entry.list)}
+                onRename={(name) => rename(entry.list, name)}
+                onRemove={() => remove(entry.list)}
+                // Only a list with a source to reopen from can be shared as a link
+                // — an own/Mixes list lives only in this browser, so no Share on it.
+                onShare={
+                  listShareUrl(entry)
+                    ? () => {
+                        const url = listShareUrl(entry);
+                        if (!url) return;
+                        void performShare(
+                          shareText({
+                            kind: 'playlist',
+                            url,
+                            listTitle: entry.name || entry.title,
+                            count: entry.count,
+                            quote: shareQuote(),
+                          }),
+                          'playlist',
+                        );
+                      }
+                    : undefined
+                }
+              />
+              {expanded && (
+                <div className="mt-1">
+                  <SongPanel
+                    title={entry.name || entry.title}
+                    songs={active ? liveSongs : songsForList(entry.list, entry, [])}
+                    currentId={currentId}
+                    playing={isPlaying}
+                    emptyNote="Loading this playlist…"
+                    onPlayAll={() => openSaved(entry)}
+                    onPlaySong={(song, i) =>
+                      active ? playAt(i) : openSong({ id: song.id, title: song.title, list: entry.list })
                     }
-                  : undefined
-              }
-            />
-          ))
+                    onClose={() => setOpenKey(null)}
+                  />
+                </div>
+              )}
+            </div>
+            );
+          })
         ) : (
           <p className="px-3 py-6 text-[0.78125rem] leading-relaxed text-cream-600">
             Every playlist you open is kept here, so you never have to find the same link twice.
@@ -348,6 +393,8 @@ function Row({
   active,
   isPlaying,
   pinned,
+  expanded,
+  onExpand,
   onPlay,
   onToggle,
   onTogglePin,
@@ -360,6 +407,8 @@ function Row({
   active: boolean;
   isPlaying?: boolean;
   pinned?: boolean;
+  expanded?: boolean;
+  onExpand?: () => void;
   onPlay: () => void;
   onToggle?: () => void;
   onTogglePin?: () => void;
@@ -404,7 +453,9 @@ function Row({
     >
       <button
         type="button"
-        onClick={() => (active && onToggle ? onToggle() : onPlay())}
+        // A playlist row drops its songs down (onExpand); a station just plays.
+        onClick={() => (onExpand ? onExpand() : active && onToggle ? onToggle() : onPlay())}
+        aria-expanded={onExpand ? Boolean(expanded) : undefined}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
         <span
@@ -414,10 +465,18 @@ function Row({
         >
           {active && isPlaying ? <Pause /> : <Play />}
         </span>
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block truncate text-[0.84375rem] text-cream-50">{title}</span>
           <span className="mt-0.5 block truncate text-[0.71875rem] text-cream-600">{meta}</span>
         </span>
+        {onExpand && (
+          <span
+            aria-hidden
+            className={`shrink-0 text-cream-600 transition-transform ${expanded ? 'rotate-90' : ''}`}
+          >
+            ›
+          </span>
+        )}
       </button>
 
       {onTogglePin && (

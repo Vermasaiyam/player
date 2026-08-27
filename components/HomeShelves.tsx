@@ -8,7 +8,7 @@ import { Heart, List, More, Pause, Play, Plus } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 
 /** A song as the expand panel needs it, however the list stores them. */
-type PanelSong = { id: string; title: string; artist?: string; art?: string };
+export type PanelSong = { id: string; title: string; artist?: string; art?: string };
 
 /**
  * The songs of a list, from whatever this browser already knows — no fetch. On
@@ -16,7 +16,7 @@ type PanelSong = { id: string; title: string; artist?: string; art?: string };
  * other opened list has its songs in the index. A list never opened is genuinely
  * unknown here, so the panel says so and offers to open it.
  */
-function songsForList(key: string, list: SavedList | undefined, recs: PanelSong[]): PanelSong[] {
+export function songsForList(key: string, list: SavedList | undefined, recs: PanelSong[]): PanelSong[] {
   if (key === ON_REPEAT_ID) return recs;
   if (list?.tracks?.length) {
     return list.tracks
@@ -344,7 +344,7 @@ export default function HomeShelves() {
  * and any song a tap away. The header stays put — only the list scrolls — so a
  * long playlist never runs off the page.
  */
-function SongPanel({
+export function SongPanel({
   title,
   songs,
   currentId,
