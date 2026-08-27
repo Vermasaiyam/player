@@ -52,6 +52,20 @@ function playlistArt(list: SavedList, firstVideo: Map<string, string>): string |
 }
 
 /**
+ * A generated cover for a playlist with no derivable art (a synced stub before
+ * its songs load): a warm dark tile with its initial in gold serif, on the
+ * app's own palette — no off-theme colours. Free, no network.
+ */
+function GeneratedCover({ label }: { label: string }) {
+  const initial = (label.trim()[0] ?? '♪').toUpperCase();
+  return (
+    <span className="absolute inset-0 grid place-items-center bg-gradient-to-br from-ink-600 to-ink-800">
+      <span className="font-display text-[1.75rem] text-gold-400/85">{initial}</span>
+    </span>
+  );
+}
+
+/**
  * The home shelves: your playlists, liked songs and recently played — the same
  * carousels the app opens to. Each row is hidden when empty, so a first-time
  * visitor still sees the clean landing. Tapping a playlist opens it; tapping a
@@ -219,7 +233,7 @@ export default function HomeShelves() {
                   active ? 'ring-2 ring-gold-400' : 'ring-white/10'
                 }`}
               >
-                {art && (
+                {art ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={art}
@@ -227,6 +241,11 @@ export default function HomeShelves() {
                     loading="lazy"
                     className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-[1.03]"
                   />
+                ) : (
+                  // No cover to derive yet (a synced stub) — a generated tile
+                  // with the playlist's initial, like Spotify's own playlists,
+                  // so nothing shows an empty grey square.
+                  <GeneratedCover label={l.name || l.title} />
                 )}
                 {/* The running playlist shows Pause; everything else shows Play,
                     over a scrim when there is cover art so it stays legible. */}
