@@ -36,6 +36,19 @@ const EMPTY: Mix = { title: '', tracks: [] };
 
 async function read(listId: string, videoId: string): Promise<Mix> {
   try {
+    /**
+     * A "My Mix" (`RDMM<seed>`) is personalised to the signed-in account. We
+     * fetch logged out, so YouTube hands back a generic popular mix instead —
+     * for an Indian seed that came out as T-Pain, ABBA and Toto, songs with no
+     * relation to the video that was pasted. The PLAIN seed radio (`RD<seed>`)
+     * carries the same seed but is built around the video, not a person, so it
+     * returns what youtube.com actually shows for the mix. The `MM` is only
+     * ever a bare seed, so this is safe; curated mixes (`RDCLAK5…`, `RDAMVM…`)
+     * do not match and are left alone.
+     */
+    const myMix = /^RDMM([A-Za-z0-9_-]{11})$/.exec(listId);
+    const playlistId = myMix ? `RD${myMix[1]}` : listId;
+
     const res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
@@ -44,7 +57,7 @@ async function read(listId: string, videoId: string): Promise<Mix> {
           client: { clientName: 'WEB', clientVersion: '2.20240101.00.00', hl: 'en', gl: 'US' },
         },
         videoId,
-        playlistId: listId,
+        playlistId,
       }),
       // A mix is regenerated per seed rather than per person while logged out,
       // so the same seed gives the same queue for a good while.
