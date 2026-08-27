@@ -30,7 +30,7 @@ import { watchAuth } from '@/lib/auth';
 import { clearLocalAfterSignOut, fetchCombinedInsights, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import Artwork from '@/components/Artwork';
-import { exitLandscape, fullscreenElement } from '@/lib/fullscreen';
+import { enterLandscape, exitLandscape, fullscreenElement } from '@/lib/fullscreen';
 import { VideoTapLayer } from '@/components/VideoTapLayer';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 
@@ -1277,6 +1277,19 @@ export default function PlayerHost() {
           break;
         case 'm':
           s.toggleMute();
+          break;
+        case 'f':
+          // YouTube-style: F fills the screen with the video. The stage node is
+          // always mounted, so one keypress can turn on the picture and go
+          // fullscreen together; F again (or Esc) leaves. Reuses the theater
+          // button's exact toggle.
+          event.preventDefault();
+          if (fullscreenElement()) {
+            void exitLandscape();
+          } else if (stage.current) {
+            if (!s.videoMode) s.toggleVideoMode();
+            void enterLandscape(stage.current);
+          }
           break;
       }
     };
