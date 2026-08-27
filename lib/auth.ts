@@ -20,6 +20,8 @@ export type Account = {
   name: string;
   email: string;
   photo: string | null;
+  /** True once the account can sign in with email+password (not Google only). */
+  hasPassword: boolean;
 };
 
 type AuthModule = typeof import('firebase/auth');
@@ -74,6 +76,7 @@ const toAccount = (user: {
   displayName: string | null;
   email: string | null;
   photoURL: string | null;
+  providerData?: { providerId: string }[];
 }): Account => ({
   uid: user.uid,
   // Somebody who signed up with an email has no display name; the part before
@@ -81,6 +84,7 @@ const toAccount = (user: {
   name: user.displayName || (user.email ? user.email.split('@')[0] : 'friend'),
   email: user.email ?? '',
   photo: user.photoURL,
+  hasPassword: (user.providerData ?? []).some((p) => p.providerId === 'password'),
 });
 
 /**
@@ -187,6 +191,50 @@ export async function sendReset(email: string): Promise<boolean> {
   } catch (error) {
     authPromise = null;
     toast(authMessage(error), 'bad');
+    return false;
+  }
+}
+
+/**
+ * Add an email+password to a Google-signed-in account, so it can ALSO sign in
+ * with email and password. Links a credential to the SAME account (the account's
+ * own Google email) — it does not create a second account. A recent login may be
+ * required; if so, a Google re-auth popup runs first, then the link retries.
+ */
+export async function linkPassword(password: string): Promise<boolean> {
+  try {
+    const { mod, auth: instance } = await withTimeout(auth());
+    const user = instance.currentUser;
+    const email = user?.email;
+    if (!user || !email) {
+      toast('Sign in first, then set a password.', 'bad');
+      return false;
+    }
+    if (password.trim().length < 6) {
+      toast('Pick a longer password — at least six characters.', 'bad');
+      return false;
+    }
+    const cred = mod.EmailAuthProvider.credential(email, password);
+    try {
+      await withTimeout(mod.linkWithCredential(user, cred));
+    } catch (error) {
+      if ((error as { code?: string }).code === 'auth/requires-recent-login') {
+        const provider = new mod.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        await mod.reauthenticateWithPopup(user, provider);
+        await withTimeout(mod.linkWithCredential(user, cred));
+      } else {
+        throw error;
+      }
+    }
+    // Reflect the new provider so the "Set a password" option hides.
+    usePlayer.getState().set({ user: toAccount(instance.currentUser ?? user) });
+    logEvent('link_password', {});
+    toast('Password set. You can now sign in with your email too.', 'ok', 6000);
+    return true;
+  } catch (error) {
+    authPromise = null;
+    if (!isCancelled(error)) toast(authMessage(error), 'bad');
     return false;
   }
 }

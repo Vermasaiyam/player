@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { sendReset, signInWithEmail, signInWithGoogle, signOutOfMehfil, signUpWithEmail } from '@/lib/auth';
+import { linkPassword, sendReset, signInWithEmail, signInWithGoogle, signOutOfMehfil, signUpWithEmail } from '@/lib/auth';
 import { syncNow } from '@/lib/sync';
 import { toast } from '@/lib/toast';
 import Sheet from '@/components/Sheet';
@@ -46,6 +46,9 @@ export default function AuthSheet() {
             Signed in as <span className="text-cream-50">{user.name}</span>. Your playlists and
             listening follow you to any device you sign in on.
           </p>
+          {/* Google-only account: offer a password so it can sign in either way.
+              Hidden once the account has one. */}
+          {!user.hasPassword && <SetPasswordControl email={user.email} />}
           <div className="mt-4 flex flex-wrap gap-2">
             <SyncButton />
             <button
@@ -182,6 +185,85 @@ export default function AuthSheet() {
  * The three states are the app's, word for word, because the same question
  * asked on two devices should not get two different answers.
  */
+/**
+ * "Set a password" for a Google-only account: reveal a field, pick a password,
+ * and link it to the same account so it can sign in with email too. On success
+ * the store's `user.hasPassword` flips and the whole control unmounts.
+ */
+function SetPasswordControl({ email }: { email: string }) {
+  const [openForm, setOpenForm] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function run() {
+    if (password.trim().length < 6) {
+      toast('Pick a longer password — at least six characters.', 'bad');
+      return;
+    }
+    setBusy(true);
+    await linkPassword(password); // toasts its own outcome; on success user updates
+    setBusy(false);
+    setPassword('');
+  }
+
+  if (!openForm) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpenForm(true)}
+        className="pill mt-3 !px-4 !py-2 !text-[0.78125rem]"
+      >
+        Set a password
+      </button>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run();
+      }}
+      className="mt-3"
+    >
+      <p className="mb-2 text-[0.75rem] text-cream-400">
+        Choose a password for {email || 'your account'} — then you can sign in with your email too.
+      </p>
+      {/* A hidden username field points a password manager at the right account. */}
+      <input type="email" value={email} autoComplete="username" readOnly hidden />
+      <input
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        type="password"
+        autoComplete="new-password"
+        maxLength={128}
+        autoFocus
+        placeholder="New password — at least 6 characters"
+        className="glass w-full rounded-2xl px-4 py-3 text-[0.84375rem] text-cream-50 outline-none placeholder:text-cream-600 focus:border-gold-400/30"
+      />
+      <div className="mt-2 flex gap-2">
+        <button
+          type="submit"
+          disabled={busy || !password}
+          className="flex items-center justify-center gap-2 rounded-full bg-gold-400 px-4 py-2.5 text-[0.8125rem] font-semibold text-ink-900 transition hover:brightness-110 disabled:opacity-40"
+        >
+          {busy ? <Spinner className="text-[0.9375rem]" /> : 'Set password'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpenForm(false);
+            setPassword('');
+          }}
+          className="pill !px-4 !py-2 !text-[0.78125rem]"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function SyncButton() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);

@@ -15,6 +15,9 @@ const MESSAGES: Record<string, string> = {
   'auth/weak-password': 'Passwords need at least six characters.',
   'auth/email-already-in-use':
     'There is already an account with that email. Try signing in instead.',
+  'auth/credential-already-in-use':
+    'That email already has its own password sign-in. Try signing in with it.',
+  'auth/provider-already-linked': 'This account already has a password.',
   // Firebase deliberately returns ONE code for a wrong password and an unknown
   // account, so an attacker cannot discover which emails are registered. The
   // wording has to cover both without implying which.
