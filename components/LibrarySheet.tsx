@@ -194,7 +194,25 @@ export default function LibrarySheet() {
         <TextSize />
       </Section>
 
-      <Section label="Shortcuts">
+      {/**
+        * KEYBOARD SHORTCUTS, ONLY WHERE THERE IS A KEYBOARD.
+        *
+        * Eleven rows telling a phone to press Space and J·L are eleven rows of
+        * nothing, and they sat above the fold of the sheet on the device with
+        * the least room for them.
+        *
+        * Gated on the POINTER, not the width: a phone in landscape is wider
+        * than a small laptop window, so any width-based guess gets both cases
+        * wrong. `(hover: none) and (pointer: coarse)` is the touch test this
+        * codebase already uses — see lib/device.ts and NowPlaying.tsx — and it
+        * is pure CSS, so the server and the client render the same markup and
+        * there is no hydration mismatch to resolve.
+        *
+        * A tablet with a keyboard case reads as coarse and loses the list even
+        * though the keys work. There is no media query for "has a physical
+        * keyboard", and that is the rarer wrong answer of the two.
+        */}
+      <Section label="Shortcuts" className="[@media(hover:none)and(pointer:coarse)]:hidden">
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 px-3 py-1">
           {SHORTCUTS.map(([key, action]) => (
             <div key={key} className="flex items-center gap-2">
@@ -276,9 +294,17 @@ function TextSize() {
   );
 }
 
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
+function Section({
+  label,
+  children,
+  className = '',
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <section className="mt-5">
+    <section className={`mt-5 ${className}`}>
       <h3 className="px-3 pb-2 text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cream-600">
         {label}
       </h3>
