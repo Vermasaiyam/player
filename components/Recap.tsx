@@ -134,7 +134,7 @@ export default function Recap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, index, slides.length]);
 
-  // Auto-advance like an Instagram/status story: each card holds ~6s, then the
+  // Auto-advance like an Instagram/status story: each card holds ~9s, then the
   // next slides in. On the last (summary) card it doesn't advance — instead the
   // soundtrack stops when the hold elapses, so the recap ends rather than
   // looping a song forever (Spotify doesn't keep playing at the end either).
@@ -154,7 +154,7 @@ export default function Recap() {
       } else {
         setIndex((i) => i + 1);
       }
-    }, 6000);
+    }, 9000);
     return () => clearTimeout(t);
   }, [open, ready, index, slides.length]);
 
@@ -245,7 +245,7 @@ export default function Recap() {
                   <span
                     key={index}
                     className="block h-full bg-white"
-                    style={{ animation: 'recapfill 6s linear forwards' }}
+                    style={{ animation: 'recapfill 9s linear forwards' }}
                   />
                 ) : null}
               </span>
@@ -388,21 +388,24 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
     });
   }
 
-  // Summary — everything in one place, the last card of the story.
-  const topArtist = p && p.topArtists.length > 0 ? p.topArtists[0].artist : null;
+  // Summary — a Spotify-Wrapped-style card with EVERYTHING in two columns (Top
+  // Artists | Top Songs) over Minutes + level. The last card, and the one most
+  // worth sharing. Matches the app exactly.
+  const topArtists = p?.topArtists ?? [];
+  const topSongs = p?.topSongs ?? [];
   slides.push({
     song: topSong,
-    share: `My Mehfil Recap 🎶 — ${humanTime(data.allTimeSeconds)}${topSong ? `, top song ${topSong.title ?? 'Unknown'}` : ''}${topArtist ? `, top artist ${topArtist}` : ''}.`,
+    share: `My Mehfil Recap 🎶 — ${humanTime(data.allTimeSeconds)}${topSong ? `, top song ${topSong.title ?? 'Unknown'}` : ''}${topArtists[0] ? `, top artist ${topArtists[0].artist}` : ''}.`,
     node: (
       <StoryCard grad="from-[#4A2A6E] to-[#140A1E]" now={nowOf(topSong)}>
-        <h2 className="font-display text-3xl font-black text-white">Your Recap</h2>
-        <p className="mt-1 text-sm text-white/75">everything, in one place</p>
-        <div className="mt-6 space-y-4">
-          <SummaryRow label="Minutes" value={humanTime(data.allTimeSeconds)} />
-          {topSong && <SummaryRow label="Top song" value={topSong.title ?? 'Unknown'} />}
-          {topArtist && <SummaryRow label="Top artist" value={topArtist} />}
-          <SummaryRow label="Songs · Artists" value={`${data.allTimeSongs} · ${data.uniqueArtists}`} />
-          <SummaryRow label="Listener level" value={`${lvl.pct} · ${lvl.tier}`} />
+        <h2 className="font-display text-2xl font-black text-white">Your Recap</h2>
+        <div className="mt-5 flex gap-4">
+          <RankColumn title="Top Artists" items={topArtists.slice(0, 5).map((a) => a.artist)} />
+          <RankColumn title="Top Songs" items={topSongs.slice(0, 5).map((s) => s.title ?? 'Unknown')} />
+        </div>
+        <div className="mt-6 flex gap-4">
+          <BigStat label="Minutes Listened" value={humanTime(data.allTimeSeconds)} />
+          <BigStat label="Listener Level" value={`${lvl.pct} · ${lvl.tier}`} />
         </div>
       </StoryCard>
     ),
@@ -411,11 +414,27 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
   return slides;
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function RankColumn({ title, items }: { title: string; items: string[] }) {
   return (
-    <div>
-      <div className="text-[0.6875rem] font-bold uppercase tracking-widest text-white/70">{label}</div>
-      <div className="truncate font-display text-xl font-black text-white">{value}</div>
+    <div className="min-w-0 flex-1">
+      <div className="text-sm font-bold text-white/85">{title}</div>
+      <ol className="mt-2 space-y-1.5">
+        {items.map((it, i) => (
+          <li key={i} className="flex gap-1.5 text-[0.8125rem]">
+            <span className="font-black text-white">{i + 1}</span>
+            <span className="truncate font-semibold text-white">{it}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function BigStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="text-xs font-semibold text-white/75">{label}</div>
+      <div className="mt-0.5 line-clamp-2 font-display text-lg font-black leading-tight text-white">{value}</div>
     </div>
   );
 }
