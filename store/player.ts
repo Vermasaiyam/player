@@ -1019,9 +1019,11 @@ export const usePlayer = create<State & Actions>()(
 
         // A song played on its OWN — a search, or a link holding one track — is
         // collected into "Mixes" rather than becoming its own one-track playlist.
-        // Only a single-song queue: a real playlist (or the generated On Repeat
-        // mix) has more than one track, so its songs are never swept in here.
-        if (get().tracks.length === 1) {
+        // Only a genuine standalone play: `listId` is null for a search/link/song
+        // tap, but names the list for a saved playlist, Liked Songs or On Repeat —
+        // so playing a list that happens to hold ONE track never spawns a Mixes
+        // copy of it.
+        if (get().tracks.length === 1 && get().listId === null) {
           get().addToMixes({
             id,
             title: entry.t,
