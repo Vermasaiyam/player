@@ -113,6 +113,13 @@ const ROOMS: Scene[] = [
     mean: 28.9,
     edge: 33.6,
   },
+  {
+    id: 'diwali',
+    src: '/cover_image7.webp',
+    label: 'Diwali on the ghat',
+    mean: 29.1,
+    edge: 18.0,
+  },
 ];
 
 /**
