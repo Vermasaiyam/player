@@ -30,6 +30,7 @@ import { watchAuth } from '@/lib/auth';
 import { clearLocalAfterSignOut, fetchCombinedInsights, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import Artwork from '@/components/Artwork';
+import { exitLandscape, fullscreenElement } from '@/lib/fullscreen';
 import { VideoTapLayer } from '@/components/VideoTapLayer';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 
@@ -156,7 +157,26 @@ export default function PlayerHost() {
     if (!sideways || !videoMode) setEscaped(false);
   }, [sideways, videoMode]);
 
-  const immersive = videoMode && sideways && !escaped;
+  /**
+   * DESKTOP "FILL THE SCREEN LIKE YOUTUBE": native fullscreen on the theater
+   * panel. When the panel itself is fullscreen, render it immersive — video edge
+   * to edge, header and controls floating and auto-hiding — the same layout a
+   * rotated phone gets, rather than the sized panel with furniture around it.
+   */
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  useEffect(() => {
+    const onChange = () =>
+      setIsFullscreen(!!stage.current && fullscreenElement() === stage.current);
+    document.addEventListener('fullscreenchange', onChange);
+    document.addEventListener('webkitfullscreenchange', onChange as EventListener);
+    onChange();
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      document.removeEventListener('webkitfullscreenchange', onChange as EventListener);
+    };
+  }, []);
+
+  const immersive = videoMode && ((sideways && !escaped) || isFullscreen);
 
   /**
    * Tap the picture to put the chrome away, tap again to bring it back — what
@@ -173,6 +193,28 @@ export default function PlayerHost() {
   useEffect(() => {
     if (!immersive) setChrome(true);
   }, [immersive]);
+
+  /**
+   * Desktop fullscreen has no tap and no rotation — the interaction is the
+   * mouse. Reveal the header and controls on any movement and hide them after a
+   * moment of stillness, the way every video player does. (The phone-sideways
+   * path keeps its tap-to-toggle; a click still toggles here too.)
+   */
+  useEffect(() => {
+    if (!(isFullscreen && !sideways)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      setChrome(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setChrome(false), 2600);
+    };
+    wake();
+    window.addEventListener('mousemove', wake);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('mousemove', wake);
+    };
+  }, [isFullscreen, sideways]);
 
   useEffect(() => {
     const el = slot.current;
@@ -1405,7 +1447,16 @@ export default function PlayerHost() {
               : 'contents'
           }
         >
-          <TheaterHeader stage={stage} onExit={immersive ? () => setEscaped(true) : undefined} />
+          <TheaterHeader
+            stage={stage}
+            onExit={
+              immersive
+                ? isFullscreen
+                  ? () => void exitLandscape()
+                  : () => setEscaped(true)
+                : undefined
+            }
+          />
         </div>
       ) : null}
 
