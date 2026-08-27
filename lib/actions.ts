@@ -1292,18 +1292,28 @@ function onError(code: number): void {
     }
     creating = null;
     lastAttempt = Date.now();
+    // Route THIS song to the embed instead of the audio engine that just failed
+    // it — but stay `mode: 'virtual'`. Flipping to 'yt' dropped the one track
+    // from the persisted queue (persist keeps tracks only for a virtual queue),
+    // so a refresh had nothing to resume and reopened at track one. Kept
+    // virtual, the song survives the reload and comes back where it was.
+    embedOnly.add(id);
     set({
       player: null,
       playerReady: false,
       engine: 'yt',
-      mode: 'yt',
       status: 'ready',
       error: null,
       // A persistent line under the title — a toast would be gone before it was
       // read. Cleared when the next song or list loads.
       backgroundUnavailable: true,
     });
-    void createPlayer({ list: null, videoId: id, autoplay: true }).catch(() => {});
+    void createPlayer({
+      list: null,
+      videoId: id,
+      autoplay: true,
+      startAt: usePlayer.getState().position,
+    }).catch(() => {});
     return;
   }
 
