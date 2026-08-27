@@ -450,6 +450,37 @@ async function ensureBaseline(
   return baseline;
 }
 
+/**
+ * TEXT SIZE — the listener's own display preference (Smaller/Normal/Large/
+ * Larger), stored as a plain `textScale` field on the account doc so it follows
+ * them between the website and the app: set it once, not again on every device.
+ * The Flutter app reads/writes the same field. Fail-open — a guest or a hiccup
+ * just keeps the browser's local choice.
+ */
+export async function pushTextScale(scale: number): Promise<void> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return;
+  try {
+    const { mod, db } = await firestore();
+    await mod.setDoc(mod.doc(db, 'users', id), { textScale: scale }, { merge: true });
+  } catch {
+    /* stays local */
+  }
+}
+
+export async function pullTextScale(): Promise<number | null> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return null;
+  try {
+    const { mod, db } = await firestore();
+    const snap = await mod.getDoc(mod.doc(db, 'users', id));
+    const v = snap.data()?.textScale;
+    return typeof v === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 function deviceStatsFingerprint(dSeconds: number, dSongs: number, events: PlayEvent[]): string {
   return `${dSeconds}:${dSongs}:${events.length}:${events[events.length - 1]?.ts ?? 0}`;
 }
@@ -543,6 +574,15 @@ export async function syncOnSignIn(): Promise<void> {
   await pushSongs(true);
   // This device's listening slot, so the combined figure includes it at once.
   await pushDeviceStats(true);
+
+  // Text size follows the listener across the website and the app: adopt the
+  // account's choice, or seed it from this browser when the account has none.
+  const remoteScale = await pullTextScale();
+  if (remoteScale != null) {
+    usePlayer.getState().set({ textScale: remoteScale });
+  } else if (usePlayer.getState().textScale !== 1) {
+    await pushTextScale(usePlayer.getState().textScale);
+  }
 
   const remote = await fetchRemote();
   if (!remote) return;

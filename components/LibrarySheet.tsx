@@ -9,6 +9,7 @@ import {
   type SongEntry,
 } from '@/store/player';
 import { openSaved, openSong } from '@/lib/actions';
+import { pushTextScale } from '@/lib/sync';
 import { PLATFORM_NAME, parseSource } from '@/lib/importParse';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
@@ -283,6 +284,7 @@ function meta(entry: SavedList): string {
  * step moves the whole interface — rows, buttons, the lot — together.
  */
 const TEXT_SIZES: [string, number][] = [
+  ['Smaller', 0.85],
   ['Normal', 1],
   ['Large', 1.15],
   ['Larger', 1.3],
@@ -300,7 +302,11 @@ function TextSize() {
             key={label}
             type="button"
             aria-pressed={textScale === scale}
-            onClick={() => set({ textScale: scale })}
+            onClick={() => {
+              set({ textScale: scale });
+              // Follows the listener to the app / another device (no-op signed out).
+              void pushTextScale(scale);
+            }}
             className={`pill !py-1.5 !text-[0.71875rem] ${
               textScale === scale ? '!bg-cream-50 !text-ink-900' : ''
             }`}
