@@ -1432,6 +1432,33 @@ export default function PlayerHost() {
       {immersive && <VideoTapLayer onTap={() => setChrome((on) => !on)} />}
 
       {/*
+        A real centre play/pause, shown with the rest of the chrome. The tap
+        layer below toggles the chrome, not playback, so a tap in the middle of
+        the frame did nothing to the sound — only the bar at the bottom worked.
+        This sits ABOVE that layer (z-10) so its own tap pauses/plays; tapping
+        anywhere else still hides the controls. No embed/reconcile change — it
+        calls the same toggle the bottom button does.
+      */}
+      {immersive && chrome && (
+        <button
+          type="button"
+          onClick={() => usePlayer.getState().toggle()}
+          aria-label={playing ? 'Pause' : 'Play'}
+          className="absolute left-1/2 top-1/2 z-10 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-cream-50 ring-1 ring-white/15 backdrop-blur transition hover:bg-black/55 active:scale-95"
+        >
+          {playing ? (
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden>
+              <path d="M8 5h3v14H8zM13 5h3v14h-3z" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" className="h-7 w-7 translate-x-[1px]" fill="currentColor" aria-hidden>
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          )}
+        </button>
+      )}
+
+      {/*
         `contents` when upright, so the wrapper vanishes for layout and the
         header is the grid's own first row exactly as before. Sideways it
         becomes a floating band, with a gradient so a title stays readable over
