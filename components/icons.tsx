@@ -107,6 +107,14 @@ export const Plus = (p: Props) => (
   </Svg>
 );
 
+export const More = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
 export const Check = (p: Props) => (
   <Svg {...p}>
     <path d="M4.5 12.5 9.5 17.5 19.5 6.5" />

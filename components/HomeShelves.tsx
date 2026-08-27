@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { ON_REPEAT_ID, openSaved, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
-import { Heart, Pause, Play, Plus } from '@/components/icons';
+import { Heart, List, More, Pause, Play, Plus } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 
 /** A song as the expand panel needs it, however the list stores them. */
@@ -359,53 +359,148 @@ function SongPanel({
       ) : (
         // Only this scrolls; the header above stays fixed.
         <ol className="max-h-72 space-y-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]">
-          {songs.map((song, i) => {
-            const active = !!song.id && song.id === currentId;
-            const art = song.art || (song.id ? `https://i.ytimg.com/vi/${song.id}/mqdefault.jpg` : null);
-            return (
-              <li key={`${song.id || song.title}-${i}`}>
-                <button
-                  type="button"
-                  onClick={() => onPlaySong(song, i)}
-                  aria-current={active ? 'true' : undefined}
-                  className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition ${
-                    active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <span className="grid w-6 shrink-0 place-items-center">
-                    {active && playing ? (
-                      <span className="eq flex h-[14px] items-end gap-[2px]" aria-label="Now playing">
-                        <span />
-                        <span />
-                        <span />
-                      </span>
-                    ) : (
-                      <span className={`text-[0.6875rem] tabular-nums ${active ? 'text-gold-400' : 'text-cream-600'}`}>
-                        {i + 1}
-                      </span>
-                    )}
-                  </span>
-                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/[0.05] ring-1 ring-white/10">
-                    {art && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={art} alt="" loading="lazy" className="h-full w-full object-cover" />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-[0.84375rem] ${active ? 'text-gold-400' : 'text-cream-100'}`}>
-                      {song.title}
-                    </span>
-                    {song.artist && (
-                      <span className="block truncate text-[0.6875rem] text-cream-600">{song.artist}</span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+          {songs.map((song, i) => (
+            <PanelSongRow
+              key={`${song.id || song.title}-${i}`}
+              song={song}
+              index={i}
+              active={!!song.id && song.id === currentId}
+              playing={playing}
+              onPlay={() => onPlaySong(song, i)}
+            />
+          ))}
         </ol>
       )}
     </section>
+  );
+}
+
+/**
+ * One song in the expand panel: tap the row to play it, or open the "…" menu for
+ * the Spotify-style handful — add to queue, like/unlike, add to a playlist.
+ */
+function PanelSongRow({
+  song,
+  index,
+  active,
+  playing,
+  onPlay,
+}: {
+  song: PanelSong;
+  index: number;
+  active: boolean;
+  playing: boolean;
+  onPlay: () => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const appendTracks = usePlayer((s) => s.appendTracks);
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+  const set = usePlayer((s) => s.set);
+  const liked = usePlayer((s) => (song.id ? (s.songs[song.id]?.l ?? 0) > 0 : false));
+  const art = song.art || (song.id ? `https://i.ytimg.com/vi/${song.id}/mqdefault.jpg` : null);
+
+  const track = {
+    id: song.id,
+    title: song.title,
+    ...(song.artist ? { artist: song.artist } : {}),
+    ...(song.art ? { art: song.art } : {}),
+  };
+  const close = () => setMenuOpen(false);
+
+  return (
+    <li className="group relative">
+      <button
+        type="button"
+        onClick={onPlay}
+        aria-current={active ? 'true' : undefined}
+        className={`flex w-full items-center gap-3 rounded-xl p-2 pr-10 text-left transition ${
+          active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
+        }`}
+      >
+        <span className="grid w-6 shrink-0 place-items-center">
+          {active && playing ? (
+            <span className="eq flex h-[14px] items-end gap-[2px]" aria-label="Now playing">
+              <span />
+              <span />
+              <span />
+            </span>
+          ) : (
+            <span className={`text-[0.6875rem] tabular-nums ${active ? 'text-gold-400' : 'text-cream-600'}`}>
+              {index + 1}
+            </span>
+          )}
+        </span>
+        <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/[0.05] ring-1 ring-white/10">
+          {art && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={art} alt="" loading="lazy" className="h-full w-full object-cover" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-[0.84375rem] ${active ? 'text-gold-400' : 'text-cream-100'}`}>
+            {song.title}
+          </span>
+          {song.artist && (
+            <span className="block truncate text-[0.6875rem] text-cream-600">{song.artist}</span>
+          )}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setMenuOpen((v) => !v)}
+        {...labelled(`More options for ${song.title}`)}
+        className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-cream-400 opacity-80 transition hover:bg-white/[0.08] hover:text-cream-100 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+      >
+        <More className="text-[0.9rem]" />
+      </button>
+
+      {menuOpen && (
+        <>
+          {/* Click-away catcher. */}
+          <button type="button" aria-hidden className="fixed inset-0 z-40 cursor-default" onClick={close} tabIndex={-1} />
+          <div className="absolute right-2 top-11 z-50 w-52 overflow-hidden rounded-xl bg-ink-800 py-1 shadow-xl ring-1 ring-white/10">
+            <MenuRow
+              icon={<List className="text-[0.8125rem]" />}
+              label="Add to queue"
+              onClick={() => {
+                if (song.id) appendTracks([track]);
+                close();
+              }}
+            />
+            <MenuRow
+              icon={<Heart className={`text-[0.8125rem] ${liked ? 'fill-current text-gold-400' : ''}`} />}
+              label={liked ? 'Remove from liked' : 'Add to liked'}
+              onClick={() => {
+                if (song.id) toggleLikeSong(track);
+                close();
+              }}
+            />
+            <MenuRow
+              icon={<Plus className="text-[0.8125rem]" />}
+              label="Add to playlist"
+              onClick={() => {
+                set({ addingSong: track });
+                close();
+              }}
+            />
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
+
+function MenuRow({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 px-3 py-2 text-left text-[0.8125rem] text-cream-100 transition hover:bg-white/[0.06]"
+    >
+      <span className="grid w-4 place-items-center text-cream-400">{icon}</span>
+      {label}
+    </button>
   );
 }
 
