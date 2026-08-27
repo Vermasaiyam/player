@@ -67,12 +67,34 @@ export default function HomeShelves() {
   const sourceUrl = usePlayer((s) => s.sourceUrl);
   const currentId = usePlayer((s) => s.tracks[s.index]?.id);
   const toggle = usePlayer((s) => s.toggle);
+  // The live queue, so an opened list shows its ACTUAL songs (a synced playlist
+  // is a stub until it loads) and the playing one is highlighted.
+  const tracks = usePlayer((s) => s.tracks);
+  const playAt = usePlayer((s) => s.playAt);
   const isActiveList = (key: string) => key === listId || key === sourceUrl;
 
   // Which list is expanded to show its songs (its key, or the On Repeat id).
   // Expand in place, one at a time — a second tap on the same card closes it.
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const toggleOpen = (key: string) => setOpenKey((k) => (k === key ? null : key));
+  // Opening a list loads it (a synced playlist has no songs until it does), which
+  // also marks it active so the card and its songs read as playing.
+  const openList = (l: SavedList) => {
+    if (openKey === l.list) return setOpenKey(null);
+    if (!isActiveList(l.list)) openSaved(l);
+    setOpenKey(l.list);
+  };
+  const openOnRepeat = () => {
+    if (openKey === ON_REPEAT_ID) return setOpenKey(null);
+    if (!isActiveList(ON_REPEAT_ID)) playRecommended(0);
+    setOpenKey(ON_REPEAT_ID);
+  };
+
+  const liveSongs: PanelSong[] = tracks.map((t) => ({
+    id: t.id ?? '',
+    title: t.title ?? t.query ?? 'Loading…',
+    artist: t.artist,
+    art: t.art,
+  }));
 
   const playlists = [...library]
     // A one-track "playlist" is a single song that belongs in Mixes, not a
@@ -113,7 +135,7 @@ export default function HomeShelves() {
         <Shelf title="Made for you">
           <button
             type="button"
-            onClick={() => toggleOpen(ON_REPEAT_ID)}
+            onClick={openOnRepeat}
             aria-current={onRepeatActive ? 'true' : undefined}
             aria-expanded={openKey === ON_REPEAT_ID}
             className="group w-40 shrink-0 text-left"
@@ -163,11 +185,15 @@ export default function HomeShelves() {
       {openKey === ON_REPEAT_ID && (
         <SongPanel
           title="On Repeat"
-          songs={recs.map((r) => ({ id: r.id, title: r.title ?? 'Unknown', artist: r.artist, art: r.art }))}
+          songs={
+            onRepeatActive
+              ? liveSongs
+              : recs.map((r) => ({ id: r.id, title: r.title ?? 'Unknown', artist: r.artist, art: r.art }))
+          }
           currentId={currentId}
           playing={playing}
           onPlayAll={() => playRecommended(0)}
-          onPlaySong={(_song, i) => playRecommended(i)}
+          onPlaySong={(_song, i) => (onRepeatActive ? playAt(i) : playRecommended(i))}
           onClose={() => setOpenKey(null)}
         />
       )}
@@ -181,9 +207,9 @@ export default function HomeShelves() {
             <button
               key={l.list}
               type="button"
-              // Tap opens the list in place to show its songs (the panel below
-              // carries Play); a second tap closes it.
-              onClick={() => toggleOpen(l.list)}
+              // Tap opens the list in place: loads its songs (a synced playlist
+              // is a stub until then) and shows them below; a second tap closes.
+              onClick={() => openList(l)}
               aria-current={active ? 'true' : undefined}
               aria-expanded={openKey === l.list}
               className="group w-32 shrink-0 text-left"
@@ -233,16 +259,22 @@ export default function HomeShelves() {
       {openKey !== null && openKey !== ON_REPEAT_ID && (() => {
         const l = playlists.find((x) => x.list === openKey);
         if (!l) return null;
-        const songs = songsForList(openKey, l, []);
+        const active = isActiveList(openKey);
+        // Active → the real loaded queue; otherwise what we already know (an own
+        // list carries its songs). A synced source list has neither until it
+        // loads, so it reads "Loading…" for the moment after the tap.
+        const songs = active ? liveSongs : songsForList(openKey, l, []);
         return (
           <SongPanel
             title={l.name || l.title}
             songs={songs}
             currentId={currentId}
             playing={playing}
-            emptyNote="Open this playlist once to load its songs."
+            emptyNote="Loading this playlist…"
             onPlayAll={() => openSaved(l)}
-            onPlaySong={(song) => openSong({ id: song.id, title: song.title, list: openKey })}
+            onPlaySong={(song, i) =>
+              active ? playAt(i) : openSong({ id: song.id, title: song.title, list: openKey })
+            }
             onClose={() => setOpenKey(null)}
           />
         );
