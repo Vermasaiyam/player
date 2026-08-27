@@ -558,6 +558,15 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
     transform: translateX(100%);
   }
 }
+/* The Recap's story progress bar filling over a card's hold. */
+@keyframes recapfill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
 /* Motion is the whole mechanism here, so with it turned off the placeholder
    simply stays as a quiet block rather than flashing in place. */
 @media (prefers-reduced-motion: reduce) {

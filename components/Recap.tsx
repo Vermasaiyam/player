@@ -134,17 +134,49 @@ export default function Recap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, index, slides.length]);
 
+  // Auto-advance like an Instagram/status story: each card holds ~6s, then the
+  // next slides in. Stops on the last (summary) card rather than closing.
+  useEffect(() => {
+    if (!open || !ready || index >= slides.length - 1) return;
+    const t = setTimeout(() => setIndex((i) => i + 1), 6000);
+    return () => clearTimeout(t);
+  }, [open, ready, index, slides.length]);
+
+  // Mute toggle for the soundtrack (the YouTube player's own mute).
+  const [muted, setMuted] = useState(false);
+  const toggleMute = () => {
+    const p = usePlayer.getState().player;
+    try {
+      if (muted) p?.unMute();
+      else p?.mute();
+    } catch {
+      /* no live player yet */
+    }
+    setMuted((m) => !m);
+  };
+
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-[60] bg-black">
-      <button
-        onClick={close}
-        aria-label="Close recap"
-        className="absolute right-4 top-4 z-30 grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white"
-      >
-        <Close />
-      </button>
+      <div className="absolute right-3 top-3 z-30 flex items-center gap-1">
+        {ready && (
+          <button
+            onClick={toggleMute}
+            aria-label={muted ? 'Unmute' : 'Mute'}
+            className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white text-lg"
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+        )}
+        <button
+          onClick={close}
+          aria-label="Close recap"
+          className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white"
+        >
+          <Close />
+        </button>
+      </div>
 
       {!ready ? (
         <div className="grid h-full place-items-center px-8 text-center">
@@ -174,13 +206,21 @@ export default function Recap() {
             className="absolute inset-y-0 right-0 z-10 w-2/3"
           />
 
-          {/* Progress bars, one per slide, the one you're on filled. */}
-          <div className="absolute left-3 right-14 top-4 z-20 flex gap-1">
+          {/* Segmented story progress: filled behind, the current one animating
+              its fill over the ~6s hold, empty ahead. */}
+          <div className="absolute left-3 right-24 top-5 z-20 flex gap-1">
             {slides.map((s, i) => (
-              <span
-                key={i}
-                className={`h-[3px] flex-1 rounded-full ${i <= index ? 'bg-white' : 'bg-white/25'}`}
-              />
+              <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25">
+                {i < index ? (
+                  <span className="block h-full w-full bg-white" />
+                ) : i === index ? (
+                  <span
+                    key={index}
+                    className="block h-full bg-white"
+                    style={{ animation: 'recapfill 6s linear forwards' }}
+                  />
+                ) : null}
+              </span>
             ))}
           </div>
 
@@ -319,30 +359,36 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
     });
   }
 
-  // Finale
+  // Summary — everything in one place, the last card of the story.
+  const topArtist = p && p.topArtists.length > 0 ? p.topArtists[0].artist : null;
   slides.push({
     song: topSong,
-    share: topSong
-      ? `My #1 on Mehfil: ${topSong.title ?? 'Unknown'}${topSong.artist ? ` — ${topSong.artist}` : ''} (${topSong.count} plays). 🎶`
-      : 'My Mehfil Recap 🎶',
+    share: `My Mehfil Recap 🎶 — ${humanTime(data.allTimeSeconds)}${topSong ? `, top song ${topSong.title ?? 'Unknown'}` : ''}${topArtist ? `, top artist ${topArtist}` : ''}.`,
     node: (
       <StoryCard grad="from-[#4A2A6E] to-[#140A1E]" now={nowOf(topSong)}>
-        {topSong && (
-          <div className="text-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={thumb(topSong.videoId)} alt="" width={200} height={200}
-              className="mx-auto h-48 w-48 rounded-xl object-cover" />
-            <p className="mt-5 font-semibold text-white/80">My Top Song</p>
-            <p className="font-display text-2xl font-black text-white">{topSong.title ?? 'Unknown'}</p>
-            <p className="text-white/85">{topSong.artist ?? ''}</p>
-            <p className="mt-2 text-sm text-white/70">{topSong.count} plays</p>
-          </div>
-        )}
+        <h2 className="font-display text-3xl font-black text-white">Your Recap</h2>
+        <p className="mt-1 text-sm text-white/75">everything, in one place</p>
+        <div className="mt-6 space-y-4">
+          <SummaryRow label="Minutes" value={humanTime(data.allTimeSeconds)} />
+          {topSong && <SummaryRow label="Top song" value={topSong.title ?? 'Unknown'} />}
+          {topArtist && <SummaryRow label="Top artist" value={topArtist} />}
+          <SummaryRow label="Songs · Artists" value={`${data.allTimeSongs} · ${data.uniqueArtists}`} />
+          <SummaryRow label="Listener level" value={`${lvl.pct} · ${lvl.tier}`} />
+        </div>
       </StoryCard>
     ),
   });
 
   return slides;
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[0.6875rem] font-bold uppercase tracking-widest text-white/70">{label}</div>
+      <div className="truncate font-display text-xl font-black text-white">{value}</div>
+    </div>
+  );
 }
 
 /**
