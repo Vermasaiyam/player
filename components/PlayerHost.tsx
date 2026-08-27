@@ -9,6 +9,7 @@ import {
   ensurePlayer,
   rememberCurrentList,
   restoreSession,
+  writeResumeToUrl,
   retryUnplayable,
   handOffToBackground,
   refreshBackgroundNotice,
@@ -289,6 +290,27 @@ export default function PlayerHost() {
     void Promise.resolve(usePlayer.persist.rehydrate()).then(restoreSession);
     registerServiceWorker();
 
+    /**
+     * Keep the resume point in the URL so a refresh comes back where you were
+     * even when localStorage is full and the persisted position never saved.
+     * The track name is written whenever the song changes, and the exact second
+     * is captured on the way out (a refresh fires pagehide first). See
+     * writeResumeToUrl.
+     */
+    let lastIndex = usePlayer.getState().index;
+    const unwriteTrack = usePlayer.subscribe((st) => {
+      if (st.index !== lastIndex) {
+        lastIndex = st.index;
+        writeResumeToUrl();
+      }
+    });
+    const onLeave = () => writeResumeToUrl();
+    const onVisible = () => {
+      if (document.hidden) writeResumeToUrl();
+    };
+    window.addEventListener('pagehide', onLeave);
+    document.addEventListener('visibilitychange', onVisible);
+
     installDiagnostics();
     watchAuth();
 
@@ -300,6 +322,9 @@ export default function PlayerHost() {
 
     return () => {
       unwatch();
+      unwriteTrack();
+      window.removeEventListener('pagehide', onLeave);
+      document.removeEventListener('visibilitychange', onVisible);
       destroyPlayer();
     };
   }, []);

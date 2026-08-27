@@ -1555,9 +1555,46 @@ function resumePoint(saved: { index: number; position: number }, sameList: boole
   return { index: saved.index, startAt: saved.position };
 }
 
+/**
+ * Where you were, kept in the ADDRESS BAR — `&i=<track>&t=<seconds>` — so a
+ * refresh resumes there even when nothing was saved to storage.
+ *
+ * The queue, index and position are also persisted to localStorage, but on an
+ * account with a big library that store fills up, and the write that fails is
+ * silent: the last thing saved wins, and the ongoing index/position updates are
+ * exactly what gets dropped. The reload then reopened the playlist at track one
+ * with everything else intact — "it does not continue where I was." The URL is
+ * immune to that, so the resume point lives here too and takes precedence.
+ */
+export function writeResumeToUrl(): void {
+  if (typeof window === 'undefined') return;
+  const s = usePlayer.getState();
+  const params = new URLSearchParams(window.location.search);
+  // Only when the address bar already names the source, so a refresh reopens it.
+  if (!(params.has('im') || params.has('sp') || params.has('list')) || !s.tracks.length) return;
+  params.set('i', String(Math.max(0, s.index)));
+  params.set('t', String(Math.max(0, Math.floor(s.position))));
+  try {
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+  } catch {
+    /* replaceState can throw in rare embedded contexts — resume just falls back */
+  }
+}
+
+/** The resume point carried in the URL, if any — see writeResumeToUrl. */
+function urlResumePoint(params: URLSearchParams): Resume | undefined {
+  const i = params.get('i');
+  if (i == null) return undefined;
+  const index = Number(i);
+  const startAt = Number(params.get('t') ?? 0);
+  if (!Number.isFinite(index) || index < 0) return undefined;
+  return { index, startAt: Number.isFinite(startAt) && startAt > 0 ? startAt : 0 };
+}
+
 /** Restores the room from a shared link, falling back to the last list used. */
 export function restoreSession(): void {
   const params = new URLSearchParams(window.location.search);
+  const urlResume = urlResumePoint(params);
 
   const saved = usePlayer.getState();
 
@@ -1596,7 +1633,7 @@ export function restoreSession(): void {
    * a stranger's merged queue would be baffling.
    */
   if (saved.mode === 'virtual' && saved.tracks.length && ownsAddress(params, saved)) {
-    restoreQueue();
+    restoreQueue(urlResume);
     return;
   }
 
@@ -1617,7 +1654,9 @@ export function restoreSession(): void {
     const before = saved.sourceUrl ? parseSource(saved.sourceUrl) : null;
     const sameList =
       !!here && !!before && before.platform === here.platform && before.id === here.id;
-    void loadImport(imported, true, resumePoint(saved, sameList));
+    // The URL's own resume point wins — it survives a storage write that the
+    // persisted index/position did not. Fall back to the saved point otherwise.
+    void loadImport(imported, true, urlResume ?? resumePoint(saved, sameList));
     return;
   }
 
@@ -1664,7 +1703,9 @@ export function restoreSession(): void {
    * middle of track 9 because that is where THIS browser stopped would be
    * baffling. So a URL naming a different list resumes nothing.
    */
-  const resume = resumePoint(saved, !fromUrl || fromUrl === saved.listId);
+  // URL resume point wins (survives a failed storage write); otherwise the
+  // saved point, and only when the link is the one this browser was playing.
+  const resume = urlResume ?? resumePoint(saved, !fromUrl || fromUrl === saved.listId);
 
   /**
    * Ask for playback. Browsers refuse audible autoplay to a page nobody has
@@ -1709,15 +1750,19 @@ function ownsAddress(
  * before the page is touched anyway, and the intent recorded here is what makes
  * that first touch start the music.
  */
-function restoreQueue(): void {
+function restoreQueue(override?: Resume): void {
   const saved = usePlayer.getState();
-  const at = Math.min(saved.index, saved.tracks.length - 1);
+  // The URL's resume point wins when present (see writeResumeToUrl) — the
+  // persisted index/position can be stale when the storage write failed.
+  const wantIndex = override?.index ?? saved.index;
+  const wantPos = override?.startAt ?? saved.position;
+  const at = Math.min(Math.max(0, wantIndex), saved.tracks.length - 1);
 
   saved.set({
     status: 'ready',
     error: null,
     index: at,
-    position: at === saved.index ? saved.position : 0,
+    position: at === wantIndex ? wantPos : 0,
     duration: 0,
     playing: false,
     intent: 'play',
