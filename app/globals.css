@@ -229,6 +229,13 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
   transform: translateZ(-70px) translateY(calc(var(--sy) * -120px)) scale(1.3);
 }
 
+/* The mehfil itself — the floor of the room, so it drifts least of anything in
+   the scene. A room that slid about as much as the light washes stopped reading
+   as a room. */
+.depth-room {
+  transform: translateZ(-560px) translateY(calc(var(--sy) * -34px)) scale(1.06);
+}
+
 /* ── Theater mode ────────────────────────────────────────────────────────
    The IFrame API replaces our mount div with an iframe carrying the same id,
    so this selector is the player itself. In listening mode it keeps its 320x180
@@ -463,6 +470,13 @@ input[type='range'].slider:hover::-webkit-slider-thumb {
 [data-lite] .ambient,
 [data-lite] .grain {
   display: none;
+}
+
+/* The room STAYS in lite mode — it is one static image and it is the app's
+   identity, not decoration. Only its parallax goes, which is the part that
+   costs anything. `.room` is therefore not `.ambient`; see Backdrop.tsx. */
+[data-lite] .depth-room {
+  transform: none;
 }
 
 [data-lite] *,

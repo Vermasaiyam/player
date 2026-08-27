@@ -70,10 +70,72 @@ export default function Backdrop() {
           className="ambient depth-mid absolute -left-1/4 top-[-18%] h-[70vh] w-[70vh] rounded-full blur-[110px]"
           style={{ background: 'radial-gradient(circle, rgba(200,162,74,0.30), transparent 65%)' }}
         />
+        {/**
+         * WARM, not the blue this used to be.
+         *
+         * The room is now the mehfil itself (below), and that painting is
+         * measurably one hue: 0% of its saturated pixels fall outside
+         * yellow/orange/red. A blue wash was the only cool thing in the frame
+         * and it read as a colour cast over the candlelight rather than depth.
+         */}
         <div
           className="ambient depth-near absolute -right-1/4 bottom-[-22%] h-[65vh] w-[65vh] rounded-full blur-[120px]"
-          style={{ background: 'radial-gradient(circle, rgba(86,102,178,0.32), transparent 65%)' }}
+          style={{ background: 'radial-gradient(circle, rgba(184,124,58,0.26), transparent 65%)' }}
         />
+
+        {/**
+         * THE ROOM. A mehfil by lamplight, sitting on the floor of the page.
+         *
+         * A FIXED SHARE OF THE VIEWPORT HEIGHT, cropped — not the image's own
+         * 21:9 laid across the full width.
+         *
+         * At `w-full` the painting is only as tall as the width allows: on a
+         * 390px phone that is 167px of an 844px screen, so the room was a thin
+         * strip at the very bottom and the phone got no theme at all. Measured
+         * in a real browser before this was changed.
+         *
+         * `object-cover` + `object-bottom` instead. The sides of the painting
+         * are deliberately empty near-black, so a narrow screen crops them away
+         * and keeps the centre — which is DENSER with subject than the full
+         * frame, not sparser (25.4% lit pixels in a 9:16 centre crop against
+         * 9.1% across the whole image). Bottom-anchored either way, because the
+         * musicians sit in the lower two-thirds and the empty upper room is
+         * what the title reads against.
+         *
+         * Dimmer on a phone (0.45 vs 0.58): the crop puts the lamplight — the
+         * brightest thing in the painting — directly behind the caption under
+         * the paste box, which is the faintest text on the page. Checked in a
+         * browser at 390x844.
+         *
+         * NO edge mask is needed to blend it: the painting already resolves to
+         * near-black on every side (measured 0–19 per channel against the
+         * page's own #07070A), so it dissolves into the ground on its own. The
+         * one gradient below is insurance for a short landscape viewport, where
+         * the top edge can land mid-screen instead of off it.
+         *
+         * DELIBERATELY NOT `.ambient`, which lite mode sets to `display: none`.
+         * The ambient layers are hidden there because they animate; this is a
+         * static 70KB image and it IS the app's identity, so hiding it would
+         * leave a cheap phone — or anyone who asked for reduced motion — with
+         * no room at all. Lite mode drops its parallax instead (globals.css).
+         */}
+        <div
+          className="room depth-room pointer-events-none absolute inset-x-0 bottom-0 h-[46vh] select-none overflow-hidden opacity-[0.45] md:h-[62vh] md:opacity-[0.58]"
+          style={{
+            maskImage: 'linear-gradient(to top, #000 58%, transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(to top, #000 58%, transparent 100%)',
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/cover_image1.webp"
+            alt=""
+            aria-hidden
+            fetchPriority="low"
+            decoding="async"
+            className="h-full w-full object-cover object-bottom"
+          />
+        </div>
 
         {/* The artwork tints the whole room, closest to the camera so it drifts
             the most. */}
