@@ -242,6 +242,19 @@ test('ordinary titles clean exactly as before', () => {
   assert.equal(clean('Tum Hi Ho [Lyrical Video] Aashiqui 2'), 'Tum Hi Ho');
 });
 
+test('a descriptor-first title skips to the real song, not a compilation', () => {
+  // Real playlist titles that LEAD with a descriptor — the old rule searched
+  // "90s Romantic" / "Best Bollywood" and picked a random compilation.
+  assert.equal(
+    clean('90s Romantic Song | Madhosh Dil Ki Dhadkan | Lata Mangeshkar | Salman Khan'),
+    'Madhosh Dil Ki Dhadkan',
+  );
+  assert.equal(clean('Superhit Bollywood Song | Chaudhary | Amit Trivedi'), 'Chaudhary');
+  // But a real song word inside a partly-generic segment is kept (not skipped):
+  // "Ram Jaane" survives "Title Track".
+  assert.equal(clean('Ram Jaane Title Track | Udit Narayan, Alka Yagnik'), 'Ram Jaane Title Track');
+});
+
 test('a hit whose every word is in the query is a match', () => {
   // "Tera Hone Laga Hoon Lyrical - Ajab Prem Ki Ghazab Kahani" against
   // JioSaavn's bare "Tera Hone Laga Hoon": four of nine words, which scored

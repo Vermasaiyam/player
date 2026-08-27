@@ -351,12 +351,40 @@ const strip = (s: string) => s.replace(JUNK, ' ').replace(/\s+/g, ' ').trim();
  */
 export function clean(raw: string): string {
   const t = raw.slice(0, 200);
+  const segments: string[] = [];
   for (const segment of t.split(/[|(\[]/)) {
     const s = strip(segment);
-    if (s.length >= 4) return s;
+    if (s.length >= 4) segments.push(s);
   }
+  // Some uploads LEAD with a descriptor — "90s Romantic Song | Madhosh Dil Ki
+  // Dhadkan | …", "Best Bollywood Song | …". The first segment then names no
+  // song, and searching it picked a random compilation. Prefer the first
+  // segment that still has real words once the generic ones are removed; fall
+  // back to the first (old behaviour) when every segment reads generic.
+  const real = segments.find((s) => !isGeneric(s));
+  if (real) return real;
+  if (segments.length) return segments[0];
   // Nothing survived: better the whole line than an empty search.
   return strip(t) || t.trim();
+}
+
+/**
+ * Words that describe a compilation rather than name a song. A segment left
+ * empty once these are removed ("90s Romantic Song", "Superhit Bollywood
+ * Songs") is a descriptor, not a title — deliberately conservative, so an
+ * ambiguous word that could be part of a real title (best, old, love, classic)
+ * is NOT here.
+ */
+const GENERIC =
+  /\b(full|video|songs?|audio|lyrical|lyrics?|official|music|hd|4k|remaster(?:ed)?|hits?|superhits?|blockbuster|evergreen|jukebox|collection|nonstop|non stop|romantic|romance|melody|melodies|bollywood|hindi|90s|80s|70s|60s|title|track|dance|item)\b/gi;
+
+function isGeneric(segment: string): boolean {
+  return (
+    norm(segment)
+      .replace(GENERIC, ' ')
+      .replace(/\s+/g, ' ')
+      .trim().length < 3
+  );
 }
 
 /**
