@@ -133,7 +133,14 @@ export default function PlaylistDetail() {
             name and a small play button, exactly like the app. */}
         <div
           className={`sticky top-0 z-10 flex items-center gap-2 px-3 py-2.5 transition-colors ${
-            scrolled ? 'bg-ink-900/95 backdrop-blur-md' : ''
+            // A scrim even before it collapses: the cover scrolls up UNDER this
+            // bar, and with no background it bled through the notch and behind
+            // the back button as a broken-looking overlap. The gradient keeps
+            // the status-bar area dark and the back button legible throughout;
+            // at 210px it firms into the solid, blurred bar.
+            scrolled
+              ? 'bg-ink-900/95 backdrop-blur-md'
+              : 'bg-gradient-to-b from-ink-900/85 via-ink-900/45 to-transparent'
           }`}
           style={{ paddingTop: 'max(0.625rem, env(safe-area-inset-top))' }}
         >
