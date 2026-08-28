@@ -1529,7 +1529,7 @@ export default function PlayerHost() {
         <div
           className={
             videoMode
-              ? `relative aspect-video overflow-hidden rounded-xl bg-black ring-1 ring-white/10 ${
+              ? `relative isolate aspect-video overflow-hidden rounded-xl bg-black ring-1 ring-white/10 ${
                   immersive
                     ? // Height-led, capped in width: the picture takes the whole
                       // middle row, and `max-w-full` pulls it back in on a screen
@@ -1566,6 +1566,32 @@ export default function PlayerHost() {
               : ''
           }
         >
+          {/*
+            THE ARTWORK, BEHIND THE PICTURE — so leaving the video never flashes
+            black. The box is `bg-black`, and for the instant the iframe blanks
+            while it parks on exit (or during the browser's fullscreen-exit
+            animation) that black is what showed. The real last frame can't be
+            held — the picture is a cross-origin YouTube iframe whose pixels the
+            page cannot read — so the song's own artwork (the video's poster
+            image) backs it instead. Below the mount, so it is invisible under
+            the opaque film during playback and only fills the gap.
+          */}
+          {videoMode && current && (
+            <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+              <Artwork
+                track={current}
+                listArt={coverArt}
+                className="h-full w-full object-cover"
+                width={480}
+                height={270}
+                eager
+                fallback={<div className="h-full w-full bg-ink-900" />}
+              />
+            </div>
+          )}
+          {/* The YT API REPLACES this node with the iframe, so it can carry no
+              className of its own (the id is all that survives). The backing
+              above uses `-z-10`, which the box's `isolate` keeps contained. */}
           <div id={MOUNT_ID} />
           {/*
             YOUTUBE'S OWN PLAY BUTTON AND WORDMARK, COVERED.
