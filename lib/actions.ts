@@ -2381,7 +2381,7 @@ export function claimWantedSong(): void {
  * library, so a URL claiming to be it would open nothing for whoever followed
  * it — and would reopen the wrong thing on a reload here.
  */
-export async function openOwnList(entry: SavedList): Promise<void> {
+export async function openOwnList(entry: SavedList, autoplay = true): Promise<void> {
   const own = entry.tracks ?? [];
   const tracks: Track[] = own.map((t) => ({
     ...(t.id ? { id: t.id } : {}),
@@ -2406,31 +2406,31 @@ export async function openOwnList(entry: SavedList): Promise<void> {
     truncated: false,
     error: null,
     backgroundUnavailable: false,
-    intent: 'play',
+    intent: autoplay ? 'play' : 'pause',
   });
   usePlayer.getState().rememberList(entry);
   logEvent('open_own_list', { count: tracks.length });
   if (!tracks.length) return;
-  await beginVirtualQueue(tracks, true);
+  await beginVirtualQueue(tracks, autoplay);
 }
 
-export function openSaved(entry: SavedList): void {
+export function openSaved(entry: SavedList, autoplay = true): void {
   usePlayer.getState().set({ unlocked: true });
   if (entry.source === 'own') {
-    void openOwnList(entry);
+    void openOwnList(entry, autoplay);
     return;
   }
   // `spotify` is what an import was called when Spotify was the only one there
   // was; libraries saved back then still carry it.
   if (entry.source === 'import' || entry.source === 'spotify') {
-    void loadImport(entry.list, true);
+    void loadImport(entry.list, autoplay);
     return;
   }
   if (entry.source === 'mix' && entry.seed) {
-    loadList(`https://www.youtube.com/watch?v=${entry.seed}&list=${entry.list}`, true);
+    loadList(`https://www.youtube.com/watch?v=${entry.seed}&list=${entry.list}`, autoplay);
     return;
   }
-  loadList(entry.list, true);
+  loadList(entry.list, autoplay);
 }
 
 /**

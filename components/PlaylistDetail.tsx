@@ -6,7 +6,7 @@ import { openSaved, openSong } from '@/lib/actions';
 import { isOwnList } from '@/lib/ownLists';
 import { thumbUrl } from '@/lib/format';
 import { caps } from '@/lib/device';
-import { Pause, Play, Shuffle } from '@/components/icons';
+import { Pause, Play, Share, Shuffle } from '@/components/icons';
 import { PanelSongRow, PlaylistCover, songsForList, type PanelSong } from '@/components/HomeShelves';
 import { labelled } from '@/lib/labelled';
 
@@ -41,6 +41,17 @@ export default function PlaylistDetail() {
   useEffect(() => {
     if (open && body.current) body.current.scrollTop = 0;
     setScrolled(false);
+  }, [open, key]);
+
+  // A reference list (a mix, a YouTube/imported list) synced from elsewhere or
+  // never opened here has no songs in the index yet, so the screen sat on
+  // "Loading…" forever. Open it for real — but PAUSED (autoplay false), so the
+  // songs load and the screen fills without hijacking whatever is playing into
+  // this one until you actually press play. Own lists carry their songs inline,
+  // so they never need this.
+  useEffect(() => {
+    if (open && list && !active && songs.length === 0) openSaved(list, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, key]);
 
   // Escape to close, matching the sheets.
@@ -153,7 +164,7 @@ export default function PlaylistDetail() {
               </p>
             </div>
 
-            {/* Controls row: shuffle toggle + big play, like the app. */}
+            {/* Controls row: shuffle toggle + big play + share, like the app. */}
             <div className="mt-4 flex items-center justify-center gap-5">
               <button
                 type="button"
@@ -171,6 +182,14 @@ export default function PlaylistDetail() {
                 className="grid h-14 w-14 place-items-center rounded-full bg-gold-400 text-ink-900 shadow-lg transition hover:scale-[1.04]"
               >
                 {active && playing ? <Pause className="text-[1.5rem]" /> : <Play className="text-[1.5rem]" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => list && set({ shareOpen: 'playlist', shareList: list })}
+                {...labelled('Share this playlist')}
+                className="icon-btn h-11 w-11 text-[1.25rem] text-cream-200"
+              >
+                <Share />
               </button>
             </div>
 
