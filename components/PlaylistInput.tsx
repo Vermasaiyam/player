@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { loadImport, loadList } from '@/lib/actions';
 import { parseSource, unwrapSelfLink } from '@/lib/importParse';
+import { parsePlaylistId } from '@/lib/yt';
 import { usePlayer } from '@/store/player';
 import { Play, Spinner } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
@@ -31,9 +32,8 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
     // Anything that is not YouTube takes the import path: read the song list,
     // then match each song to YouTube (none of those services' own audio can
     // be played here — Spotify's is DRM'd, and the rest are no different).
-    const result = parseSource(target)
-      ? await loadImport(target, true)
-      : loadList(target, true);
+    const source = parseSource(target);
+    const result = source ? await loadImport(target, true) : loadList(target, true);
 
     if (!result.ok) {
       setError(result.error ?? 'Could not read that link.');
@@ -42,6 +42,13 @@ export default function PlaylistInput({ autoFocus = false }: { autoFocus?: boole
     }
     setError(null);
     setValue('');
+
+    // Land on the Spotify-style detail screen for the list the paste just
+    // formed — but only for an actual list, not a lone track/video (those flow
+    // into Mixes and have nothing to open). The key matches how the library
+    // stores it: an import by its URL, a YouTube list by its id.
+    const key = source ? (source.kind === 'track' ? null : target.trim()) : parsePlaylistId(target);
+    if (key) set({ detailKey: key });
   }
 
   return (
