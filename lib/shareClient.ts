@@ -38,6 +38,37 @@ export async function performShare(share: Share, kind: string): Promise<void> {
   toast('Could not copy — the link is in the address bar', 'bad');
 }
 
+/**
+ * Share the rendered card IMAGE, with the text (and its link) as the caption —
+ * the beautiful path. Falls back to the plain text share wherever a browser
+ * can't share files (most desktops, older Safari), so nothing is ever a dead
+ * button. Like `performShare`, the share call must be the first async step after
+ * the tap, so the blob is rendered BEFORE this is called (in the sheet, on open).
+ */
+export async function shareCardImage(blob: Blob, share: Share, kind: string): Promise<void> {
+  const file = new File([blob], 'mehfil.png', { type: 'image/png' });
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+  if (nav?.canShare?.({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], text: shareBlob(share), title: share.title });
+      logEvent('share', { kind, how: 'image' });
+      return;
+    } catch (error) {
+      if ((error as Error)?.name === 'AbortError') return;
+      // Advertised file share, then refused — fall through to text.
+    }
+  }
+  await performShare(share, kind);
+}
+
+/** The link to send for a given share kind, on the canonical origin. */
+export function shareUrlFor(kind: 'playlist' | 'song' | 'app'): string {
+  const origin = canonicalOrigin();
+  if (kind === 'app') return `${origin}/`;
+  const here = new URL(window.location.href);
+  return `${origin}${here.pathname}${here.search}`;
+}
+
 /** Clipboard, with the old execCommand way behind it. Returns whether it worked. */
 async function copy(text: string): Promise<boolean> {
   try {

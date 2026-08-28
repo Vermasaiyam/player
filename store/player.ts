@@ -355,6 +355,8 @@ type State = {
   lyricsOpen: boolean;
   /** The library key of the playlist whose full detail screen is open, or null. */
   detailKey: string | null;
+  /** Which share card sheet is open ('playlist' | 'song' | 'app'), or null. */
+  shareOpen: 'playlist' | 'song' | 'app' | null;
   /** The Insights panel (Mehfil Wrapped, any day) is open. */
   insightsOpen: boolean;
   /** The full-screen Recap story is open. */
@@ -531,6 +533,7 @@ export const usePlayer = create<State & Actions>()(
       libraryOpen: false,
       lyricsOpen: false,
       detailKey: null,
+      shareOpen: null,
       insightsOpen: false,
       recapOpen: false,
       tourOpen: false,
