@@ -24,6 +24,8 @@ export default function PlaylistDetail() {
   const index = usePlayer((s) => s.index);
   const listId = usePlayer((s) => s.listId);
   const sourceUrl = usePlayer((s) => s.sourceUrl);
+  const listTitle = usePlayer((s) => s.listTitle);
+  const videoMode = usePlayer((s) => s.videoMode);
   const playing = usePlayer((s) => s.playing);
   const playAt = usePlayer((s) => s.playAt);
   const toggle = usePlayer((s) => s.toggle);
@@ -33,7 +35,17 @@ export default function PlaylistDetail() {
 
   const open = key !== null;
   const list = library.find((l) => l.list === key);
-  const active = !!list && (list.list === listId || list.list === sourceUrl);
+  // "This list is the one playing." Usually the key matches — but a mix (or a
+  // list synced from another device) can carry a slightly different key format
+  // (RDMM vs RD, etc.), so also treat it as active when the live queue's title
+  // is this list's, which is what lets its songs show instead of a stuck
+  // "Loading… 0 songs" while it is clearly playing.
+  const listLabel = list ? list.name ?? list.title : '';
+  const active =
+    !!list &&
+    (list.list === listId ||
+      list.list === sourceUrl ||
+      (tracks.length > 0 && !!listTitle && listLabel === listTitle));
   const currentId = tracks[index]?.id;
 
   const [scrolled, setScrolled] = useState(false);
@@ -41,6 +53,10 @@ export default function PlaylistDetail() {
   useEffect(() => {
     if (open && body.current) body.current.scrollTop = 0;
     setScrolled(false);
+    // Opening a playlist leaves theater mode — otherwise the detail overlay and
+    // the full-screen video stacked and read as one merged screen.
+    if (open && videoMode) set({ videoMode: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, key]);
 
   // A reference list (a mix, a YouTube/imported list) synced from elsewhere or
