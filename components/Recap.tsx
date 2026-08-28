@@ -243,7 +243,7 @@ export default function Recap() {
         className="relative h-full w-full overflow-hidden bg-black sm:h-[min(100%,880px)] sm:w-[min(100%,430px)] sm:rounded-3xl sm:shadow-2xl sm:ring-1 sm:ring-white/10"
         onClick={(e) => e.stopPropagation()}
       >
-      <div className="absolute right-3 top-3 z-30 flex items-center gap-1">
+      <div className="absolute right-3 top-10 z-30 flex items-center gap-1">
         {ready && (
           <button
             type="button"
@@ -315,7 +315,7 @@ export default function Recap() {
 
           {/* Segmented story progress: filled behind, the current one animating
               its fill over the ~6s hold, empty ahead. */}
-          <div className="absolute left-3 right-24 top-5 z-20 flex gap-1">
+          <div className="absolute left-3 right-3 top-4 z-20 flex gap-1">
             {slides.map((s, i) => (
               <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25">
                 {i < index ? (
