@@ -134,13 +134,24 @@ export default function Recap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, index, slides.length]);
 
-  // Auto-advance like an Instagram/status story: each card holds ~9s, then the
-  // next slides in. On the last (summary) card it doesn't advance — instead the
-  // soundtrack stops when the hold elapses, so the recap ends rather than
-  // looping a song forever (Spotify doesn't keep playing at the end either).
+  // Hold-to-pause, like a status/story: pressing and holding freezes the story
+  // (and its progress bar); releasing resumes. Also a Pause button (below).
+  const [paused, setPaused] = useState(false);
+  // Each card holds ~9s; the timer is pausable, so it keeps the remaining time
+  // across a pause instead of restarting the full 9s on resume.
+  const remainingRef = useRef(9000);
   useEffect(() => {
-    if (!open || !ready) return;
+    remainingRef.current = 9000; // a fresh card starts its full hold
+  }, [index]);
+
+  // Auto-advance. On the last (summary) card it doesn't advance — the soundtrack
+  // stops when the hold elapses, so the recap ends rather than looping a song
+  // forever. Paused → no timer runs, and the cleanup banks the time already
+  // spent so resuming picks up where it left off.
+  useEffect(() => {
+    if (!open || !ready || paused) return;
     const last = index >= slides.length - 1;
+    const start = Date.now();
     const t = setTimeout(() => {
       if (last) {
         const st = usePlayer.getState();
@@ -154,9 +165,25 @@ export default function Recap() {
       } else {
         setIndex((i) => i + 1);
       }
-    }, 9000);
-    return () => clearTimeout(t);
-  }, [open, ready, index, slides.length]);
+    }, remainingRef.current);
+    return () => {
+      clearTimeout(t);
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - start));
+    };
+  }, [open, ready, index, slides.length, paused]);
+
+  // Pausing the story pauses its soundtrack too, and resuming plays it again —
+  // the way a status holds its video when you press it.
+  useEffect(() => {
+    if (!open || !ready) return;
+    const p = usePlayer.getState().player;
+    try {
+      if (paused) p?.pauseVideo();
+      else p?.playVideo();
+    } catch {
+      /* no live player */
+    }
+  }, [paused, open, ready]);
 
   // Mute toggle for the soundtrack (the YouTube player's own mute).
   const [muted, setMuted] = useState(false);
@@ -169,6 +196,35 @@ export default function Recap() {
       /* no live player yet */
     }
     setMuted((m) => !m);
+  };
+
+  // Press-and-hold to pause (like a status). A short press is a tap — prev/next
+  // via the zones below — so pausing only kicks in after a brief hold, and a
+  // release that FOLLOWED a hold resumes rather than advancing.
+  const holdTimer = useRef<number | undefined>(undefined);
+  const held = useRef(false);
+  const startHold = () => {
+    held.current = false;
+    holdTimer.current = window.setTimeout(() => {
+      held.current = true;
+      setPaused(true);
+    }, 180);
+  };
+  const endHold = (dir: 1 | -1) => {
+    if (holdTimer.current) window.clearTimeout(holdTimer.current);
+    if (held.current) {
+      held.current = false;
+      setPaused(false);
+      return; // it was a hold-pause, not a tap — don't move
+    }
+    go(dir);
+  };
+  const cancelHold = () => {
+    if (holdTimer.current) window.clearTimeout(holdTimer.current);
+    if (held.current) {
+      held.current = false;
+      setPaused(false);
+    }
   };
 
   if (!open) return null;
@@ -188,6 +244,24 @@ export default function Recap() {
         onClick={(e) => e.stopPropagation()}
       >
       <div className="absolute right-3 top-3 z-30 flex items-center gap-1">
+        {ready && (
+          <button
+            type="button"
+            onClick={() => setPaused((p) => !p)}
+            aria-label={paused ? 'Play' : 'Pause'}
+            className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white"
+          >
+            {paused ? (
+              <svg viewBox="0 0 24 24" className="h-4 w-4 translate-x-[1px]" fill="currentColor" aria-hidden>
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
+                <path d="M8 5h3v14H8zM13 5h3v14h-3z" />
+              </svg>
+            )}
+          </button>
+        )}
         {ready && (
           <button
             onClick={toggleMute}
@@ -220,17 +294,22 @@ export default function Recap() {
         <>
           {slides[index]?.node}
 
-          {/* Story-style tap zones: left third = previous, right two-thirds = next. */}
+          {/* Story-style zones: left third = previous, right two-thirds = next —
+              a quick tap moves, a press-and-hold pauses (released → resumes). */}
           <button
             type="button"
             aria-label="Previous"
-            onClick={() => go(-1)}
+            onPointerDown={startHold}
+            onPointerUp={() => endHold(-1)}
+            onPointerLeave={cancelHold}
             className="absolute inset-y-0 left-0 z-10 w-1/3"
           />
           <button
             type="button"
             aria-label="Next"
-            onClick={() => go(1)}
+            onPointerDown={startHold}
+            onPointerUp={() => endHold(1)}
+            onPointerLeave={cancelHold}
             className="absolute inset-y-0 right-0 z-10 w-2/3"
           />
 
@@ -245,7 +324,10 @@ export default function Recap() {
                   <span
                     key={index}
                     className="block h-full bg-white"
-                    style={{ animation: 'recapfill 9s linear forwards' }}
+                    style={{
+                      animation: 'recapfill 9s linear forwards',
+                      animationPlayState: paused ? 'paused' : 'running',
+                    }}
                   />
                 ) : null}
               </span>
