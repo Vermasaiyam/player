@@ -127,7 +127,7 @@ export default function Queue() {
                 onClick={() => playAt(i)}
                 aria-current={active ? 'true' : undefined}
                 className={`flex w-full items-center gap-3 rounded-2xl p-2 pr-12 text-left transition ${
-                  active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
+                  active ? 'bg-gold-400/15 ring-1 ring-gold-400/45' : 'hover:bg-white/[0.05]'
                 } ${t.missing ? 'opacity-45' : ''}`}
               >
                 <span className="grid w-6 shrink-0 place-items-center">
