@@ -7,6 +7,7 @@ import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { OWN_TRACK_MAX, addToOwn, isOwnList, newOwnList, removeFromOwn, sameSong } from '@/lib/ownLists';
+import { readSongs } from '@/lib/songIndex';
 
 /**
  * A queue entry. `id` is absent for a Spotify import until that track has been
@@ -423,6 +424,37 @@ type Actions = {
   /** Fold another device's songs in (newest play wins, a like on either sticks). */
   mergeSongs: (remote: SongEntry[]) => void;
 };
+
+/**
+ * A link-formed list's songs, for when it is about to be edited. Its tracks are
+ * not stored inline (they are re-fetched from the link on open), so they are
+ * recovered from the song index, which holds every song of a list once it has
+ * been opened. Empty when the list has never been opened.
+ */
+function recoverTracks(entry: SavedList): OwnTrack[] {
+  if (entry.tracks?.length) return entry.tracks;
+  const seen = new Set<string>();
+  const out: OwnTrack[] = [];
+  for (const s of readSongs()) {
+    if (s.list !== entry.list) continue;
+    const key = s.id || s.title;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id: s.id || undefined, title: s.title, artist: s.artist || undefined });
+  }
+  return out;
+}
+
+/**
+ * The list to store an edit onto: an own list unchanged, or a link-formed list
+ * promoted to your own copy (source 'own', its songs recovered inline) so the
+ * edit sticks and syncs instead of being re-imported over.
+ */
+function asEditable(entry: SavedList): SavedList {
+  if (entry.source === 'own') return entry;
+  const tracks = recoverTracks(entry);
+  return { ...entry, source: 'own', tracks, count: tracks.length || entry.count };
+}
 
 export const usePlayer = create<State & Actions>()(
   persist(
@@ -958,7 +990,11 @@ export const usePlayer = create<State & Actions>()(
       addToOwnList: (list, track) => {
         const entry = get().library.find((l) => l.list === list);
         if (!entry) return 'full';
-        const { list: next, outcome } = addToOwn(entry, track);
+        // Editing a LINK-formed list turns it into your own copy — stored and
+        // synced, never re-imported over your edits. Recover its songs first so
+        // none are lost in the conversion.
+        const base = asEditable(entry);
+        const { list: next, outcome } = addToOwn(base, track);
         if (outcome !== 'added') return outcome;
         set({ library: get().library.map((l) => (l.list === list ? next : l)) });
         return outcome;
@@ -966,7 +1002,9 @@ export const usePlayer = create<State & Actions>()(
 
       removeFromOwnList: (list, track) =>
         set({
-          library: get().library.map((l) => (l.list === list ? removeFromOwn(l, track) : l)),
+          library: get().library.map((l) =>
+            l.list === list ? removeFromOwn(asEditable(l), track) : l,
+          ),
         }),
 
       addToMixes: (track) => {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { usePlayer, type OwnTrack } from '@/store/player';
 import Sheet from '@/components/Sheet';
 import { Check, List, Plus } from '@/components/icons';
-import { isOwnList, ownHas, OWN_TRACK_MAX } from '@/lib/ownLists';
+import { ownHas, OWN_TRACK_MAX } from '@/lib/ownLists';
 import { labelled } from '@/lib/labelled';
 import { toast } from '@/lib/toast';
 
@@ -36,7 +36,9 @@ export default function AddToPlaylist() {
     setName('');
   };
 
-  const lists = library.filter(isOwnList);
+  // Every playlist, not only the ones you built — a link-formed list becomes
+  // your own editable copy the moment you add a song to it.
+  const lists = library;
 
   const put = (listId: string, listName: string, track: OwnTrack) => {
     const outcome = addToOwnList(listId, track);
