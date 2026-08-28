@@ -447,13 +447,20 @@ export function PanelSongRow({
   };
   const close = () => setMenuOpen(false);
 
-  // Scrolling closes the menu — otherwise it floats away from its row as the
-  // list moves, which reads as stuck.
+  // A user scroll closes the menu — otherwise it floats away from its row as
+  // the list moves. Listen for the GESTURE (wheel/touch), not the `scroll`
+  // event: opening a menu near the bottom auto-scrolls it into view, and a
+  // plain `scroll` listener would fire on that and close the menu the instant
+  // it opened — which is exactly why the last row's menu would not open.
   useEffect(() => {
     if (!menuOpen) return;
-    const onScroll = () => setMenuOpen(false);
-    window.addEventListener('scroll', onScroll, true);
-    return () => window.removeEventListener('scroll', onScroll, true);
+    const close = () => setMenuOpen(false);
+    window.addEventListener('wheel', close, true);
+    window.addEventListener('touchmove', close, true);
+    return () => {
+      window.removeEventListener('wheel', close, true);
+      window.removeEventListener('touchmove', close, true);
+    };
   }, [menuOpen]);
 
   return (

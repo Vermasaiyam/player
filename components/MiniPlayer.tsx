@@ -31,6 +31,7 @@ export default function MiniPlayer() {
   const listArt = usePlayer((s) => s.listArt);
   const videoMode = usePlayer((s) => s.videoMode);
   const homeOpen = usePlayer((s) => s.homeOpen);
+  const detailOpen = usePlayer((s) => s.detailKey !== null);
   const seek = usePlayer((s) => s.seek);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
@@ -173,7 +174,9 @@ export default function MiniPlayer() {
    * is the only transport there is. Asked for explicitly, and it is the right
    * call — the shelf is a list to pick from, not a transport.
    */
-  const shown = (away || homeOpen) && !videoMode && Boolean(track);
+  // Also over the playlist detail overlay (z below this bar), so the now-playing
+  // transport stays reachable there — the app's detail screen keeps it too.
+  const shown = (away || homeOpen || detailOpen) && !videoMode && Boolean(track);
   const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
   /**

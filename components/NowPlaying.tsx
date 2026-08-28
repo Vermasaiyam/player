@@ -272,14 +272,16 @@ function MoreMenu({
     const onDown = (event: PointerEvent) => {
       if (!box.current?.contains(event.target as Node)) setOpen(false);
     };
-    // Scrolling the page (or any container) closes it too — an open menu left
-    // floating away from its button as the page moves reads as broken.
-    const onScroll = () => setOpen(false);
+    // A user scroll closes it too — but listen for the GESTURE (wheel/touch),
+    // not `scroll`, so a layout-shift scroll when it opens can't close it at once.
+    const close = () => setOpen(false);
     document.addEventListener('pointerdown', onDown);
-    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('wheel', close, true);
+    window.addEventListener('touchmove', close, true);
     return () => {
       document.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('wheel', close, true);
+      window.removeEventListener('touchmove', close, true);
     };
   }, [open]);
 
