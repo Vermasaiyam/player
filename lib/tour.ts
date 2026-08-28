@@ -51,7 +51,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'welcome',
     target: null,
     title: 'Welcome to Mehfil',
-    body: 'Every app’s premium, free, in one place — your playlists from six services, audio or video, and jams with friends. If you know Spotify, you already know your way around. This short tour points out everything; leave any time — press Escape, or use Skip.',
+    body: 'Play any playlist — YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer — on one calm screen, as audio or video, and listen together in a jam. Here is a quick look around. Leave any time with Escape or Skip.',
   },
   {
     id: 'paste',
