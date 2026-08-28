@@ -6,7 +6,7 @@ import type { PlayEvent } from '@/lib/insights';
 import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
-import { OWN_TRACK_MAX, addToOwn, isOwnList, newOwnList, removeFromOwn, sameSong } from '@/lib/ownLists';
+import { OWN_TRACK_MAX, addToOwn, newOwnList, removeFromOwn, sameSong } from '@/lib/ownLists';
 import { readSongs } from '@/lib/songIndex';
 import { shufflePick as shuffleNext } from '@/lib/shuffle';
 
@@ -465,6 +465,48 @@ function asEditable(entry: SavedList): SavedList {
   return { ...entry, source: 'own', tracks, count: tracks.length || entry.count };
 }
 
+/** The live queue as own-list songs, for writing an edit back to the library. */
+function ownTracksFromQueue(tracks: Track[]): OwnTrack[] {
+  return tracks.slice(0, OWN_TRACK_MAX).map((t) => ({
+    ...(t.id ? { id: t.id } : {}),
+    // An entry with no title yet is one an import has not named; its query is
+    // the best name there is.
+    title: t.title ?? t.query ?? 'Untitled',
+    ...(t.artist ? { artist: t.artist } : {}),
+    ...(t.art ? { art: t.art } : {}),
+    ...(t.seconds ? { seconds: t.seconds } : {}),
+  }));
+}
+
+/**
+ * Write the current queue back to the saved list it came from, so an edit —
+ * a merge, a reorder — sticks across a refresh and a sync instead of being
+ * re-imported over.
+ *
+ * A LINK-FORMED list (YouTube / import / mix) is promoted to your own copy
+ * first (source 'own', songs inline): those kinds are references that reload
+ * from their source, so without this the edit is thrown away on the next load.
+ * That is exactly the "I reordered a merged song, synced, refreshed, and it
+ * vanished" bug. No saved list for what's playing → nothing to persist.
+ */
+function persistQueueEdit(
+  get: () => State & Actions,
+  set: (partial: Partial<State & Actions>) => void,
+): void {
+  const s = get();
+  const key = s.sourceUrl ?? s.listId;
+  if (!key) return;
+  const saved = s.library.find((l) => l.list === key);
+  if (!saved) return;
+  const editable = asEditable(saved);
+  const tracks = ownTracksFromQueue(s.tracks);
+  set({
+    library: s.library.map((l) =>
+      l.list === saved.list ? { ...editable, tracks, count: tracks.length } : l,
+    ),
+  });
+}
+
 /** The next index for a no-repeat shuffle over the live queue. */
 function shufflePick(tracks: Track[], current: number): number {
   return shuffleNext(
@@ -711,42 +753,18 @@ export const usePlayer = create<State & Actions>()(
         set({ tracks: [...get().tracks, ...fresh], truncated: false });
 
         /**
-         * MERGING INTO A PLAYLIST OF YOUR OWN CHANGES THE PLAYLIST.
+         * MERGING INTO A SAVED PLAYLIST CHANGES THE PLAYLIST.
          *
-         * A queue built from someone else's list is a queue; it lives here and
-         * nowhere else. One of YOUR playlists is a thing with a name that you
-         * expect to still hold what you put in it — on this device and on the
-         * next one. Its `tracks` are what sync carries and what the fingerprint
-         * hashes, so writing the merge back is all it takes for the merged
-         * list to be the list everywhere.
+         * A queue built from a list you saved is a thing you expect to still
+         * hold what you put in it — here and on your other devices. Writing the
+         * merge back (promoting a link-formed list to your own copy) is what
+         * makes the merged song survive a sync and a refresh instead of being
+         * re-imported over and vanishing.
          */
-        const owned = get().library.find((l) => l.list === get().listId && isOwnList(l));
-        if (owned) {
-          set({
-            library: get().library.map((l) =>
-              l.list === owned.list
-                ? {
-                    ...l,
-                    // A queue Track has an optional title and an OwnTrack does
-                    // not; an entry with no title yet is one the import has not
-                    // named, and its query is the best name there is.
-                    tracks: get()
-                      .tracks.slice(0, OWN_TRACK_MAX)
-                      .map((t) => ({
-                        ...(t.id ? { id: t.id } : {}),
-                        title: t.title ?? t.query ?? 'Untitled',
-                        ...(t.artist ? { artist: t.artist } : {}),
-                        ...(t.art ? { art: t.art } : {}),
-                        ...(t.seconds ? { seconds: t.seconds } : {}),
-                      })),
-                    count: Math.min(get().tracks.length, OWN_TRACK_MAX),
-                  }
-                : l,
-            ),
-          });
-        }
+        const saved = Boolean(get().library.find((l) => l.list === (get().sourceUrl ?? get().listId)));
+        persistQueueEdit(get, set);
 
-        track('append_tracks', { count: fresh.length, own: Boolean(owned) });
+        track('append_tracks', { count: fresh.length, own: saved });
         return fresh.length;
       },
 
@@ -772,6 +790,9 @@ export const usePlayer = create<State & Actions>()(
         // See detachQueue: a reordered list has to stop being the embed's.
         set({ tracks: next, index: nextIndex });
         if (mode === 'yt') get().detachQueue();
+        // Persist the new order to the saved list (promoting a link-formed one
+        // to your own copy), so a reorder survives a sync and a refresh.
+        persistQueueEdit(get, set);
         track('reorder_queue', { from, to });
       },
 
