@@ -337,7 +337,8 @@ function MoreMenu({
               {saved ? 'Saved to library' : 'Save to library'}
             </button>
           )}
-          <ShareButton kind="playlist" label="Share" className={row} />
+          {/* A lone song shares as a song card; a real list shares as a playlist. */}
+          <ShareButton kind={tracks.length > 1 ? 'playlist' : 'song'} label="Share" className={row} />
           {track.id && (
             <a
               href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}
