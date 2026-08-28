@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTENT_PAGES, findPage, pageMeta } from './pages.ts';
-import { SITE_NAME } from './site.ts';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_SEARCH_NAME, SITE_TAGLINE } from './site.ts';
 
 /**
  * THE ONE FAILURE THESE PAGES CAN HAVE SILENTLY.
@@ -18,16 +18,36 @@ test('every page is registered completely and plausibly', () => {
   for (const page of CONTENT_PAGES) {
     assert.match(page.slug, /^\/[a-z0-9-]+$/, `${page.slug} slug`);
     assert.ok(page.nav.length > 0 && page.nav.length <= 24, `${page.slug} nav`);
-    // Titles over ~60 characters are truncated in a search result, and the
-    // layout appends " · Mehfil" on top of this.
-    assert.ok(page.title.length >= 10 && page.title.length <= 70, `${page.slug} title`);
-    // Descriptions under ~70 characters waste the snippet; Google stops showing
-    // them around 160-200 and these are written to fill it.
+    // The rendered title is `<title> · Mehfil`, and a search result shows
+    // about 60 characters of it. Bing errors above 65.
+    const rendered = `${page.title} · ${SITE_NAME}`.length;
+    assert.ok(page.title.length >= 10, `${page.slug} title`);
+    assert.ok(rendered <= 60, `${page.slug} renders a ${rendered}-char title`);
+    // Under ~70 wastes the snippet. Over 160 and the engines stop using it
+    // altogether and scrape their own from the page instead — Bing errors.
     assert.ok(
-      page.description.length >= 70 && page.description.length <= 220,
+      page.description.length >= 70 && page.description.length <= 160,
       `${page.slug} description is ${page.description.length}`,
     );
   }
+});
+
+test('the homepage title and description stay inside what a result shows', () => {
+  /**
+   * The two things Bing Webmaster Tools flagged on the homepage: an 82-char
+   * title and a 280-char description. Neither is a ranking penalty, but a
+   * truncated title loses its tail and an over-long description gets replaced
+   * by whatever the engine scrapes from the page body.
+   *
+   * The format string is duplicated from app/layout.tsx deliberately — this is
+   * the guard, and a layout that changes the format has to change it here too.
+   */
+  const title = `${SITE_SEARCH_NAME} — ${SITE_TAGLINE}`;
+  assert.ok(title.length <= 60, `homepage title is ${title.length} chars: ${title}`);
+  assert.ok(
+    SITE_DESCRIPTION.length >= 70 && SITE_DESCRIPTION.length <= 160,
+    `homepage description is ${SITE_DESCRIPTION.length} chars`,
+  );
 });
 
 test('slugs and titles are unique', () => {

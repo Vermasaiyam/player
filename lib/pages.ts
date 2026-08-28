@@ -48,28 +48,28 @@ export const CONTENT_PAGES: ContentPage[] = [
     nav: 'Spotify to YouTube',
     title: 'Play a Spotify playlist on YouTube, free',
     description:
-      'Paste a Spotify playlist link and it plays in order on one quiet screen — no Spotify account, no Premium, nothing to install. Apple Music, JioSaavn, Gaana and Deezer work the same way.',
+      'Paste a Spotify playlist link and it plays in order on one quiet screen — no Spotify account, no Premium, nothing to install. Apple Music too.',
   },
   {
     slug: '/how-it-works',
     nav: 'How it works',
     title: 'A music player with no suggestions',
     description:
-      'No feed, no recommendations, no wall of thumbnails. Paste a playlist and it plays from the first song to the last on one screen. Free, no account, and it keeps going when you lock your phone.',
+      'No feed, no recommendations, no wall of thumbnails. Paste a playlist and it plays from the first song to the last on one screen. Free, no account.',
   },
   {
     slug: '/faq',
     nav: 'Questions',
     title: 'Questions and answers',
     description:
-      'Straight answers about Mehfil — what it can play, ads between songs, background playback on a locked phone, how many songs a playlist can hold, and why a song is sometimes skipped.',
+      'Straight answers about Mehfil — what it can play, ads between songs, background playback on a locked phone, and why a song is sometimes skipped.',
   },
   {
     slug: '/download',
     nav: 'Android app',
     title: 'Mehfil for Android — playlists that play offline',
     description:
-      'The Android app adds what a browser is not allowed to do: download a whole playlist, play it with no signal, and every song survives a locked screen. Free, and the website works without it.',
+      'Download a whole playlist, play it with no signal, and every song survives a locked screen. Free, and the website works without installing anything.',
   },
 ];
 

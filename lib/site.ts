@@ -47,8 +47,23 @@ export const SITE_SEARCH_NAME = 'Mehfil Music';
  * Written for a person deciding whether to click, not for a keyword crawler —
  * which is also what ranks. It leads with what the thing does, in the words
  * someone would actually type.
+ *
+ * BOTH OF THESE ARE LENGTH-CONSTRAINED, and the constraint is not cosmetic.
+ *
+ * The title renders as `Mehfil Music — <tagline>`, and a search result shows
+ * about 60 characters of it. The previous tagline made an 82-character title:
+ * Bing Webmaster Tools flagged it, and Google was cutting it off mid-phrase.
+ * Keep the whole title at or under 60 — so the tagline stays under ~45.
+ *
+ * The description had grown to 280 characters, which is past the point where
+ * either engine will use it. Google was already ignoring it and scraping a
+ * snippet out of the page body instead — that is what a too-long description
+ * actually costs you: not a penalty, but losing control of the one line you
+ * get to write about yourself. Keep it at or under 160.
+ *
+ * `lib/pages.test.mts` asserts both, so neither can drift back.
  */
-export const SITE_TAGLINE = 'Play any YouTube, Spotify or Apple Music playlist, distraction-free';
+export const SITE_TAGLINE = 'Play any YouTube or Spotify playlist, free';
 
 export const SITE_DESCRIPTION =
-  'Paste a playlist link from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer and it plays from the first song to the last on one quiet screen — no suggestions, no thumbnails, nothing pulling you away. Lyrics that follow along, and it keeps playing when you lock your phone.';
+  'Paste a playlist link from YouTube, Spotify or Apple Music and it plays from the first song to the last on one quiet screen — no suggestions, no feed.';
