@@ -1161,6 +1161,21 @@ export default function PlayerHost() {
         usePlayer.getState().toggle();
         return;
       }
+      // The laptop media row (F7/F8/F9) — prev / play-pause / next — when the OS
+      // hands them to the page as plain function keys rather than as the
+      // `Media*` keys above or through MediaSession (which is what happens on
+      // Chrome/Windows and some Linux setups, and whenever the video iframe has
+      // taken focus so the OS-level media routing bypasses this tab). Only while
+      // something is loaded, so the F-keys keep their normal meaning otherwise.
+      if (event.key === 'F7' || event.key === 'F8' || event.key === 'F9') {
+        const st = usePlayer.getState();
+        if (!st.tracks.length) return;
+        event.preventDefault();
+        if (event.key === 'F7') st.prev();
+        else if (event.key === 'F8') st.toggle();
+        else st.next();
+        return;
+      }
 
       const target = event.target as HTMLElement | null;
       if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) {
