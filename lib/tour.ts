@@ -118,7 +118,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'library',
     target: 'library-open',
     title: 'Keep the ones you like',
-    body: 'Save a playlist and it waits here for next time. Saved playlists stay on this device — there is no account and nothing to sign in to.',
+    body: 'Save a playlist and it is here next time. Sign in (top of the page) to keep your library on every device — or skip that, and it stays on this one.',
     place: 'left',
     before: () => store().set({ libraryOpen: true, queueOpen: false, lyricsOpen: false }),
     after: () => store().set({ libraryOpen: false }),
@@ -128,7 +128,7 @@ export const TOUR_STEPS: TourStep[] = [
     // NOTE: targets the player's "More" button (data-tour="change-list").
     target: 'change-list',
     title: 'More to do here',
-    body: 'The heart likes a song; this “More” button holds the rest — change playlist, add to a playlist, save, share and open elsewhere — grouped where Spotify keeps them.',
+    body: 'The heart likes a song. This More button holds the rest — change or add to a playlist, save, share the song or the playlist, and open on YouTube or Spotify.',
     needsTrack: true,
     place: 'top',
     before: closePanels,
