@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
-import { ON_REPEAT_ID, openSaved, openSong, playRecommended, recommendedList } from '@/lib/actions';
+import { ON_REPEAT_ID, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
 import { Heart, List, More, Pause, Play, Plus } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
@@ -71,7 +71,7 @@ function GeneratedCover({ label }: { label: string }) {
  * list keeps its own image (from the link, else its first song), exactly as
  * before; only own/Mixes collage.
  */
-function PlaylistCover({ list, art }: { list: SavedList; art: string | null }) {
+export function PlaylistCover({ list, art }: { list: SavedList; art: string | null }) {
   const own = list.source === 'own';
   if (own) {
     const thumbs: string[] = [];
@@ -127,16 +127,12 @@ export default function HomeShelves() {
   const playAt = usePlayer((s) => s.playAt);
   const isActiveList = (key: string) => key === listId || key === sourceUrl;
 
-  // Which list is expanded to show its songs (its key, or the On Repeat id).
-  // Expand in place, one at a time — a second tap on the same card closes it.
+  const set = usePlayer((s) => s.set);
+  // Which On Repeat card is expanded to show its songs. Real playlists now open
+  // the full detail screen instead of expanding in place.
   const [openKey, setOpenKey] = useState<string | null>(null);
-  // Opening a list loads it (a synced playlist has no songs until it does), which
-  // also marks it active so the card and its songs read as playing.
-  const openList = (l: SavedList) => {
-    if (openKey === l.list) return setOpenKey(null);
-    if (!isActiveList(l.list)) openSaved(l);
-    setOpenKey(l.list);
-  };
+  // Tapping a playlist opens its full detail screen (Spotify-style).
+  const openList = (l: SavedList) => set({ detailKey: l.list });
   const openOnRepeat = () => {
     if (openKey === ON_REPEAT_ID) return setOpenKey(null);
     if (!isActiveList(ON_REPEAT_ID)) playRecommended(0);
@@ -285,7 +281,6 @@ export default function HomeShelves() {
               // is a stub until then) and shows them below; a second tap closes.
               onClick={() => openList(l)}
               aria-current={active ? 'true' : undefined}
-              aria-expanded={openKey === l.list}
               className="group w-32 shrink-0 text-left"
             >
               <span
@@ -325,30 +320,6 @@ export default function HomeShelves() {
           })}
         </Shelf>
       )}
-      {openKey !== null && openKey !== ON_REPEAT_ID && (() => {
-        const l = playlists.find((x) => x.list === openKey);
-        if (!l) return null;
-        const active = isActiveList(openKey);
-        // Active → the real loaded queue; otherwise what we already know (an own
-        // list carries its songs). A synced source list has neither until it
-        // loads, so it reads "Loading…" for the moment after the tap.
-        const songs = active ? liveSongs : songsForList(openKey, l, []);
-        return (
-          <SongPanel
-            title={l.name || l.title}
-            songs={songs}
-            currentId={currentId}
-            playing={playing}
-            emptyNote="Loading this playlist…"
-            onPlayAll={() => openSaved(l)}
-            onPlaySong={(song, i) =>
-              active ? playAt(i) : openSong({ id: song.id, title: song.title, list: openKey })
-            }
-            onClose={() => setOpenKey(null)}
-          />
-        );
-      })()}
-
       {liked.length > 0 && (
         <Shelf title="Liked songs" icon={<Heart className="fill-current text-[0.8125rem] text-gold-400" />}>
           {liked.map((s) => (
@@ -448,7 +419,7 @@ export function SongPanel({
  * One song in the expand panel: tap the row to play it, or open the "…" menu for
  * the Spotify-style handful — add to queue, like/unlike, add to a playlist.
  */
-function PanelSongRow({
+export function PanelSongRow({
   song,
   index,
   active,

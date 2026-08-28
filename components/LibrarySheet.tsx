@@ -19,7 +19,6 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
-import { SongPanel, songsForList, type PanelSong } from '@/components/HomeShelves';
 import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { listShareUrl, performShare } from '@/lib/shareClient';
@@ -95,20 +94,9 @@ export default function LibrarySheet() {
   // shelves — one open at a time, a second tap on the same row closes it. The
   // live queue feeds the open list its real songs once it has loaded.
   const tracks = usePlayer((s) => s.tracks);
-  const playAt = usePlayer((s) => s.playAt);
-  const liveSongs: PanelSong[] = tracks.map((t) => ({
-    id: t.id ?? '',
-    title: t.title ?? t.query ?? 'Loading…',
-    artist: t.artist,
-    art: t.art,
-  }));
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const isActiveList = (key: string) => key === listId || key === sourceUrl;
-  const openList = (l: SavedList) => {
-    if (openKey === l.list) return setOpenKey(null);
-    if (!isActiveList(l.list)) openSaved(l);
-    setOpenKey(l.list);
-  };
+  // Tapping a playlist opens its full detail screen (Spotify-style) and closes
+  // the library sheet behind it.
+  const openList = (l: SavedList) => set({ detailKey: l.list, libraryOpen: false });
 
   return (
     <Sheet
@@ -175,7 +163,6 @@ export default function LibrarySheet() {
         {ordered.length ? (
           ordered.map((entry) => {
             const active = playing(entry);
-            const expanded = openKey === entry.list;
             return (
             <div key={entry.list}>
               <Row
@@ -184,9 +171,8 @@ export default function LibrarySheet() {
                 active={active}
                 isPlaying={isPlaying}
                 pinned={entry.pinned}
-                expanded={expanded}
-                // Tapping the row drops its songs down in place (and plays it),
-                // like the home shelves — not a straight play-and-forget.
+                expanded={false}
+                // Tapping the row opens the playlist's full detail screen.
                 onExpand={() => openList(entry)}
                 onPlay={() => openSaved(entry)}
                 onToggle={toggle}
@@ -214,22 +200,6 @@ export default function LibrarySheet() {
                     : undefined
                 }
               />
-              {expanded && (
-                <div className="mt-1">
-                  <SongPanel
-                    title={entry.name || entry.title}
-                    songs={active ? liveSongs : songsForList(entry.list, entry, [])}
-                    currentId={currentId}
-                    playing={isPlaying}
-                    emptyNote="Loading this playlist…"
-                    onPlayAll={() => openSaved(entry)}
-                    onPlaySong={(song, i) =>
-                      active ? playAt(i) : openSong({ id: song.id, title: song.title, list: entry.list })
-                    }
-                    onClose={() => setOpenKey(null)}
-                  />
-                </div>
-              )}
             </div>
             );
           })

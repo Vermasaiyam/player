@@ -353,6 +353,8 @@ type State = {
   queueOpen: boolean;
   libraryOpen: boolean;
   lyricsOpen: boolean;
+  /** The library key of the playlist whose full detail screen is open, or null. */
+  detailKey: string | null;
   /** The Insights panel (Mehfil Wrapped, any day) is open. */
   insightsOpen: boolean;
   /** The full-screen Recap story is open. */
@@ -528,6 +530,7 @@ export const usePlayer = create<State & Actions>()(
       queueOpen: false,
       libraryOpen: false,
       lyricsOpen: false,
+      detailKey: null,
       insightsOpen: false,
       recapOpen: false,
       tourOpen: false,

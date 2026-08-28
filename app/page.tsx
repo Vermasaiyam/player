@@ -17,6 +17,7 @@ import AuthSheet from '@/components/AuthSheet';
 import MergeChoice from '@/components/MergeChoice';
 import Toasts from '@/components/Toasts';
 import MiniPlayer from '@/components/MiniPlayer';
+import PlaylistDetail from '@/components/PlaylistDetail';
 import JamSheet from '@/components/JamSheet';
 import NetworkNote from '@/components/NetworkNote';
 import Lyrics from '@/components/Lyrics';
@@ -135,6 +136,7 @@ export default function Page() {
       <AuthSheet />
       <JamSheet />
       <MergeChoice />
+      <PlaylistDetail />
       <MiniPlayer />
       <Toasts />
       <Lyrics />
