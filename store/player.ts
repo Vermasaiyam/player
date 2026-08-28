@@ -1248,7 +1248,14 @@ export const usePlayer = create<State & Actions>()(
          * rather than risking the write failing outright and losing the lot.
          */
         mode: s.mode,
-        tracks: s.mode === 'virtual' ? s.tracks.slice(0, PERSIST_TRACK_MAX) : [],
+        // `missing` is stripped: it marks a song that failed to resolve THIS
+        // session — usually a weak-network blip, not a song that is gone. Kept,
+        // it left songs permanently labelled "Could not find this song" across a
+        // refresh even though they play fine. A fresh load retries every one.
+        tracks:
+          s.mode === 'virtual'
+            ? s.tracks.slice(0, PERSIST_TRACK_MAX).map(({ missing, ...t }) => t)
+            : [],
         // The imported list's Spotify link. `listId` only ever names a YouTube
         // playlist, so without this there was no way to tell that the ?sp= link
         // being opened was the one this browser had been playing — and an
