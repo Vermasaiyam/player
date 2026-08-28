@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import Sheet from '@/components/Sheet';
 import { renderShareCard, type ShareCardSpec } from '@/lib/shareCard';
-import { shareCardImage, shareUrlFor } from '@/lib/shareClient';
+import { shareCardImage, shareUrlFor, songShareUrl, listShareUrl } from '@/lib/shareClient';
 import { shareText, shortTitle } from '@/lib/share';
 import { shareQuote } from '@/lib/quotes';
 import { thumbUrl } from '@/lib/format';
+import { isOwnList } from '@/lib/ownLists';
+import { songsForList } from '@/components/HomeShelves';
 import { Spinner } from '@/components/icons';
 
 /**
@@ -15,14 +17,19 @@ import { Spinner } from '@/components/icons';
  * the MEHFIL wordmark) and a Share button that hands the card, as a PNG, to the
  * OS share sheet — the web twin of the app's `showPlaylistShareSheet`.
  *
+ * Shares whatever the opener pointed at: the playing song / list by default, or
+ * a SPECIFIC one when `shareSong` / `shareList` is set (a row's "…" menu, the
+ * playlist detail screen) — so it isn't tied to what happens to be playing.
+ *
  * The card is rendered when the sheet opens, so the Share tap itself does no
  * async work before `navigator.share` (iOS only opens the sheet while the tap is
- * still live). Where a browser can't share files it falls back to the text
- * share; Copy link is always there.
+ * still live). Where a browser can't share files it falls back to the text share.
  */
 export default function ShareSheet() {
   const kind = usePlayer((s) => s.shareOpen);
   const set = usePlayer((s) => s.set);
+  const shareSong = usePlayer((s) => s.shareSong);
+  const shareList = usePlayer((s) => s.shareList);
   const listTitle = usePlayer((s) => s.listTitle);
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
@@ -32,7 +39,19 @@ export default function ShareSheet() {
   const [card, setCard] = useState<{ url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const song = tracks[index];
+  // Song to share: the explicit one, else what's playing.
+  const song = shareSong ?? tracks[index];
+
+  // List to share: the explicit one, else the playing queue.
+  const listName = shareList ? shareList.name ?? shareList.title : listTitle?.trim() || 'A playlist';
+  const listSongs = shareList
+    ? songsForList(shareList.list, shareList, [])
+    : tracks.map((t) => ({ id: t.id, title: t.title ?? t.query, artist: t.artist, art: t.art }));
+  const listCount = shareList ? shareList.count || listSongs.length : tracks.length;
+  const listCover =
+    listArt && !shareList ? listArt : listSongs[0]?.id ? thumbUrl(listSongs[0].id) : null;
+  const owner = shareList && !isOwnList(shareList) ? 'Mehfil' : user?.name ?? 'Mehfil';
+
   const spec: ShareCardSpec | null = !kind
     ? null
     : kind === 'app'
@@ -48,11 +67,11 @@ export default function ShareSheet() {
           }
         : {
             kind,
-            title: shortTitle(listTitle?.trim() || 'A playlist'),
-            subtitle: `Playlist · ${user?.name ?? 'Mehfil'}`,
-            cover: listArt ?? (tracks[0]?.id ? thumbUrl(tracks[0].id) : null),
-            songs: tracks.map((t) => ({ id: t.id, title: t.title ?? t.query, artist: t.artist })),
-            footer: `${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}`,
+            title: shortTitle(listName),
+            subtitle: `Playlist · ${owner}`,
+            cover: listCover,
+            songs: listSongs.map((t) => ({ id: t.id, title: t.title, artist: t.artist })),
+            footer: `${listCount} ${listCount === 1 ? 'song' : 'songs'}`,
           };
 
   // Render the card whenever the sheet opens (or what it shows changes). The
@@ -78,16 +97,23 @@ export default function ShareSheet() {
     };
     // The spec is derived from these; re-render when any of them change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, listTitle, index, tracks.length, listArt, user?.name]);
+  }, [kind, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name]);
 
-  const close = () => set({ shareOpen: null });
+  const close = () => set({ shareOpen: null, shareSong: null, shareList: null });
+
+  const shareLink = () => {
+    if (kind === 'app') return shareUrlFor('app');
+    if (kind === 'song') return songShareUrl(song?.id);
+    if (shareList) return listShareUrl(shareList) ?? shareUrlFor('playlist');
+    return shareUrlFor('playlist');
+  };
 
   const textShare = () =>
     shareText({
       kind: kind ?? 'playlist',
-      url: shareUrlFor(kind ?? 'playlist'),
-      listTitle,
-      count: tracks.length,
+      url: shareLink(),
+      listTitle: listName,
+      count: listCount,
       song: song?.title,
       artist: song?.artist,
       quote: shareQuote(),
@@ -113,7 +139,7 @@ export default function ShareSheet() {
       open={!!kind}
       onClose={close}
       title="Share"
-      subtitle={kind === 'app' ? 'Mehfil' : kind === 'song' ? song?.title : listTitle || undefined}
+      subtitle={kind === 'app' ? 'Mehfil' : kind === 'song' ? song?.title : listName}
     >
       <div className="flex flex-col items-center gap-5 px-2 pb-2">
         <div className="grid min-h-[180px] w-full place-items-center">

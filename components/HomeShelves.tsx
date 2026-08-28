@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { ON_REPEAT_ID, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
-import { Heart, List, More, Pause, Play, Plus } from '@/components/icons';
+import { Heart, List, More, Pause, Play, Plus, Share } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 
 /** A song as the expand panel needs it, however the list stores them. */
@@ -447,6 +447,15 @@ export function PanelSongRow({
   };
   const close = () => setMenuOpen(false);
 
+  // Scrolling closes the menu — otherwise it floats away from its row as the
+  // list moves, which reads as stuck.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onScroll = () => setMenuOpen(false);
+    window.addEventListener('scroll', onScroll, true);
+    return () => window.removeEventListener('scroll', onScroll, true);
+  }, [menuOpen]);
+
   return (
     <li className="group relative">
       <button
@@ -521,6 +530,14 @@ export function PanelSongRow({
               label="Add to playlist"
               onClick={() => {
                 set({ addingSong: track });
+                close();
+              }}
+            />
+            <MenuRow
+              icon={<Share className="text-[0.8125rem]" />}
+              label="Share"
+              onClick={() => {
+                if (song.id || song.title) set({ shareOpen: 'song', shareSong: track });
                 close();
               }}
             />

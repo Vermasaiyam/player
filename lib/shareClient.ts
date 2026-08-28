@@ -69,6 +69,12 @@ export function shareUrlFor(kind: 'playlist' | 'song' | 'app'): string {
   return `${origin}${here.pathname}${here.search}`;
 }
 
+/** The link that opens ONE specific song (`/?v=<id>`), for a row's share. */
+export function songShareUrl(id?: string): string {
+  const origin = canonicalOrigin();
+  return id ? `${origin}/?v=${encodeURIComponent(id)}` : `${origin}/`;
+}
+
 /** Clipboard, with the old execCommand way behind it. Returns whether it worked. */
 async function copy(text: string): Promise<boolean> {
   try {

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer, type Track } from '@/store/player';
 import { saveCurrentList } from '@/lib/actions';
-import ShareButton from '@/components/ShareButton';
 import {
   External,
   Heart,
@@ -12,6 +11,7 @@ import {
   More,
   Plus,
   Screen,
+  Share,
   Swap,
 } from '@/components/icons';
 import Artwork from '@/components/Artwork';
@@ -272,8 +272,15 @@ function MoreMenu({
     const onDown = (event: PointerEvent) => {
       if (!box.current?.contains(event.target as Node)) setOpen(false);
     };
+    // Scrolling the page (or any container) closes it too — an open menu left
+    // floating away from its button as the page moves reads as broken.
+    const onScroll = () => setOpen(false);
     document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('scroll', onScroll, true);
+    };
   }, [open]);
 
   const row =
@@ -338,8 +345,31 @@ function MoreMenu({
               {saved ? 'Saved to library' : 'Save to library'}
             </button>
           )}
-          {/* A lone song shares as a song card; a real list shares as a playlist. */}
-          <ShareButton kind={trackCount > 1 ? 'playlist' : 'song'} label="Share" className={row} />
+          {/* Share the song, or — when a real list is playing — the playlist. */}
+          <button
+            type="button"
+            className={row}
+            onClick={() => {
+              set({ shareOpen: 'song' });
+              setOpen(false);
+            }}
+          >
+            <Share className="text-[0.9375rem] text-gold-400" />
+            Share song
+          </button>
+          {trackCount > 1 && (
+            <button
+              type="button"
+              className={row}
+              onClick={() => {
+                set({ shareOpen: 'playlist' });
+                setOpen(false);
+              }}
+            >
+              <Share className="text-[0.9375rem] text-gold-400" />
+              Share playlist
+            </button>
+          )}
           {track.id && (
             <a
               href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}
