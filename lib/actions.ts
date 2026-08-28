@@ -1979,7 +1979,13 @@ async function beginVirtualQueue(
   // resolved sequentially server-side.
   prefetchQueries(tracks.slice(1, 4).map((t) => t.query ?? '').filter(Boolean));
 
-  const at = resume?.index ?? 0;
+  // Shuffle on (and not resuming a session) → start on a RANDOM song, the way
+  // Spotify's shuffle-play does, rather than always the first.
+  const at =
+    resume?.index ??
+    (usePlayer.getState().shuffle && tracks.length > 1
+      ? Math.floor(Math.random() * tracks.length)
+      : 0);
 
   /**
    * Not unlocked yet — the usual case for a link opened cold, since browsers

@@ -8,6 +8,7 @@ import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { OWN_TRACK_MAX, addToOwn, isOwnList, newOwnList, removeFromOwn, sameSong } from '@/lib/ownLists';
 import { readSongs } from '@/lib/songIndex';
+import { shufflePick as shuffleNext } from '@/lib/shuffle';
 
 /**
  * A queue entry. `id` is absent for a Spotify import until that track has been
@@ -456,6 +457,16 @@ function asEditable(entry: SavedList): SavedList {
   return { ...entry, source: 'own', tracks, count: tracks.length || entry.count };
 }
 
+/** The next index for a no-repeat shuffle over the live queue. */
+function shufflePick(tracks: Track[], current: number): number {
+  return shuffleNext(
+    tracks.length,
+    current,
+    (i) => !!tracks[i]?.missing,
+    `${tracks.length}:${tracks[0]?.id ?? tracks[0]?.title ?? ''}`,
+  );
+}
+
 export const usePlayer = create<State & Actions>()(
   persist(
     (set, get) => ({
@@ -593,9 +604,7 @@ export const usePlayer = create<State & Actions>()(
         }
         // A virtual queue has no player-side playlist to advance, so we do it.
         if (shuffle && tracks.length > 1) {
-          let pick = index;
-          while (pick === index) pick = Math.floor(Math.random() * tracks.length);
-          return void playVirtual(pick);
+          return void playVirtual(shufflePick(tracks, index));
         }
         const at = index + 1;
         if (at < tracks.length) return void playVirtual(at);
