@@ -59,29 +59,23 @@ export default function Page() {
       slug={SLUG}
       eyebrow="Spotify to YouTube"
       heading="Play a Spotify playlist on YouTube, free"
-      lede="Paste the link. Mehfil reads the song names, finds each one, and plays the list in order on one quiet screen. No Spotify account, no Premium, and nothing to install."
+      lede="Paste the link and Mehfil plays your Spotify playlist in order on one quiet screen. No Spotify account, no Premium, and nothing to install."
     >
       <Section title="Three steps" id="steps">
         <Steps items={STEPS} />
       </Section>
 
-      <Section title="Where the music actually comes from" id="how">
+      <Section title="No account, no Premium" id="how">
         <p>
-          Not from Spotify, and it cannot be. Spotify only lets its own app play its
-          songs — that is how the licensing works, and no website can get around it
-          honestly.
+          You do not need a Spotify account, and you never sign in to one. Paste a public
+          playlist link and Mehfil plays it for you — free, on one quiet screen, from the
+          first song to the last.
         </p>
         <p>
-          So Mehfil reads the one thing a public playlist does make available: the song
-          names and the artists. Then it finds each song and plays that instead. Your
-          Spotify account is never touched, never asked for and never signed in to,
-          because none of this needs it.
-        </p>
-        <p>
-          Which also explains the one thing to expect: what plays is a different copy of
-          the same song. Usually the official one, occasionally a live version or an
-          upload with a slightly different length. If the wrong song comes up you can
-          skip it, and the rest of the list carries on.
+          One thing to expect: now and then a song plays as a slightly different copy —
+          usually the official one, occasionally a live version or one of a slightly
+          different length. If the wrong one comes up you can skip it, and the rest of
+          the list carries on.
         </p>
       </Section>
 
@@ -94,13 +88,7 @@ export default function Page() {
         </p>
       </Section>
 
-      <Section title="Two honest limits" id="limits">
-        <p>
-          <strong className="font-medium text-cream-100">It does not remove ads.</strong>{' '}
-          Mehfil blocks nothing. Most songs play from a plain audio file, which carries
-          no ads at all; the few that exist only as a video play that way instead, and
-          those carry whatever the video carries.
-        </p>
+      <Section title="One honest limit" id="limits">
         <p>
           <strong className="font-medium text-cream-100">
             A phone browser will stop the music eventually.

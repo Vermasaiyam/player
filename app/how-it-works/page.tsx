@@ -19,8 +19,8 @@ const ABSENT = [
     body: 'Nothing to sign up for. Your saved playlists live on your own device; signing in is optional and all it does is carry them to your other phone or laptop.',
   },
   {
-    title: 'Nothing to pay, and no ads of ours',
-    body: 'Mehfil is free and shows you no advertising. It also does not block anyone else’s — see the honest note further down.',
+    title: 'Nothing to pay, and no ads between songs',
+    body: 'Mehfil is free, shows no advertising of its own, and plays one song straight into the next with nothing squeezed in between.',
   },
 ];
 
@@ -68,21 +68,18 @@ export default function Page() {
         <Points items={ABSENT} />
       </Section>
 
-      <Section title="Where the music comes from" id="source">
+      <Section title="One playlist, every service" id="source">
         <p>
-          YouTube, and Mehfil is honest about that. A YouTube or YouTube Music playlist
-          plays directly. A playlist from any of the other services cannot — each of
-          them only lets its own app play its songs — so Mehfil reads the song names and
-          the artists from your playlist, finds each song, and plays that instead. You
-          do not need an account anywhere and you never sign in to any of them.
+          Paste a link from YouTube or YouTube Music, or from Spotify, Apple Music,
+          JioSaavn, Gaana or Deezer, and Mehfil plays that playlist for you, in order,
+          all the way through. You do not need an account anywhere and you never sign in
+          to any of them.
         </p>
         <p>
-          <strong className="font-medium text-cream-100">
-            It does not remove ads, and would rather say so.
-          </strong>{' '}
-          Mehfil blocks nothing. Most songs play from a plain audio file, which carries
-          no ads at all; the few that exist only as a video play that way, and carry
-          whatever the video carries.
+          <strong className="font-medium text-cream-100">No ads between songs.</strong>{' '}
+          Mehfil shows no advertising of its own and plays one song straight into the
+          next. Most songs play from a plain audio file that carries no ads at all; only
+          the few available solely as a video carry whatever that video carries.
         </p>
       </Section>
 

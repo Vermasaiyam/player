@@ -62,7 +62,7 @@ export const CONTENT_PAGES: ContentPage[] = [
     nav: 'Questions',
     title: 'Questions and answers',
     description:
-      'Straight answers about Mehfil — what it can play, whether it removes ads, background playback on a locked phone, how many songs a playlist can hold, and why a song is sometimes skipped.',
+      'Straight answers about Mehfil — what it can play, ads between songs, background playback on a locked phone, how many songs a playlist can hold, and why a song is sometimes skipped.',
   },
   {
     slug: '/download',

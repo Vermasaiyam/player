@@ -2,8 +2,8 @@
  * The questions people actually ask, answered the way you would answer them out
  * loud — no jargon, and nothing about how any of it is built.
  *
- * Plain does not mean vague. Where the honest answer is a limitation (ads,
- * playlist size, imported songs, iPhones locking the screen) it is still said plainly,
+ * Plain does not mean vague. Where the honest answer is a limitation (playlist
+ * size, imported songs, iPhones locking the screen) it is still said plainly,
  * because someone finding that out for themselves after ten minutes is worse
  * than reading it here.
  *
@@ -20,12 +20,12 @@ export const FAQS: Faq[] = [
     a: 'Paste your playlist link and press play. It runs from the first song to the last on one quiet screen — no suggestions, no wall of thumbnails, nothing nudging you somewhere else.',
   },
   {
-    q: 'Does it remove ads?',
-    a: 'No, and we would rather say so than let you find out. Mehfil does not block anything. Most songs play from a plain audio file, which carries no ads at all; the few that are only available as a video play that way instead, and those can carry whatever the video carries.',
+    q: 'Are there ads between songs?',
+    a: 'No — Mehfil plays one song straight into the next with nothing in between, and shows no advertising of its own. Most songs play from a plain audio file that carries no ads at all; only the few available solely as a video carry whatever that video carries.',
   },
   {
     q: 'Can I listen to my Spotify or Apple Music playlists?',
-    a: 'Yes — Spotify, Apple Music, JioSaavn, Gaana and Deezer, though the music does not come from any of them. Each of those only lets its own app play its songs, so Mehfil reads your playlist instead: the song names and the artists. Then it finds each song and plays it. You do not need an account on any of them and you do not have to sign in anywhere.',
+    a: 'Yes — Spotify, Apple Music, JioSaavn, Gaana and Deezer. Paste the link and it plays your playlist start to finish. You do not need an account on any of them, and you do not have to sign in anywhere.',
   },
   {
     q: 'Will it keep playing when I lock my phone or open another app?',
@@ -41,7 +41,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'What kind of links can I paste?',
-    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and playlists, albums or single songs from Spotify, Apple Music, JioSaavn, Gaana and Deezer. YouTube Mixes work too — Mehfil reads what is in the mix and plays it as a queue of its own. Your personal lists — Watch Later, Liked Videos — cannot be opened here, because they are private to your account, and Mehfil will say so if you paste one.',
+    a: 'Links to YouTube playlists and videos, YouTube Music playlists and albums, and playlists, albums or single songs from Spotify, Apple Music, JioSaavn, Gaana and Deezer. YouTube Mixes work too. Your personal lists — Watch Later, Liked Videos — cannot be opened here, because they are private to your account, and Mehfil will say so if you paste one.',
   },
   {
     q: 'Do I need an account? Does it cost anything?',

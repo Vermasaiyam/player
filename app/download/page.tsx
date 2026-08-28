@@ -124,9 +124,9 @@ export default function Page() {
 
       <Section title="What it does not do" id="limits">
         <p>
-          It does not remove ads, and it is not a way to get paid music for nothing. It
-          plays public playlists you already have, from services that publish them. Songs
-          that exist only as a video still carry whatever that video carries.
+          There are no ads between songs, and it is not a way to get paid music for
+          nothing — it plays the public playlists you already have. Songs that exist only
+          as a video still carry whatever that video carries.
         </p>
         <p>
           There is no iPhone version. Apple requires an annual developer subscription to
