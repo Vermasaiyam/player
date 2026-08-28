@@ -66,6 +66,46 @@ function GeneratedCover({ label }: { label: string }) {
 }
 
 /**
+ * A playlist's cover. A list the listener BUILDS (own lists, and Mixes) forms a
+ * 2x2 collage from its first four songs — Spotify's auto-cover. A LINK-formed
+ * list keeps its own image (from the link, else its first song), exactly as
+ * before; only own/Mixes collage.
+ */
+function PlaylistCover({ list, art }: { list: SavedList; art: string | null }) {
+  const own = list.source === 'own';
+  if (own) {
+    const thumbs: string[] = [];
+    for (const t of list.tracks ?? []) {
+      const u = t.art ?? (t.id ? `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg` : '');
+      if (u && !thumbs.includes(u)) thumbs.push(u);
+      if (thumbs.length === 4) break;
+    }
+    if (thumbs.length >= 4) {
+      return (
+        <span className="absolute inset-0 grid grid-cols-2 grid-rows-2">
+          {thumbs.map((u, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={i} src={u} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ))}
+        </span>
+      );
+    }
+  }
+  if (art) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return (
+      <img
+        src={art}
+        alt=""
+        loading="lazy"
+        className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-[1.03]"
+      />
+    );
+  }
+  return <GeneratedCover label={list.name || list.title} />;
+}
+
+/**
  * The home shelves: your playlists, liked songs and recently played — the same
  * carousels the app opens to. Each row is hidden when empty, so a first-time
  * visitor still sees the clean landing. Tapping a playlist opens it; tapping a
@@ -253,20 +293,10 @@ export default function HomeShelves() {
                   active ? 'ring-2 ring-gold-400' : 'ring-white/10'
                 }`}
               >
-                {art ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={art}
-                    alt=""
-                    loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-[1.03]"
-                  />
-                ) : (
-                  // No cover to derive yet (a synced stub) — a generated tile
-                  // with the playlist's initial, like Spotify's own playlists,
-                  // so nothing shows an empty grey square.
-                  <GeneratedCover label={l.name || l.title} />
-                )}
+                {/* Own/Mixes lists collage from their songs; link lists keep
+                    their own image; a synced stub falls back to a generated
+                    tile — so nothing shows an empty grey square. */}
+                <PlaylistCover list={l} art={art} />
                 {/* The running playlist shows Pause; everything else shows Play,
                     over a scrim when there is cover art so it stays legible. */}
                 <span
