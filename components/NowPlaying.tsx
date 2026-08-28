@@ -263,6 +263,7 @@ function MoreMenu({
   query: string;
 }) {
   const set = usePlayer((s) => s.set);
+  const trackCount = usePlayer((s) => s.tracks.length);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -338,7 +339,7 @@ function MoreMenu({
             </button>
           )}
           {/* A lone song shares as a song card; a real list shares as a playlist. */}
-          <ShareButton kind={tracks.length > 1 ? 'playlist' : 'song'} label="Share" className={row} />
+          <ShareButton kind={trackCount > 1 ? 'playlist' : 'song'} label="Share" className={row} />
           {track.id && (
             <a
               href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}
