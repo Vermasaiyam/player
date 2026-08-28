@@ -76,7 +76,10 @@ export default function TopBar() {
             className="pill"
             aria-pressed={homeOpen}
             {...labelled(homeOpen ? 'Back to the song' : 'Home, without stopping the music')}
-            onClick={() => set({ homeOpen: !homeOpen, queueOpen: false, libraryOpen: false })}
+            // Also leave theater mode: the whole home/shelves area is gated behind
+            // `!videoMode` in page.tsx, so in video mode toggling homeOpen alone
+            // rendered nothing and Home looked dead. Sound keeps playing either way.
+            onClick={() => set({ homeOpen: !homeOpen, videoMode: false, queueOpen: false, libraryOpen: false })}
           >
             <Home className="text-[0.9375rem] text-gold-400" />
             <span className="hidden sm:inline">{homeOpen ? 'Now playing' : 'Home'}</span>
