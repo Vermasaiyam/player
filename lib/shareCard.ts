@@ -15,7 +15,7 @@
 export type ShareCardSong = { id?: string; title?: string; artist?: string };
 
 export type ShareCardSpec = {
-  kind: 'playlist' | 'song' | 'app';
+  kind: 'playlist' | 'song' | 'app' | 'jam' | 'playlists';
   title: string;
   subtitle: string;
   /** Cover art url (already resolved), or null to draw the gradient tile. */
@@ -99,7 +99,8 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
 
   const isSong = spec.kind === 'song';
   const isApp = spec.kind === 'app';
-  const rows = isApp || isSong ? [] : spec.songs.slice(0, 4);
+  const isJam = spec.kind === 'jam';
+  const rows = isApp || isJam || isSong ? [] : spec.songs.slice(0, 4);
   const covers = await Promise.all([
     loadImage(spec.cover),
     ...rows.map((s) => loadImage(thumb(s.id))),
@@ -108,7 +109,7 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
 
   // Height depends on the kind and how many songs there are.
   let H: number;
-  if (isApp) H = 210;
+  if (isApp || isJam) H = 210;
   else if (isSong) H = PAD + 150 + 16 + 30 + 8 + 20 + 18 + 20 + PAD;
   else H = PAD + 96 + (rows.length ? 16 + rows.length * 44 : 0) + 18 + 20 + PAD;
 
@@ -132,10 +133,45 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
   const white = '#FFFFFF';
   const dim = 'rgba(255,255,255,0.72)';
 
-  if (isApp) {
-    // A brand card: the wordmark, a line about what Mehfil is.
+  if (isApp || isJam) {
+    // A brand card. The app card is the wordmark + a line about Mehfil; the jam
+    // card is the wordmark + the big room code to join.
     ctx.textAlign = 'center';
     ctx.fillStyle = gold;
+    if (isJam) {
+      ctx.font = '700 20px Montserrat, system-ui, sans-serif';
+      try {
+        ctx.letterSpacing = '3px';
+      } catch {
+        /* noop */
+      }
+      ctx.fillText('MEHFIL', W / 2, 56);
+      try {
+        ctx.letterSpacing = '0px';
+      } catch {
+        /* noop */
+      }
+      ctx.fillStyle = white;
+      ctx.font = '500 13px system-ui, sans-serif';
+      ctx.fillText('Listen together — join my jam', W / 2, 88);
+      ctx.fillStyle = gold;
+      ctx.font = '800 46px Montserrat, system-ui, sans-serif';
+      try {
+        ctx.letterSpacing = '6px';
+      } catch {
+        /* noop */
+      }
+      ctx.fillText(spec.title, W / 2 + 3, 150);
+      try {
+        ctx.letterSpacing = '0px';
+      } catch {
+        /* noop */
+      }
+      ctx.fillStyle = dim;
+      ctx.font = '400 12px system-ui, sans-serif';
+      ctx.fillText(spec.subtitle, W / 2, 180);
+      return exportCanvas(canvas);
+    }
     ctx.font = '700 40px Montserrat, system-ui, sans-serif';
     try {
       ctx.letterSpacing = '4px';

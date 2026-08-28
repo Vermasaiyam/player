@@ -232,9 +232,16 @@ function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
         <p className="mt-1 font-mono text-[1.75rem] tracking-[0.3em] text-gold-400">{jam.code}</p>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={() => void copy()} className="pill !px-4 !py-2 !text-[0.78125rem]">
+          <button
+            type="button"
+            onClick={() => set({ shareOpen: 'jam' })}
+            className="pill !px-4 !py-2 !text-[0.78125rem]"
+          >
             <Share />
-            Copy the link
+            Share the code
+          </button>
+          <button type="button" onClick={() => void copy()} className="pill !px-4 !py-2 !text-[0.78125rem]">
+            Copy link
           </button>
           <button type="button" onClick={leave} className="pill !px-4 !py-2 !text-[0.78125rem]">
             {host ? 'End the jam' : 'Leave'}

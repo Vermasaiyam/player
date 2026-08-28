@@ -10,6 +10,8 @@ import { shareQuote } from '@/lib/quotes';
 import { thumbUrl } from '@/lib/format';
 import { isOwnList } from '@/lib/ownLists';
 import { songsForList } from '@/components/HomeShelves';
+import { buildShareAllUrl } from '@/lib/playlistBundle';
+import { SITE_URL } from '@/lib/site';
 import { Spinner } from '@/components/icons';
 
 /**
@@ -35,6 +37,8 @@ export default function ShareSheet() {
   const index = usePlayer((s) => s.index);
   const listArt = usePlayer((s) => s.listArt);
   const user = usePlayer((s) => s.user);
+  const library = usePlayer((s) => s.library);
+  const jamCode = usePlayer((s) => s.jam?.code ?? null);
 
   const [card, setCard] = useState<{ url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,27 +56,53 @@ export default function ShareSheet() {
     listArt && !shareList ? listArt : listSongs[0]?.id ? thumbUrl(listSongs[0].id) : null;
   const owner = shareList && !isOwnList(shareList) ? 'Mehfil' : user?.name ?? 'Mehfil';
 
+  // Every playlist you've saved, as a card — the first four named, one cover.
+  const allCount = library.length;
+  const allSongs = library
+    .slice(0, 4)
+    .map((l) => ({ id: undefined, title: l.name ?? l.title, artist: `${l.count} ${l.count === 1 ? 'song' : 'songs'}` }));
+  const allCover =
+    library[0] ? songsForList(library[0].list, library[0], [])[0]?.id ?? null : null;
+
   const spec: ShareCardSpec | null = !kind
     ? null
     : kind === 'app'
       ? { kind, title: 'Mehfil', subtitle: '', cover: null, songs: [], footer: '' }
-      : kind === 'song'
+      : kind === 'jam'
         ? {
             kind,
-            title: shortTitle(song?.title ?? 'This song'),
-            subtitle: song?.artist ?? 'Playing on Mehfil',
-            cover: song?.art ?? (song?.id ? thumbUrl(song.id) : null),
+            title: jamCode ?? '— — — —',
+            subtitle: 'Open Mehfil and enter this code',
+            cover: null,
             songs: [],
-            footer: 'Now playing',
+            footer: '',
           }
-        : {
-            kind,
-            title: shortTitle(listName),
-            subtitle: `Playlist · ${owner}`,
-            cover: listCover,
-            songs: listSongs.map((t) => ({ id: t.id, title: t.title, artist: t.artist })),
-            footer: `${listCount} ${listCount === 1 ? 'song' : 'songs'}`,
-          };
+        : kind === 'playlists'
+          ? {
+              kind,
+              title: 'My playlists',
+              subtitle: `${allCount} ${allCount === 1 ? 'playlist' : 'playlists'} on Mehfil`,
+              cover: allCover ? thumbUrl(allCover) : null,
+              songs: allSongs,
+              footer: `${allCount} ${allCount === 1 ? 'playlist' : 'playlists'}`,
+            }
+          : kind === 'song'
+            ? {
+                kind,
+                title: shortTitle(song?.title ?? 'This song'),
+                subtitle: song?.artist ?? 'Playing on Mehfil',
+                cover: song?.art ?? (song?.id ? thumbUrl(song.id) : null),
+                songs: [],
+                footer: 'Now playing',
+              }
+            : {
+                kind,
+                title: shortTitle(listName),
+                subtitle: `Playlist · ${owner}`,
+                cover: listCover,
+                songs: listSongs.map((t) => ({ id: t.id, title: t.title, artist: t.artist })),
+                footer: `${listCount} ${listCount === 1 ? 'song' : 'songs'}`,
+              };
 
   // Render the card whenever the sheet opens (or what it shows changes). The
   // object URL is revoked on cleanup so a re-render doesn't leak blobs.
@@ -97,27 +127,57 @@ export default function ShareSheet() {
     };
     // The spec is derived from these; re-render when any of them change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name]);
+  }, [kind, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name, jamCode, allCount]);
+
+  // The link to send, computed up front (the share-all bundle needs an async
+  // build) so the Share tap does no async work before navigator.share.
+  const [link, setLink] = useState('');
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      let u = '';
+      if (kind === 'jam') u = jamCode ? `${SITE_URL}/?jam=${jamCode}` : SITE_URL;
+      else if (kind === 'playlists')
+        u = await buildShareAllUrl(typeof window !== 'undefined' ? window.location.origin : '', library);
+      else if (kind === 'app') u = shareUrlFor('app');
+      else if (kind === 'song') u = songShareUrl(song?.id);
+      else if (shareList) u = listShareUrl(shareList) ?? shareUrlFor('playlist');
+      else if (kind) u = shareUrlFor('playlist');
+      if (live) setLink(u);
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, jamCode, shareList?.list, song?.id, allCount]);
 
   const close = () => set({ shareOpen: null, shareSong: null, shareList: null });
 
-  const shareLink = () => {
-    if (kind === 'app') return shareUrlFor('app');
-    if (kind === 'song') return songShareUrl(song?.id);
-    if (shareList) return listShareUrl(shareList) ?? shareUrlFor('playlist');
-    return shareUrlFor('playlist');
-  };
-
-  const textShare = () =>
-    shareText({
-      kind: kind ?? 'playlist',
-      url: shareLink(),
+  const textShare = () => {
+    if (kind === 'jam') {
+      return {
+        title: 'Join my Mehfil jam',
+        text: `🎧 Listen together on Mehfil — join my jam with code ${jamCode ?? ''}.`,
+        url: link,
+      };
+    }
+    if (kind === 'playlists') {
+      return {
+        title: 'My Mehfil playlists',
+        text: `🎶 My ${allCount} Mehfil playlist${allCount === 1 ? '' : 's'} — open this to copy them all in one go.`,
+        url: link,
+      };
+    }
+    return shareText({
+      kind: kind === 'song' ? 'song' : kind === 'app' ? 'app' : 'playlist',
+      url: link,
       listTitle: listName,
       count: listCount,
       song: song?.title,
       artist: song?.artist,
       quote: shareQuote(),
     });
+  };
 
   const doShare = async () => {
     if (!kind || busy) return;
@@ -139,7 +199,17 @@ export default function ShareSheet() {
       open={!!kind}
       onClose={close}
       title="Share"
-      subtitle={kind === 'app' ? 'Mehfil' : kind === 'song' ? song?.title : listName}
+      subtitle={
+        kind === 'app'
+          ? 'Mehfil'
+          : kind === 'jam'
+            ? 'Jam'
+            : kind === 'playlists'
+              ? 'My playlists'
+              : kind === 'song'
+                ? song?.title
+                : listName
+      }
     >
       <div className="flex flex-col items-center gap-5 px-2 pb-2">
         <div className="grid min-h-[180px] w-full place-items-center">

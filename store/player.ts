@@ -355,8 +355,8 @@ type State = {
   lyricsOpen: boolean;
   /** The library key of the playlist whose full detail screen is open, or null. */
   detailKey: string | null;
-  /** Which share card sheet is open ('playlist' | 'song' | 'app'), or null. */
-  shareOpen: 'playlist' | 'song' | 'app' | null;
+  /** Which share card sheet is open, or null. */
+  shareOpen: 'playlist' | 'song' | 'app' | 'jam' | 'playlists' | null;
   /** A specific song to share (song kind), when it isn't the playing one. */
   shareSong: OwnTrack | null;
   /** A specific list to share (playlist kind), when it isn't the playing one. */

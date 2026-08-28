@@ -10,8 +10,6 @@ import {
 } from '@/store/player';
 import { openSaved, openSong } from '@/lib/actions';
 import { pushTextScale } from '@/lib/sync';
-import { buildShareAllUrl } from '@/lib/playlistBundle';
-import { toast } from '@/lib/toast';
 import { PLATFORM_NAME, parseSource } from '@/lib/importParse';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
@@ -153,7 +151,7 @@ export default function LibrarySheet() {
           <div className="mb-1 flex justify-end px-3">
             <button
               type="button"
-              onClick={() => shareAllPlaylists(library)}
+              onClick={() => set({ shareOpen: 'playlists' })}
               className="pill !py-1 !text-[0.6875rem]"
             >
               Share all
@@ -280,28 +278,6 @@ export default function LibrarySheet() {
       </Section>
     </Sheet>
   );
-}
-
-/** Build the "copy all my playlists" link and share it (sheet, then clipboard). */
-async function shareAllPlaylists(library: SavedList[]): Promise<void> {
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const url = await buildShareAllUrl(origin, library);
-  const n = library.length;
-  const text = `My ${n} Mehfil playlist${n === 1 ? '' : 's'} — open this to copy them all in one go: ${url}`;
-  try {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      await navigator.share({ text, title: 'My Mehfil playlists' });
-      return;
-    }
-  } catch {
-    /* dismissed — fall through to clipboard */
-  }
-  try {
-    await navigator.clipboard.writeText(url);
-    toast('Link copied — anyone who opens it copies all your playlists', 'ok');
-  } catch {
-    /* nothing more we can do */
-  }
 }
 
 const SOURCE: Record<string, string> = { mix: 'Mix', youtube: 'YouTube', own: 'Yours' };
