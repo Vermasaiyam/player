@@ -206,9 +206,6 @@ export default function Queue() {
                     moveTrack(i, i + 1);
                   }
                 }}
-                {/* Short on purpose: the row already shows the song, and the
-                    full title made the tooltip run off the right edge of the
-                    queue rail. */}
                 {...labelled('Reorder — drag, or use the arrow keys')}
                 className="icon-btn absolute right-1.5 top-1/2 h-9 w-9 -translate-y-1/2 cursor-grab touch-none text-cream-500 opacity-60 transition group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing [@media(pointer:coarse)]:opacity-100"
               >
