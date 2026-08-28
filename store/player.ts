@@ -357,6 +357,10 @@ type State = {
   detailKey: string | null;
   /** Which share card sheet is open ('playlist' | 'song' | 'app'), or null. */
   shareOpen: 'playlist' | 'song' | 'app' | null;
+  /** A specific song to share (song kind), when it isn't the playing one. */
+  shareSong: OwnTrack | null;
+  /** A specific list to share (playlist kind), when it isn't the playing one. */
+  shareList: SavedList | null;
   /** The Insights panel (Mehfil Wrapped, any day) is open. */
   insightsOpen: boolean;
   /** The full-screen Recap story is open. */
@@ -534,6 +538,8 @@ export const usePlayer = create<State & Actions>()(
       lyricsOpen: false,
       detailKey: null,
       shareOpen: null,
+      shareSong: null,
+      shareList: null,
       insightsOpen: false,
       recapOpen: false,
       tourOpen: false,
@@ -920,7 +926,13 @@ export const usePlayer = create<State & Actions>()(
         const next = !get().videoMode;
         // Only the wrapper's CSS changes — the iframe is never re-parented, so
         // playback continues straight through the switch.
-        set({ videoMode: next, queueOpen: false, libraryOpen: false });
+        //
+        // Entering video ALSO leaves Home: page.tsx gates the whole home/player
+        // area behind `!videoMode`, so video-on while home-open is a state the
+        // "Watch video" button never produces (you're on Now Playing when you
+        // press it) — reached only by the `v`/`f` keys from Home. Clearing it
+        // keeps video mode to the one, tested combination.
+        set({ videoMode: next, queueOpen: false, libraryOpen: false, ...(next ? { homeOpen: false } : {}) });
         track('toggle_video_mode', { on: next });
       },
 
