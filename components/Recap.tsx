@@ -360,7 +360,9 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
           <h2 className="font-display text-2xl font-black text-white">My Top Artists</h2>
           <ol className="mt-5 space-y-2">
             {p.topArtists.slice(0, 5).map((a, i) => (
-              <Rank key={a.artist} n={i + 1} title={a.artist}
+              // No artist photos exist, so use one of their songs' covers, in a
+              // circle (Spotify shows artists as circles), with a letter fallback.
+              <Rank key={a.artist} n={i + 1} title={a.artist} img={thumb(artistVideoId(p, a.artist))} circle
                 sub={`${a.songs} ${a.songs === 1 ? 'play' : 'plays'}`} />
             ))}
           </ol>
@@ -399,6 +401,18 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
     node: (
       <StoryCard grad="from-[#4A2A6E] to-[#140A1E]" now={nowOf(topSong)}>
         <h2 className="font-display text-2xl font-black text-white">Your Recap</h2>
+        {topSongs.length > 0 && (
+          // The #1 song, given a real cover — the picture most worth seeing on
+          // the finale.
+          <div className="mt-4 flex items-center gap-3.5">
+            <Cover img={thumb(topSongs[0].videoId)} label={topSongs[0].title ?? ''} size={68} />
+            <div className="min-w-0">
+              <div className="text-[0.6875rem] font-bold uppercase tracking-[0.15em] text-white/70">My Top Song</div>
+              <div className="mt-0.5 truncate text-lg font-black text-white">{topSongs[0].title ?? 'Unknown'}</div>
+              {topSongs[0].artist && <div className="truncate text-sm text-white/80">{topSongs[0].artist}</div>}
+            </div>
+          </div>
+        )}
         <div className="mt-5 flex gap-4">
           <RankColumn title="Top Artists" items={topArtists.slice(0, 5).map((a) => a.artist)} />
           <RankColumn title="Top Songs" items={topSongs.slice(0, 5).map((s) => s.title ?? 'Unknown')} />
@@ -461,6 +475,12 @@ function artistSong(p: PlayStats): PlayStat | null {
   return p.topSongs.find((s) => (s.artist ?? '').trim() === artist) ?? p.topSongs[0];
 }
 
+/** A cover to stand in for an artist: one of their songs' video ids, or ''. */
+function artistVideoId(p: PlayStats, artist: string): string | undefined {
+  const a = artist.trim().toLowerCase();
+  return p.topSongs.find((s) => (s.artist ?? '').trim().toLowerCase() === a && s.videoId)?.videoId;
+}
+
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function hourLabel(h: number): string {
@@ -506,18 +526,42 @@ function Stat({ big, label }: { big: string; label: string }) {
   );
 }
 
-function Rank({ n, img, title, sub }: { n: number; img?: string; title: string; sub: string }) {
+function Rank({ n, img, title, sub, circle }: { n: number; img?: string; title: string; sub: string; circle?: boolean }) {
   return (
     <li className="flex items-center gap-3">
       <span className="w-8 font-display text-2xl font-black text-white">{n}</span>
-      {img !== undefined && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={img} alt="" width={46} height={46} className="h-11 w-11 rounded-md bg-white/20 object-cover" />
-      )}
+      {img !== undefined && <Cover img={img} label={title} size={44} circle={circle} />}
       <div className="min-w-0">
         <div className="truncate font-extrabold text-white">{title}</div>
         <div className="truncate text-sm text-white/80">{sub}</div>
       </div>
     </li>
+  );
+}
+
+/**
+ * A cover with a graceful fallback: the image if it loads, else a letter tile —
+ * so an artist with no matching song (or a broken thumbnail) is never a blank
+ * grey box. Circular for artists, rounded-square for songs.
+ */
+function Cover({ img, label, size, circle }: { img?: string; label: string; size: number; circle?: boolean }) {
+  const [ok, setOk] = useState(true);
+  const ch = (label.trim()[0] ?? '♪').toUpperCase();
+  return (
+    <div
+      className={`relative shrink-0 overflow-hidden ${circle ? 'rounded-full' : 'rounded-md'}`}
+      style={{ width: size, height: size }}
+    >
+      <div
+        className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-white/25 to-white/10 font-black text-white"
+        style={{ fontSize: size * 0.42 }}
+      >
+        {ch}
+      </div>
+      {img && ok && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setOk(false)} />
+      )}
+    </div>
   );
 }
