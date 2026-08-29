@@ -88,15 +88,26 @@ export default function PlaylistDetail() {
     artist: t.artist,
     art: t.art,
   }));
+  // Prefer the live queue when this list is playing; fall back to what the song
+  // index already knows (a list opened before) so an embed that hasn't reported
+  // its playlist yet doesn't leave the screen blank.
+  const indexSongs = list ? songsForList(list.list, list, []) : [];
   const songs: PanelSong[] = !list
     ? []
     : active
-      ? liveSongs
-      : songsForList(list.list, list, []);
+      ? liveSongs.length
+        ? liveSongs
+        : indexSongs
+      : indexSongs;
 
   const slow = caps().slowNetwork;
   const first = songs[0];
-  const art = first ? (first.art ?? (first.id ? thumbUrl(first.id, slow) : null)) : null;
+  // The cover, derived like Home's card so the image shows even before the songs
+  // load: the first known song, else a mix's seed video. Without the seed
+  // fallback a mix showed a cover on Home but a blank tile here.
+  const art =
+    (first?.art ?? (first?.id ? thumbUrl(first.id, slow) : null)) ??
+    (list?.seed ? thumbUrl(list.seed, slow) : null);
   const own = list ? isOwnList(list) : false;
   const owner = own ? (user?.name ?? 'You') : 'Playlist';
 
