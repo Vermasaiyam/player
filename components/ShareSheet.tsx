@@ -33,6 +33,8 @@ export default function ShareSheet() {
   const shareSong = usePlayer((s) => s.shareSong);
   const shareList = usePlayer((s) => s.shareList);
   const listTitle = usePlayer((s) => s.listTitle);
+  const listId = usePlayer((s) => s.listId);
+  const sourceUrl = usePlayer((s) => s.sourceUrl);
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
   const listArt = usePlayer((s) => s.listArt);
@@ -48,12 +50,33 @@ export default function ShareSheet() {
 
   // List to share: the explicit one, else the playing queue.
   const listName = shareList ? shareList.name ?? shareList.title : listTitle?.trim() || 'A playlist';
+  // When the list being shared is the one currently loaded, its real songs are
+  // in the live queue — use those (with ids and art) so the card shows the cover
+  // and rows even for a mix/imported list whose songs aren't in the index yet.
+  const shareListActive =
+    !!shareList &&
+    (shareList.list === listId ||
+      shareList.list === sourceUrl ||
+      (tracks.length > 0 && !!listTitle && (shareList.name ?? shareList.title) === listTitle));
+  const queueSongs = tracks.map((t) => ({
+    id: t.id,
+    title: t.title ?? t.query,
+    artist: t.artist,
+    art: t.art,
+  }));
   const listSongs = shareList
-    ? songsForList(shareList.list, shareList, [])
-    : tracks.map((t) => ({ id: t.id, title: t.title ?? t.query, artist: t.artist, art: t.art }));
+    ? shareListActive && queueSongs.length
+      ? queueSongs
+      : songsForList(shareList.list, shareList, [])
+    : queueSongs;
   const listCount = shareList ? shareList.count || listSongs.length : tracks.length;
-  const listCover =
-    listArt && !shareList ? listArt : listSongs[0]?.id ? thumbUrl(listSongs[0].id) : null;
+  const listCover = listArt && !shareList
+    ? listArt
+    : listSongs[0]?.id
+      ? thumbUrl(listSongs[0].id)
+      : shareList?.seed // a mix's cover is its seed video, even before songs load
+        ? thumbUrl(shareList.seed)
+        : null;
   const owner = shareList && !isOwnList(shareList) ? 'Mehfil' : user?.name ?? 'Mehfil';
 
   // Every playlist you've saved, as a card — the first four named, one cover.
