@@ -37,7 +37,13 @@ function loadImage(url: string | null): Promise<HTMLImageElement | null> {
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = url;
+    // Load under a DISTINCT url from the plain <img> thumbnails. The service
+    // worker caches those as OPAQUE (no-cors) responses; matched against this
+    // crossOrigin (cors) request, an opaque response fails the CORS read and the
+    // tile draws blank — every card came out all-gradient. A cors-mode request
+    // to a key the opaque cache doesn't hold gets its own cors-cached copy the
+    // canvas can actually read. YouTube ignores the extra param.
+    img.src = url + (url.includes('?') ? '&' : '?') + 'cors=1';
   });
 }
 
