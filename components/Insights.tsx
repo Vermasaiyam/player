@@ -72,6 +72,11 @@ export default function Insights() {
 
   const label = RANGE_LABEL[range];
 
+  // Signed in, the account totals haven't landed yet: show a placeholder for the
+  // headline rather than this browser's local number, which would otherwise flash
+  // and then jump to the (larger) account total the moment the fetch resolves.
+  const loadingAccount = open && !!user && combined === null;
+
   return (
     <Sheet open={open} onClose={() => set({ insightsOpen: false })} title="Insights">
       {/* Hidden until there is a real top-five to show — a one-song "recap" reads
@@ -116,10 +121,12 @@ export default function Insights() {
           {/* Headline */}
           <p className="text-sm text-cream-400">You have listened for</p>
           <p className="font-display text-4xl font-extrabold leading-tight text-cream-50">
-            {humanTime(data.allTimeSeconds)}
+            {loadingAccount ? '· · ·' : humanTime(data.allTimeSeconds)}
           </p>
           <p className="mt-0.5 text-[0.8125rem] text-cream-600">
-            {data.allTimeSongs} songs · {data.activeDays} days with Mehfil
+            {loadingAccount
+              ? 'Adding up every device…'
+              : `${data.allTimeSongs} songs · ${data.activeDays} days with Mehfil`}
           </p>
 
           {/* Range overview */}
