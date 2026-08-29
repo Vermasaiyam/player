@@ -63,6 +63,12 @@ export default function AppDownload() {
           It installs from the file you download, so your phone may ask you to
           allow it once — that is normal for an app you get outside the store.
         </p>
+
+        <p className="mx-auto mt-3 max-w-sm text-[0.6875rem] leading-relaxed text-cream-600">
+          On iPhone? The app is Android-only for now — open this page in Safari
+          and choose <span className="text-cream-400">Add to Home Screen</span> to
+          use Mehfil as an app.
+        </p>
       </div>
     </section>
   );
