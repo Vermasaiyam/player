@@ -72,6 +72,14 @@ test('play events give true counts, hours and sessions', () => {
   assert.equal(p.discoveries, 2); // two distinct songs first-seen (a, b)
   assert.equal(p.currentStreak, 1); // all plays are today
   assert.equal(p.longestStreak, 1);
+
+  // Biggest listening day: all three plays are Aug 26. Durations = 4m (a→b),
+  // 8m (b's 13h gap capped), 3.5m (a, the last play) = 15.5m → 15.
+  assert.equal(p.longestDayMs, new Date(2026, 7, 26).getTime());
+  assert.equal(p.longestDayMinutes, 15);
+  // Minutes ≠ plays: 'a' was played more, but 'b' holds the 8-min capped gap,
+  // so by TIME 'b' is the most-listened.
+  assert.equal(p.topByMinutes[0]?.videoId, 'b');
 });
 
 test('streaks count consecutive local days, current counts back from today', () => {

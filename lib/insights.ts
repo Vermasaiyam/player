@@ -86,10 +86,21 @@ export type ArtistCount = { artist: string; songs: number };
 
 /** One play from the event log: ts ms, v id, t title, a artist. */
 export type PlayEvent = { ts: number; v: string; t?: string; a?: string };
-export type PlayStat = { videoId: string; title?: string; artist?: string; count: number };
+export type PlayStat = {
+  videoId: string;
+  title?: string;
+  artist?: string;
+  count: number;
+  /** Estimated listening seconds — each play taken as the gap to the next play,
+   *  capped so idle gaps aren't counted. An estimate, not a stored duration. */
+  seconds: number;
+};
 export type PlayStats = {
   plays: number;
+  /** Songs by TRUE play count (how many times you pressed play). */
   topSongs: PlayStat[];
+  /** Songs by ESTIMATED listening TIME — the song you spent the most minutes on. */
+  topByMinutes: PlayStat[];
   /** Artists by TRUE play count (not the distinct-songs proxy). */
   topArtists: ArtistCount[];
   hourly: number[]; // 24 buckets, 0 = midnight
@@ -97,6 +108,10 @@ export type PlayStats = {
   sessions: number;
   longestSessionMin: number;
   avgSessionMin: number;
+  /** Biggest listening day: day-start epoch ms with the most estimated listening
+   *  time, and how many minutes that was. 0 when there's no data. */
+  longestDayMs: number;
+  longestDayMinutes: number;
   favoriteHour: number;
   favoriteWeekday: number;
   /** Consecutive days (ending today/yesterday) with a play — all-time. */
@@ -328,33 +343,62 @@ function computePlayStats(events: PlayEvent[], startMs: number, now: Date): Play
   if (!inRange.length) return null;
 
   const songCounts = new Map<string, PlayStat>();
+  const songSeconds = new Map<string, number>(); // estimated listening secs per song
   const artistCounts = new Map<string, number>();
+  const dayMs = new Map<number, number>(); // day-start epoch ms → estimated listening ms
   const hourly = new Array(24).fill(0) as number[];
   const weekday = new Array(7).fill(0) as number[];
 
-  for (const e of inRange) {
+  // A single play counts for at most 8 min (so an idle gap isn't read as
+  // listening); the last play, with no "next", gets a nominal ~3.5 min.
+  const PLAY_CAP_MS = 8 * 60 * 1000;
+  const TYPICAL_PLAY_MS = 210 * 1000;
+
+  for (let i = 0; i < inRange.length; i++) {
+    const e = inRange[i];
     const prev = songCounts.get(e.v);
     // Recover the real credit from a "Song | Artist | Show" title, so Recap
     // shows the singer even for plays logged with the uploader channel (e.g.
     // "T-Series") before this — the full title is stored, so it fixes up too.
     const artist = (e.t ? artistFromVideoTitle(e.t, e.a) : null) ?? e.a;
+    // How long this play ran: the gap to the next play, capped; last play → nominal.
+    const dur =
+      i + 1 < inRange.length
+        ? Math.min(Math.max(inRange[i + 1].ts - e.ts, 0), PLAY_CAP_MS)
+        : TYPICAL_PLAY_MS;
+    const secs = (songSeconds.get(e.v) ?? 0) + Math.floor(dur / 1000);
+    songSeconds.set(e.v, secs);
     songCounts.set(e.v, {
       videoId: e.v,
       title: e.t ?? prev?.title,
       artist: artist ?? prev?.artist,
       count: (prev?.count ?? 0) + 1,
+      seconds: secs,
     });
     const a = (artist ?? '').trim();
     if (a) artistCounts.set(a, (artistCounts.get(a) ?? 0) + 1);
     const dt = new Date(e.ts);
+    const dayStart = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+    dayMs.set(dayStart, (dayMs.get(dayStart) ?? 0) + dur);
     hourly[dt.getHours()] += 1;
     weekday[(dt.getDay() + 6) % 7] += 1; // getDay: Sun=0 → Monday=0
   }
 
   const topSongs = [...songCounts.values()].sort((a, b) => b.count - a.count);
+  const topByMinutes = [...songCounts.values()].sort((a, b) => b.seconds - a.seconds);
   const topArtists = [...artistCounts.entries()]
     .map(([artist, songs]) => ({ artist, songs }))
     .sort((a, b) => b.songs - a.songs);
+
+  // The biggest listening day: the day whose plays summed to the most time.
+  let longestDayMs = 0;
+  let longestDayLen = 0;
+  for (const [day, ms] of dayMs) {
+    if (ms > longestDayLen) {
+      longestDayLen = ms;
+      longestDayMs = day;
+    }
+  }
 
   // Sessions: a gap of more than 30 minutes starts a new one.
   const gapMs = 30 * 60 * 1000;
@@ -381,12 +425,15 @@ function computePlayStats(events: PlayEvent[], startMs: number, now: Date): Play
   return {
     plays: inRange.length,
     topSongs: topSongs.slice(0, 20),
+    topByMinutes: topByMinutes.slice(0, 20),
     topArtists: topArtists.slice(0, 20),
     hourly,
     weekday,
     sessions,
     longestSessionMin: Math.floor(longest / 60000),
     avgSessionMin: Math.floor(avg / 60000),
+    longestDayMs,
+    longestDayMinutes: Math.floor(longestDayLen / 60000),
     favoriteHour: argmax(hourly),
     favoriteWeekday: argmax(weekday),
     currentStreak,
