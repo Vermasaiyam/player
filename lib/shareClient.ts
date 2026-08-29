@@ -76,7 +76,7 @@ export function songShareUrl(id?: string): string {
 }
 
 /** Clipboard, with the old execCommand way behind it. Returns whether it worked. */
-async function copy(text: string): Promise<boolean> {
+export async function copy(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;

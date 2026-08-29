@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import Sheet from '@/components/Sheet';
 import { renderShareCard, type ShareCardSpec } from '@/lib/shareCard';
-import { shareCardImage, shareUrlFor, songShareUrl, listShareUrl } from '@/lib/shareClient';
+import { shareCardImage, shareUrlFor, songShareUrl, listShareUrl, copy } from '@/lib/shareClient';
 import { shareText, shortTitle } from '@/lib/share';
 import { shareQuote } from '@/lib/quotes';
 import { thumbUrl } from '@/lib/format';
@@ -153,6 +153,16 @@ export default function ShareSheet() {
 
   const close = () => set({ shareOpen: null, shareSong: null, shareList: null });
 
+  const [copied, setCopied] = useState(false);
+  const doCopy = async () => {
+    if (!link) return;
+    const ok = await copy(link);
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    }
+  };
+
   const textShare = () => {
     if (kind === 'jam') {
       return {
@@ -233,6 +243,15 @@ export default function ShareSheet() {
         >
           {busy ? <Spinner className="text-[0.9375rem]" /> : null}
           {busy ? 'Preparing…' : 'Share'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void doCopy()}
+          disabled={!link}
+          className="flex w-full max-w-[320px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-cream-200 transition hover:text-cream-50 disabled:opacity-40"
+        >
+          {copied ? 'Link copied' : 'Copy link'}
         </button>
       </div>
     </Sheet>
