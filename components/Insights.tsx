@@ -20,7 +20,13 @@ import {
 } from '@/lib/insights';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'}`;
+/** "Sat, 23 Aug" for the biggest listening day. */
+const dayLabel = (ms: number) => {
+  const d = new Date(ms);
+  return `${DAYS[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+};
 
 /**
  * MEHFIL Insights — your listening, any day. The web twin of the app's
@@ -241,6 +247,17 @@ function PatternCard({ p }: { p: PlayStats }) {
       <p className="text-[0.9rem] font-semibold text-cream-50">
         You listen most on {DAYS[p.favoriteWeekday]}s, around {hourLabel(p.favoriteHour)}.
       </p>
+      {p.longestDayMs > 0 && (
+        <p className="mt-1.5 text-[0.8125rem] font-semibold text-cream-200">
+          📅 Your biggest day: {dayLabel(p.longestDayMs)} · {p.longestDayMinutes} min of music
+        </p>
+      )}
+      {p.topByMinutes[0] && p.topByMinutes[0].seconds >= 60 && (
+        <p className="mt-1.5 truncate text-[0.8125rem] font-semibold text-cream-200">
+          🎧 Most time on one song: “{p.topByMinutes[0].title ?? 'a song'}” ·{' '}
+          {Math.round(p.topByMinutes[0].seconds / 60)} min
+        </p>
+      )}
       {p.currentStreak > 0 && (
         <p className="mt-1.5 text-[0.8125rem] font-semibold text-gold-400">
           🔥 {p.currentStreak}-day listening streak
