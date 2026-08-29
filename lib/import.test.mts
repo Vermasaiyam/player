@@ -128,6 +128,19 @@ test('Apple ?i= names the song, not the album it sits on', () => {
   );
 });
 
+test('Apple legacy itunes.apple.com and geo. hosts parse the same', () => {
+  // Old share links (and Apple's storefront-redirect host) carry the same path;
+  // the reader rebuilds a music.apple.com URL from the id, so they just work.
+  assert.deepEqual(
+    parseSource('https://itunes.apple.com/us/album/the-art-of-loving/1817609404'),
+    { platform: 'apple', kind: 'album', id: '1817609404', store: 'us' },
+  );
+  assert.equal(
+    parseSource('https://geo.music.apple.com/gb/album/x/1817609404?i=1817609509')?.id,
+    '1817609509',
+  );
+});
+
 test('the storefront is optional and never invented from a slug', () => {
   assert.equal(parseSource('https://music.apple.com/playlist/x/pl.abcdef123456')?.store, 'us');
   assert.equal(parseSource('https://music.apple.com/in/playlist/x/pl.abcdef123456')?.store, 'in');

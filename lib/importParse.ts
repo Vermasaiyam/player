@@ -120,7 +120,14 @@ export function parseSource(input: string): Source | null {
   const path = url.pathname.split('/').filter(Boolean).map(decodeSafe);
 
   if (/(^|\.)spotify\.com$/.test(host)) return spotify(url);
-  if (/^(music|embed\.music|beta\.music)\.apple\.com$/.test(host)) return apple(url, path);
+  // itunes.apple.com is Apple's legacy host and geo.music.apple.com is the
+  // storefront-redirect host their share sheet sometimes emits — both carry the
+  // same /<store>/<kind>/<slug>/<id> path, so the reader (which rebuilds a
+  // music.apple.com URL from the parsed id) handles them once parsed.
+  if (/^(music|embed\.music|beta\.music|geo\.music)\.apple\.com$/.test(host) ||
+      host === 'itunes.apple.com') {
+    return apple(url, path);
+  }
   if (/^(m\.)?jiosaavn\.com$/.test(host)) return saavn(path);
   if (/^(m\.)?gaana\.com$/.test(host)) return gaana(path);
   if (/^deezer\.com$/.test(host)) return deezer(path);
