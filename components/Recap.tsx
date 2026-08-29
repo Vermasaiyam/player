@@ -66,8 +66,17 @@ export default function Recap() {
 
   const ready = recapReady(data);
 
+  // Signed in, the account view hasn't landed yet: hold the recap on a loading
+  // card rather than building it from THIS browser's local figures — otherwise
+  // the intro's "you listened for …" shows the local total and then jumps to the
+  // (larger) account total the moment the fetch resolves.
+  const loadingAccount = !!user && combined === null;
+
   // The cards, each paired with the ONE song that soundtracks it.
-  const slides = useMemo(() => (ready ? buildSlides(data) : []), [ready, data]);
+  const slides = useMemo(
+    () => (ready && !loadingAccount ? buildSlides(data) : []),
+    [ready, loadingAccount, data],
+  );
 
   const [index, setIndex] = useState(0);
   // Whether WE started the soundtrack, so closing only stops playback we began
@@ -244,7 +253,7 @@ export default function Recap() {
         onClick={(e) => e.stopPropagation()}
       >
       <div className="absolute right-3 top-10 z-30 flex items-center gap-1">
-        {ready && (
+        {ready && !loadingAccount && (
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
@@ -280,7 +289,14 @@ export default function Recap() {
         </button>
       </div>
 
-      {!ready ? (
+      {loadingAccount ? (
+        <div className="grid h-full place-items-center px-8 text-center">
+          <div>
+            <p className="font-display text-2xl font-black text-white">Loading your recap…</p>
+            <p className="mt-2 text-sm text-white/70">Adding up your listening across every device.</p>
+          </div>
+        </div>
+      ) : !ready ? (
         <div className="grid h-full place-items-center px-8 text-center">
           <div>
             <p className="font-display text-2xl font-black text-white">Your recap is warming up</p>
