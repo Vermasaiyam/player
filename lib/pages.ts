@@ -71,6 +71,13 @@ export const CONTENT_PAGES: ContentPage[] = [
     description:
       'Download a whole playlist, play it with no signal, and every song survives a locked screen. Free, and the website works without installing anything.',
   },
+  {
+    slug: '/privacy',
+    nav: 'Privacy',
+    title: 'What Mehfil knows about you',
+    description:
+      'No database of what you listen to, nothing sold, no advertising. What stays on your device, what leaves it, who sees it — and what has not been audited.',
+  },
 ];
 
 /** The page at `slug`, or undefined. */
