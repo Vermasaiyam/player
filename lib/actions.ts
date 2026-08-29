@@ -169,6 +169,10 @@ function streamUrl(videoId: string): string {
     // Set only by an import, and persisted with the queue — see lib/streamQuery
     // for why sending a YouTube channel name as the artist broke whole lists.
     imported: Boolean(s.sourceUrl),
+    // A real singer parsed from a "Song | Artist | Show" title, sent to the
+    // matcher even for a YouTube track so a wrong same-title cover is scored
+    // down. A channel-only title yields none, so nothing changes there.
+    realArtist: t?.title ? (artistFromVideoTitle(t.title) ?? undefined) : undefined,
     seconds: t?.seconds,
   });
 }

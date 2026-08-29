@@ -34,6 +34,14 @@ export function streamQuery(t: {
   /** The queue came from an import, so `artist` is a credit and not a channel. */
   imported: boolean;
   /**
+   * A real singer recovered from a "Song | Artist | Show" title (see
+   * artistFromVideoTitle). Sent to the matcher EVEN for a YouTube track — it's
+   * the credit, not the uploader channel — so a wrong same-title cover is scored
+   * down instead of played. The caller parses it; a channel-only title yields
+   * none and nothing changes.
+   */
+  realArtist?: string;
+  /**
    * How long the video is, when the queue knows. Sent so the match can be
    * checked against it: a cover has the same title as the song, so length is
    * the only thing that separates them.
@@ -43,7 +51,8 @@ export function streamQuery(t: {
   const v = `v=${encodeURIComponent(t.videoId)}`;
   const q = t.title || t.query || '';
   if (!q) return `/api/stream?${v}`;
-  const a = t.imported && t.artist ? `&a=${encodeURIComponent(t.artist)}` : '';
+  const credit = t.realArtist || (t.imported && t.artist ? t.artist : '');
+  const a = credit ? `&a=${encodeURIComponent(credit)}` : '';
   const d = t.seconds && t.seconds > 20 ? `&d=${Math.round(t.seconds)}` : '';
   return `/api/stream?q=${encodeURIComponent(q)}${a}${d}&${v}`;
 }

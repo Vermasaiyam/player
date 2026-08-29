@@ -29,3 +29,16 @@ test('an imported track with no artist simply omits it', () => {
   const url = streamQuery({ videoId: 'abc', title: 'Kesariya', imported: true });
   assert.ok(!url.includes('a='), url);
 });
+
+test('a real artist parsed from the title is sent even for a YouTube track', () => {
+  // "Chehre | MC SQUARE | Hustle 2.0": the middle segment is the singer, not the
+  // uploader, so the matcher gets it and scores down a wrong same-title cover.
+  const url = streamQuery({
+    videoId: 'abc',
+    title: 'Chehre | MC SQUARE | Hustle 2.0',
+    artist: 'T-Series',
+    imported: false,
+    realArtist: 'MC SQUARE',
+  });
+  assert.match(url, /[?&]a=MC%20SQUARE/);
+});
