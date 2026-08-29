@@ -7,7 +7,7 @@ import { readPlayLog } from '@/lib/playLog';
 import { fetchCombinedInsights } from '@/lib/sync';
 import { openSong } from '@/lib/actions';
 import { caps } from '@/lib/device';
-import { thumbUrl } from '@/lib/format';
+import { thumbUrl, cleanTitle } from '@/lib/format';
 import {
   computeInsights,
   humanTime,
@@ -469,26 +469,78 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
     });
   }
 
-  // Listening habits
+  // Biggest listening day — its own hero card (was crowded onto one "habits"
+  // slide with everything else).
+  if (p && p.longestDayMs > 0) {
+    slides.push({
+      song: topSong,
+      share: `My biggest Mehfil day: ${dayLabel(p.longestDayMs)} — ${p.longestDayMinutes} minutes of music. 🎶`,
+      node: (
+        <StoryCard grad="from-[#244E7A] to-[#0A0F16]" now={nowOf(topSong)}>
+          <p className="text-lg text-white/85">Your biggest day</p>
+          <p className="font-display text-5xl font-black leading-none text-white">
+            {dayLabel(p.longestDayMs)}
+          </p>
+          <p className="mt-4 text-lg text-white/85">
+            {p.longestDayMinutes} minutes of music, all in one day
+          </p>
+        </StoryCard>
+      ),
+    });
+  }
+
+  // The song you spent the MOST TIME on — a picture-led card with its cover.
+  const mostMin = p?.topByMinutes[0];
+  if (mostMin && mostMin.seconds >= 60) {
+    const mtTitle = cleanTitle(mostMin.title ?? 'One song');
+    slides.push({
+      song: mostMin,
+      share: `The song I couldn't stop playing on Mehfil: ${mtTitle} — ${Math.round(mostMin.seconds / 60)} minutes. 🎶`,
+      node: (
+        <StoryCard grad="from-[#8E2438] to-[#1A0A10]" now={nowOf(mostMin)}>
+          <p className="text-lg text-white/85">You couldn&rsquo;t stop playing</p>
+          <div className="mt-5">
+            <Cover img={thumb(mostMin.videoId)} label={mtTitle} size={168} />
+          </div>
+          <p className="mt-5 font-display text-2xl font-black leading-tight text-white">{mtTitle}</p>
+          {mostMin.artist && <p className="mt-1 text-white/80">{mostMin.artist}</p>}
+          <p className="mt-3 inline-flex w-fit rounded-full bg-white/20 px-4 py-2 text-sm font-bold text-white">
+            {Math.round(mostMin.seconds / 60)} minutes · most time on one song
+          </p>
+        </StoryCard>
+      ),
+    });
+  }
+
+  // When (and how much) you listen — hours, day, and how many artists.
   if (p && p.hasData) {
     slides.push({
       song: topSong,
-      share: `My Mehfil listening habits 🎶 — most active at ${p.hourly.length ? hourLabel(p.favoriteHour) : ''}${p.weekday.length ? `, top day ${WEEKDAYS[p.favoriteWeekday]}` : ''}.`,
+      share: `On Mehfil I listen most at ${p.hourly.length ? hourLabel(p.favoriteHour) : ''}${p.weekday.length ? `, usually a ${WEEKDAYS[p.favoriteWeekday]}` : ''}${data.uniqueArtists ? ` — ${data.uniqueArtists} artists explored` : ''}. 🎶`,
       node: (
         <StoryCard grad="from-[#1E5E44] to-[#0A1610]" now={nowOf(topSong)}>
-          <h2 className="font-display text-2xl font-black text-white">Your Listening</h2>
-          <div className="mt-3 space-y-4">
-            {p.longestDayMs > 0 && (
-              <Stat big={dayLabel(p.longestDayMs)} label={`your biggest day · ${p.longestDayMinutes} min of music`} />
-            )}
-            {p.topByMinutes[0] && p.topByMinutes[0].seconds >= 60 && (
-              <Stat
-                big={`${Math.round(p.topByMinutes[0].seconds / 60)} minutes`}
-                label={`on “${p.topByMinutes[0].title ?? 'one song'}” — most time on a single song`}
-              />
-            )}
+          <h2 className="font-display text-2xl font-black text-white">When you listen</h2>
+          <div className="mt-4 space-y-6">
             {p.hourly.length > 0 && <Stat big={hourLabel(p.favoriteHour)} label="is when you press play the most" />}
             {p.weekday.length > 0 && <Stat big={WEEKDAYS[p.favoriteWeekday]} label="is your usual listening day" />}
+            {data.uniqueArtists > 0 && (
+              <Stat big={`${data.uniqueArtists} artists`} label="you listened to" />
+            )}
+          </div>
+        </StoryCard>
+      ),
+    });
+  }
+
+  // Your run — discoveries and the longest streak, on their own card.
+  if (p && (p.discoveries > 0 || p.longestStreak > 0)) {
+    slides.push({
+      song: topSong,
+      share: `My Mehfil run 🎶 — ${p.discoveries} new songs discovered${p.longestStreak > 0 ? `, a ${p.longestStreak}-day streak` : ''}.`,
+      node: (
+        <StoryCard grad="from-[#6E2A55] to-[#150A12]" now={nowOf(topSong)}>
+          <h2 className="font-display text-2xl font-black text-white">Your run</h2>
+          <div className="mt-4 space-y-6">
             {p.discoveries > 0 && <Stat big={`${p.discoveries} new songs`} label="you discovered" />}
             {p.longestStreak > 0 && <Stat big={`${p.longestStreak}-day streak`} label="your longest run of listening" />}
           </div>
