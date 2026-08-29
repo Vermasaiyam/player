@@ -478,8 +478,17 @@ function buildSlides(data: ReturnType<typeof computeInsights>): Slide[] {
         <StoryCard grad="from-[#1E5E44] to-[#0A1610]" now={nowOf(topSong)}>
           <h2 className="font-display text-2xl font-black text-white">Your Listening</h2>
           <div className="mt-3 space-y-4">
+            {p.longestDayMs > 0 && (
+              <Stat big={dayLabel(p.longestDayMs)} label={`your biggest day · ${p.longestDayMinutes} min of music`} />
+            )}
+            {p.topByMinutes[0] && p.topByMinutes[0].seconds >= 60 && (
+              <Stat
+                big={`${Math.round(p.topByMinutes[0].seconds / 60)} minutes`}
+                label={`on “${p.topByMinutes[0].title ?? 'one song'}” — most time on a single song`}
+              />
+            )}
             {p.hourly.length > 0 && <Stat big={hourLabel(p.favoriteHour)} label="is when you press play the most" />}
-            {p.weekday.length > 0 && <Stat big={WEEKDAYS[p.favoriteWeekday]} label="is your top listening day" />}
+            {p.weekday.length > 0 && <Stat big={WEEKDAYS[p.favoriteWeekday]} label="is your usual listening day" />}
             {p.discoveries > 0 && <Stat big={`${p.discoveries} new songs`} label="you discovered" />}
             {p.longestStreak > 0 && <Stat big={`${p.longestStreak}-day streak`} label="your longest run of listening" />}
           </div>
@@ -580,10 +589,17 @@ function artistVideoId(p: PlayStats, artist: string): string | undefined {
 }
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function hourLabel(h: number): string {
   const hh = h % 12 === 0 ? 12 : h % 12;
   return `${hh} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "Sat, 23 Aug" for the biggest listening day. */
+function dayLabel(ms: number): string {
+  const d = new Date(ms);
+  return `${WEEKDAYS[(d.getDay() + 6) % 7].slice(0, 3)}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
 /**
