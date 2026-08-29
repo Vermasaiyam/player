@@ -4,8 +4,9 @@
  * the all-time Stats totals and the per-song history/likes the store already
  * keeps. Nothing is invented — a figure the data cannot support is not shown.
  *
- * Kept import-free (structural types only) so it unit-tests under plain
- * `node --test`, exactly like lib/saavnMatch and lib/trackEnd.
+ * Kept dependency-light (structural types, plus the one pure title parser in
+ * lib/artistTitle) so it unit-tests under plain `node --test`, exactly like
+ * lib/saavnMatch and lib/trackEnd.
  *
  * HONEST LIMITS (kept identical to the app, so both platforms agree):
  *  - History keeps each song's LAST play, not every play → no true per-song
@@ -20,6 +21,37 @@
  * ms, l SIGNED like time (positive = liked, negative = unlike tombstone). */
 export type InsightsSong = { v: string; t?: string; a?: string; u?: string; p?: number; l?: number };
 export type InsightsStats = { songs: number; seconds: number; days: number; since: number };
+
+/**
+ * The real singer/author hidden in a YouTube music title, or null.
+ *
+ * Channel-uploaded music videos title themselves "Song | Artist | Show/Album"
+ * — "Chitthi | QK, UK Rapi Boy | Hustle 2.0" — where the UPLOADER is a label
+ * ("T-Series"), not who sang it, and the middle segment is the credit. Only the
+ * three-part shape is trusted: a two-part "Song | Label" would misread the label
+ * as the artist, so it is left alone. The `uploader`, when known, is rejected as
+ * a false middle segment ("Song | T-Series | Album").
+ *
+ * Lives here because insights.ts is the shared import-free module both Recap
+ * (below) and the player's track-build (lib/actions adoptVideoData) can reach.
+ * The Dart twin is mehfil_app models/track.dart — keep the two in step.
+ */
+const ARTIST_DESCRIPTORS = new Set([
+  'audio', 'video', 'video song', 'full song', 'full video',
+  'song', 'reprise', 'unplugged', 'cover', 'remix',
+]);
+export function artistFromVideoTitle(title: string, uploader?: string): string | null {
+  const parts = title.split('|').map((p) => p.trim()).filter((p) => p.length > 0);
+  if (parts.length < 3) return null;
+  const candidate = parts[1];
+  if (!candidate || candidate.length > 40) return null;
+  const lc = candidate.toLowerCase();
+  if (lc.includes('official') || lc.includes('lyric')) return null;
+  if (ARTIST_DESCRIPTORS.has(lc)) return null;
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (uploader && norm(candidate) === norm(uploader)) return null;
+  return candidate;
+}
 
 export type InsightsRange =
   | 'today'
@@ -302,13 +334,17 @@ function computePlayStats(events: PlayEvent[], startMs: number, now: Date): Play
 
   for (const e of inRange) {
     const prev = songCounts.get(e.v);
+    // Recover the real credit from a "Song | Artist | Show" title, so Recap
+    // shows the singer even for plays logged with the uploader channel (e.g.
+    // "T-Series") before this — the full title is stored, so it fixes up too.
+    const artist = (e.t ? artistFromVideoTitle(e.t, e.a) : null) ?? e.a;
     songCounts.set(e.v, {
       videoId: e.v,
       title: e.t ?? prev?.title,
-      artist: e.a ?? prev?.artist,
+      artist: artist ?? prev?.artist,
       count: (prev?.count ?? 0) + 1,
     });
-    const a = (e.a ?? '').trim();
+    const a = (artist ?? '').trim();
     if (a) artistCounts.set(a, (artistCounts.get(a) ?? 0) + 1);
     const dt = new Date(e.ts);
     hourly[dt.getHours()] += 1;

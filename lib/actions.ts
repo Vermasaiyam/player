@@ -7,7 +7,7 @@ import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { readPlayLog } from '@/lib/playLog';
-import type { PlayEvent } from '@/lib/insights';
+import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
 import { recommendTracks } from '@/lib/recommend';
 import { PLATFORM_NAME, parseSource, unwrapSelfLink, type Platform } from '@/lib/importParse';
 import { trackLimit } from '@/lib/limits';
@@ -450,9 +450,13 @@ function adoptVideoData(player: YT.Player): void {
   // rewrite the queue with something the user never queued.
   if (!existing || existing.title) return;
 
+  // Recover the real credit from a "Song | Artist | Show" title; the uploader
+  // channel (data.author) is a label, not the singer. Falls back to the channel
+  // when the title doesn't reveal an artist, exactly as before.
+  const artist = artistFromVideoTitle(data.title, data.author) ?? data.author ?? '';
   state.set({
     tracks: state.tracks.map((t) =>
-      t.id === data.video_id ? { ...t, title: data.title, artist: data.author ?? '' } : t,
+      t.id === data.video_id ? { ...t, title: data.title, artist } : t,
     ),
   });
 }
