@@ -2514,6 +2514,34 @@ export function recommendedList() {
  * play log each time, so it stays current and is never stored. Returns false
  * when there is too little listening to make a worthwhile mix.
  */
+export const MADE_FOR_YOU_ID = 'mehfil:for-you';
+
+/**
+ * Play a home "Made for you" / "Popular" shelf as a virtual queue from
+ * [startIndex]. The tracks are bare {title, artist} from JioSaavn search; each
+ * resolves to a video/audio on demand, exactly like an imported list. Mirrors
+ * playRecommended — set the queue, the reconcile loop starts it.
+ */
+export function playTasteTracks(tracks: Track[], startIndex = 0, title = 'Made for you'): void {
+  if (!tracks.length) return;
+  window.history.replaceState(null, '', window.location.pathname);
+  usePlayer.getState().set({
+    status: 'ready',
+    mode: 'virtual',
+    listId: MADE_FOR_YOU_ID,
+    listTitle: title,
+    listArt: null,
+    sourceUrl: null,
+    tracks,
+    index: Math.min(Math.max(0, startIndex), tracks.length - 1),
+    position: 0,
+    truncated: false,
+    error: null,
+    backgroundUnavailable: false,
+    intent: 'play',
+  });
+}
+
 export function playRecommended(startIndex = 0): boolean {
   const recs = recommendedList();
   if (recs.length < 4) return false;

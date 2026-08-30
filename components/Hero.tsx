@@ -7,6 +7,7 @@ import NowPlayingShelf from '@/components/NowPlayingShelf';
 import PlaylistInput from '@/components/PlaylistInput';
 import Quote from '@/components/Quote';
 import Stats from '@/components/Stats';
+import TasteShelf from '@/components/TasteShelf';
 
 /** Shown until a list is loaded: wordmark, one input, nothing else. */
 export default function Hero() {
@@ -83,6 +84,11 @@ export default function Hero() {
       {/* Above the shelves: what is running, already open. Renders nothing
           when the queue is empty, which is every visit that is not a browse. */}
       <NowPlayingShelf />
+
+      {/* Personalized "Made for you" (from onboarding taste) or "Popular right
+          now" (skipped / no taste). Above HomeShelves and outside its
+          empty-guard so a brand-new home is never blank. */}
+      <TasteShelf />
 
       <HomeShelves />
     </div>

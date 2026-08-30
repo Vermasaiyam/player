@@ -67,9 +67,32 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
 
           <SpeedSection />
           <SizeSection />
+          <PersonalizeSection onDone={() => setOpen(false)} />
         </div>
       )}
     </div>
+  );
+}
+
+/** Open the taste wizard to pick or update genres/artists. */
+function PersonalizeSection({ onDone }: { onDone: () => void }) {
+  const taste = usePlayer((s) => s.taste);
+  const set = usePlayer((s) => s.set);
+  const has = !!(taste && (taste.genres.length || taste.artists.length));
+  return (
+    <section className="mt-4 border-t border-white/[0.07] pt-3">
+      <p className="text-[0.71875rem] text-cream-400">Your music</p>
+      <button
+        type="button"
+        onClick={() => {
+          onDone();
+          set({ onboardingOpen: true });
+        }}
+        className="mt-2 w-full rounded-lg bg-white/[0.06] px-3 py-2 text-left text-[0.71875rem] text-cream-100 hover:bg-white/[0.12]"
+      >
+        {has ? 'Update your taste' : 'Personalize my home'}
+      </button>
+    </section>
   );
 }
 
