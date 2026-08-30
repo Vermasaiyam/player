@@ -35,6 +35,10 @@ const LIMITS: Record<string, Limit> = {
   // A mix is one call per opened link, and a much smaller response than a
   // playlist page — but it hits an endpoint we would rather not lean on.
   '/api/ytmix': { capacity: 12, refillPerSec: 0.2 },
+  // Same weight as ytlist/ytmix: one request fans out to up to a dozen ~1MB
+  // YouTube `browse` continuations, so it belongs in the strict tier, not the
+  // generous default it silently inherited by being absent from this table.
+  '/api/ytchannel': { capacity: 12, refillPerSec: 0.2 },
   // Fetched once per tab, cheap, but trivially loopable.
   '/api/enc': { capacity: 20, refillPerSec: 0.5 },
 };
