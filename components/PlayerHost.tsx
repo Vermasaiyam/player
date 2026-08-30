@@ -329,7 +329,18 @@ export default function PlayerHost() {
     logEvent('app_open', { lite: c.lite, slow_network: c.slowNetwork, cores: c.cores });
 
     // Saved prefs first, then whatever the link (or last session) asked for.
-    void Promise.resolve(usePlayer.persist.rehydrate()).then(restoreSession);
+    void Promise.resolve(usePlayer.persist.rehydrate()).then(() => {
+      restoreSession();
+      // First-run personalization, but only when the home is sparse — a visitor
+      // who already has playlists/songs isn't interrupted (just mark it seen so
+      // it never nags; they can personalize from the menu). Runs after rehydrate
+      // so taste/library reflect saved state, not empty defaults.
+      const st = usePlayer.getState();
+      if (!st.tasteSeen) {
+        const sparse = st.library.length === 0 && Object.keys(st.songs).length < 8;
+        st.set(sparse ? { onboardingOpen: true } : { tasteSeen: true });
+      }
+    });
     registerServiceWorker();
 
     /**

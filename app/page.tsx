@@ -29,6 +29,7 @@ import FaqSchema from '@/components/FaqSchema';
 import Feedback from '@/components/Feedback';
 import Footer from '@/components/Footer';
 import Tour from '@/components/Tour';
+import Onboarding from '@/components/Onboarding';
 import AppDownload from '@/components/AppDownload';
 import DebugLog from '@/components/DebugLog';
 
@@ -129,6 +130,7 @@ export default function Page() {
       {/* Panels come after the player in DOM order so they layer above theater
           mode at the same z-index. */}
       <Tour />
+      <Onboarding />
       <Queue />
       <LibrarySheet />
       <Insights />

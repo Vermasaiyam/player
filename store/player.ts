@@ -367,6 +367,13 @@ type State = {
   recapOpen: boolean;
   /** The guided tour is running. */
   tourOpen: boolean;
+  /** Picked genres + artists from onboarding, or null if never set. Drives the
+   *  "Made for you" home shelf. */
+  taste: { genres: string[]; artists: string[] } | null;
+  /** Whether the taste wizard has been shown (picked OR skipped) — shown once. */
+  tasteSeen: boolean;
+  /** The onboarding wizard overlay is open. */
+  onboardingOpen: boolean;
 };
 
 type Actions = {
@@ -585,6 +592,9 @@ export const usePlayer = create<State & Actions>()(
       insightsOpen: false,
       recapOpen: false,
       tourOpen: false,
+      taste: null,
+      tasteSeen: false,
+      onboardingOpen: false,
 
       set: (patch) => set(patch),
 
@@ -1225,6 +1235,10 @@ export const usePlayer = create<State & Actions>()(
         rate: s.rate,
         videoSize: s.videoSize,
         textScale: s.textScale,
+        // The onboarding taste + whether the wizard has been shown, so a fresh
+        // home stays personalized across reloads and the wizard shows once.
+        taste: s.taste,
+        tasteSeen: s.tasteSeen,
         // videoMode is deliberately NOT persisted: a revisit would open in
         // theater mode on a cued video, which is YouTube's own play button and
         // branding rather than this player's front door.
