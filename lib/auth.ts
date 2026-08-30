@@ -9,7 +9,7 @@
  * account keeps working without one.
  */
 
-import { firebaseApp, firebaseEnabled, track as logEvent } from '@/lib/firebase';
+import { firebaseApp, firebaseEnabled, setSignedIn, track as logEvent } from '@/lib/firebase';
 import { authMessage, isCancelled } from '@/lib/authErrors';
 import { pushEverything, pushSongs } from '@/lib/sync';
 import { toast } from '@/lib/toast';
@@ -110,6 +110,7 @@ export function watchAuth(): void {
           user: user ? toAccount(user) : null,
           authReady: true,
         });
+        setSignedIn(!!user); // segment guests vs signed-in in Analytics
       });
     } catch {
       // No auth available is the same as signed out — the app is fully usable.

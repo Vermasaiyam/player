@@ -70,6 +70,22 @@ export function track(name: string, params: Record<string, unknown> = {}): void 
   })();
 }
 
+/** Tag every event with whether this visitor has an account, so Analytics can
+ *  tell guest listeners from signed-in ones. Fire-and-forget, never throws. */
+export function setSignedIn(signedIn: boolean): void {
+  if (!firebaseEnabled || typeof window === 'undefined') return;
+  void (async () => {
+    try {
+      const a = await analytics();
+      if (!a) return;
+      const { setUserProperties } = await import('firebase/analytics');
+      setUserProperties(a, { signed_in: signedIn ? 'yes' : 'no' });
+    } catch {
+      /* analytics must never break playback */
+    }
+  })();
+}
+
 /** Boots Performance Monitoring (automatic page/network traces). */
 export function initPerformance(): void {
   if (!firebaseEnabled || typeof window === 'undefined') return;
