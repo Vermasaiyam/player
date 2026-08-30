@@ -37,14 +37,23 @@ export default function Recap() {
   const [combined, setCombined] = useState<{ stats: InsightsStats; events: PlayEvent[] } | null>(
     null,
   );
+  // Settled = the account fetch finished, with data OR with nothing. A miss and
+  // an error both resolve to null, so without this a signed-in user offline (or
+  // hit by a rules/quota error) was stuck on "Loading your recap…" forever.
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!open || !user) {
       setCombined(null);
+      setSettled(false);
       return;
     }
     let live = true;
+    setSettled(false);
     void fetchCombinedInsights().then((c) => {
-      if (live) setCombined(c);
+      if (live) {
+        setCombined(c);
+        setSettled(true);
+      }
     });
     return () => {
       live = false;
@@ -70,7 +79,7 @@ export default function Recap() {
   // card rather than building it from THIS browser's local figures — otherwise
   // the intro's "you listened for …" shows the local total and then jumps to the
   // (larger) account total the moment the fetch resolves.
-  const loadingAccount = !!user && combined === null;
+  const loadingAccount = !!user && !settled;
 
   // The cards, each paired with the ONE song that soundtracks it.
   const slides = useMemo(

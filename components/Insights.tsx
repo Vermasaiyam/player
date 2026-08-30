@@ -49,14 +49,25 @@ export default function Insights() {
   const [combined, setCombined] = useState<{ stats: InsightsStats; events: PlayEvent[] } | null>(
     null,
   );
+  // Whether the account fetch has finished (with data OR with nothing). A miss
+  // and an error both resolve to null, so `combined === null` alone can't tell
+  // "still loading" from "loaded, nothing to add" — which left a signed-in user
+  // who was offline (or hit a rules/quota error) stuck on the placeholder
+  // forever. Once settled, fall back to this browser's own figures.
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!open || !user) {
       setCombined(null);
+      setSettled(false);
       return;
     }
     let live = true;
+    setSettled(false);
     void fetchCombinedInsights().then((c) => {
-      if (live) setCombined(c);
+      if (live) {
+        setCombined(c);
+        setSettled(true);
+      }
     });
     return () => {
       live = false;
@@ -101,7 +112,7 @@ export default function Insights() {
   // Signed in, the account totals haven't landed yet: show a placeholder for the
   // headline rather than this browser's local number, which would otherwise flash
   // and then jump to the (larger) account total the moment the fetch resolves.
-  const loadingAccount = open && !!user && combined === null;
+  const loadingAccount = open && !!user && !settled;
 
   return (
     <Sheet open={open} onClose={() => set({ insightsOpen: false })} title="Insights">
