@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { genreById, POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
-import { trackQuery } from '@/lib/resolveClient';
+import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
+import { Heart } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
 import type { Track } from '@/store/player';
 
 /**
@@ -62,6 +64,27 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
   const [tracks, setTracks] = useState<Track[]>([]);
   const reqId = useRef(0);
   const key = seeds.join(',');
+  const songs = usePlayer((s) => s.songs);
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+
+  // Like a recommendation row in place. These tracks have no id (likes are
+  // id-keyed), so resolve one first, remember it on the track so the heart
+  // reflects the like, then toggle.
+  const likeRow = async (i: number) => {
+    const t = tracks[i];
+    let id = t.id;
+    if (!id) {
+      id = (await resolveQuery(t.query ?? trackQuery(t.title ?? '', t.artist))) ?? undefined;
+      if (!id) return;
+      setTracks((cur) => cur.map((x, j) => (j === i ? { ...x, id } : x)));
+    }
+    toggleLikeSong({
+      id,
+      title: t.title,
+      ...(t.artist ? { artist: t.artist } : {}),
+      ...(t.art ? { art: t.art } : {}),
+    });
+  };
 
   useEffect(() => {
     const id = ++reqId.current;
@@ -101,26 +124,41 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
         {title}
       </h2>
       <ol className="space-y-0.5">
-        {tracks.map((t, i) => (
-          <li key={`${t.title}-${i}`}>
-            <button
-              type="button"
-              onClick={() => playTasteTracks(tracks, i, title)}
-              className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.05]"
+        {tracks.map((t, i) => {
+          const liked = Boolean(t.id && (songs[t.id]?.l ?? 0) > 0);
+          return (
+            <li
+              key={`${t.title}-${i}`}
+              className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
             >
-              <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
-                {t.art && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={t.art} alt="" loading="lazy" className="h-full w-full object-cover" />
-                )}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[0.9rem] font-semibold text-cream-50">{t.title}</span>
-                {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
+              <button
+                type="button"
+                onClick={() => playTasteTracks(tracks, i, title)}
+                className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+              >
+                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                  {t.art && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={t.art} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[0.9rem] font-semibold text-cream-50">{t.title}</span>
+                  {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void likeRow(i)}
+                aria-pressed={liked}
+                {...labelled(liked ? 'Unlike' : 'Like')}
+                className="mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full"
+              >
+                <Heart className={liked ? 'fill-current text-gold-400' : 'text-cream-400'} />
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
