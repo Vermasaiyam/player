@@ -503,6 +503,41 @@ export async function pullTextScale(): Promise<number | null> {
   }
 }
 
+/**
+ * ONBOARDING TASTE — the picked genres + artists, stored under the account
+ * doc's `taste` field so a fresh install / the app starts personalized. Same
+ * shape the Flutter app reads/writes. Fail-open — a guest keeps it local.
+ */
+export type Taste = { genres: string[]; artists: string[] };
+
+export async function pushTaste(taste: Taste): Promise<void> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return;
+  try {
+    const { mod, db } = await firestore();
+    await mod.setDoc(mod.doc(db, 'users', id), { taste }, { merge: true });
+  } catch {
+    /* stays local */
+  }
+}
+
+export async function pullTaste(): Promise<Taste | null> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return null;
+  try {
+    const { mod, db } = await firestore();
+    const snap = await mod.getDoc(mod.doc(db, 'users', id));
+    const t = snap.data()?.taste;
+    if (!t || typeof t !== 'object') return null;
+    const genres = Array.isArray(t.genres) ? t.genres.filter((x: unknown) => typeof x === 'string') : [];
+    const artists = Array.isArray(t.artists) ? t.artists.filter((x: unknown) => typeof x === 'string') : [];
+    if (!genres.length && !artists.length) return null;
+    return { genres, artists };
+  } catch {
+    return null;
+  }
+}
+
 function deviceStatsFingerprint(dSeconds: number, dSongs: number, events: PlayEvent[]): string {
   return `${dSeconds}:${dSongs}:${events.length}:${events[events.length - 1]?.ts ?? 0}`;
 }
@@ -611,6 +646,16 @@ export async function syncOnSignIn(): Promise<void> {
     usePlayer.getState().set({ textScale: remoteScale });
   } else if (usePlayer.getState().textScale !== 1) {
     await pushTextScale(usePlayer.getState().textScale);
+  }
+
+  // Onboarding taste follows the listener too: adopt the account's, or seed it
+  // from this browser when the account has none.
+  const remoteTaste = await pullTaste();
+  if (remoteTaste) {
+    usePlayer.getState().set({ taste: remoteTaste, tasteSeen: true });
+  } else {
+    const t = usePlayer.getState().taste;
+    if (t && (t.genres.length || t.artists.length)) await pushTaste(t);
   }
 
   const remote = await fetchRemote();

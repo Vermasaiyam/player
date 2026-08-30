@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { GENRES, genreById } from '@/lib/tasteGenres';
+import { pushTaste } from '@/lib/sync';
 
 /**
  * First-run personalization: pick genres, then artists, so the otherwise-empty
@@ -53,6 +54,7 @@ export default function Onboarding() {
       setStep(1);
     } else {
       set({ taste: { genres, artists }, tasteSeen: true, onboardingOpen: false, ...signInNudge });
+      void pushTaste({ genres, artists }); // to the account if signed in; else no-op
     }
   };
   const skip = () => set({ tasteSeen: true, onboardingOpen: false, ...signInNudge });
