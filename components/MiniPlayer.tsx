@@ -5,7 +5,7 @@ import { usePlayer } from '@/store/player';
 import { clearList } from '@/lib/actions';
 import Artwork from '@/components/Artwork';
 import { fmtTime } from '@/lib/format';
-import { Next, Pause, Play, Prev } from '@/components/icons';
+import { Heart, Next, Pause, Play } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 
 /**
@@ -35,7 +35,9 @@ export default function MiniPlayer() {
   const seek = usePlayer((s) => s.seek);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
-  const prev = usePlayer((s) => s.prev);
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+  const likeTrack = tracks[index];
+  const liked = usePlayer((s) => Boolean(likeTrack?.id && (s.songs[likeTrack.id]?.l ?? 0) > 0));
 
   const [away, setAway] = useState(false);
   const track = tracks[index];
@@ -297,16 +299,17 @@ export default function MiniPlayer() {
           </button>
 
           <div className="flex shrink-0 items-center gap-0.5">
+            {/* Like the current song, in place of Previous — a one-tap like
+                from the mini bar. Disabled until the track has an id to key on. */}
             <button
               type="button"
-              onClick={prev}
-              {...labelled('Previous track')}
-              // Shown on every width. It was `hidden sm:grid`, which meant the
-              // one control people reach for most on a phone — going back to
-              // the song that just played — simply was not there.
-              className="icon-btn h-9 w-9 text-[0.9375rem]"
+              onClick={() => likeTrack && toggleLikeSong(likeTrack)}
+              disabled={!likeTrack?.id}
+              aria-pressed={liked}
+              {...labelled(liked ? 'Unlike' : 'Like')}
+              className={`icon-btn h-9 w-9 text-[0.9375rem] ${liked ? 'text-gold-400' : ''}`}
             >
-              <Prev />
+              <Heart className={liked ? 'fill-current' : ''} />
             </button>
 
             <button
