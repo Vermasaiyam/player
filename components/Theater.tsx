@@ -8,6 +8,7 @@ import {
   Close,
   Expand,
   Headphones,
+  Heart,
   List,
   Lyrics as LyricsIcon,
   Next,
@@ -49,8 +50,10 @@ export function TheaterHeader({
   const index = usePlayer((s) => s.index);
   const listTitle = usePlayer((s) => s.listTitle);
   const toggleVideoMode = usePlayer((s) => s.toggleVideoMode);
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const set = usePlayer((s) => s.set);
   const track = tracks[index];
+  const liked = usePlayer((s) => Boolean(track?.id && (s.songs[track.id]?.l ?? 0) > 0));
 
   return (
     // min-w-0 on the grid item itself, not just the text wrapper below: a
@@ -95,6 +98,17 @@ export function TheaterHeader({
         ) : (
           stage && <FullScreenButton stage={stage} />
         )}
+        <button
+          type="button"
+          className={`pill !py-1.5 !text-[0.71875rem] ${liked ? 'text-gold-400' : ''}`}
+          onClick={() => track && toggleLikeSong(track)}
+          disabled={!track?.id}
+          aria-pressed={liked}
+          {...labelled(liked ? 'Unlike' : 'Like')}
+        >
+          <Heart className={liked ? 'fill-current text-gold-400' : 'text-gold-400'} />
+          <span className="hidden sm:inline">{liked ? 'Liked' : 'Like'}</span>
+        </button>
         <button
           type="button"
           className="pill !py-1.5 !text-[0.71875rem]"
