@@ -23,6 +23,9 @@ const LIMITS: Record<string, Limit> = {
   // The expensive ones. An import warms 3 tracks ahead, so a listener needs
   // roughly one call per song — not one per second.
   '/api/resolve': { capacity: 40, refillPerSec: 0.4 },
+  // Genre/artist search for onboarding + the "Made for you" shelf: a handful of
+  // seed queries per home load or wizard step, not a per-keystroke search.
+  '/api/saavn-search': { capacity: 30, refillPerSec: 0.5 },
   // Reading a playlist from Spotify, Apple Music, JioSaavn, Gaana or Deezer:
   // one upstream page or endpoint per opened link, and nobody opens playlists
   // in bursts. `/api/spotify` is now only the per-track cover lookup, which is

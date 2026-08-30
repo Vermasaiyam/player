@@ -184,3 +184,83 @@ async function lookup(
     return has320 ? url.replace('_96.mp4', '_320.mp4') : url;
   });
 }
+
+export type SaavnSearchHit = {
+  title: string;
+  artist?: string;
+  image?: string;
+  seconds?: number;
+};
+
+/**
+ * A fast catalogue search for a LIST of songs (the onboarding wizard / a "Made
+ * for you" shelf) — one JSON call, no YouTube scrape. Playable hits only, in
+ * JioSaavn's own order. Display fields only: playback resolves each song on
+ * demand exactly like an imported track, so no audio URL is returned. Empty on
+ * any failure. Server-only (JioSaavn sends no CORS).
+ */
+export async function searchSaavn(query: string, limit = 20): Promise<SaavnSearchHit[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const url =
+    `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json` +
+    `&_marker=0&api_version=4&ctx=web6dot0&n=${limit}&p=1&q=${encodeURIComponent(q)}`;
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 86_400 },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { results?: unknown };
+    if (!Array.isArray(body.results)) return [];
+    const out: SaavnSearchHit[] = [];
+    for (const r of body.results as Record<string, unknown>[]) {
+      const info = r?.more_info as Record<string, unknown> | undefined;
+      if (!info?.encrypted_media_url) continue; // unplayable
+      const title = decodeEntities(String(r?.title ?? '')).trim();
+      if (!title) continue;
+      out.push({
+        title,
+        artist: artistOf(r),
+        image: hiRes(String(r?.image ?? '')),
+        seconds: Number(info?.duration) || undefined,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function artistOf(r: Record<string, unknown>): string | undefined {
+  const info = r?.more_info as Record<string, unknown> | undefined;
+  const map = info?.artistMap as { primary_artists?: { name?: string }[] } | undefined;
+  const primary = map?.primary_artists;
+  if (Array.isArray(primary) && primary.length) {
+    const names = primary
+      .map((a) => decodeEntities(String(a?.name ?? '')).trim())
+      .filter(Boolean);
+    if (names.length) return names.slice(0, 2).join(', ');
+  }
+  const sub = decodeEntities(String(r?.subtitle ?? '')).trim();
+  if (!sub) return undefined;
+  const dash = sub.indexOf(' - ');
+  return dash > 0 ? sub.slice(0, dash) : sub;
+}
+
+function hiRes(url: string): string | undefined {
+  if (!url) return undefined;
+  return url.replace('50x50', '500x500').replace('150x150', '500x500');
+}
+
+/** Minimal HTML-entity decode for JioSaavn's titles ("&amp;", "&#039;", …). */
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
