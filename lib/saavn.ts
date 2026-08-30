@@ -55,6 +55,13 @@ export async function resolveSaavn(
   // duration): don't gamble on a same-title recording — let the exact video's
   // own audio play through the embed. Imports (strict=false) are unaffected.
   if (strict && !(seconds && seconds > 0)) return null;
+  // Strict but no artist to disambiguate. A generic title ("Taare", "Farak") plus
+  // a matching length still resolves the WRONG same-title recording — length and
+  // title alone can't separate two different songs of the same name, only the
+  // artist can. We hold the EXACT video, so play its own audio through the embed
+  // rather than gamble. A YouTube single WITH a parsed artist still resolves;
+  // imports (strict off) are unaffected.
+  if (strict && !(artist && artist.trim())) return null;
   const wantTitle = clean(title);
   if (!wantTitle) return null;
   const found = await lookup(wantTitle, artist, seconds, title, undefined, strict);
