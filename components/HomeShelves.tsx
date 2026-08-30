@@ -121,6 +121,7 @@ export default function HomeShelves() {
   const sourceUrl = usePlayer((s) => s.sourceUrl);
   const currentId = usePlayer((s) => s.tracks[s.index]?.id);
   const toggle = usePlayer((s) => s.toggle);
+  const removeFromHistory = usePlayer((s) => s.removeFromHistory);
   // The live queue, so an opened list shows its ACTUAL songs (a synced playlist
   // is a stub until it loads) and the playing one is highlighted.
   const tracks = usePlayer((s) => s.tracks);
@@ -331,7 +332,14 @@ export default function HomeShelves() {
       {recent.length > 0 && (
         <Shelf title="Recently played">
           {recent.map((s) => (
-            <SongCard key={s.v} song={s} active={s.v === currentId} playing={playing} onToggle={toggle} />
+            <SongCard
+              key={s.v}
+              song={s}
+              active={s.v === currentId}
+              playing={playing}
+              onToggle={toggle}
+              onRemove={() => removeFromHistory(s.v)}
+            />
           ))}
         </Shelf>
       )}
@@ -588,11 +596,14 @@ function SongCard({
   active,
   playing,
   onToggle,
+  onRemove,
 }: {
   song: SongEntry;
   active: boolean;
   playing: boolean;
   onToggle: () => void;
+  /** When set (the Recently played shelf), a ✕ removes the song from history. */
+  onRemove?: () => void;
 }) {
   const art = song.u || `https://i.ytimg.com/vi/${song.v}/mqdefault.jpg`;
   const set = usePlayer((s) => s.set);
@@ -654,6 +665,16 @@ function SongCard({
     >
       <Plus className="text-[0.8125rem]" />
     </button>
+    {onRemove && (
+      <button
+        type="button"
+        onClick={onRemove}
+        {...labelled(`Remove ${song.t} from history`)}
+        className="absolute left-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-ink-900/70 text-cream-100 opacity-80 backdrop-blur-sm transition hover:bg-ink-900/90 hover:opacity-100 focus-visible:opacity-100"
+      >
+        <span className="text-[0.8125rem] leading-none">✕</span>
+      </button>
+    )}
     </div>
   );
 }

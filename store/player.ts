@@ -437,6 +437,8 @@ type Actions = {
 
   /** Record a play (de-duped by song, bumps its date) — feeds history. */
   recordPlay: (track: Track) => void;
+  /** Drop a song from history (keeps its like, if any). Local to this browser. */
+  removeFromHistory: (id: string) => void;
   /** Like an unliked song / unlike a liked one. Returns the new liked state. */
   toggleLikeSong: (track: Track) => boolean;
   /** Fold another device's songs in (newest play wins, a like on either sticks). */
@@ -1169,6 +1171,18 @@ export const usePlayer = create<State & Actions>()(
             : r;
         }
         set({ songs: trimSongs(cur) });
+      },
+
+      removeFromHistory: (id) => {
+        const cur = { ...get().songs };
+        const e = cur[id];
+        if (!e || e.p == null) return;
+        if (e.l) {
+          cur[id] = { ...e, p: undefined }; // keep the like; forget the play
+        } else {
+          delete cur[id];
+        }
+        set({ songs: cur });
       },
 
       /**
