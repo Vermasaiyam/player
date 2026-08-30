@@ -42,3 +42,13 @@ test('a real artist parsed from the title is sent even for a YouTube track', () 
   });
   assert.match(url, /[?&]a=MC%20SQUARE/);
 });
+
+test('a YouTube-sourced track asks the matcher to verify the exact video (strict)', () => {
+  const url = streamQuery({ videoId: 'abc', title: 'Kesariya', imported: false });
+  assert.match(url, /[?&]strict=1/);
+});
+
+test('an imported track keeps JioSaavn-first (no strict)', () => {
+  const url = streamQuery({ videoId: 'abc', title: 'Kesariya', imported: true });
+  assert.ok(!url.includes('strict='), url);
+});

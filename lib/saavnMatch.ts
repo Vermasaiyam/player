@@ -116,6 +116,13 @@ export function pickBest(
    * Used for one thing: seeing whether the film is named. See `sameRelease`.
    */
   context?: string,
+  /**
+   * We hold the EXACT video (a YouTube-sourced track, not an import): only an
+   * exact-length match may substitute, so a different-length recording is never
+   * played as audio over the real song. No film-cut forgiveness — the video is
+   * the fallback. Off for imports, whose video is itself a fuzzy match.
+   */
+  strict = false,
 ): SaavnSong | undefined {
   if (results.length === 0) return undefined;
   const wt = norm(wantTitle);
@@ -260,6 +267,9 @@ export function pickBest(
      */
     if (wantSeconds && wantSeconds > 0 && seconds > 0) {
       const fits = Math.abs(seconds - wantSeconds) <= lengthTolerance(wantSeconds);
+      // strict: only an exact-length match is eligible (the wrong-length cut is
+      // rejected outright, no film-cut forgiveness) — the exact video plays it.
+      if (!fits && strict) return; // skip this candidate
       score += fits ? LENGTH_MATCH : namesTheFilm(r, haystack, wt) ? 0 : -LENGTH_MISS;
     }
 

@@ -54,5 +54,9 @@ export function streamQuery(t: {
   const credit = t.realArtist || (t.imported && t.artist ? t.artist : '');
   const a = credit ? `&a=${encodeURIComponent(credit)}` : '';
   const d = t.seconds && t.seconds > 20 ? `&d=${Math.round(t.seconds)}` : '';
-  return `/api/stream?q=${encodeURIComponent(q)}${a}${d}&${v}`;
+  // A YouTube-sourced track: we hold the exact video, so the matcher must verify
+  // the length (or, with none, decline) — audio can then never differ from the
+  // video. Imports carry a fuzzy video match, so they keep JioSaavn-first.
+  const strict = t.imported ? '' : '&strict=1';
+  return `/api/stream?q=${encodeURIComponent(q)}${a}${d}${strict}&${v}`;
 }

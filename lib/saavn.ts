@@ -40,13 +40,24 @@ export async function resolveSaavn(
   artist?: string,
   /** The video's length in seconds, so a cover of the right name loses. */
   seconds?: number,
+  /**
+   * We hold the EXACT video for this track (a YouTube-sourced play, not an
+   * import). Then a JioSaavn substitute must be verifiably the same recording:
+   * an exact length match, or — with no length to check — nothing, so the exact
+   * video plays instead and the audio can never differ from what's on screen.
+   */
+  strict = false,
 ): Promise<string | null> {
   // A Short is never in a music catalogue, so the search cannot succeed —
   // and it runs before the video can start. See isShort.
   if (isShort(title)) return null;
+  // Strict but no length to verify against (a bare ?v= video oEmbed carries no
+  // duration): don't gamble on a same-title recording — let the exact video's
+  // own audio play through the embed. Imports (strict=false) are unaffected.
+  if (strict && !(seconds && seconds > 0)) return null;
   const wantTitle = clean(title);
   if (!wantTitle) return null;
-  const found = await lookup(wantTitle, artist, seconds, title);
+  const found = await lookup(wantTitle, artist, seconds, title, undefined, strict);
   if (found) return found;
 
   /**
@@ -58,7 +69,7 @@ export async function resolveSaavn(
    * right about half the time, and the second search is then never made.
    */
   for (const side of titleSides(wantTitle)) {
-    const hit = await lookup(side, artist, seconds, title);
+    const hit = await lookup(side, artist, seconds, title, undefined, strict);
     if (hit) return hit;
   }
 
@@ -77,7 +88,7 @@ export async function resolveSaavn(
    * missed, so nothing that resolves today pays the extra round trip.
    */
   if (artist) {
-    const bare = await lookup(wantTitle, artist, seconds, title, '');
+    const bare = await lookup(wantTitle, artist, seconds, title, '', strict);
     if (bare) return bare;
   }
   return null;
@@ -95,6 +106,8 @@ async function lookup(
    * scores the results without narrowing the search that has to find them.
    */
   searchArtist: string | undefined = artist,
+  /** Exact-video track: enforce the length, no film-cut forgiveness. */
+  strict = false,
 ): Promise<string | null> {
   const q = searchArtist ? `${wantTitle} ${searchArtist}` : wantTitle;
   return singleflight(`saavn:${q.toLowerCase()}`, async () => {
@@ -122,9 +135,12 @@ async function lookup(
      * dropped: the right length wins whenever a right-length option exists,
      * and nothing that would have played stops playing.
      */
+    // The lenient second pass (no length) rescues the only recording when its
+    // length is uncertain — but under strict we hold the exact video, so we'd
+    // rather fall back to it than accept an off-length cut.
     const song =
-      pickBest(results, wantTitle, artist, seconds, context) ??
-      (seconds ? pickBest(results, wantTitle, artist) : undefined);
+      pickBest(results, wantTitle, artist, seconds, context, strict) ??
+      (seconds && !strict ? pickBest(results, wantTitle, artist) : undefined);
     if (!song) return null;
 
     /**
@@ -147,7 +163,10 @@ async function lookup(
     if (seconds && seconds > 0) {
       const got = Number(song.more_info?.duration ?? 0);
       const off = got > 0 && Math.abs(got - seconds) > Math.max(12, seconds * 0.08);
-      if (off && !namesTheFilm(song, context ?? '', wantTitle)) return null;
+      // strict (exact video held): no film-cut forgiveness — an off-length match
+      // is refused so the exact video plays and audio can't differ from video.
+      const forgiven = !strict && namesTheFilm(song, context ?? '', wantTitle);
+      if (off && !forgiven) return null;
     }
 
     const enc = song.more_info?.encrypted_media_url;

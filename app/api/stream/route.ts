@@ -52,8 +52,13 @@ export async function GET(request: Request) {
    */
   const d = Number(params.get('d'));
   const seconds = Number.isFinite(d) && d > 20 && d < 7200 ? Math.round(d) : undefined;
+  // A YouTube-sourced track (not an import): we hold the EXACT video, so a
+  // JioSaavn substitute must match its length or we play the exact video —
+  // otherwise a same-title different-length recording played as audio while the
+  // embed showed the real song. Imports (strict absent) keep JioSaavn-first.
+  const strict = params.get('strict') === '1';
   if (q) {
-    const url = await resolveSaavn(q, a || undefined, seconds);
+    const url = await resolveSaavn(q, a || undefined, seconds, strict);
     if (url) return NextResponse.redirect(url, REDIRECT);
     // A miss is normal (song not in JioSaavn's catalogue); fall through to any
     // configured YouTube extractor below before giving up.

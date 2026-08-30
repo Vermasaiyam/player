@@ -353,3 +353,22 @@ test('a right-length cut still outscores a forgiven one', () => {
   const best = pickBest(results, 'Bulleya', undefined, 186, 'Bulleya | Sultan');
   assert.equal(best?.more_info?.duration, '188');
 });
+
+test('strict: a film-cut of a different length is refused, so the exact video plays', () => {
+  // We hold the EXACT video (a YouTube-sourced track): a 373s album cut over a
+  // 186s screen cut must not play as audio. Lenient forgives it; strict refuses.
+  const results = [filmSong('Bulleya', 'Sultan', 373)];
+  assert.ok(pickBest(results, 'Bulleya', undefined, 186, 'Bulleya | Sultan'));
+  assert.equal(
+    pickBest(results, 'Bulleya', undefined, 186, 'Bulleya | Sultan', true),
+    undefined,
+  );
+});
+
+test('strict: an exact-length match still plays', () => {
+  const results = [filmSong('Bulleya', 'Sultan', 188)];
+  assert.equal(
+    pickBest(results, 'Bulleya', undefined, 186, 'Bulleya | Sultan', true)?.more_info?.duration,
+    '188',
+  );
+});
