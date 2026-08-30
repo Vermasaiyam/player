@@ -9,6 +9,7 @@ import { caps } from '@/lib/device';
 import AddToQueue from '@/components/AddToQueue';
 import Artwork from '@/components/Artwork';
 import Sheet from '@/components/Sheet';
+import TasteShelf from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
 
 export default function Queue() {
@@ -252,10 +253,16 @@ function EmptyQueue() {
   usePlayer((s) => s.recEvents); // re-render once the cross-device log warms in
   const recs = recommendedList();
   if (recs.length < 4) {
+    // Not enough play history for On Repeat yet — fill the empty queue with
+    // taste/popular recommendations so it's never a dead end. The shelf hides
+    // when it has nothing; the hint stays below.
     return (
-      <p className="px-3 py-10 text-center text-[0.8125rem] leading-relaxed text-cream-600">
-        Load a playlist and every track lands here.
-      </p>
+      <div>
+        <TasteShelf />
+        <p className="px-3 py-8 text-center text-[0.8125rem] leading-relaxed text-cream-600">
+          Load a playlist and every track lands here.
+        </p>
+      </div>
     );
   }
   const slow = caps().slowNetwork;
