@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { track } from '@/lib/firebase';
 
 /**
  * Steer "install" to the right thing for the phone in hand.
@@ -85,7 +86,12 @@ export default function GetAppPrompt() {
             </span>
             <a
               href={APK_URL}
-              onClick={dismiss}
+              onClick={() => {
+                // The web→app conversion event: pair with the app's own
+                // first_open (auto) to see how many site visitors got the app.
+                track('get_app_click', { target: 'apk' });
+                dismiss();
+              }}
               className="rounded-full bg-cream-50 px-4 py-1.5 text-[0.8125rem] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.98]"
             >
               Install
