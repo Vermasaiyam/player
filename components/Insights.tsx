@@ -76,6 +76,26 @@ export default function Insights() {
     [songs, range, open, combined],
   );
 
+  // The Recap is ALWAYS all-time (Recap.tsx ignores the chip), so gate its card
+  // on all-time readiness — otherwise narrowing the range to "Today" hid an
+  // available Recap. Reuse `data` when the chip already is all time.
+  const recapAvailable = useMemo(
+    () =>
+      recapReady(
+        range === 'all'
+          ? data
+          : computeInsights(
+              Object.values(songs),
+              combined?.stats ?? readStats(),
+              'all',
+              // eslint-disable-next-line no-restricted-syntax -- all-time ignores the clock
+              new Date(),
+              combined?.events ?? readPlayLog(),
+            ),
+      ),
+    [data, range, songs, combined],
+  );
+
   const label = RANGE_LABEL[range];
 
   // Signed in, the account totals haven't landed yet: show a placeholder for the
@@ -87,7 +107,7 @@ export default function Insights() {
     <Sheet open={open} onClose={() => set({ insightsOpen: false })} title="Insights">
       {/* Hidden until there is a real top-five to show — a one-song "recap" reads
           as broken. Appears on its own once you have listened enough. */}
-      {recapReady(data) && (
+      {recapAvailable && (
         <button
           onClick={() => set({ insightsOpen: false, recapOpen: true })}
           className="mb-4 flex w-full items-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF2D55] to-[#6A00F4] px-4 py-3 text-left text-[0.9375rem] font-extrabold text-white transition hover:brightness-110"
