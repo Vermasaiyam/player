@@ -9,17 +9,16 @@ import { playTasteTracks } from '@/lib/actions';
 import type { Track } from '@/store/player';
 
 /**
- * A personalized home carousel. With a saved taste it's "Made for you" — songs
- * from the artists/genres picked in onboarding. Without one (skipped, or never
- * picked) it's "Popular right now", so the home is never empty. Songs are
- * fetched live from JioSaavn; the shelf hides while loading or when empty, so it
- * never leaves a dead gap. Rendered in Hero (outside HomeShelves) so it shows
- * even on a brand-new, otherwise-empty home.
+ * Personalized home carousels. With a saved taste it's "Made for you" — songs
+ * from the picked artists/genres. Without one (skipped / never picked) it's
+ * "Popular right now", so the home is never empty. Plus "Because you listened
+ * to {artist}" rows for the most-played artists (implicit taste). Songs are
+ * fetched live from JioSaavn; each shelf hides while loading or when empty.
+ * Rendered in Hero (outside HomeShelves) so it shows on a brand-new home.
  */
 export default function TasteShelf() {
   const taste = usePlayer((s) => s.taste);
-  const [tracks, setTracks] = useState<Track[]>([]);
-  const reqId = useRef(0);
+  const songs = usePlayer((s) => s.songs);
 
   const { seeds, title } = useMemo(() => {
     if (taste?.artists.length) return { seeds: taste.artists.slice(0, 5), title: 'Made for you' };
@@ -35,22 +34,50 @@ export default function TasteShelf() {
     return { seeds: POPULAR_SEEDS.slice(0, 3), title: 'Popular right now' };
   }, [taste]);
 
+  // The most-played artists (distinct songs per artist, >=2), for implicit rows.
+  const topArtists = useMemo(() => {
+    const tally = new Map<string, number>();
+    for (const s of Object.values(songs)) {
+      const a = s.a?.trim();
+      if (a) tally.set(a, (tally.get(a) ?? 0) + 1);
+    }
+    return [...tally.entries()]
+      .filter(([, n]) => n >= 2)
+      .sort((x, y) => y[1] - x[1])
+      .slice(0, 2)
+      .map(([a]) => a);
+  }, [songs]);
+
+  return (
+    <div>
+      <SeedShelf title={title} seeds={seeds} />
+      {topArtists.map((a) => (
+        <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} />
+      ))}
+    </div>
+  );
+}
+
+function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const reqId = useRef(0);
+  const key = seeds.join(',');
+
   useEffect(() => {
     const id = ++reqId.current;
     setTracks([]);
     (async () => {
       const lists = await Promise.all(seeds.map((q) => searchSaavnClient(q)));
-      if (id !== reqId.current) return; // superseded by a newer taste
+      if (id !== reqId.current) return;
       const seen = new Set<string>();
       const out: Track[] = [];
-      // Round-robin across seeds so the shelf isn't all one artist up front.
       for (let i = 0; i < 4; i++) {
         for (const list of lists) {
           const h = list[i];
           if (!h) continue;
-          const key = `${h.title}|${h.artist ?? ''}`.toLowerCase();
-          if (seen.has(key)) continue;
-          seen.add(key);
+          const k = `${h.title}|${h.artist ?? ''}`.toLowerCase();
+          if (seen.has(k)) continue;
+          seen.add(k);
           out.push({
             title: h.title,
             ...(h.artist ? { artist: h.artist } : {}),
@@ -62,7 +89,8 @@ export default function TasteShelf() {
       }
       setTracks(out.slice(0, 18));
     })();
-  }, [seeds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   if (!tracks.length) return null;
 
