@@ -331,14 +331,25 @@ export default function PlayerHost() {
     // Saved prefs first, then whatever the link (or last session) asked for.
     void Promise.resolve(usePlayer.persist.rehydrate()).then(() => {
       restoreSession();
-      // First-run personalization, but only when the home is sparse — a visitor
-      // who already has playlists/songs isn't interrupted (just mark it seen so
-      // it never nags; they can personalize from the menu). Runs after rehydrate
-      // so taste/library reflect saved state, not empty defaults.
-      const st = usePlayer.getState();
-      if (!st.tasteSeen) {
+      // First-run personalization for a GUEST with a sparse home. Deferred until
+      // auth is ready, so a signed-in visitor on a fresh browser isn't wrongly
+      // shown the wizard before their account (taste + library) syncs down —
+      // their taste comes from the account, and they can personalize from the
+      // menu. An existing visitor with content isn't interrupted either.
+      const decide = () => {
+        const st = usePlayer.getState();
+        if (st.tasteSeen || st.taste || st.user) return;
         const sparse = st.library.length === 0 && Object.keys(st.songs).length < 8;
         st.set(sparse ? { onboardingOpen: true } : { tasteSeen: true });
+      };
+      if (usePlayer.getState().authReady) decide();
+      else {
+        const unsub = usePlayer.subscribe((s) => {
+          if (s.authReady) {
+            unsub();
+            decide();
+          }
+        });
       }
     });
     registerServiceWorker();
