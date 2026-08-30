@@ -876,6 +876,13 @@ async function rebuildAroundQuery(index: number, entry: Track): Promise<void> {
 
   if (!id) {
     state.set({ tracks: state.tracks.map((t, i) => (i === index ? { ...t, missing: true } : t)) });
+    // ADVANCE past it, like playVirtual does — marking it missing without moving
+    // on left ensurePlayer's `!current.missing` guard permanently false, so a
+    // cold-start virtual queue whose first track failed to resolve sat dead and
+    // silent (no embed ever built) instead of skipping to a playable track.
+    const remaining = state.tracks.filter((t, i) => i !== index && !t.missing).length;
+    if (remaining > 0) state.next();
+    else state.set({ playing: false, intent: 'pause', error: 'None of these songs could be found to play.' });
     return;
   }
   state.set({ tracks: state.tracks.map((t, i) => (i === index ? { ...t, id } : t)) });
