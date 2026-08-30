@@ -94,35 +94,34 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
 
   if (!tracks.length) return null;
 
+  // Vertical list rather than a horizontal carousel, so it fills the screen.
   return (
     <section className="mt-6">
-      <h2 className="mb-3 px-1 text-[0.8125rem] font-medium uppercase tracking-[0.16em] text-cream-400">
+      <h2 className="mb-2 px-1 text-[0.8125rem] font-medium uppercase tracking-[0.16em] text-cream-400">
         {title}
       </h2>
-      <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ol className="space-y-0.5">
         {tracks.map((t, i) => (
-          <button
-            key={`${t.title}-${i}`}
-            type="button"
-            onClick={() => playTasteTracks(tracks, i, title)}
-            className="group w-32 shrink-0 text-left"
-          >
-            <span className="relative block aspect-square w-32 overflow-hidden rounded-2xl bg-white/[0.06] ring-1 ring-white/10">
-              {t.art && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={t.art}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-full object-cover transition group-hover:scale-[1.03]"
-                />
-              )}
-            </span>
-            <span className="mt-2 block truncate text-[0.8125rem] text-cream-100">{t.title}</span>
-            {t.artist && <span className="block truncate text-[0.6875rem] text-cream-600">{t.artist}</span>}
-          </button>
+          <li key={`${t.title}-${i}`}>
+            <button
+              type="button"
+              onClick={() => playTasteTracks(tracks, i, title)}
+              className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.05]"
+            >
+              <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                {t.art && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={t.art} alt="" loading="lazy" className="h-full w-full object-cover" />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[0.9rem] font-semibold text-cream-50">{t.title}</span>
+                {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   );
 }
