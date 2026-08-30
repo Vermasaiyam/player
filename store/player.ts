@@ -374,6 +374,8 @@ type State = {
   tasteSeen: boolean;
   /** The onboarding wizard overlay is open. */
   onboardingOpen: boolean;
+  /** Whether the one-time first-run "sign in to sync" prompt has been shown. */
+  loginPromptSeen: boolean;
 };
 
 type Actions = {
@@ -595,6 +597,7 @@ export const usePlayer = create<State & Actions>()(
       taste: null,
       tasteSeen: false,
       onboardingOpen: false,
+      loginPromptSeen: false,
 
       set: (patch) => set(patch),
 
@@ -1239,6 +1242,7 @@ export const usePlayer = create<State & Actions>()(
         // home stays personalized across reloads and the wizard shows once.
         taste: s.taste,
         tasteSeen: s.tasteSeen,
+        loginPromptSeen: s.loginPromptSeen,
         // videoMode is deliberately NOT persisted: a revisit would open in
         // theater mode on a cued video, which is YouTube's own play button and
         // branding rather than this player's front door.

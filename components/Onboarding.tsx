@@ -13,6 +13,8 @@ import { GENRES, genreById } from '@/lib/tasteGenres';
 export default function Onboarding() {
   const open = usePlayer((s) => s.onboardingOpen);
   const set = usePlayer((s) => s.set);
+  const user = usePlayer((s) => s.user);
+  const loginPromptSeen = usePlayer((s) => s.loginPromptSeen);
 
   const [step, setStep] = useState<0 | 1>(0);
   const [genres, setGenres] = useState<string[]>([]);
@@ -41,15 +43,19 @@ export default function Onboarding() {
   const toggle = (arr: string[], v: string, setter: (a: string[]) => void) =>
     setter(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
+  // After the wizard closes, nudge a first-run guest to sign in (to keep their
+  // taste + music across devices) by opening the existing auth sheet, once.
+  const signInNudge = !user && !loginPromptSeen ? { authOpen: true, loginPromptSeen: true } : {};
+
   const next = () => {
     if (onGenres) {
       setArtists((a) => a.filter((x) => artistChoices.includes(x)));
       setStep(1);
     } else {
-      set({ taste: { genres, artists }, tasteSeen: true, onboardingOpen: false });
+      set({ taste: { genres, artists }, tasteSeen: true, onboardingOpen: false, ...signInNudge });
     }
   };
-  const skip = () => set({ tasteSeen: true, onboardingOpen: false });
+  const skip = () => set({ tasteSeen: true, onboardingOpen: false, ...signInNudge });
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-ink-900">
