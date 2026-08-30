@@ -84,11 +84,16 @@ export default function Recap() {
   const startedRef = useRef(false);
   const playedRef = useRef<string | null>(null);
 
-  // Reset to the first slide each time the recap opens.
+  // Reset to the first slide each time the recap opens — including paused/muted,
+  // which persist because the component stays mounted (it only renders null when
+  // closed). Without this, pausing a story then reopening the recap landed on a
+  // frozen first card with no music until you found the Play button.
   useEffect(() => {
     if (open) {
       setIndex(0);
       playedRef.current = null;
+      setPaused(false);
+      setMuted(false);
     }
   }, [open]);
 
