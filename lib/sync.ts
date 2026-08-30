@@ -739,11 +739,20 @@ export function clearLocalAfterSignOut(): void {
   try {
     localStorage.removeItem('mehfil.stats.v1');
     localStorage.removeItem('mehfil.songs.v1');
+    // The play log (Insights/Recap + this device's listening slot) is private
+    // too — without this the next person to sign in on a shared browser
+    // inherited it, and pushDeviceStats then sent their events to the new
+    // account, exposing one listener's history and corrupting the other's.
+    localStorage.removeItem('mehfil.playlog.v1');
     localStorage.removeItem(DAILY_KEY);
     // The records of what was pushed go too, or signing back in would think the
     // database already has a library / songs this device has just forgotten.
     if (id) localStorage.removeItem(pushedKey(id));
     if (id) localStorage.removeItem(songsPushedKey(id));
+    // The frozen per-device baseline and its pushed fingerprint are per account;
+    // clearing them stops the old user's baseline leaking into the next one.
+    if (id) localStorage.removeItem(deviceBaseKey(id));
+    if (id) localStorage.removeItem(deviceStatsPushedKey(id));
   } catch {
     /* nothing to do */
   }
