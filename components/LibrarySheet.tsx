@@ -17,6 +17,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
+import TasteShelf from '@/components/TasteShelf';
 import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { listShareUrl, performShare } from '@/lib/shareClient';
@@ -276,6 +277,11 @@ export default function LibrarySheet() {
           ))}
         </dl>
       </Section>
+      {/* Recommendations fill the library/search sheet too — so it's never a
+          dead end. The shelf hides itself when it has nothing. */}
+      <div className="px-1 pb-2">
+        <TasteShelf />
+      </div>
     </Sheet>
   );
 }
