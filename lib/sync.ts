@@ -73,6 +73,28 @@ export async function firestore() {
 
 const uid = (): string | null => usePlayer.getState().user?.uid ?? null;
 
+/**
+ * Drop `undefined` fields before a write. Firestore is not started with
+ * `ignoreUndefinedProperties` (and the instance may be created by the stations
+ * fetch first, so the setting can't be relied on), and it THROWS on any
+ * `undefined` at any depth — so a song entry with no artist/art/like, or a
+ * device doc with `since: undefined`, made the whole `setDoc` fail and the catch
+ * swallowed it: liked/history/listening then silently never reached the account.
+ * Plain data only — never pass a FieldValue sentinel (serverTimestamp) through
+ * this; add those after.
+ */
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((v) => stripUndefined(v)) as unknown as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, stripUndefined(v)]),
+    ) as T;
+  }
+  return value;
+}
+
 /** What to do when the browser and the account both already hold playlists. */
 export type MergeChoice = 'account' | 'device' | 'merge';
 
@@ -353,7 +375,7 @@ export async function pushSongs(force = false): Promise<boolean> {
     if (Array.isArray(remote)) usePlayer.getState().mergeSongs(remote as SongEntry[]);
     const merged = Object.values(usePlayer.getState().songs);
     await mod.setDoc(ref, {
-      entries: merged,
+      entries: stripUndefined(merged),
       updatedAt: mod.serverTimestamp(),
     });
     localStorage.setItem(songsPushedKey(id), songsFingerprint(merged));
@@ -505,7 +527,7 @@ export async function pushDeviceStats(force = false): Promise<boolean> {
     await ensureBaseline(mod, db, id);
     const doc: DeviceDoc = { dSeconds, dSongs, since: s.since || undefined, events };
     await mod.setDoc(mod.doc(db, 'users', id, 'devices', getDeviceId()), {
-      ...doc,
+      ...stripUndefined(doc),
       updatedAt: mod.serverTimestamp(),
     });
     localStorage.setItem(deviceStatsPushedKey(id), print);
