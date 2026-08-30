@@ -525,7 +525,14 @@ export async function pushDeviceStats(force = false): Promise<boolean> {
     if (!force && localStorage.getItem(deviceStatsPushedKey(id)) === print) return false;
     const { mod, db } = await firestore();
     await ensureBaseline(mod, db, id);
-    const doc: DeviceDoc = { dSeconds, dSongs, since: s.since || undefined, events };
+    const doc: DeviceDoc = {
+      dSeconds,
+      dSongs,
+      since: s.since || undefined,
+      events,
+      platform: 'web',
+      version: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev',
+    };
     await mod.setDoc(mod.doc(db, 'users', id, 'devices', getDeviceId()), {
       ...stripUndefined(doc),
       updatedAt: mod.serverTimestamp(),

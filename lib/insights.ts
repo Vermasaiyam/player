@@ -258,6 +258,10 @@ export type DeviceDoc = {
   events?: PlayEvent[];
   /** Earliest listen this device saw. */
   since?: number;
+  /** 'web' | 'android' | 'ios' — which client wrote this device slot. */
+  platform?: string;
+  /** App version (app: semver; web: short deploy SHA) — for rollout visibility. */
+  version?: string;
 };
 
 export type Baseline = {
