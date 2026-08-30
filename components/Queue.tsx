@@ -11,6 +11,7 @@ import Artwork from '@/components/Artwork';
 import Sheet from '@/components/Sheet';
 import TasteShelf from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
+import { Pause, Play } from '@/components/icons';
 
 export default function Queue() {
   const open = usePlayer((s) => s.queueOpen);
@@ -22,6 +23,7 @@ export default function Queue() {
   const signedIn = usePlayer((s) => Boolean(s.user));
   const playing = usePlayer((s) => s.playing);
   const playAt = usePlayer((s) => s.playAt);
+  const toggle = usePlayer((s) => s.toggle);
   const moveTrack = usePlayer((s) => s.moveTrack);
   const set = usePlayer((s) => s.set);
   const current = useRef<HTMLButtonElement>(null);
@@ -109,6 +111,25 @@ export default function Queue() {
           : 'Nothing loaded yet'
       }
     >
+      {tracks.length > 0 && (
+        <div className="mb-2 flex items-center gap-3 px-1">
+          {/* Play/pause the queue: pause when playing, resume when paused, else
+              start from the current song (the 1st if nothing is active yet). */}
+          <button
+            type="button"
+            onClick={() => toggle()}
+            {...labelled(playing ? 'Pause' : 'Play')}
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gold-400 text-ink-900 transition hover:brightness-105"
+          >
+            {playing ? <Pause className="text-[1.25rem]" /> : <Play className="text-[1.25rem]" />}
+          </button>
+          <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-cream-400">
+            {playing ? 'Playing' : 'Paused'}
+            {tracks[index]?.title ? ` · ${tracks[index].title}` : ''}
+          </span>
+        </div>
+      )}
+
       {tracks.length > 0 && <AddToQueue />}
 
       <ol ref={list} className="space-y-0.5">
