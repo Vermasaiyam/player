@@ -64,6 +64,12 @@ export type SongEntry = {
    * stuck forever and removing a liked song never took. The merge keeps whichever
    * action is more recent (larger |l|), so the latest like/unlike wins.
    */ l?: number;
+  /**
+   * removedAt (ms) — a history-removal tombstone. The song shows in history only
+   * while its last play (`p`) is newer than this, so a removal on any device
+   * out-votes a stale play on another; playing it again brings it back. The
+   * merge keeps the max. Same `r` key the app writes.
+   */ r?: number;
 };
 
 /** Newest-first liked songs. */
@@ -73,10 +79,10 @@ export function likedSongs(songs: Record<string, SongEntry>): SongEntry[] {
     .sort((a, b) => (b.l ?? 0) - (a.l ?? 0));
 }
 
-/** Newest-first play history (songs actually played). */
+/** Newest-first play history (played, and not removed since). */
 export function recentSongs(songs: Record<string, SongEntry>): SongEntry[] {
   return Object.values(songs)
-    .filter((e) => e.p != null)
+    .filter((e) => e.p != null && e.p > (e.r ?? 0))
     .sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
 }
 
@@ -105,7 +111,9 @@ const SONGS_HISTORY_MAX = 500;
 /** Keep every liked song and the most-recent [SONGS_HISTORY_MAX] played ones. */
 function trimSongs(songs: Record<string, SongEntry>): Record<string, SongEntry> {
   const keep: Record<string, SongEntry> = {};
-  for (const e of Object.values(songs)) if (e.l != null) keep[e.v] = e;
+  // Keep like tombstones AND history-removal tombstones — both must survive to
+  // out-vote a stale like/play from another device.
+  for (const e of Object.values(songs)) if (e.l != null || e.r != null) keep[e.v] = e;
   for (const e of recentSongs(songs).slice(0, SONGS_HISTORY_MAX)) keep[e.v] = e;
   return keep;
 }
@@ -1167,6 +1175,8 @@ export const usePlayer = create<State & Actions>()(
                 u: local.u ?? r.u,
                 p: newer(local.p, r.p),
                 l: laterLike(local.l, r.l),
+                // The later removal wins — hides it everywhere until a newer play.
+                r: newer(local.r, r.r),
               }
             : r;
         }
@@ -1176,12 +1186,10 @@ export const usePlayer = create<State & Actions>()(
       removeFromHistory: (id) => {
         const cur = { ...get().songs };
         const e = cur[id];
-        if (!e || e.p == null) return;
-        if (e.l) {
-          cur[id] = { ...e, p: undefined }; // keep the like; forget the play
-        } else {
-          delete cur[id];
-        }
+        if (!e || e.p == null || e.p <= (e.r ?? 0)) return;
+        // A tombstone (not a delete) so the removal syncs and out-votes a stale
+        // play on another device; playing it again (a newer p) brings it back.
+        cur[id] = { ...e, r: Date.now() };
         set({ songs: cur });
       },
 

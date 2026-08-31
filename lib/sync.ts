@@ -347,8 +347,10 @@ async function deleteRemoteLists(id: string, lists: SavedList[]): Promise<void> 
 const songsPushedKey = (id: string) => `mehfil.songs.pushed.${id}`;
 
 function songsFingerprint(entries: SongEntry[]): string {
+  // Includes r (the history-removal tombstone) so removing a song from history
+  // changes the summary and the push isn't skipped as "unchanged".
   return entries
-    .map((e) => `${e.v}:${e.p ?? 0}:${e.l ?? 0}`)
+    .map((e) => `${e.v}:${e.p ?? 0}:${e.l ?? 0}:${e.r ?? 0}`)
     .sort()
     .join('|');
 }
