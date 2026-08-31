@@ -2570,13 +2570,27 @@ export async function playRadio(): Promise<boolean> {
 export const MADE_FOR_YOU_ID = 'mehfil:for-you';
 
 /**
+ * Start a just-set virtual queue playing. Every queue-setter must do this: the
+ * reconcile loop only builds an embed when there's NO live player, so with one
+ * already alive — the finished song at the end of a queue when radio fires, or
+ * the song playing when a shelf card is tapped — nothing loads the new track
+ * without an explicit kick. Mirrors beginVirtualQueue's tail.
+ */
+function kickVirtualPlayback(index: number): void {
+  if (!usePlayer.getState().unlocked) return; // reconcile builds it once allowed
+  const st = usePlayer.getState();
+  if (st.player) void st.playVirtual(index);
+  else ensurePlayer();
+}
+
+/**
  * Play a home "Made for you" / "Popular" shelf as a virtual queue from
  * [startIndex]. The tracks are bare {title, artist} from JioSaavn search; each
- * resolves to a video/audio on demand, exactly like an imported list. Mirrors
- * playRecommended — set the queue, the reconcile loop starts it.
+ * resolves to a video/audio on demand, exactly like an imported list.
  */
 export function playTasteTracks(tracks: Track[], startIndex = 0, title = 'Made for you'): void {
   if (!tracks.length) return;
+  const at = Math.min(Math.max(0, startIndex), tracks.length - 1);
   window.history.replaceState(null, '', window.location.pathname);
   usePlayer.getState().set({
     status: 'ready',
@@ -2586,13 +2600,14 @@ export function playTasteTracks(tracks: Track[], startIndex = 0, title = 'Made f
     listArt: null,
     sourceUrl: null,
     tracks,
-    index: Math.min(Math.max(0, startIndex), tracks.length - 1),
+    index: at,
     position: 0,
     truncated: false,
     error: null,
     backgroundUnavailable: false,
     intent: 'play',
   });
+  kickVirtualPlayback(at);
 }
 
 export function playRecommended(startIndex = 0): boolean {
@@ -2605,6 +2620,7 @@ export function playRecommended(startIndex = 0): boolean {
     ...(r.art ? { art: r.art } : {}),
     query: trackQuery(r.title ?? '', r.artist),
   }));
+  const at = Math.min(Math.max(0, startIndex), tracks.length - 1);
   window.history.replaceState(null, '', window.location.pathname);
   usePlayer.getState().set({
     status: 'ready',
@@ -2614,12 +2630,13 @@ export function playRecommended(startIndex = 0): boolean {
     listArt: null,
     sourceUrl: null,
     tracks,
-    index: Math.min(Math.max(0, startIndex), tracks.length - 1),
+    index: at,
     position: 0,
     truncated: false,
     error: null,
     backgroundUnavailable: false,
     intent: 'play',
   });
+  kickVirtualPlayback(at);
   return true;
 }
