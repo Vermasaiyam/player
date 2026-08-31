@@ -448,7 +448,7 @@ export default function PlayerHost() {
      */
     let lastResumeWrite = 0;
     const reconcile = () => {
-      const { player, playing, position, duration, intent, stalled, engine, set, tracks, index } =
+      const { player, playing, position, duration, intent, stalled, engine, set, tracks, index, mode } =
         usePlayer.getState();
 
       // Keep the resume point LIVE in the URL — every few seconds, not only on
@@ -555,7 +555,15 @@ export default function PlayerHost() {
        */
       const expectedId = tracks[index]?.id;
       const playingId = player.getVideoData?.()?.video_id;
-      const onExpectedTrack = !expectedId || !playingId || playingId === expectedId;
+      // In a VIRTUAL queue an id-less current track is still resolving (a query
+      // not yet matched to a video) — the player is still on the PREVIOUS song,
+      // so trusting its time/duration stamps the old song's advancing progress
+      // onto the new one's title/artwork for the whole resolve window. In yt mode
+      // the embed is authoritative even before our track list has ids, so it is
+      // still trusted there.
+      const resolving = mode === 'virtual' && !expectedId;
+      const onExpectedTrack =
+        !resolving && (!expectedId || !playingId || playingId === expectedId);
 
       const reportedDuration = player.getDuration?.() ?? 0;
       if (onExpectedTrack && reportedDuration > 0 && reportedDuration !== duration) {
