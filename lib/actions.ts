@@ -2493,9 +2493,18 @@ export const ON_REPEAT_ID = 'mehfil:on-repeat';
  *  not just what happened to be played in this one browser. */
 export function recommendedList() {
   const s = usePlayer.getState();
+  // Songs removed from history (and not re-played since) stay out of the mix —
+  // "remove from history" means gone from recommendations too. Re-playing one
+  // sets a newer p that out-votes r, so it's no longer removed and returns.
+  const removed = new Set(
+    Object.values(s.songs)
+      .filter((song) => song.r != null && !(song.p != null && song.p > song.r))
+      .map((song) => song.v),
+  );
   const seen = new Set<string>();
   const events: PlayEvent[] = [];
   const add = (e: PlayEvent) => {
+    if (removed.has(e.v)) return;
     const k = `${e.v}|${e.ts}`;
     if (e.v && e.ts > 0 && !seen.has(k)) {
       seen.add(k);
