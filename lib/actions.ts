@@ -1560,6 +1560,23 @@ export function loadList(
   }
 
   const player = state.player;
+  // A YouTube playlist needs the iframe embed. If the live player is the
+  // background <audio> engine (a virtual queue — import/mix/own-list — was
+  // playing), its loadPlaylist is an inert no-op: the old track would keep
+  // playing while the playlist never loads (status stuck 'loading' → the dead-
+  // list watchdog). syncEngineToMode can't rescue it either, since mode is now
+  // 'yt' so audioEngineAvailable() is false. Rebuild around the iframe instead.
+  if (list && isAudioEngine(player)) {
+    destroyPlayer();
+    void createPlayer({
+      list,
+      videoId,
+      autoplay: shouldPlay,
+      index: resume?.index,
+      startAt: resume?.startAt,
+    }).catch((error: Error) => usePlayer.getState().set({ status: 'error', error: error.message }));
+    return { ok: true };
+  }
   try {
     if (list) {
       const args = { listType: 'playlist' as const, list, index: 0, startSeconds: 0 };
