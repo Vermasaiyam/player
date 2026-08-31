@@ -228,6 +228,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://i.ytimg.com" />
         <link rel="dns-prefetch" href="https://www.youtube.com" />
 
+        {/*
+          The deploy stamp and the commit it was built from, machine-readable.
+          A meta tag rather than visible text because its only reader is
+          `npm run tag-deploy`, which needs to know WHICH commit is live before
+          it can put a git tag on it. Absent on a local build.
+        */}
+        {process.env.NEXT_PUBLIC_DEPLOY_TAG && (
+          <meta
+            name="mehfil-deploy"
+            content={`${process.env.NEXT_PUBLIC_DEPLOY_TAG} ${
+              process.env.NEXT_PUBLIC_DEPLOY_SHA ?? ''
+            }`.trim()}
+          />
+        )}
+
         {/* schema.org graph. `type` keeps it out of the CSP's script-src, since
             the browser never executes it — it is data for crawlers. */}
         <script

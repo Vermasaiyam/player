@@ -10,7 +10,8 @@
     "test": "node --test \"lib/**/*.test.mts\"",
     "accuracy": "node --import ./tools/alias.mjs tools/accuracy/run.ts",
     "accuracy:one": "node tools/accuracy/one.ts",
-    "playlists": "node --import ./tools/alias.mjs tools/playlists/run.ts"
+    "playlists": "node --import ./tools/alias.mjs tools/playlists/run.ts",
+    "tag-deploy": "node tools/tag-deploy.mjs"
   },
   "dependencies": {
     "firebase": "^11.1.0",

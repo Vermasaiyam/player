@@ -393,5 +393,15 @@ Full setup instructions live in [README.md](README.md).
   on Vercel it's the deploy moment). It shows at the foot of the About section
   and is logged once to the console, so "when did the live site last ship?" is a
   glance. No env var to set; it's derived.
+- The build also bakes `NEXT_PUBLIC_DEPLOY_SHA` from Vercel's
+  `VERCEL_GIT_COMMIT_SHA`, and the two go out together as
+  `<meta name="mehfil-deploy" content="prod-… <sha>">`. Empty on a local build,
+  which is correct — a local build is not a deploy.
+- **After a production deploy, run `npm run tag-deploy`** to put a matching git
+  tag on the commit that is live. It reads the stamp and SHA off the live page
+  rather than tagging `HEAD`, because auto-deploy is off: the deployed commit is
+  whichever one was picked in the dashboard, and by the time anyone tags it,
+  `HEAD` may have moved. Tagging `HEAD` would land on the wrong commit and look
+  correct, which is the worst way for this to fail. Safe to run twice.
 - Bump `VERSION` in `public/sw.js` whenever its logic changes, or returning
   visitors keep the old worker.

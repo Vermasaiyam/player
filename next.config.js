@@ -159,6 +159,19 @@ const DEPLOY_TAG = (() => {
   return `prod-${stamp.replace(' ', '-').replace(':', '')}`;
 })();
 
+/**
+ * WHICH COMMIT IS LIVE, from the one place that knows: Vercel's own build env.
+ *
+ * The stamp above says *when* the site shipped, which is not enough to put a
+ * git tag on the right commit — auto-deploy is off, so the deployed commit is
+ * whichever one was picked in the dashboard, and that is not necessarily the
+ * tip of main by the time anyone looks. Baking the SHA makes the live site
+ * self-describing, and `npm run tag-deploy` reads it back rather than assuming.
+ *
+ * Empty on a local build, which is correct — a local build is not a deploy.
+ */
+const DEPLOY_SHA = (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 7);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -166,6 +179,7 @@ const nextConfig = {
 
   env: {
     NEXT_PUBLIC_DEPLOY_TAG: DEPLOY_TAG,
+    NEXT_PUBLIC_DEPLOY_SHA: DEPLOY_SHA,
   },
 
   async headers() {
