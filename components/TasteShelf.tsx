@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePlayer } from '@/store/player';
+import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
@@ -39,7 +39,9 @@ export default function TasteShelf() {
   // The most-played artists (distinct songs per artist, >=2), for implicit rows.
   const topArtists = useMemo(() => {
     const tally = new Map<string, number>();
-    for (const s of Object.values(songs)) {
+    // Only songs actually PLAYED and not removed from history — a liked-but-
+    // never-played (or removed) artist shouldn't seed "Because you listened to X".
+    for (const s of recentSongs(songs)) {
       const a = s.a?.trim();
       if (a) tally.set(a, (tally.get(a) ?? 0) + 1);
     }
