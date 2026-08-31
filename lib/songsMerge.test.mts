@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SONGS_HISTORY_MAX,
+  SONGS_TOMB_MAX,
   laterLike,
   mergeSongMaps,
   newer,
@@ -71,6 +72,32 @@ test('trimSongs caps play history at SONGS_HISTORY_MAX, newest kept', () => {
   assert.equal(recents.length, SONGS_HISTORY_MAX);
   assert.equal(recents[0].v, `p${SONGS_HISTORY_MAX + 49}`); // newest survives
   assert.ok(!kept['p0']); // oldest evicted
+});
+
+test('trimSongs caps tombstones at SONGS_TOMB_MAX, newest kept', () => {
+  const songs: Record<string, SongEntry> = {};
+  // Pure unlike tombstones (negative l, no play) — nothing else retains them.
+  for (let i = 0; i < SONGS_TOMB_MAX + 100; i++) {
+    songs[`u${i}`] = { v: `u${i}`, t: `U${i}`, l: -(1000 + i) };
+  }
+  const kept = trimSongs(songs);
+  assert.equal(Object.keys(kept).length, SONGS_TOMB_MAX);
+  assert.ok(kept[`u${SONGS_TOMB_MAX + 99}`]); // newest unlike survives
+  assert.ok(!kept['u0']); // oldest unlike GC'd
+});
+
+test('a tombstone also kept as liked/history does not count against the tomb cap', () => {
+  const songs: Record<string, SongEntry> = {};
+  // A song both removed AND currently liked stays via the liked path.
+  songs['x'] = { v: 'x', t: 'X', l: 5000, r: 4000 };
+  for (let i = 0; i < SONGS_TOMB_MAX + 10; i++) {
+    songs[`u${i}`] = { v: `u${i}`, t: `U${i}`, l: -(1000 + i) };
+  }
+  const kept = trimSongs(songs);
+  assert.ok(kept['x']); // liked, retained
+  // x didn't consume a tomb slot → still SONGS_TOMB_MAX unlikes kept.
+  const unlikes = Object.keys(kept).filter((k) => k.startsWith('u'));
+  assert.equal(unlikes.length, SONGS_TOMB_MAX);
 });
 
 test('mergeSongs preserves title/art from whichever side has it', () => {

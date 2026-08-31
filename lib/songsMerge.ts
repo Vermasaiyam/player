@@ -27,6 +27,9 @@ export type SongEntry = {
 /** History cap; liked songs are never evicted. Matches the app. */
 export const SONGS_HISTORY_MAX = 500;
 
+/** Newest unlike/removal tombstones kept, so the doc can't grow forever. */
+export const SONGS_TOMB_MAX = 300;
+
 /** Newest-first liked songs (positive `l`; negative is an unlike tombstone). */
 export function likedSongs(songs: Record<string, SongEntry>): SongEntry[] {
   return Object.values(songs)
@@ -60,15 +63,31 @@ export function laterLike(a?: number, b?: number): number | undefined {
   return Math.abs(a) >= Math.abs(b) ? a : b;
 }
 
+/** The age of a tombstone entry — its removal time or the |unlike| — for capping. */
+function tombTs(e: SongEntry): number {
+  const r = e.r ?? 0;
+  const u = (e.l ?? 0) < 0 ? -(e.l as number) : 0;
+  return Math.max(r, u);
+}
+
 /**
- * Keep every song with a like state (liked OR an unlike tombstone) or a
- * history-removal tombstone — both must survive to out-vote a stale like/play
- * from another device — plus the most-recent [SONGS_HISTORY_MAX] played ones.
+ * Keep every currently-liked song and the most-recent [SONGS_HISTORY_MAX]
+ * played ones, plus the newest [SONGS_TOMB_MAX] tombstones (an unlike or a
+ * history removal) not already kept above. Tombstones out-vote a stale
+ * like/play from another device, so they must survive a merge — but not
+ * forever, or a device that unlikes/removes a lot grows the doc without bound.
+ * An unlike older than the cap has reached every device, and re-liking or
+ * replaying anything restores it anyway.
  */
 export function trimSongs(songs: Record<string, SongEntry>): Record<string, SongEntry> {
   const keep: Record<string, SongEntry> = {};
-  for (const e of Object.values(songs)) if (e.l != null || e.r != null) keep[e.v] = e;
+  for (const e of Object.values(songs)) if ((e.l ?? 0) > 0) keep[e.v] = e;
   for (const e of recentSongs(songs).slice(0, SONGS_HISTORY_MAX)) keep[e.v] = e;
+  const tombs = Object.values(songs)
+    .filter((e) => !keep[e.v] && (e.r != null || (e.l ?? 0) < 0))
+    .sort((a, b) => tombTs(b) - tombTs(a))
+    .slice(0, SONGS_TOMB_MAX);
+  for (const e of tombs) keep[e.v] = e;
   return keep;
 }
 
