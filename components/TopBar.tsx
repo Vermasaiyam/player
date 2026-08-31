@@ -5,6 +5,7 @@ import { usePlayer } from '@/store/player';
 import { Headphones, Home, Library, List, User } from '@/components/icons';
 import { tourSeen } from '@/lib/tour';
 import { labelled } from '@/lib/labelled';
+import { tourMayStart } from '@/lib/firstRun';
 
 export default function TopBar() {
   // Atomic selectors on purpose: zustand v5 compares snapshots with Object.is,
@@ -20,11 +21,42 @@ export default function TopBar() {
    * First visit: start the tour on its own, after a beat so the page has
    * settled and the opening is not a jolt. Once seen, never again unprompted —
    * the button below is always there.
+   *
+   * BUT IT WAITS ITS TURN. This used to be a bare 1400ms timer, which raced the
+   * first-run taste wizard: that decision is async (it waits for auth and may
+   * read the account), so on a genuinely first visit the tour's spotlight and
+   * the genre picker opened on top of each other. First run is a sequence, not
+   * three things at once — genres, then the sign-in nudge, then the tour, which
+   * is the order the Android app has always run them in.
+   *
+   * `tasteDecided` says the wizard is either open, was shown, or was ruled out;
+   * the two overlay flags then hold the tour until the visitor is looking at the
+   * home screen. Left undecided (a signed-in visitor we cannot verify offline),
+   * nothing opens at all — also what the app does.
    */
   useEffect(() => {
     if (tourSeen()) return;
-    const id = window.setTimeout(() => usePlayer.getState().set({ tourOpen: true }), 1400);
-    return () => window.clearTimeout(id);
+
+    let timer = 0;
+    const start = () => {
+      timer = window.setTimeout(() => usePlayer.getState().set({ tourOpen: true }), 1400);
+    };
+    const clear = () => window.clearTimeout(timer);
+
+    if (tourMayStart(usePlayer.getState())) {
+      start();
+      return clear;
+    }
+
+    const unsub = usePlayer.subscribe((s) => {
+      if (!tourMayStart(s)) return;
+      unsub();
+      start();
+    });
+    return () => {
+      unsub();
+      clear();
+    };
   }, []);
 
   return (

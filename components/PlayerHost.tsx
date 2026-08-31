@@ -346,7 +346,12 @@ export default function PlayerHost() {
       // library on a fresh browser — isn't wrongly shown the wizard.
       const decide = async () => {
         let st = usePlayer.getState();
-        if (st.tasteSeen || st.taste) return;
+        // Already onboarded — the commonest case by far, and it still has to
+        // mark the decision made or the tour would never start for anyone.
+        if (st.tasteSeen || st.taste) {
+          usePlayer.getState().set({ tasteDecided: true });
+          return;
+        }
         let count = Object.keys(st.songs).length;
         // A signed-in visitor we can't verify offline is left UNDECIDED: showing
         // the wizard could re-ask an onboarded account and overwrite its taste on
@@ -359,15 +364,28 @@ export default function PlayerHost() {
         if (st.user && count < 10) {
           const remote = await pullTaste();
           if (remote) {
-            usePlayer.getState().set({ taste: remote, tasteSeen: true });
+            usePlayer.getState().set({ taste: remote, tasteSeen: true, tasteDecided: true });
             return;
           }
           await pullSongs();
           st = usePlayer.getState();
-          if (st.tasteSeen || st.taste) return;
+          if (st.tasteSeen || st.taste) {
+            usePlayer.getState().set({ tasteDecided: true });
+            return;
+          }
           count = Object.keys(st.songs).length;
         }
-        usePlayer.getState().set(count < 10 ? { onboardingOpen: true } : { tasteSeen: true });
+        /**
+         * `tasteDecided` unblocks the tour (see components/TopBar.tsx). Set here
+         * even when the wizard OPENS, because the tour additionally waits for
+         * the wizard and the sign-in sheet to close — so first run runs in
+         * order: genres, then the sign-in nudge, then the tour.
+         */
+        usePlayer.getState().set(
+          count < 10
+            ? { onboardingOpen: true, tasteDecided: true }
+            : { tasteSeen: true, tasteDecided: true },
+        );
       };
       if (usePlayer.getState().authReady) void decide();
       else {
