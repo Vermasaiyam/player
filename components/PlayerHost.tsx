@@ -27,7 +27,7 @@ import { addSeconds, addSong } from '@/lib/stats';
 import { readPlayLog, recordPlay } from '@/lib/playLog';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
-import { clearLocalAfterSignOut, fetchCombinedInsights, maybeDailySync, syncOnLeave, syncOnSignIn } from '@/lib/sync';
+import { clearLocalAfterSignOut, fetchCombinedInsights, maybeDailySync, pullSongs, pullTaste, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import Artwork from '@/components/Artwork';
 import { enterLandscape, exitLandscape, fullscreenElement } from '@/lib/fullscreen';
@@ -331,23 +331,33 @@ export default function PlayerHost() {
     // Saved prefs first, then whatever the link (or last session) asked for.
     void Promise.resolve(usePlayer.persist.rehydrate()).then(() => {
       restoreSession();
-      // First-run personalization for a GUEST with a sparse home. Deferred until
-      // auth is ready, so a signed-in visitor on a fresh browser isn't wrongly
-      // shown the wizard before their account (taste + library) syncs down —
-      // their taste comes from the account, and they can personalize from the
-      // menu. An existing visitor with content isn't interrupted either.
-      const decide = () => {
-        const st = usePlayer.getState();
-        if (st.tasteSeen || st.taste || st.user) return;
-        const sparse = st.library.length === 0 && Object.keys(st.songs).length < 8;
-        st.set(sparse ? { onboardingOpen: true } : { tasteSeen: true });
+      // First-run personalization for ANYONE (guest or signed-in) with no taste
+      // yet and too little listening to personalize from (< 10 songs). Deferred
+      // until auth is ready. For a signed-in visitor, adopt the account's taste
+      // and songs FIRST, so someone already onboarded — or with a full account
+      // library on a fresh browser — isn't wrongly shown the wizard.
+      const decide = async () => {
+        let st = usePlayer.getState();
+        if (st.tasteSeen || st.taste) return;
+        if (st.user) {
+          const remote = await pullTaste();
+          if (remote) {
+            usePlayer.getState().set({ taste: remote, tasteSeen: true });
+            return;
+          }
+          await pullSongs(); // so the song count reflects the account, not empty
+          st = usePlayer.getState();
+          if (st.tasteSeen || st.taste) return;
+        }
+        const few = Object.keys(st.songs).length < 10;
+        usePlayer.getState().set(few ? { onboardingOpen: true } : { tasteSeen: true });
       };
-      if (usePlayer.getState().authReady) decide();
+      if (usePlayer.getState().authReady) void decide();
       else {
         const unsub = usePlayer.subscribe((s) => {
           if (s.authReady) {
             unsub();
-            decide();
+            void decide();
           }
         });
       }
