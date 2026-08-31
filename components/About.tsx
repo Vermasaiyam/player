@@ -42,6 +42,11 @@ export default function About() {
         ))}
       </div>
 
+      {process.env.NEXT_PUBLIC_DEPLOY_TAG && (
+        <p className="mt-10 text-center text-[0.625rem] tracking-[0.2em] text-cream-200/35">
+          {process.env.NEXT_PUBLIC_DEPLOY_TAG} · IST
+        </p>
+      )}
     </section>
   );
 }

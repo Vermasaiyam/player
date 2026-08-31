@@ -385,7 +385,13 @@ Full setup instructions live in [README.md](README.md).
   without browser globals (that is why `lib/ytlistParse.ts` is split from
   `lib/ytlist.ts`).
 - `npx tsc --noEmit` and `npm run build` must both be clean.
-- Vercel builds `main` automatically. There is nothing to migrate and no state to
-  keep — a bad deploy is fixed by pushing a good one.
+- Auto-deploy of `main` is **off** (`vercel.json` `git.deploymentEnabled.main:false`);
+  deploys are triggered manually. There is nothing to migrate and no state to
+  keep — a bad deploy is fixed by shipping a good one.
+- Each build stamps a deploy tag — `NEXT_PUBLIC_DEPLOY_TAG`, shape
+  `prod-YYYY-MM-DD-HHMM` in IST — computed in `next.config.js` at build time (so
+  on Vercel it's the deploy moment). It shows at the foot of the About section
+  and is logged once to the console, so "when did the live site last ship?" is a
+  glance. No env var to set; it's derived.
 - Bump `VERSION` in `public/sw.js` whenever its logic changes, or returning
   visitors keep the old worker.

@@ -143,6 +143,14 @@ export default function PlayerHost() {
     return () => query.removeEventListener('change', read);
   }, []);
 
+  // Print the deploy stamp once, so "when did the live site last ship?" is a
+  // glance in the console from anywhere in the app, not just the landing page.
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_DEPLOY_TAG) {
+      console.info(`Mehfil ${process.env.NEXT_PUBLIC_DEPLOY_TAG} (IST)`);
+    }
+  }, []);
+
   /**
    * The way out. Nothing here can un-rotate the phone, so filling the screen on
    * rotation has to come with an explicit escape or it is a trap: somebody who

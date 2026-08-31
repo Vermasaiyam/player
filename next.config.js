@@ -140,10 +140,33 @@ const securityHeaders = [
   { key: 'X-DNS-Prefetch-Control', value: 'on' },
 ];
 
+/**
+ * A deploy stamp, so it's possible to tell at a glance WHEN the live site was
+ * last shipped. Evaluated when Next builds — which on Vercel is deploy time —
+ * and inlined into the client bundle. IST, because that's the clock the operator
+ * reads. Shape: `prod-2026-08-31-1430`.
+ */
+const DEPLOY_TAG = (() => {
+  // sv-SE formats as "2026-08-31 14:30" — ISO-ish, so no locale surprises.
+  const stamp = new Date().toLocaleString('sv-SE', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `prod-${stamp.replace(' ', '-').replace(':', '')}`;
+})();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+
+  env: {
+    NEXT_PUBLIC_DEPLOY_TAG: DEPLOY_TAG,
+  },
 
   async headers() {
     return [
