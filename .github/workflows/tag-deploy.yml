@@ -1,0 +1,64 @@
+# Tag whatever commit is live, without anyone remembering to.
+#
+# `npm run tag-deploy` reads the stamp and commit off the live page and tags it.
+# This runs that, so a deploy ends up tagged whether or not a human is watching.
+#
+# TWO TRIGGERS ON PURPOSE:
+#
+#   deployment_status — Vercel reports its deploys to GitHub, so this normally
+#     fires within seconds of a deploy going Ready. It is the fast path.
+#   schedule — the safety net. Auto-deploy of `main` is off and deploys are
+#     started by hand from the dashboard, so if Vercel ever reports nothing (or
+#     the fast run failed on a transient network error) the tag still lands
+#     within a few hours instead of never.
+#
+# The script is idempotent — an already-tagged deploy exits 0 saying so — which
+# is what makes running it on a timer harmless.
+
+name: Tag the live deploy
+
+on:
+  deployment_status:
+  schedule:
+    # Every three hours. Frequent enough that a missed deploy is tagged the same
+    # day, rare enough not to fill the Actions log with nothing.
+    - cron: '0 */3 * * *'
+  workflow_dispatch:
+
+# Only what pushing a tag needs.
+permissions:
+  contents: write
+
+# Two runs racing to create the same tag would have one of them fail on a push
+# that is already there. They queue instead.
+concurrency:
+  group: tag-deploy
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    # Vercel posts several statuses per deploy; only the successful one means
+    # there is something live to tag. Other triggers always run.
+    if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # FULL HISTORY IS LOAD-BEARING. The deployed commit is whichever one
+          # was picked in the dashboard, which may be well behind the tip — and
+          # the script refuses to tag a commit that is not in the clone, so a
+          # shallow checkout would make it fail exactly when it matters.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          # 24 strips the types in lib/deployMeta.ts without a flag.
+          node-version: '24'
+
+      - name: Identify the tagger
+        run: |
+          git config user.name 'Saiyam Verma'
+          git config user.email 'vermasaiyam9@gmail.com'
+
+      - name: Tag whatever is live
+        run: node tools/tag-deploy.mjs

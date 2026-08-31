@@ -399,8 +399,13 @@ Full setup instructions live in [README.md](README.md).
   `VERCEL_GIT_COMMIT_SHA`, and the two go out together as
   `<meta name="mehfil-deploy" content="prod-… <sha>">`. Empty on a local build,
   which is correct — a local build is not a deploy.
-- **After a production deploy, run `npm run tag-deploy`** to put a matching git
-  tag on the commit that is live. It reads the stamp and SHA off the live page
+- **A production deploy tags itself.** `.github/workflows/tag-deploy.yml` runs
+  `npm run tag-deploy` on Vercel's `deployment_status`, and again on a
+  three-hourly schedule as a safety net (the script is idempotent, which is what
+  makes the timer harmless). Needs the repo's Actions **workflow permissions**
+  set to read *and write*, or the tag push is refused.
+- `npm run tag-deploy` is also the manual path, and puts a matching git tag on
+  the commit that is live. It reads the stamp and SHA off the live page
   rather than tagging `HEAD`, because auto-deploy is off: the deployed commit is
   whichever one was picked in the dashboard, and by the time anyone tags it,
   `HEAD` may have moved. Tagging `HEAD` would land on the wrong commit and look
