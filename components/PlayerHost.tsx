@@ -340,6 +340,10 @@ export default function PlayerHost() {
         let st = usePlayer.getState();
         if (st.tasteSeen || st.taste) return;
         let count = Object.keys(st.songs).length;
+        // A signed-in visitor we can't verify offline is left UNDECIDED: showing
+        // the wizard could re-ask an onboarded account and overwrite its taste on
+        // reconnect. Defer to the next (online) load.
+        if (st.user && count < 10 && typeof navigator !== 'undefined' && !navigator.onLine) return;
         // Decided from LOCAL data — no Firebase read on a returning browser. The
         // one read is ONLY when a signed-in visitor looks sparse locally (< 10
         // songs, no taste): that can't tell a brand-new account from a fresh
