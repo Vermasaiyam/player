@@ -1184,11 +1184,13 @@ function onStateChange(player: YT.Player, state: number): void {
     }
 
     // yt mode: the embed drives its own playlist. At the last video with Repeat
-    // off, keep going with radio instead of a dead stop — detach the embed's
-    // playlist first so its own order stops driving (see detachQueue), then let
-    // radio build a fresh virtual queue.
+    // off, keep going with radio instead of a dead stop. The embed has already
+    // ended its own last track (nothing left to auto-advance to), so we must NOT
+    // detachQueue here — that reloads the just-finished video at position-0.4,
+    // replaying its final moment AND firing a second ENDED that started a second
+    // radio. Just leave yt mode so radio can build a virtual queue, and hand off.
     if (s.mode === 'yt' && s.repeat === 'off' && s.index + 1 >= s.tracks.length) {
-      s.detachQueue();
+      s.set({ mode: 'virtual' });
       endHere();
       return;
     }
