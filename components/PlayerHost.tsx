@@ -1128,8 +1128,16 @@ export default function PlayerHost() {
          * by the progress tick, which does not run until the new track reports
          * a length — so between songs the lock screen showed the PREVIOUS
          * song's scrubber, running past its own end.
+         *
+         * A NEW song starts at 0. But this effect also fires on a same-song
+         * player rebuild (an engine swap entering/leaving Theater, the embed
+         * fallback) — there the song is mid-play, so pushing 0 snapped the lock
+         * screen back to 0:00; keep the live position instead.
          */
-        if (now.seconds) publishPosition(0, now.seconds);
+        const sameSong = now.id != null && now.id === before?.id;
+        const at = sameSong ? state.position : 0;
+        const len = now.seconds || (sameSong ? state.duration : 0);
+        if (len > 0) publishPosition(at, len);
       }),
     [],
   );
