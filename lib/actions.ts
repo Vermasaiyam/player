@@ -6,6 +6,8 @@ import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
+import { searchSaavnClient } from '@/lib/saavnSearchClient';
+import { POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { readPlayLog } from '@/lib/playLog';
 import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
 import { recommendTracks } from '@/lib/recommend';
@@ -1154,7 +1156,12 @@ function onStateChange(player: YT.Player, state: number): void {
       // player where shuffling means "keep going, in some order".
       const atEnd = !s.shuffle && s.index + 1 >= s.tracks.length;
       if (atEnd && s.repeat === 'off') {
-        s.set({ playing: false, intent: 'pause' });
+        // Nowhere to roll into — keep the music going with an auto-radio of
+        // recommendations rather than stopping dead. Pause only if it can't
+        // fetch (offline / a miss).
+        void playRadio().then((ok) => {
+          if (!ok) usePlayer.getState().set({ playing: false, intent: 'pause' });
+        });
         return;
       }
       // Nothing advances a virtual queue but us.
@@ -2514,6 +2521,52 @@ export function recommendedList() {
  * play log each time, so it stays current and is never stored. Returns false
  * when there is too little listening to make a worthwhile mix.
  */
+/**
+ * Keep the music going when a queue ends with nowhere to roll into: play a fresh
+ * batch of recommendations (a "radio") so the listener is never stranded on a
+ * stopped player. Seeded from the artists they actually play (history first, then
+ * the queue that just ended), falling back to popular when there's no listening
+ * yet. Returns false when nothing could be fetched (offline / a miss).
+ */
+export async function playRadio(): Promise<boolean> {
+  const s = usePlayer.getState();
+  const tally = new Map<string, number>();
+  for (const e of Object.values(s.songs)) {
+    const a = e.a?.trim();
+    if (a) tally.set(a, (tally.get(a) ?? 0) + 1);
+  }
+  const seeds = [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([a]) => a);
+  for (const t of s.tracks) {
+    const a = t.artist?.trim();
+    if (a && !seeds.includes(a)) seeds.push(a);
+    if (seeds.length >= 4) break;
+  }
+  if (!seeds.length) seeds.push(...POPULAR_SEEDS.slice(0, 3));
+
+  const lists = await Promise.all(seeds.slice(0, 4).map((q) => searchSaavnClient(q)));
+  const seen = new Set<string>();
+  const tracks: Track[] = [];
+  for (let i = 0; i < 6; i++) {
+    for (const l of lists) {
+      const h = l[i];
+      if (!h) continue;
+      const k = `${h.title}|${h.artist ?? ''}`.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      tracks.push({
+        title: h.title,
+        ...(h.artist ? { artist: h.artist } : {}),
+        ...(h.image ? { art: h.image } : {}),
+        ...(h.seconds ? { seconds: h.seconds } : {}),
+        query: trackQuery(h.title, h.artist),
+      });
+    }
+  }
+  if (!tracks.length) return false;
+  playTasteTracks(tracks.slice(0, 20), 0, 'Radio');
+  return true;
+}
+
 export const MADE_FOR_YOU_ID = 'mehfil:for-you';
 
 /**
