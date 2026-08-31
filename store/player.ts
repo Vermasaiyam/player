@@ -526,14 +526,14 @@ function persistQueueEdit(
   });
 }
 
+/** The shuffle-bag signature (length + first track), reset when the queue changes. */
+export function shuffleSignature(tracks: Track[]): string {
+  return `${tracks.length}:${tracks[0]?.id ?? tracks[0]?.title ?? ''}`;
+}
+
 /** The next index for a no-repeat shuffle over the live queue. */
 function shufflePick(tracks: Track[], current: number): number {
-  return shuffleNext(
-    tracks.length,
-    current,
-    (i) => !!tracks[i]?.missing,
-    `${tracks.length}:${tracks[0]?.id ?? tracks[0]?.title ?? ''}`,
-  );
+  return shuffleNext(tracks.length, current, (i) => !!tracks[i]?.missing, shuffleSignature(tracks));
 }
 
 export const usePlayer = create<State & Actions>()(

@@ -1,4 +1,5 @@
-import { usePlayer, type SavedList, type Track } from '@/store/player';
+import { shuffleSignature, usePlayer, type SavedList, type Track } from '@/store/player';
+import { recycleShuffle, shuffleExhausted } from '@/lib/shuffle';
 import { fetchMeta } from '@/lib/meta';
 import { importSharedFromUrl } from '@/lib/playlistBundle';
 import { caps, touchDevice } from '@/lib/device';
@@ -1151,21 +1152,44 @@ function onStateChange(player: YT.Player, state: number): void {
     // single-song queue with Repeat off: a real playlist keeps its own ending.
     if (s.tracks.length <= 1 && s.repeat === 'off' && continueIntoLibrary()) return;
 
+    // Radio-or-stop at a true end (no queue left, Repeat off) — shared by both
+    // modes. Pause only if radio can't fetch (offline / a miss).
+    const endHere = () =>
+      void playRadio().then((ok) => {
+        if (!ok) usePlayer.getState().set({ playing: false, intent: 'pause' });
+      });
+
     if (s.mode === 'virtual') {
-      // Shuffle has no last track, so it never stops here — the same as every
-      // player where shuffling means "keep going, in some order".
-      const atEnd = !s.shuffle && s.index + 1 >= s.tracks.length;
-      if (atEnd && s.repeat === 'off') {
-        // Nowhere to roll into — keep the music going with an auto-radio of
-        // recommendations rather than stopping dead. Pause only if it can't
-        // fetch (offline / a miss).
-        void playRadio().then((ok) => {
-          if (!ok) usePlayer.getState().set({ playing: false, intent: 'pause' });
-        });
+      // Shuffle ends its pass when every playable track has been served: Repeat
+      // off then ends (→ radio), Repeat all reshuffles. (It used to re-cycle the
+      // bag forever, so shuffle + repeat-off never stopped.)
+      if (s.shuffle && s.tracks.length > 1) {
+        const done = shuffleExhausted(
+          s.tracks.length,
+          s.index,
+          (i) => !!s.tracks[i]?.missing,
+          shuffleSignature(s.tracks),
+        );
+        if (done) {
+          if (s.repeat === 'all') recycleShuffle(s.index);
+          else return endHere();
+        }
+        s.next();
         return;
       }
-      // Nothing advances a virtual queue but us.
-      s.next();
+      const atEnd = s.index + 1 >= s.tracks.length;
+      if (atEnd && s.repeat === 'off') return endHere();
+      s.next(); // nothing advances a virtual queue but us
+      return;
+    }
+
+    // yt mode: the embed drives its own playlist. At the last video with Repeat
+    // off, keep going with radio instead of a dead stop — detach the embed's
+    // playlist first so its own order stops driving (see detachQueue), then let
+    // radio build a fresh virtual queue.
+    if (s.mode === 'yt' && s.repeat === 'off' && s.index + 1 >= s.tracks.length) {
+      s.detachQueue();
+      endHere();
       return;
     }
   } else if (state === PLAYER_STATE.CUED) {

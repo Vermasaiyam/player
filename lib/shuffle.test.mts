@@ -46,3 +46,22 @@ test('skips missing tracks', () => {
     assert.equal(pick, 1, 'only index 1 is playable besides current');
   }
 });
+
+test('shuffleExhausted: true only after a full pass, reset by a new signature', async () => {
+  const { shuffleExhausted, recycleShuffle } = await import('./shuffle.ts');
+  resetShuffle();
+  const N = 4;
+  let cur = 0;
+  assert.equal(shuffleExhausted(N, cur, none, 'sig'), false, 'fresh bag is not exhausted');
+  // Serve the whole pass.
+  for (let k = 0; k < N - 1; k++) cur = shufflePick(N, cur, none, 'sig');
+  assert.equal(shuffleExhausted(N, cur, none, 'sig'), true, 'exhausted after every song served');
+  // A new queue signature is never exhausted (a full pass lies ahead).
+  assert.equal(shuffleExhausted(2, 0, none, 'other'), false);
+  // recycle starts a fresh pass, so it's no longer exhausted.
+  resetShuffle();
+  cur = 0;
+  for (let k = 0; k < N - 1; k++) cur = shufflePick(N, cur, none, 'sig');
+  recycleShuffle(cur);
+  assert.equal(shuffleExhausted(N, cur, none, 'sig'), false, 'recycle opens a fresh pass');
+});

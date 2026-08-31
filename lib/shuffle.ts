@@ -16,6 +16,31 @@ export function resetShuffle(): void {
 }
 
 /**
+ * Has the current shuffle pass served every playable track? Read-only (does not
+ * touch the bag), so the ENDED handler can decide: repeat-off ends the pass
+ * (→ radio), repeat-all reshuffles. A fresh queue (signature changed) is never
+ * exhausted. Without this the pass re-cycled forever — shuffle + repeat-off
+ * never stopped, unlike every player it's compared to.
+ */
+export function shuffleExhausted(
+  length: number,
+  current: number,
+  isMissing: (i: number) => boolean,
+  signature: string,
+): boolean {
+  if (signature !== sig) return false; // a full pass still lies ahead
+  for (let i = 0; i < length; i++) {
+    if (i !== current && !isMissing(i) && !served.has(i)) return false;
+  }
+  return true;
+}
+
+/** Start a fresh shuffle pass, keeping only [current] out of the next picks. */
+export function recycleShuffle(current: number): void {
+  served = new Set([current]);
+}
+
+/**
  * The next index for a no-repeat shuffle. `isMissing(i)` skips tracks nothing
  * matched. `rand` is injectable so a test can be deterministic.
  */
