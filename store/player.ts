@@ -9,6 +9,13 @@ import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { OWN_TRACK_MAX, addToOwn, newOwnList, removeFromOwn, sameSong } from '@/lib/ownLists';
 import { readSongs } from '@/lib/songIndex';
 import { shufflePick as shuffleNext } from '@/lib/shuffle';
+import {
+  likedSongs,
+  mergeSongMaps,
+  recentSongs,
+  trimSongs,
+  type SongEntry,
+} from '@/lib/songsMerge';
 
 /**
  * A queue entry. `id` is absent for a Spotify import until that track has been
@@ -45,78 +52,10 @@ export type Track = {
   seconds?: number;
 };
 
-/**
- * One song this browser knows personally: played at least once (history), liked,
- * or both — keyed by video id so the two share one store. The compact keys
- * (`v/t/a/u/p/l`) match the app's `SongEntry` byte-for-byte so both sync through
- * the same `users/{uid}/data/songs` document.
- */
-export type SongEntry = {
-  /** videoId */ v: string;
-  /** title */ t: string;
-  /** artist */ a?: string;
-  /** artUrl */ u?: string;
-  /** playedAt (ms) — present for a history entry */ p?: number;
-  /**
-   * Like state as a SIGNED timestamp: +ms = liked at that time, −ms = UNLIKED
-   * at that time, absent = never touched. The sign lets an unlike travel between
-   * devices — a plain "liked or not" merged as a union, so a like on any device
-   * stuck forever and removing a liked song never took. The merge keeps whichever
-   * action is more recent (larger |l|), so the latest like/unlike wins.
-   */ l?: number;
-  /**
-   * removedAt (ms) — a history-removal tombstone. The song shows in history only
-   * while its last play (`p`) is newer than this, so a removal on any device
-   * out-votes a stale play on another; playing it again brings it back. The
-   * merge keeps the max. Same `r` key the app writes.
-   */ r?: number;
-};
-
-/** Newest-first liked songs. */
-export function likedSongs(songs: Record<string, SongEntry>): SongEntry[] {
-  return Object.values(songs)
-    .filter((e) => (e.l ?? 0) > 0) // positive = currently liked; negative = an unlike tombstone
-    .sort((a, b) => (b.l ?? 0) - (a.l ?? 0));
-}
-
-/** Newest-first play history (played, and not removed since). */
-export function recentSongs(songs: Record<string, SongEntry>): SongEntry[] {
-  return Object.values(songs)
-    .filter((e) => e.p != null && e.p > (e.r ?? 0))
-    .sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
-}
-
-/** The later of two optional timestamps (for merging two devices' songs). */
-function newer(a?: number, b?: number): number | undefined {
-  if (a == null) return b;
-  if (b == null) return a;
-  return a > b ? a : b;
-}
-
-/**
- * Merge two signed like-timestamps: keep whichever action happened later (the
- * larger magnitude), sign and all. So a like at T1 and an unlike at T2 > T1
- * resolve to the unlike — which is how removing a liked song finally sticks
- * across devices instead of a stale like out-voting it forever.
- */
-function laterLike(a?: number, b?: number): number | undefined {
-  if (a == null) return b;
-  if (b == null) return a;
-  return Math.abs(a) >= Math.abs(b) ? a : b;
-}
-
-/** History cap; liked songs are never evicted. Matches the app. */
-const SONGS_HISTORY_MAX = 500;
-
-/** Keep every liked song and the most-recent [SONGS_HISTORY_MAX] played ones. */
-function trimSongs(songs: Record<string, SongEntry>): Record<string, SongEntry> {
-  const keep: Record<string, SongEntry> = {};
-  // Keep like tombstones AND history-removal tombstones — both must survive to
-  // out-vote a stale like/play from another device.
-  for (const e of Object.values(songs)) if (e.l != null || e.r != null) keep[e.v] = e;
-  for (const e of recentSongs(songs).slice(0, SONGS_HISTORY_MAX)) keep[e.v] = e;
-  return keep;
-}
+// SongEntry, the cross-device song merge and the history/tombstone caps live in
+// a store-free module (`lib/songsMerge.ts`) so they can be unit-tested; the store
+// wires them to zustand. Re-exported so components importing them from here work.
+export { likedSongs, recentSongs, type SongEntry };
 
 /** How many playlists to keep. Beyond this the least recently played goes. */
 export const LIBRARY_MAX = 60;
@@ -1170,24 +1109,7 @@ export const usePlayer = create<State & Actions>()(
       },
 
       mergeSongs: (remote) => {
-        const cur = { ...get().songs };
-        for (const r of remote) {
-          if (!r.v) continue;
-          const local = cur[r.v];
-          cur[r.v] = local
-            ? {
-                v: r.v,
-                t: local.t || r.t,
-                a: local.a ?? r.a,
-                u: local.u ?? r.u,
-                p: newer(local.p, r.p),
-                l: laterLike(local.l, r.l),
-                // The later removal wins — hides it everywhere until a newer play.
-                r: newer(local.r, r.r),
-              }
-            : r;
-        }
-        set({ songs: trimSongs(cur) });
+        set({ songs: mergeSongMaps(get().songs, remote) });
       },
 
       removeFromHistory: (id) => {
