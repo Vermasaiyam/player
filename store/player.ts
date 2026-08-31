@@ -819,14 +819,22 @@ export const usePlayer = create<State & Actions>()(
           set({ tracks: get().tracks.map((t, i) => (i === index ? { ...t, id: id! } : t)) });
         }
 
-        try {
-          player.loadVideoById(id);
-        } catch {
-          // Same stale-player guard as playAt: never let a dead embed's throw
-          // white-screen the app. Drop it and the reconcile loop rebuilds around
-          // this track, which is already the current index.
-          set({ player: null, playerReady: false, buffering: false });
-          return;
+        // The synchronous set() above and the resolve await can each fire the
+        // host subscription and trigger an engine swap (this track needs the
+        // other engine) that destroys the captured player and rebuilds a fresh
+        // one ALREADY loading this track. So load only if the live player is
+        // still the one we captured — calling into the destroyed one would throw,
+        // and the catch would then null out the new player the swap just built.
+        if (get().player === player) {
+          try {
+            player.loadVideoById(id);
+          } catch {
+            // Same stale-player guard as playAt: never let a dead embed's throw
+            // white-screen the app. Drop it and the reconcile loop rebuilds around
+            // this track, which is already the current index.
+            set({ player: null, playerReady: false, buffering: false });
+            return;
+          }
         }
         set({ playing: true });
 
