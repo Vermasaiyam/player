@@ -339,18 +339,23 @@ export default function PlayerHost() {
       const decide = async () => {
         let st = usePlayer.getState();
         if (st.tasteSeen || st.taste) return;
-        if (st.user) {
+        let count = Object.keys(st.songs).length;
+        // Decided from LOCAL data — no Firebase read on a returning browser. The
+        // one read is ONLY when a signed-in visitor looks sparse locally (< 10
+        // songs, no taste): that can't tell a brand-new account from a fresh
+        // browser whose account hasn't synced down, so confirm against it.
+        if (st.user && count < 10) {
           const remote = await pullTaste();
           if (remote) {
             usePlayer.getState().set({ taste: remote, tasteSeen: true });
             return;
           }
-          await pullSongs(); // so the song count reflects the account, not empty
+          await pullSongs();
           st = usePlayer.getState();
           if (st.tasteSeen || st.taste) return;
+          count = Object.keys(st.songs).length;
         }
-        const few = Object.keys(st.songs).length < 10;
-        usePlayer.getState().set(few ? { onboardingOpen: true } : { tasteSeen: true });
+        usePlayer.getState().set(count < 10 ? { onboardingOpen: true } : { tasteSeen: true });
       };
       if (usePlayer.getState().authReady) void decide();
       else {
