@@ -126,6 +126,8 @@ Each of these looks reasonable and is wrong. Do not reintroduce them.
 
 | Idea | What actually happens |
 | --- | --- |
+| A store `set()` early in boot, before `persist.rehydrate()` | It used to SAVE THE DEFAULTS OVER the real blob, and the rehydrate that followed read back what it had just overwritten. Measured: taste saved as `true` on one visit read `false` from the first millisecond of the next, so the genre wizard asked again every visit. Writes are now held until a rehydrate has run (`storage` + `onRehydrateStorage` in `store/player.ts`). Do not remove that gate, and do not "fix" it by dropping `skipHydration` — that exists to keep SSR markup and the first client render identical. |
+| Opening the tour on a plain timer | It raced the first-run taste decision, which is async, and both overlays opened on top of each other. First run is a SEQUENCE — genres, then the sign-in nudge, then the tour — gated by `tourMayStart()` in `lib/firstRun.ts` and `tasteDecided` in the store. The Android app gets the same order for free by awaiting each step (`_startFirstRunFlow`). |
 | `setPlaybackQuality()` to pick a resolution | Ignored — YouTube deprecated it in 2019. Verified: selecting 144p left the reported quality at `large`. **Video SIZE is the only real lever**: the player picks a rendition to suit the box it is drawn in. |
 | Hide the player with `h-px w-px opacity-0` | Invisible media in a hidden tab gets throttled or paused. Background playback dies. |
 | Park the player at `left: -9999px` | Entirely outside the viewport is the condition for Chrome to throttle a cross-origin frame. It now sits **inside** the viewport at `-z-20`, behind the opaque `<Backdrop/>`. |

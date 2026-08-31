@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { recordOurs } from '@/lib/diagnostics';
 import type { Account } from '@/lib/auth';
 import type { PlayEvent } from '@/lib/insights';
@@ -330,6 +330,18 @@ type State = {
   tasteSeen: boolean;
   /** The onboarding wizard overlay is open. */
   onboardingOpen: boolean;
+  /**
+   * Whether the first-run taste decision has been MADE this session — that the
+   * wizard is either open, or was shown, or was ruled out.
+   *
+   * Session-only, deliberately not persisted: it exists so the tour can wait
+   * its turn. The decision in PlayerHost is async (it may wait for auth and
+   * read the account), so without this the tour's timer raced it and both
+   * overlays opened on top of each other on a first visit. Left FALSE when the
+   * decision is deferred — a signed-in visitor we cannot verify offline — which
+   * correctly means no tour that session either.
+   */
+  tasteDecided: boolean;
   /** Whether the one-time first-run "sign in to sync" prompt has been shown. */
   loginPromptSeen: boolean;
 };
@@ -484,6 +496,52 @@ function shufflePick(tracks: Track[], current: number): number {
   return shuffleNext(tracks.length, current, (i) => !!tracks[i]?.missing, shuffleSignature(tracks));
 }
 
+/**
+ * A STORE WRITE BEFORE REHYDRATION USED TO DESTROY THE SAVED STATE.
+ *
+ * `skipHydration` means the store starts on its defaults and <PlayerHost/>
+ * rehydrates by hand, deliberately, so the SSR markup and the first client
+ * render match. But persist writes on EVERY `set`, and something always sets
+ * before that promise resolves — `app/page.tsx` closes home on mount, for one.
+ * That write saved the DEFAULTS over the real blob, and the rehydrate that
+ * followed then read back what it had just overwritten.
+ *
+ * Measured, not theorised: taste saved as `true` on one visit read `false` from
+ * the first millisecond of the next, so the genre wizard asked again every
+ * single visit, and the tour piled on top of it.
+ *
+ * So writes are held until a rehydrate has run. Reads are never held — the
+ * point is only to stop the defaults escaping to disk before the real values
+ * are in memory. Nothing persists on a page that never rehydrates (the static
+ * content pages), which is correct: they have no player state to save.
+ */
+let hydrated = false;
+
+const holdWritesUntilHydrated = createJSONStorage(() => ({
+  getItem: (name: string) => {
+    try {
+      return localStorage.getItem(name);
+    } catch {
+      return null; // private mode, or storage disabled
+    }
+  },
+  setItem: (name: string, value: string) => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(name, value);
+    } catch {
+      /* full or blocked — losing a write is survivable, throwing is not */
+    }
+  },
+  removeItem: (name: string) => {
+    try {
+      localStorage.removeItem(name);
+    } catch {
+      /* nothing to do */
+    }
+  },
+}));
+
 export const usePlayer = create<State & Actions>()(
   persist(
     (set, get) => ({
@@ -555,6 +613,7 @@ export const usePlayer = create<State & Actions>()(
       taste: null,
       tasteSeen: false,
       onboardingOpen: false,
+      tasteDecided: false,
       loginPromptSeen: false,
 
       set: (patch) => set(patch),
@@ -1193,6 +1252,15 @@ export const usePlayer = create<State & Actions>()(
       // Rehydrated manually in <PlayerHost/> to keep SSR markup and the first
       // client render identical.
       skipHydration: true,
+      storage: holdWritesUntilHydrated,
+      /**
+       * Opens the gate above. Runs on success AND on failure — a rehydrate that
+       * threw still means the read has happened, and holding writes forever
+       * after that would lose everything the session goes on to do.
+       */
+      onRehydrateStorage: () => () => {
+        hydrated = true;
+      },
       partialize: (s) => ({
         library: s.library,
         // Survives a reload so a delete made offline still propagates once the
