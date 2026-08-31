@@ -1123,6 +1123,9 @@ export const usePlayer = create<State & Actions>()(
           u: track.art ?? existing?.u,
           p: Date.now(),
           l: existing?.l,
+          // Carry the history-removal tombstone; a fresh play (p = now > r) will
+          // correctly out-vote it and restore the song to history.
+          ...(existing?.r ? { r: existing.r } : {}),
         };
         set({ songs: trimSongs({ ...cur, [id]: entry }) });
 
@@ -1157,6 +1160,10 @@ export const usePlayer = create<State & Actions>()(
           // Signed: +now to like, −now to unlike. The unlike is kept (not
           // cleared) so it can travel to the account and out-vote a stale like.
           l: nowLiked ? Date.now() : -Date.now(),
+          // Preserve the history-removal tombstone — a like must NOT resurrect a
+          // song the listener removed from history (like and history are
+          // independent). Without this, liking a removed song un-removed it.
+          ...(existing?.r ? { r: existing.r } : {}),
         };
         set({ songs: trimSongs({ ...cur, [id]: entry }) });
         return nowLiked;
