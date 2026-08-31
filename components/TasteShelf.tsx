@@ -109,6 +109,7 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
             ...(h.image ? { art: h.image } : {}),
             ...(h.seconds ? { seconds: h.seconds } : {}),
             query: trackQuery(h.title, h.artist),
+            saavn: true, // a real JioSaavn credit — resolve JioSaavn-first, see streamQuery
           });
         }
       }

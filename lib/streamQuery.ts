@@ -34,6 +34,12 @@ export function streamQuery(t: {
   /** The queue came from an import, so `artist` is a credit and not a channel. */
   imported: boolean;
   /**
+   * The track came from a JioSaavn catalogue search (a home shelf, radio). Like
+   * an import, its `artist` is a real credit and it resolves JioSaavn-first —
+   * NOT an exact-YouTube play — so the artist is sent and strict is not forced.
+   */
+  saavn?: boolean;
+  /**
    * A real singer recovered from a "Song | Artist | Show" title (see
    * artistFromVideoTitle). Sent to the matcher EVEN for a YouTube track — it's
    * the credit, not the uploader channel — so a wrong same-title cover is scored
@@ -51,12 +57,17 @@ export function streamQuery(t: {
   const v = `v=${encodeURIComponent(t.videoId)}`;
   const q = t.title || t.query || '';
   if (!q) return `/api/stream?${v}`;
-  const credit = t.realArtist || (t.imported && t.artist ? t.artist : '');
+  // An import OR a JioSaavn-search track carries a REAL credit (not a YouTube
+  // uploader channel), and both resolve JioSaavn-first rather than holding an
+  // exact video — so both send the artist and neither forces a strict match.
+  const trusted = t.imported || !!t.saavn;
+  const credit = t.realArtist || (trusted && t.artist ? t.artist : '');
   const a = credit ? `&a=${encodeURIComponent(credit)}` : '';
   const d = t.seconds && t.seconds > 20 ? `&d=${Math.round(t.seconds)}` : '';
   // A YouTube-sourced track: we hold the exact video, so the matcher must verify
   // the length (or, with none, decline) — audio can then never differ from the
-  // video. Imports carry a fuzzy video match, so they keep JioSaavn-first.
-  const strict = t.imported ? '' : '&strict=1';
+  // video. Imports and JioSaavn-search tracks carry a fuzzy video match, so they
+  // keep JioSaavn-first.
+  const strict = trusted ? '' : '&strict=1';
   return `/api/stream?q=${encodeURIComponent(q)}${a}${d}${strict}&${v}`;
 }

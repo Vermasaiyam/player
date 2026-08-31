@@ -50,6 +50,15 @@ export type Track = {
    * for this track is the same recording as the video.
    */
   seconds?: number;
+  /**
+   * Came from a JioSaavn catalogue search (a home shelf, radio). Its `artist` is
+   * a REAL credit — not a YouTube uploader channel — so playback sends it to the
+   * matcher and resolves JioSaavn-first, exactly like an import. Without this the
+   * track was treated as an exact-YouTube play: the artist was dropped and a
+   * strict length match forced, so the catalogue track never resolved and a
+   * title-only YouTube fallback played the WRONG recording. See lib/streamQuery.
+   */
+  saavn?: boolean;
 };
 
 // SongEntry, the cross-device song merge and the history/tombstone caps live in

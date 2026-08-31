@@ -177,6 +177,9 @@ function streamUrl(videoId: string): string {
     // down. A channel-only title yields none, so nothing changes there.
     realArtist: t?.title ? (artistFromVideoTitle(t.title) ?? undefined) : undefined,
     seconds: t?.seconds,
+    // A JioSaavn-search track (shelf/radio): resolve JioSaavn-first with its real
+    // credit instead of as an exact-YouTube play. See lib/streamQuery.
+    saavn: t?.saavn,
   });
 }
 
@@ -2611,6 +2614,7 @@ export async function playRadio(): Promise<boolean> {
         ...(h.image ? { art: h.image } : {}),
         ...(h.seconds ? { seconds: h.seconds } : {}),
         query: trackQuery(h.title, h.artist),
+        saavn: true, // a real JioSaavn credit — resolve JioSaavn-first, see streamQuery
       });
     }
   }
