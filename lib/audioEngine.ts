@@ -111,6 +111,24 @@ export function createAudioEngine(opts: Options) {
    */
   let endTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /**
+   * A hard ceiling on getting the CURRENT track to a playable state. `/api/stream`
+   * answers in well under a second and a live CDN URL starts almost at once —
+   * but a stale/expired JioSaavn redirect or a dead tunnel can leave the element
+   * fetching forever, firing neither `canplay` nor `error`. Without this the
+   * player sat at 0:00 with no way out (the "waited five minutes and nothing
+   * played" report). When it fires, the track is reported unplayable — the same
+   * bucket a `error` lands in — so the queue hands it to the YouTube embed.
+   */
+  let loadTimer: ReturnType<typeof setTimeout> | undefined;
+  const LOAD_TIMEOUT_MS = 12_000;
+  function clearLoadTimer() {
+    if (loadTimer !== undefined) {
+      clearTimeout(loadTimer);
+      loadTimer = undefined;
+    }
+  }
+
   const emit = (code: number) => opts.onState(code);
 
   /**
@@ -152,6 +170,7 @@ export function createAudioEngine(opts: Options) {
   el.addEventListener('playing', () => {
     retries = 0; // sound is out — the network is back
     settling = false; // the handover is complete: this track is really playing
+    clearLoadTimer(); // it started — the load ceiling no longer applies
     armEndTimer(); // schedule the end from here, so a lock cannot miss it
     emit(PLAYER_STATE.PLAYING);
   });
@@ -231,6 +250,7 @@ export function createAudioEngine(opts: Options) {
     if (reachedEnd(el.duration, opts.expected(currentId), el.currentTime)) fireEndedOnce();
   });
   el.addEventListener('error', () => {
+    clearLoadTimer(); // the error path decides this track's fate now
     const code = el.error?.code;
     // MEDIA_ERR_NETWORK (2) and MEDIA_ERR_DECODE (3) are the recoverable ones —
     // a blip, not a bad file. Reload the same track (which also re-resolves a
@@ -244,7 +264,16 @@ export function createAudioEngine(opts: Options) {
       emit(PLAYER_STATE.BUFFERING);
       el.src = opts.streamUrl(currentId);
       el.load();
+      // The retry can hang exactly as the first load can, so it gets the same
+      // ceiling — otherwise a stall that keeps re-resolving to a dead URL sits
+      // forever between error and canplay.
+      clearLoadTimer();
+      const retryId = currentId;
+      loadTimer = setTimeout(() => {
+        if (wantId === retryId) opts.onError(150);
+      }, LOAD_TIMEOUT_MS);
       const onReady = () => {
+        clearLoadTimer();
         el.removeEventListener('canplay', onReady);
         if (wantId !== currentId) return; // skipped away while retrying
         if (resumeAt > 0) {
@@ -270,6 +299,7 @@ export function createAudioEngine(opts: Options) {
     started = false;
     endedFired = false;
     clearEndTimer(); // the old track's end is no longer ours to fire
+    clearLoadTimer(); // and the old track's load ceiling
     // Swapping the source pauses the old track; that pause is part of the
     // handover, not a stop. Held until the new track's `playing` fires.
     settling = true;
@@ -277,7 +307,16 @@ export function createAudioEngine(opts: Options) {
     emit(PLAYER_STATE.BUFFERING);
     el.src = opts.streamUrl(id);
     el.load();
+    // Silent-hang ceiling: neither `canplay` nor `error` in this long means the
+    // source is stuck (a stale CDN redirect, a dead tunnel) — report it
+    // unplayable so the track falls back to the embed. `canplay` and `error`
+    // both clear it; a real autoplay block still fired `canplay`, so this never
+    // punishes a track that is merely waiting for a gesture.
+    loadTimer = setTimeout(() => {
+      if (wantId === id) opts.onError(150);
+    }, LOAD_TIMEOUT_MS);
     const onReady = () => {
+      clearLoadTimer();
       el.removeEventListener('canplay', onReady);
       if (wantId !== id) return; // a newer track was asked for meanwhile
       if (autoplay) void el.play().catch(() => {});
@@ -300,6 +339,7 @@ export function createAudioEngine(opts: Options) {
     stopVideo: () => {
       settling = false;
       clearEndTimer();
+      clearLoadTimer();
       el.pause();
       // Empty the buffer so a backgrounded element is not holding a stream.
       el.removeAttribute('src');
