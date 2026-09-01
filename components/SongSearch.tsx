@@ -230,13 +230,16 @@ export default function SongSearch() {
               </p>
               <ul className="space-y-0.5">
                 {results.map(({ item, where }) => (
-                  <li key={item.id || `${item.list}|${item.title}`}>
+                  <li
+                    key={item.id || `${item.list}|${item.title}`}
+                    className={`flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05] ${
+                      item.id !== '' && tracks[index]?.id === item.id ? 'bg-white/[0.08]' : ''
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => openSong(item)}
-                      className={`flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.05] ${
-                        item.id !== '' && tracks[index]?.id === item.id ? 'bg-white/[0.08]' : ''
-                      }`}
+                      className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
                     >
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[0.6875rem] text-cream-200">
                         <Play />
@@ -248,6 +251,16 @@ export default function SongSearch() {
                         </span>
                       </span>
                     </button>
+                    {/* The full options on an app-song hit too — add to queue,
+                        add to a playlist, share — like a song anywhere else. */}
+                    <RowMenu
+                      track={{
+                        ...(item.id ? { id: item.id } : {}),
+                        title: item.title,
+                        ...(item.artist ? { artist: item.artist } : {}),
+                        query: trackQuery(item.title, item.artist),
+                      }}
+                    />
                   </li>
                 ))}
               </ul>
