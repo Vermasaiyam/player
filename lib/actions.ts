@@ -1478,6 +1478,39 @@ export function destroyPlayer(): void {
 /** Where a previous session stopped: track, and seconds into it. */
 type Resume = { index: number; startAt: number };
 
+/**
+ * Does this text look like a link we can OPEN (a playlist/track/video URL or a
+ * Mehfil share link), rather than a song to search for? Pure, no side effects —
+ * so the search box can decide, per keystroke, whether to show an "Open link"
+ * card instead of text-searching a URL. Mirrors the app's looksLikeLink.
+ */
+export function isImportableLink(value: string): boolean {
+  const v = value.trim();
+  if (!v) return false;
+  const target = unwrapSelfLink(v) ?? v;
+  return !!parseSource(target) || !!parsePlaylistId(target) || !!parseVideoId(target);
+}
+
+/**
+ * Open a pasted/typed link — the shared body of the paste box and the search
+ * box's "Open link" card. Unwraps a Mehfil self-link, then imports (non-YouTube)
+ * or loads (YouTube) it. Returns the list key to open its detail screen, or null
+ * for a lone track/video. Counts as the autoplay-unlocking user gesture.
+ */
+export async function openPastedLink(
+  value: string,
+): Promise<{ ok: boolean; error?: string; detailKey?: string | null }> {
+  const v = value.trim();
+  if (!v) return { ok: false };
+  usePlayer.getState().set({ unlocked: true });
+  const target = unwrapSelfLink(v) ?? v;
+  const source = parseSource(target);
+  const result = source ? await loadImport(target, true) : loadList(target, true);
+  if (!result.ok) return { ok: false, error: result.error ?? 'Could not read that link.' };
+  const key = source ? (source.kind === 'track' ? null : target.trim()) : parsePlaylistId(target);
+  return { ok: true, detailKey: key };
+}
+
 export function loadList(
   input: string,
   autoplay = true,

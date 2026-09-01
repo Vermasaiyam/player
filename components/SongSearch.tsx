@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { openSong, playTasteTracks } from '@/lib/actions';
+import { openSong, playTasteTracks, isImportableLink, openPastedLink } from '@/lib/actions';
 import { rank } from '@/lib/fuzzy';
 import { readSongs, type IndexedSong } from '@/lib/songIndex';
 import { cacheAll } from '@/lib/trackCache';
 import type { LyricsResult } from '@/lib/lyrics';
-import { Play, Search } from '@/components/icons';
+import { Play, Search, Spinner } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
 import { thumbUrl, songTitleKey } from '@/lib/format';
@@ -56,6 +56,24 @@ export default function SongSearch() {
   const set = usePlayer((s) => s.set);
   const [query, setQuery] = useState('');
 
+  // A pasted/typed LINK isn't a song to search for — it gets an "Open link" card
+  // (opened on click, so an in-progress paste is never opened half-typed).
+  const link = useMemo(() => isImportableLink(query), [query]);
+  const [opening, setOpening] = useState(false);
+  const [linkErr, setLinkErr] = useState<string | null>(null);
+  const openLink = async () => {
+    setOpening(true);
+    setLinkErr(null);
+    const r = await openPastedLink(query);
+    setOpening(false);
+    if (r.ok) {
+      setQuery('');
+      set({ libraryOpen: false, ...(r.detailKey ? { detailKey: r.detailKey } : {}) });
+    } else {
+      setLinkErr(r.error ?? 'Could not read that link.');
+    }
+  };
+
   // Once per open rather than per keystroke: parsing the index on every letter
   // is what would make this feel slow.
   const songs = useMemo(() => readSongs(), [open]);
@@ -89,7 +107,7 @@ export default function SongSearch() {
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 2) {
+    if (q.length < 2 || isImportableLink(q)) {
       setSaavn([]);
       setSearching(false);
       return;
@@ -158,7 +176,31 @@ export default function SongSearch() {
         />
       </div>
 
-      {query.trim() && (
+      {query.trim() && link && (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => void openLink()}
+            disabled={opening}
+            className="glass flex w-full items-center gap-3 rounded-2xl p-3 text-left transition hover:bg-white/[0.05] disabled:opacity-60"
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold-400/15 text-gold-400">
+              {opening ? <Spinner className="text-[0.9375rem]" /> : <Play className="text-[0.8125rem]" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.8125rem] font-semibold text-cream-50">Open this link</span>
+              <span className="mt-0.5 block truncate text-[0.6875rem] text-cream-600">{query.trim()}</span>
+            </span>
+          </button>
+          {linkErr && (
+            <p role="alert" className="mt-2 px-1 text-[0.75rem] leading-relaxed text-red-300/90">
+              {linkErr}
+            </p>
+          )}
+        </div>
+      )}
+
+      {query.trim() && !link && (
         <>
           {artists.length > 0 && (
             <div className="mt-2">
