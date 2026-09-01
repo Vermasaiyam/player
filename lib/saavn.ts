@@ -1,4 +1,5 @@
 import { desEcbDecrypt } from './des';
+import { parseArtistToken } from './saavnArtist';
 import { singleflight } from './singleflight';
 import { clean, isShort, namesTheFilm, pickBest, titleSides, type SaavnSong } from './saavnMatch';
 
@@ -221,22 +222,84 @@ export async function searchSaavn(query: string, limit = 20): Promise<SaavnSearc
     if (!res.ok) return [];
     const body = (await res.json()) as { results?: unknown };
     if (!Array.isArray(body.results)) return [];
-    const out: SaavnSearchHit[] = [];
-    for (const r of body.results as Record<string, unknown>[]) {
-      const info = r?.more_info as Record<string, unknown> | undefined;
-      if (!info?.encrypted_media_url) continue; // unplayable
-      const title = decodeEntities(String(r?.title ?? '')).trim();
-      if (!title) continue;
-      out.push({
-        title,
-        artist: artistOf(r),
-        image: hiRes(String(r?.image ?? '')),
-        seconds: Number(info?.duration) || undefined,
-      });
-    }
-    return out;
+    return rowsToHits(body.results as Record<string, unknown>[]);
   } catch {
     return [];
+  }
+}
+
+/** JioSaavn song rows (search results OR an artist's topSongs — same shape) →
+ * playable display hits. */
+function rowsToHits(rows: Record<string, unknown>[]): SaavnSearchHit[] {
+  const out: SaavnSearchHit[] = [];
+  for (const r of rows) {
+    const info = r?.more_info as Record<string, unknown> | undefined;
+    if (!info?.encrypted_media_url) continue; // unplayable
+    const title = decodeEntities(String(r?.title ?? '')).trim();
+    if (!title) continue;
+    out.push({
+      title,
+      artist: artistOf(r),
+      image: hiRes(String(r?.image ?? '')),
+      seconds: Number(info?.duration) || undefined,
+    });
+  }
+  return out;
+}
+
+/**
+ * An ARTIST's real catalogue (top songs), for the artist screen. A plain
+ * {@link searchSaavn} of a bare artist name is a relevance search of the SONG
+ * index and returns the same 2–3 mega-hits repeated (e.g. "Arijit Singh" →
+ * "Apna Bana Le" ×15), which collapses to almost nothing after title dedup.
+ * This resolves the artist's URL token from a song's artistMap, then reads
+ * their artist page, which lists many distinct songs. Empty on any failure —
+ * the caller falls back to the plain search, so it is never *worse*.
+ */
+export async function artistSongsSaavn(name: string): Promise<SaavnSearchHit[]> {
+  const token = await artistToken(name);
+  if (!token) return [];
+  const url =
+    `https://www.jiosaavn.com/api.php?__call=webapi.get&type=artist&p=0&n_song=40` +
+    `&n_album=0&sub_type=&category=popularity&sort_order=desc&includeMetaTags=0` +
+    `&ctx=web6dot0&api_version=4&_format=json&_marker=0&token=${encodeURIComponent(token)}`;
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 86_400 },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { topSongs?: unknown };
+    const top = body.topSongs as { songs?: unknown } | unknown[] | undefined;
+    const songs = Array.isArray(top) ? top : (top as { songs?: unknown } | undefined)?.songs;
+    if (!Array.isArray(songs)) return [];
+    return rowsToHits(songs as Record<string, unknown>[]);
+  } catch {
+    return [];
+  }
+}
+
+/** An artist's URL token (last path segment of their perma_url), from a song
+ * search's artistMap by exact name. Null when no artist of that exact name is
+ * credited — the caller then falls back to the plain song search. */
+async function artistToken(name: string): Promise<string | null> {
+  const key = name.trim().toLowerCase();
+  if (!key) return null;
+  const url =
+    `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json` +
+    `&_marker=0&api_version=4&ctx=web6dot0&n=20&p=1&q=${encodeURIComponent(name)}`;
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 86_400 },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { results?: unknown };
+    return parseArtistToken(body.results, name);
+  } catch {
+    return null;
   }
 }
 

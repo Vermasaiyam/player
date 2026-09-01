@@ -10,17 +10,36 @@ import type { SaavnSearchHit } from '@/lib/saavn';
 const cache = new Map<string, SaavnSearchHit[]>();
 
 export async function searchSaavnClient(query: string): Promise<SaavnSearchHit[]> {
+  return fetchHits('/api/saavn-search', query, cache);
+}
+
+const artistCache = new Map<string, SaavnSearchHit[]>();
+
+/**
+ * An artist's real catalogue for the artist screen — many distinct songs, not
+ * the same mega-hit repeated (see lib/saavn artistSongsSaavn). Separate cache
+ * so it never collides with the plain search of the same name.
+ */
+export async function artistSongsClient(name: string): Promise<SaavnSearchHit[]> {
+  return fetchHits('/api/saavn-artist', name, artistCache);
+}
+
+async function fetchHits(
+  path: string,
+  query: string,
+  store: Map<string, SaavnSearchHit[]>,
+): Promise<SaavnSearchHit[]> {
   const q = query.trim();
   if (!q) return [];
   const key = q.toLowerCase();
-  const cached = cache.get(key);
+  const cached = store.get(key);
   if (cached) return cached;
   try {
     const data = await apiFetch<{ results?: SaavnSearchHit[] }>(
-      `/api/saavn-search?q=${encodeURIComponent(q)}`,
+      `${path}?q=${encodeURIComponent(q)}`,
     );
     const results = Array.isArray(data?.results) ? data.results : [];
-    cache.set(key, results);
+    store.set(key, results);
     return results;
   } catch {
     return [];

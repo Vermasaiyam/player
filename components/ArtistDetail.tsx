@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { searchSaavnClient } from '@/lib/saavnSearchClient';
+import { artistSongsClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
 import { trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
@@ -54,7 +54,7 @@ export default function ArtistDetail() {
     setLoading(true);
     if (body.current) body.current.scrollTop = 0;
     (async () => {
-      const hits = await searchSaavnClient(name);
+      const hits = await artistSongsClient(name);
       if (id !== reqId.current) return;
       // De-duplicate by song name so the artist's list isn't the same title as
       // many album/compilation versions (see songTitleKey).
