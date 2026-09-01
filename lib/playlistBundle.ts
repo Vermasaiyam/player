@@ -2,52 +2,7 @@
 
 import { isOwnList } from '@/lib/ownLists';
 import { toast } from '@/lib/toast';
-import { copy } from '@/lib/shareClient';
-import { likedSongs, usePlayer, type OwnTrack, type SavedList } from '@/store/player';
-
-/**
- * Share the listener's Liked Songs as a playlist — one link that carries every
- * liked song, so opening it recreates them in the recipient's library (as a
- * "Liked Songs" playlist). Treats Liked like any own list: it rides the same
- * bundle transport as "Share all". Signed in gives a short `?s=` link; otherwise
- * the self-contained `?bundle=` one.
- */
-export async function shareLikedSongs(): Promise<void> {
-  const st = usePlayer.getState();
-  const liked = likedSongs(st.songs);
-  if (!liked.length) {
-    toast('Like a few songs first, then share them.', 'info');
-    return;
-  }
-  const list: SavedList = {
-    list: 'mehfil:liked-share',
-    title: 'Liked Songs',
-    count: liked.length,
-    savedAt: Date.now(),
-    source: 'own',
-    tracks: liked.map((e): OwnTrack => ({
-      id: e.v,
-      title: e.t,
-      ...(e.a ? { artist: e.a } : {}),
-      ...(e.u ? { art: e.u } : {}),
-    })),
-  };
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const url = await buildShareAllUrl(origin, [list]);
-  try {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      await navigator.share({ title: 'My Liked Songs on Mehfil', url });
-      return;
-    }
-  } catch {
-    /* the reader dismissed the share sheet, or it isn't available — copy instead */
-  }
-  const ok = await copy(url);
-  toast(
-    ok ? 'Link copied — whoever opens it gets your liked songs.' : url,
-    ok ? 'ok' : 'info',
-  );
-}
+import { usePlayer, type OwnTrack, type SavedList } from '@/store/player';
 
 /**
  * Sharing the WHOLE library in one link — the recipient opens it and copies

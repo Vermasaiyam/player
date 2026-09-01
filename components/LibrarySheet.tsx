@@ -21,7 +21,6 @@ import TasteShelf from '@/components/TasteShelf';
 import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { listShareUrl, performShare } from '@/lib/shareClient';
-import { shareLikedSongs } from '@/lib/playlistBundle';
 import { shareText } from '@/lib/share';
 import { shareQuote } from '@/lib/quotes';
 
@@ -216,7 +215,7 @@ export default function LibrarySheet() {
           action={
             <button
               type="button"
-              onClick={() => void shareLikedSongs()}
+              onClick={() => set({ shareOpen: 'liked' })}
               {...labelled('Share your liked songs')}
               className="flex items-center gap-1 text-[0.6875rem] text-cream-400 transition hover:text-cream-100"
             >

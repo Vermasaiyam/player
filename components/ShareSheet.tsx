@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { usePlayer } from '@/store/player';
+import { useEffect, useMemo, useState } from 'react';
+import { likedSongs, usePlayer, type SavedList } from '@/store/player';
 import Sheet from '@/components/Sheet';
 import { renderShareCard, type ShareCardSpec } from '@/lib/shareCard';
 import { shareCardImage, shareUrlFor, songShareUrl, listShareUrl, copy } from '@/lib/shareClient';
@@ -40,7 +40,28 @@ export default function ShareSheet() {
   const listArt = usePlayer((s) => s.listArt);
   const user = usePlayer((s) => s.user);
   const library = usePlayer((s) => s.library);
+  const songsMap = usePlayer((s) => s.songs);
   const jamCode = usePlayer((s) => s.jam?.code ?? null);
+
+  // Liked Songs, shared as a playlist (kind 'liked'): the card shows the liked
+  // covers, and the link carries every liked song through the bundle transport.
+  const liked = useMemo(() => likedSongs(songsMap), [songsMap]);
+  const likedList: SavedList = useMemo(
+    () => ({
+      list: 'mehfil:liked-share',
+      title: 'Liked Songs',
+      count: liked.length,
+      savedAt: Date.now(),
+      source: 'own',
+      tracks: liked.map((e) => ({
+        id: e.v,
+        title: e.t,
+        ...(e.a ? { artist: e.a } : {}),
+        ...(e.u ? { art: e.u } : {}),
+      })),
+    }),
+    [liked],
+  );
 
   const [card, setCard] = useState<{ url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -109,7 +130,17 @@ export default function ShareSheet() {
               songs: allSongs,
               footer: `${allCount} ${allCount === 1 ? 'playlist' : 'playlists'}`,
             }
-          : kind === 'song'
+          : kind === 'liked'
+            ? {
+                // The card renders playlist-style; the outer kind drives the link.
+                kind: 'playlists' as const,
+                title: 'Liked Songs',
+                subtitle: `${liked.length} ${liked.length === 1 ? 'song' : 'songs'} on Mehfil`,
+                cover: liked[0] ? (liked[0].u ?? thumbUrl(liked[0].v)) : null,
+                songs: liked.slice(0, 4).map((e) => ({ id: e.v, title: e.t, artist: e.a })),
+                footer: `${liked.length} ${liked.length === 1 ? 'song' : 'songs'}`,
+              }
+        : kind === 'song'
             ? {
                 kind,
                 title: shortTitle(song?.title ?? 'This song'),
@@ -150,7 +181,7 @@ export default function ShareSheet() {
     };
     // The spec is derived from these; re-render when any of them change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name, jamCode, allCount]);
+  }, [kind, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name, jamCode, allCount, liked.length]);
 
   // The link to send, computed up front (the share-all bundle needs an async
   // build) so the Share tap does no async work before navigator.share.
@@ -162,6 +193,8 @@ export default function ShareSheet() {
       if (kind === 'jam') u = jamCode ? `${SITE_URL}/?jam=${jamCode}` : SITE_URL;
       else if (kind === 'playlists')
         u = await buildShareAllUrl(typeof window !== 'undefined' ? window.location.origin : '', library);
+      else if (kind === 'liked')
+        u = await buildShareAllUrl(typeof window !== 'undefined' ? window.location.origin : '', [likedList]);
       else if (kind === 'app') u = shareUrlFor('app');
       else if (kind === 'song') u = songShareUrl(song?.id);
       else if (shareList) u = listShareUrl(shareList) ?? shareUrlFor('playlist');
@@ -172,7 +205,7 @@ export default function ShareSheet() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, jamCode, shareList?.list, song?.id, allCount]);
+  }, [kind, jamCode, shareList?.list, song?.id, allCount, liked.length]);
 
   const close = () => set({ shareOpen: null, shareSong: null, shareList: null });
 
@@ -198,6 +231,13 @@ export default function ShareSheet() {
       return {
         title: 'My Mehfil playlists',
         text: `🎶 My ${allCount} Mehfil playlist${allCount === 1 ? '' : 's'} — open this to copy them all in one go.`,
+        url: link,
+      };
+    }
+    if (kind === 'liked') {
+      return {
+        title: 'My Liked Songs on Mehfil',
+        text: `❤️ My ${liked.length} liked song${liked.length === 1 ? '' : 's'} — open this to get them all.`,
         url: link,
       };
     }

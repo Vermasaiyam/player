@@ -324,7 +324,7 @@ type State = {
    *  detailKey) — never persisted. */
   artistView: string | null;
   /** Which share card sheet is open, or null. */
-  shareOpen: 'playlist' | 'song' | 'app' | 'jam' | 'playlists' | null;
+  shareOpen: 'playlist' | 'song' | 'app' | 'jam' | 'playlists' | 'liked' | null;
   /** A specific song to share (song kind), when it isn't the playing one. */
   shareSong: OwnTrack | null;
   /** A specific list to share (playlist kind), when it isn't the playing one. */

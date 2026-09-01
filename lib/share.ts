@@ -9,7 +9,7 @@
  * No imports, so the wording is testable directly.
  */
 
-export type ShareKind = 'playlist' | 'song' | 'app';
+export type ShareKind = 'playlist' | 'song' | 'app' | 'liked';
 
 export type Share = {
   title: string;
