@@ -31,7 +31,7 @@ export default function MiniPlayer() {
   const listArt = usePlayer((s) => s.listArt);
   const videoMode = usePlayer((s) => s.videoMode);
   const homeOpen = usePlayer((s) => s.homeOpen);
-  const detailOpen = usePlayer((s) => s.detailKey !== null);
+  const detailOpen = usePlayer((s) => s.detailKey !== null || s.artistView !== null);
   const seek = usePlayer((s) => s.seek);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);

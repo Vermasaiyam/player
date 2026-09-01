@@ -16,15 +16,34 @@ import type { Track } from '@/store/player';
  * gated by `artistView`, opened by tapping an artist avatar anywhere. Mirrors
  * PlaylistDetail's overlay pattern (z below the mini player, Escape to close).
  */
+/** A uniform (Fisher-Yates) shuffle — a random comparator to sort() is biased. */
+function shuffled<T>(items: T[]): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 export default function ArtistDetail() {
   const name = usePlayer((s) => s.artistView);
   const set = usePlayer((s) => s.set);
+  const videoMode = usePlayer((s) => s.videoMode);
 
   const open = name !== null;
   const [tracks, setTracks] = useState<Track[]>([]);
   const [loading, setLoading] = useState(false);
   const reqId = useRef(0);
   const body = useRef<HTMLDivElement>(null);
+
+  // Leave theater mode while this overlay is open — otherwise the full-screen
+  // video renders behind it and the two read as one merged screen. Subscribes
+  // to videoMode (not just open), so turning video on WHILE the overlay is up
+  // (the global "v" key) is undone too. Mirrors PlaylistDetail.
+  useEffect(() => {
+    if (open && videoMode) set({ videoMode: false });
+  }, [open, videoMode, set]);
 
   // One live search per artist, superseded if the artist changes mid-flight.
   useEffect(() => {
@@ -103,7 +122,7 @@ export default function ArtistDetail() {
               <div className="mt-4 flex items-center justify-center gap-5">
                 <button
                   type="button"
-                  onClick={() => playTasteTracks([...tracks].sort(() => Math.random() - 0.5), 0, name)}
+                  onClick={() => playTasteTracks(shuffled(tracks), 0, name)}
                   {...labelled('Shuffle')}
                   className="icon-btn h-11 w-11 text-[1.25rem] text-cream-200"
                 >

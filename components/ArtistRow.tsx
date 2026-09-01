@@ -13,7 +13,7 @@ import { dedupeArtists, type ArtistCircle } from '@/lib/artistCircles';
  */
 export function ArtistCover({ img, label, size }: { img?: string; label: string; size: number }) {
   const [ok, setOk] = useState(true);
-  const ch = (label.trim()[0] ?? '♪').toUpperCase();
+  const ch = ([...label.trim()][0] ?? '♪').toUpperCase();
   return (
     <div
       className="relative shrink-0 overflow-hidden rounded-full"
