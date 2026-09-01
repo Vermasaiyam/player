@@ -200,10 +200,21 @@ export function RowMenu({ track }: { track: Track }) {
     ...(track.art ? { art: track.art } : {}),
   });
 
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+
   const addToPlaylist = async () => {
     let id = track.id;
     if (!id) id = (await resolveQuery(track.query ?? trackQuery(track.title ?? '', track.artist))) ?? undefined;
     set({ addingSong: { ...asOwnTrack(), ...(id ? { id } : {}) } });
+  };
+
+  // A query-track has no id, and a like is keyed by it — resolve one first, else
+  // the like silently does nothing (the app had the same bug).
+  const addToLiked = async () => {
+    let id = track.id;
+    if (!id) id = (await resolveQuery(track.query ?? trackQuery(track.title ?? '', track.artist))) ?? undefined;
+    if (!id) return;
+    toggleLikeSong({ ...asOwnTrack(), id });
   };
 
   return (
@@ -221,6 +232,7 @@ export function RowMenu({ track }: { track: Track }) {
           <button type="button" aria-hidden className="fixed inset-0 z-40 cursor-default" onClick={close} tabIndex={-1} />
           <div className="absolute right-0 top-10 z-50 w-52 overflow-hidden rounded-xl bg-ink-800 py-1 shadow-xl ring-1 ring-white/10">
             <MenuRow icon={<List className="text-[0.8125rem]" />} label="Add to queue" onClick={() => { appendTracks([track]); close(); }} />
+            <MenuRow icon={<Heart className="text-[0.8125rem]" />} label="Add to liked" onClick={() => { void addToLiked(); close(); }} />
             <MenuRow icon={<Plus className="text-[0.8125rem]" />} label="Add to playlist" onClick={() => { void addToPlaylist(); close(); }} />
             <MenuRow icon={<Share className="text-[0.8125rem]" />} label="Share" onClick={() => { set({ shareOpen: 'song', shareSong: asOwnTrack() }); close(); }} />
           </div>
