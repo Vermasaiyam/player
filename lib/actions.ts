@@ -1150,17 +1150,21 @@ function onStateChange(player: YT.Player, state: number): void {
       return;
     }
 
-    // A LONE SONG THAT JUST ENDED flows into the saved library rather than
-    // stopping dead — the "stuck on one song" case, for both engines. Only a
-    // single-song queue with Repeat off: a real playlist keeps its own ending.
-    if (s.tracks.length <= 1 && s.repeat === 'off' && continueIntoLibrary()) return;
-
     // Radio-or-stop at a true end (no queue left, Repeat off) — shared by both
     // modes. Pause only if radio can't fetch (offline / a miss).
     const endHere = () =>
       void playRadio().then((ok) => {
         if (!ok) usePlayer.getState().set({ playing: false, intent: 'pause' });
       });
+
+    // A LONE SONG THAT JUST ENDED continues into a RADIO seeded from it (its
+    // artist) rather than jumping to a saved playlist the listener has usually
+    // already heard — so a searched song flows into more of that artist's music
+    // and exploration keeps going. Only a single-song queue with Repeat off.
+    if (s.tracks.length <= 1 && s.repeat === 'off') {
+      endHere();
+      return;
+    }
 
     if (s.mode === 'virtual') {
       // Shuffle ends its pass when every playable track has been served: Repeat
@@ -2585,12 +2589,20 @@ export function recommendedList() {
  */
 export async function playRadio(): Promise<boolean> {
   const s = usePlayer.getState();
+  const seeds: string[] = [];
+  // The song that just played leads the seeds — so a radio after a searched
+  // song explores THAT artist first, matching what the listener just chose,
+  // rather than an unrelated top artist from their history.
+  const curArtist = s.tracks[s.index]?.artist?.trim();
+  if (curArtist) seeds.push(curArtist);
   const tally = new Map<string, number>();
   for (const e of Object.values(s.songs)) {
     const a = e.a?.trim();
     if (a) tally.set(a, (tally.get(a) ?? 0) + 1);
   }
-  const seeds = [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([a]) => a);
+  for (const [a] of [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3)) {
+    if (!seeds.includes(a)) seeds.push(a);
+  }
   for (const t of s.tracks) {
     const a = t.artist?.trim();
     if (a && !seeds.includes(a)) seeds.push(a);
