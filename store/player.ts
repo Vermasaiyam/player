@@ -784,7 +784,14 @@ export const usePlayer = create<State & Actions>()(
 
         // The order is ours from here, or the embed would keep playing its own.
         detachQueue();
-        set({ tracks: [...get().tracks, ...fresh], truncated: false });
+        // Insert right AFTER the current song (Spotify's "play next" / manual
+        // queue) rather than at the very end, so an "Add to queue" plays next in
+        // the queue you're building. The current index is unchanged (we insert
+        // after it), so "now playing" still points at the same song.
+        const cur = get().index;
+        const q = get().tracks.slice();
+        q.splice(cur + 1, 0, ...fresh);
+        set({ tracks: q, truncated: false });
 
         /**
          * MERGING INTO A SAVED PLAYLIST CHANGES THE PLAYLIST.
