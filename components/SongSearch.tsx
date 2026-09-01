@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { openSong } from '@/lib/actions';
+import { openSong, playTasteTracks } from '@/lib/actions';
 import { rank } from '@/lib/fuzzy';
 import { readSongs, type IndexedSong } from '@/lib/songIndex';
 import { cacheAll } from '@/lib/trackCache';
@@ -11,10 +11,16 @@ import { Play, Search } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
 import { thumbUrl } from '@/lib/format';
+import { searchSaavnClient } from '@/lib/saavnSearchClient';
+import { trackQuery } from '@/lib/resolveClient';
+import type { SaavnSearchHit } from '@/lib/saavn';
 
 /**
- * Search every song this browser has played, across all playlists — and the
- * words inside them, where those words are already here.
+ * Search — your own songs AND the wider catalogue, like Spotify. Your played
+ * songs (across every opened playlist) and their lyrics, where cached, are
+ * matched locally and instantly; a debounced JioSaavn search adds catalogue
+ * results beneath. Tapping a library hit jumps into its list; tapping a
+ * catalogue hit plays it.
  *
  * ON LYRICS, honestly: lyrics are searched for songs whose lyrics have been
  * OPENED at some point, because those are cached locally. Searching the words
@@ -22,8 +28,6 @@ import { thumbUrl } from '@/lib/format';
  * hundreds of requests to a free, volunteer-run service, and a search box that
  * stalls for a minute. So the panel says which songs it could search rather
  * than quietly returning nothing for the rest.
- *
- * Everything here runs against local storage. No request is made while typing.
  */
 export default function SongSearch() {
   const tracks = usePlayer((s) => s.tracks);
@@ -65,21 +69,59 @@ export default function SongSearch() {
     [query, songs],
   );
 
+  // The wider catalogue, debounced — so the search covers songs you've never
+  // played, not just your own. Never throws (searchSaavnClient returns []).
+  const [saavn, setSaavn] = useState<SaavnSearchHit[]>([]);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setSaavn([]);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(async () => {
+      const hits = await searchSaavnClient(q);
+      if (live) setSaavn(hits);
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [query]);
+
+  const playHit = (h: SaavnSearchHit) =>
+    playTasteTracks(
+      [
+        {
+          title: h.title,
+          ...(h.artist ? { artist: h.artist } : {}),
+          ...(h.image ? { art: h.image } : {}),
+          ...(h.seconds ? { seconds: h.seconds } : {}),
+          query: trackQuery(h.title, h.artist),
+          saavn: true,
+        },
+      ],
+      0,
+      h.title,
+    );
+
   // Spotify-style: the artists present in the matches, as circular chips above
-  // the songs. Derived from the results (distinct artists, first-seen), each
-  // with one of that artist's covers. Tapping opens the artist's songs.
+  // the songs. Drawn from your own results first, then the catalogue hits
+  // (distinct artists, first-seen), each with one of that artist's covers.
+  // Tapping opens the artist's songs.
   const artists = useMemo(() => {
     const seen = new Set<string>();
     const out: { name: string; art?: string }[] = [];
-    for (const { item } of results) {
-      const a = item.artist?.trim();
-      if (!a || seen.has(a.toLowerCase())) continue;
+    const add = (name: string | undefined, art?: string) => {
+      const a = name?.trim();
+      if (!a || seen.has(a.toLowerCase()) || out.length >= 8) return;
       seen.add(a.toLowerCase());
-      out.push(item.id ? { name: a, art: thumbUrl(item.id) } : { name: a });
-      if (out.length >= 6) break;
-    }
+      out.push(art ? { name: a, art } : { name: a });
+    };
+    for (const { item } of results) add(item.artist, item.id ? thumbUrl(item.id) : undefined);
+    for (const h of saavn) add(h.artist, h.image);
     return out;
-  }, [results]);
+  }, [results, saavn]);
 
   const withLyrics = Object.keys(lyrics).length;
 
@@ -94,8 +136,8 @@ export default function SongSearch() {
           autoComplete="off"
           spellCheck={false}
           maxLength={120}
-          placeholder="Search your songs"
-          {...labelled('Search every song you have played')}
+          placeholder="What do you want to listen to?"
+          {...labelled('Search songs, artists and your library')}
           className="min-w-0 flex-1 bg-transparent py-2 text-[0.8125rem] text-cream-50 outline-none placeholder:text-cream-600"
         />
       </div>
@@ -122,37 +164,79 @@ export default function SongSearch() {
               </div>
             </div>
           )}
-          {results.length === 0 ? (
-            <p className="px-2 py-4 text-[0.75rem] leading-relaxed text-cream-600">
-              Nothing matched. Only playlists you have opened can be searched — this browser has
-              {' '}
-              {songs.length} song{songs.length === 1 ? '' : 's'} indexed
-              {withLyrics > 0 && `, ${withLyrics} of them with lyrics`}.
-            </p>
-          ) : (
-            <ul className="mt-2 space-y-0.5">
-              {results.map(({ item, where }) => (
-                <li key={item.id || `${item.list}|${item.title}`}>
-                  <button
-                    type="button"
-                    onClick={() => openSong(item)}
-                    className={`flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.05] ${
-                      item.id !== '' && tracks[index]?.id === item.id ? 'bg-white/[0.08]' : ''
-                    }`}
-                  >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[0.6875rem] text-cream-200">
-                      <Play />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[0.8125rem] text-cream-50">{item.title}</span>
-                      <span className="mt-0.5 block truncate text-[0.6875rem] text-cream-600">
-                        {[item.artist, item.listTitle, where].filter(Boolean).join(' · ')}
+          {/* Your library — instant, local. */}
+          {results.length > 0 && (
+            <>
+              <p className="mb-1 mt-3 px-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cream-500">
+                From your library
+              </p>
+              <ul className="space-y-0.5">
+                {results.map(({ item, where }) => (
+                  <li key={item.id || `${item.list}|${item.title}`}>
+                    <button
+                      type="button"
+                      onClick={() => openSong(item)}
+                      className={`flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.05] ${
+                        item.id !== '' && tracks[index]?.id === item.id ? 'bg-white/[0.08]' : ''
+                      }`}
+                    >
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[0.6875rem] text-cream-200">
+                        <Play />
                       </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[0.8125rem] text-cream-50">{item.title}</span>
+                        <span className="mt-0.5 block truncate text-[0.6875rem] text-cream-600">
+                          {[item.artist, item.listTitle, where].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {/* The wider catalogue — JioSaavn. */}
+          {saavn.length > 0 && (
+            <>
+              <p className="mb-1 mt-3 px-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cream-500">
+                Songs
+              </p>
+              <ul className="space-y-0.5">
+                {saavn.map((h, i) => (
+                  <li key={`${h.title}-${i}`}>
+                    <button
+                      type="button"
+                      onClick={() => playHit(h)}
+                      className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.05]"
+                    >
+                      <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                        {h.image && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={h.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[0.8125rem] text-cream-50">{h.title}</span>
+                        {h.artist && (
+                          <span className="mt-0.5 block truncate text-[0.6875rem] text-cream-600">
+                            Song · {h.artist}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {/* Only when nothing matched anywhere. */}
+          {results.length === 0 && saavn.length === 0 && (
+            <p className="px-2 py-4 text-[0.75rem] leading-relaxed text-cream-600">
+              Nothing matched yet. Your library has {songs.length} song{songs.length === 1 ? '' : 's'} indexed
+              {withLyrics > 0 && `, ${withLyrics} of them with lyrics`} — keep typing to search the wider catalogue.
+            </p>
           )}
         </>
       )}
