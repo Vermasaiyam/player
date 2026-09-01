@@ -6,7 +6,7 @@ import { genreById, POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
-import { Heart } from '@/components/icons';
+import { Heart, List, More, Plus, Share } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import type { Track } from '@/store/player';
 
@@ -155,14 +155,88 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
                 onClick={() => void likeRow(i)}
                 aria-pressed={liked}
                 {...labelled(liked ? 'Unlike' : 'Like')}
-                className="mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full"
               >
                 <Heart className={liked ? 'fill-current text-gold-400' : 'text-cream-400'} />
               </button>
+              <RowMenu track={t} />
             </li>
           );
         })}
       </ol>
     </section>
+  );
+}
+
+/**
+ * The "…" menu on a shelf row, so a Popular/Made-for-you song has the same
+ * actions as a song anywhere else: add to queue, add to a playlist, share.
+ * These are query-tracks (no id yet); add-to-playlist resolves one on demand.
+ */
+function RowMenu({ track }: { track: Track }) {
+  const [open, setOpen] = useState(false);
+  const appendTracks = usePlayer((s) => s.appendTracks);
+  const set = usePlayer((s) => s.set);
+  const close = () => setOpen(false);
+
+  // A user scroll/gesture closes the menu (it would otherwise float off its row).
+  useEffect(() => {
+    if (!open) return;
+    const c = () => setOpen(false);
+    window.addEventListener('wheel', c, true);
+    window.addEventListener('touchmove', c, true);
+    return () => {
+      window.removeEventListener('wheel', c, true);
+      window.removeEventListener('touchmove', c, true);
+    };
+  }, [open]);
+
+  const asOwnTrack = () => ({
+    ...(track.id ? { id: track.id } : {}),
+    title: track.title ?? '',
+    ...(track.artist ? { artist: track.artist } : {}),
+    ...(track.art ? { art: track.art } : {}),
+  });
+
+  const addToPlaylist = async () => {
+    let id = track.id;
+    if (!id) id = (await resolveQuery(track.query ?? trackQuery(track.title ?? '', track.artist))) ?? undefined;
+    set({ addingSong: { ...asOwnTrack(), ...(id ? { id } : {}) } });
+  };
+
+  return (
+    <span className="relative mr-1">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        {...labelled(`More options for ${track.title}`)}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-cream-400 transition hover:bg-white/[0.08] hover:text-cream-100"
+      >
+        <More className="text-[0.9rem]" />
+      </button>
+      {open && (
+        <>
+          <button type="button" aria-hidden className="fixed inset-0 z-40 cursor-default" onClick={close} tabIndex={-1} />
+          <div className="absolute right-0 top-10 z-50 w-52 overflow-hidden rounded-xl bg-ink-800 py-1 shadow-xl ring-1 ring-white/10">
+            <MenuRow icon={<List className="text-[0.8125rem]" />} label="Add to queue" onClick={() => { appendTracks([track]); close(); }} />
+            <MenuRow icon={<Plus className="text-[0.8125rem]" />} label="Add to playlist" onClick={() => { void addToPlaylist(); close(); }} />
+            <MenuRow icon={<Share className="text-[0.8125rem]" />} label="Share" onClick={() => { set({ shareOpen: 'song', shareSong: asOwnTrack() }); close(); }} />
+          </div>
+        </>
+      )}
+    </span>
+  );
+}
+
+function MenuRow({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 px-3 py-2 text-left text-[0.8125rem] text-cream-100 transition hover:bg-white/[0.06]"
+    >
+      <span className="grid w-4 place-items-center text-cream-400">{icon}</span>
+      {label}
+    </button>
   );
 }
