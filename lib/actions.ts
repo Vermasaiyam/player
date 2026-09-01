@@ -2059,6 +2059,14 @@ async function beginVirtualQueue(
       ? Math.floor(Math.random() * tracks.length)
       : 0);
 
+  // A user-opened playlist plays now; the prepared manual queue keeps following
+  // the current song. Only the plain, non-shuffle, non-resume open (index 0) —
+  // a session resume has no pending manual queue anyway, and shuffle picks a
+  // random start where a fixed "after current" insert would be surprising.
+  if (!resume && !usePlayer.getState().shuffle) {
+    usePlayer.getState().injectManualQueue();
+  }
+
   /**
    * Not unlocked yet — the usual case for a link opened cold, since browsers
    * refuse sound to a page nobody has touched. Nothing more to do here: the
@@ -2675,6 +2683,8 @@ export function playTasteTracks(tracks: Track[], startIndex = 0, title = 'Made f
     backgroundUnavailable: false,
     intent: 'play',
   });
+  // The new song plays now; a prepared manual queue keeps following it.
+  usePlayer.getState().injectManualQueue();
   kickVirtualPlayback(at);
 }
 

@@ -199,6 +199,15 @@ type State = {
   index: number;
   truncated: boolean;
   mode: QueueMode;
+  /**
+   * Songs the listener explicitly added via "Add to queue" that haven't played
+   * yet — a Spotify-style manual queue. They play right after the current song,
+   * and SURVIVE a new context: playing a searched song or opening another
+   * playlist re-inserts them after the new song (injectManualQueue), so a
+   * prepared queue is never wiped. Runtime-only, never persisted; each is
+   * dropped from here as it is reached (recordPlay).
+   */
+  manualQueue: Track[];
   /** Where a virtual queue came from, so it can be shared and re-opened. */
   sourceUrl: string | null;
 
@@ -368,6 +377,12 @@ type Actions = {
   moveTrack: (from: number, to: number) => void;
   /** Appends songs to the queue. Returns how many were actually new. */
   appendTracks: (tracks: Track[]) => number;
+  /**
+   * Re-insert the still-pending manual queue right after the current song —
+   * called after a NEW context replaces the queue, so an "Add to queue" list
+   * keeps following whatever plays. A no-op when nothing is pending.
+   */
+  injectManualQueue: () => void;
   /** Takes the queue off the embed's playlist so we own the order. */
   detachQueue: () => void;
   /** Virtual-queue only: resolve (if needed) and play the entry at `index`. */
@@ -565,6 +580,7 @@ export const usePlayer = create<State & Actions>()(
       tracks: [],
       index: 0,
       truncated: false,
+      manualQueue: [],
       mode: 'yt',
       sourceUrl: null,
 
@@ -791,7 +807,10 @@ export const usePlayer = create<State & Actions>()(
         const cur = get().index;
         const q = get().tracks.slice();
         q.splice(cur + 1, 0, ...fresh);
-        set({ tracks: q, truncated: false });
+        // Remember them as the manual queue, so they survive a later new context
+        // (a search / another playlist) — see injectManualQueue.
+        const manualQueue = [...get().manualQueue, ...fresh];
+        set({ tracks: q, truncated: false, manualQueue });
 
         /**
          * MERGING INTO A SAVED PLAYLIST CHANGES THE PLAYLIST.
@@ -807,6 +826,20 @@ export const usePlayer = create<State & Actions>()(
 
         track('append_tracks', { count: fresh.length, own: saved });
         return fresh.length;
+      },
+
+      injectManualQueue: () => {
+        const { manualQueue, tracks, index } = get();
+        if (!manualQueue.length) return;
+        // Only the ones not already in the new queue (dedup by sameSong), so a
+        // context that already contains a manual song doesn't double it.
+        const pending = manualQueue.filter((m) => !tracks.some((t) => sameSong(t, m)));
+        if (!pending.length) return;
+        // The order is ours now; splice right after the current song.
+        get().detachQueue();
+        const q = get().tracks.slice();
+        q.splice(index + 1, 0, ...pending);
+        set({ tracks: q, truncated: false });
       },
 
       moveTrack: (from, to) => {
@@ -1153,7 +1186,10 @@ export const usePlayer = create<State & Actions>()(
           // correctly out-vote it and restore the song to history.
           ...(existing?.r ? { r: existing.r } : {}),
         };
-        set({ songs: trimSongs({ ...cur, [id]: entry }) });
+        // A manually-queued song that's now playing has been consumed — drop it
+        // so it isn't re-inserted after the next context change.
+        const manualQueue = get().manualQueue.filter((m) => !sameSong(m, track));
+        set({ songs: trimSongs({ ...cur, [id]: entry }), manualQueue });
 
         // A song played on its OWN — a search, or a link holding one track — is
         // collected into "Mixes" rather than becoming its own one-track playlist.
