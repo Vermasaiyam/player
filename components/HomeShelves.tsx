@@ -203,7 +203,7 @@ export default function HomeShelves() {
         </button>
       )}
       {onRepeat && (
-        <Shelf title="Made for you">
+        <Shelf title="On Repeat">
           <button
             type="button"
             onClick={openOnRepeat}
