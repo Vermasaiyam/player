@@ -256,11 +256,11 @@ function rowsToHits(rows: Record<string, unknown>[]): SaavnSearchHit[] {
  * their artist page, which lists many distinct songs. Empty on any failure —
  * the caller falls back to the plain search, so it is never *worse*.
  */
-export async function artistSongsSaavn(name: string): Promise<SaavnSearchHit[]> {
+export async function artistSongsSaavn(name: string, page = 0): Promise<SaavnSearchHit[]> {
   const token = await artistToken(name);
   if (!token) return [];
   const url =
-    `https://www.jiosaavn.com/api.php?__call=webapi.get&type=artist&p=0&n_song=40` +
+    `https://www.jiosaavn.com/api.php?__call=webapi.get&type=artist&p=${page}&n_song=50` +
     `&n_album=0&sub_type=&category=popularity&sort_order=desc&includeMetaTags=0` +
     `&ctx=web6dot0&api_version=4&_format=json&_marker=0&token=${encodeURIComponent(token)}`;
   try {

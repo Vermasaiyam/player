@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { artistSongsClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
@@ -35,8 +35,31 @@ export default function ArtistDetail() {
   const open = name !== null;
   const [tracks, setTracks] = useState<Track[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(0);
+  const hasMore = useRef(true);
+  const seen = useRef<Set<string>>(new Set()); // songTitleKey — dedupe across pages
   const reqId = useRef(0);
   const body = useRef<HTMLDivElement>(null);
+
+  // Map catalogue hits to tracks, dropping any whose title is already shown.
+  const hitsToTracks = (hits: { title: string; artist?: string; image?: string; seconds?: number }[]) => {
+    const out: Track[] = [];
+    for (const h of hits) {
+      const k = songTitleKey(h.title);
+      if (!k || seen.current.has(k)) continue;
+      seen.current.add(k);
+      out.push({
+        title: h.title,
+        ...(h.artist ? { artist: h.artist } : {}),
+        ...(h.image ? { art: h.image } : {}),
+        ...(h.seconds ? { seconds: h.seconds } : {}),
+        query: trackQuery(h.title, h.artist),
+        saavn: true, // a real JioSaavn credit — resolve JioSaavn-first
+      });
+    }
+    return out;
+  };
 
   // Leave theater mode while this overlay is open — otherwise the full-screen
   // video renders behind it and the two read as one merged screen. Subscribes
@@ -46,39 +69,55 @@ export default function ArtistDetail() {
     if (open && videoMode) set({ videoMode: false });
   }, [open, videoMode, set]);
 
-  // One live search per artist, superseded if the artist changes mid-flight.
+  // First page per artist, superseded if the artist changes mid-flight.
   useEffect(() => {
     if (!open || !name) return;
     const id = ++reqId.current;
+    seen.current = new Set();
+    hasMore.current = true;
     setTracks([]);
+    setPage(0);
     setLoading(true);
     if (body.current) body.current.scrollTop = 0;
     (async () => {
-      const hits = await artistSongsClient(name);
+      const hits = await artistSongsClient(name, 0);
       if (id !== reqId.current) return;
-      // De-duplicate by song name so the artist's list isn't the same title as
-      // many album/compilation versions (see songTitleKey).
-      const seen = new Set<string>();
-      setTracks(
-        hits
-          .filter((h) => {
-            const k = songTitleKey(h.title);
-            if (!k || seen.has(k)) return false;
-            seen.add(k);
-            return true;
-          })
-          .map((h) => ({
-            title: h.title,
-            ...(h.artist ? { artist: h.artist } : {}),
-            ...(h.image ? { art: h.image } : {}),
-            ...(h.seconds ? { seconds: h.seconds } : {}),
-            query: trackQuery(h.title, h.artist),
-            saavn: true, // a real JioSaavn credit — resolve JioSaavn-first
-          })),
-      );
+      setTracks(hitsToTracks(hits));
+      hasMore.current = hits.length > 0; // no first page → nothing to page through
       setLoading(false);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, name]);
+
+  // Load the next page (infinite scroll), appending only songs not already shown.
+  const loadMore = useCallback(async () => {
+    if (!name || loading || loadingMore || !hasMore.current) return;
+    const id = reqId.current;
+    setLoadingMore(true);
+    const next = page + 1;
+    const hits = await artistSongsClient(name, next);
+    if (id !== reqId.current) {
+      setLoadingMore(false);
+      return;
+    }
+    const fresh = hitsToTracks(hits);
+    setPage(next);
+    setTracks((cur) => [...cur, ...fresh]);
+    if (hits.length === 0 || fresh.length === 0) hasMore.current = false; // exhausted
+    setLoadingMore(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, page, loading, loadingMore]);
+
+  // Fire loadMore as the scroll nears the bottom of the overlay.
+  useEffect(() => {
+    const el = body.current;
+    if (!el || !open) return;
+    const onScroll = () => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 500) void loadMore();
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [open, loadMore]);
 
   // Escape to close, matching the sheets and PlaylistDetail.
   useEffect(() => {
@@ -183,6 +222,9 @@ export default function ArtistDetail() {
                 ))
               )}
             </ol>
+            {loadingMore && (
+              <p className="py-6 text-center text-[0.8125rem] text-cream-600">Loading more…</p>
+            )}
           </div>
         )}
       </div>

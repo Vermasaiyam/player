@@ -20,23 +20,25 @@ const artistCache = new Map<string, SaavnSearchHit[]>();
  * the same mega-hit repeated (see lib/saavn artistSongsSaavn). Separate cache
  * so it never collides with the plain search of the same name.
  */
-export async function artistSongsClient(name: string): Promise<SaavnSearchHit[]> {
-  return fetchHits('/api/saavn-artist', name, artistCache);
+export async function artistSongsClient(name: string, page = 0): Promise<SaavnSearchHit[]> {
+  // Cache per page — the artist screen loads more as you scroll.
+  return fetchHits('/api/saavn-artist', name, artistCache, page);
 }
 
 async function fetchHits(
   path: string,
   query: string,
   store: Map<string, SaavnSearchHit[]>,
+  page = 0,
 ): Promise<SaavnSearchHit[]> {
   const q = query.trim();
   if (!q) return [];
-  const key = q.toLowerCase();
+  const key = `${page}|${q.toLowerCase()}`;
   const cached = store.get(key);
   if (cached) return cached;
   try {
     const data = await apiFetch<{ results?: SaavnSearchHit[] }>(
-      `${path}?q=${encodeURIComponent(q)}`,
+      `${path}?q=${encodeURIComponent(q)}${page ? `&p=${page}` : ''}`,
     );
     const results = Array.isArray(data?.results) ? data.results : [];
     store.set(key, results);

@@ -16,13 +16,17 @@ export const runtime = 'nodejs';
 const MAX_QUERY_LENGTH = 120;
 
 export const GET = withEncryptedResponse(async (request) => {
-  const q = (new URL(request.url).searchParams.get('q') ?? '')
-    .trim()
-    .slice(0, MAX_QUERY_LENGTH);
+  const params = new URL(request.url).searchParams;
+  const q = (params.get('q') ?? '').trim().slice(0, MAX_QUERY_LENGTH);
   if (!q) {
     return NextResponse.json({ error: 'q is required' }, { status: 400 });
   }
-  let results = await artistSongsSaavn(q);
-  if (results.length === 0) results = await searchSaavn(q, 20);
+  // Page through the catalogue (the artist screen loads more on scroll). Clamp
+  // to a sane range so the param can't be abused.
+  const page = Math.min(Math.max(Number(params.get('p')) || 0, 0), 50);
+  let results = await artistSongsSaavn(q, page);
+  // Fall back to the plain search only on the first page; a later empty page
+  // just means the catalogue is exhausted.
+  if (results.length === 0 && page === 0) results = await searchSaavn(q, 20);
   return NextResponse.json({ results });
 });
