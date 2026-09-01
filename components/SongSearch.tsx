@@ -72,16 +72,22 @@ export default function SongSearch() {
   // The wider catalogue, debounced — so the search covers songs you've never
   // played, not just your own. Never throws (searchSaavnClient returns []).
   const [saavn, setSaavn] = useState<SaavnSearchHit[]>([]);
+  const [searching, setSearching] = useState(false);
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
       setSaavn([]);
+      setSearching(false);
       return;
     }
     let live = true;
+    setSearching(true);
     const t = setTimeout(async () => {
       const hits = await searchSaavnClient(q);
-      if (live) setSaavn(hits);
+      if (live) {
+        setSaavn(hits);
+        setSearching(false);
+      }
     }, 300);
     return () => {
       live = false;
@@ -231,11 +237,12 @@ export default function SongSearch() {
             </>
           )}
 
-          {/* Only when nothing matched anywhere. */}
-          {results.length === 0 && saavn.length === 0 && (
+          {/* Only when nothing matched anywhere AND the catalogue search has
+              settled — otherwise the note flashes during the debounce/fetch. */}
+          {results.length === 0 && saavn.length === 0 && !searching && (
             <p className="px-2 py-4 text-[0.75rem] leading-relaxed text-cream-600">
-              Nothing matched yet. Your library has {songs.length} song{songs.length === 1 ? '' : 's'} indexed
-              {withLyrics > 0 && `, ${withLyrics} of them with lyrics`} — keep typing to search the wider catalogue.
+              Nothing matched. Your library has {songs.length} song{songs.length === 1 ? '' : 's'} indexed
+              {withLyrics > 0 && `, ${withLyrics} of them with lyrics`}.
             </p>
           )}
         </>
