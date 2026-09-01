@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, GENRES } from '@/lib/tasteGenres';
 import { thumbUrl } from '@/lib/format';
@@ -13,6 +13,10 @@ import { dedupeArtists, type ArtistCircle } from '@/lib/artistCircles';
  */
 export function ArtistCover({ img, label, size }: { img?: string; label: string; size: number }) {
   const [ok, setOk] = useState(true);
+  // Reset when the cover URL changes — this component is reused across artists
+  // (e.g. the single artist-screen header instance), so a prior 404 must not
+  // stick and show a monogram for a later artist whose cover is fine.
+  useEffect(() => setOk(true), [img]);
   const ch = ([...label.trim()][0] ?? '♪').toUpperCase();
   return (
     <div
