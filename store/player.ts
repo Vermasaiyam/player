@@ -922,6 +922,11 @@ export const usePlayer = create<State & Actions>()(
             set({
               tracks: get().tracks.map((t, i) => (i === index ? { ...t, missing: true } : t)),
               buffering: false,
+              // Drop it from the manual queue too — otherwise recordPlay (which
+              // only runs on a PLAYING event) never removes an unresolvable song,
+              // and injectManualQueue re-inserts a phantom "Could not find" row
+              // after the current song on every later search / playlist open.
+              manualQueue: get().manualQueue.filter((m) => !sameSong(m, entry)),
             });
             const remaining = get().tracks.filter((t) => !t.missing).length;
             if (remaining > 0) get().next();
