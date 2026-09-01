@@ -10,7 +10,7 @@ import type { LyricsResult } from '@/lib/lyrics';
 import { Play, Search } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
-import { thumbUrl } from '@/lib/format';
+import { thumbUrl, songTitleKey } from '@/lib/format';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { trackQuery } from '@/lib/resolveClient';
 import type { SaavnSearchHit } from '@/lib/saavn';
@@ -99,7 +99,17 @@ export default function SongSearch() {
     const t = setTimeout(async () => {
       const hits = await searchSaavnClient(q);
       if (live) {
-        setSaavn(hits);
+        // De-duplicate by song name so the results aren't the same title as many
+        // album/compilation versions.
+        const seen = new Set<string>();
+        setSaavn(
+          hits.filter((h) => {
+            const k = songTitleKey(h.title);
+            if (!k || seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          }),
+        );
         setSearching(false);
       }
     }, 300);

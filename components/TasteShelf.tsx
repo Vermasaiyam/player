@@ -8,6 +8,7 @@ import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
 import { Heart, List, More, Plus, Share } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
+import { songTitleKey } from '@/lib/format';
 import type { Track } from '@/store/player';
 
 /**
@@ -100,8 +101,9 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
         for (const list of lists) {
           const h = list[i];
           if (!h) continue;
-          const k = `${h.title}|${h.artist ?? ''}`.toLowerCase();
-          if (seen.has(k)) continue;
+          // By song name — a title under several artists/albums lands once.
+          const k = songTitleKey(h.title);
+          if (!k || seen.has(k)) continue;
           seen.add(k);
           out.push({
             title: h.title,

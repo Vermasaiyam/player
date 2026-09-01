@@ -36,3 +36,19 @@ export function splitArtist(title: string, channel?: string): { title: string; a
 export function thumbUrl(videoId: string, lite = false): string {
   return `https://i.ytimg.com/vi/${videoId}/${lite ? 'default' : 'mqdefault'}.jpg`;
 }
+
+/**
+ * A normalized key for "the same song", used to de-duplicate search results so
+ * the same title doesn't fill a queue as a dozen album/compilation versions
+ * ("Tum Hi Ho", 'Tum Hi Ho (From "Aashiqui 2")' and "Apna Bana Le" x7 all
+ * collapse to one). Drops any parenthetical suffix, lowercases, strips
+ * punctuation. Empty for a title with no letters/digits. Mirrors the app's
+ * songTitleKey.
+ */
+export function songTitleKey(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}

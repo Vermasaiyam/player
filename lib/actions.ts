@@ -7,6 +7,7 @@ import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
+import { songTitleKey } from '@/lib/format';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { readPlayLog } from '@/lib/playLog';
@@ -2625,8 +2626,8 @@ export async function playRadio(): Promise<boolean> {
     for (const l of lists) {
       const h = l[i];
       if (!h) continue;
-      const k = `${h.title}|${h.artist ?? ''}`.toLowerCase();
-      if (seen.has(k)) continue;
+      const k = songTitleKey(h.title); // one per song name across seeds
+      if (!k || seen.has(k)) continue;
       seen.add(k);
       tracks.push({
         title: h.title,

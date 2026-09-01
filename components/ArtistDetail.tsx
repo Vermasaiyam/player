@@ -5,6 +5,7 @@ import { usePlayer } from '@/store/player';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
 import { trackQuery } from '@/lib/resolveClient';
+import { songTitleKey } from '@/lib/format';
 import { ArtistCover } from '@/components/ArtistRow';
 import { Play, Shuffle } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
@@ -55,15 +56,25 @@ export default function ArtistDetail() {
     (async () => {
       const hits = await searchSaavnClient(name);
       if (id !== reqId.current) return;
+      // De-duplicate by song name so the artist's list isn't the same title as
+      // many album/compilation versions (see songTitleKey).
+      const seen = new Set<string>();
       setTracks(
-        hits.map((h) => ({
-          title: h.title,
-          ...(h.artist ? { artist: h.artist } : {}),
-          ...(h.image ? { art: h.image } : {}),
-          ...(h.seconds ? { seconds: h.seconds } : {}),
-          query: trackQuery(h.title, h.artist),
-          saavn: true, // a real JioSaavn credit — resolve JioSaavn-first
-        })),
+        hits
+          .filter((h) => {
+            const k = songTitleKey(h.title);
+            if (!k || seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          })
+          .map((h) => ({
+            title: h.title,
+            ...(h.artist ? { artist: h.artist } : {}),
+            ...(h.image ? { art: h.image } : {}),
+            ...(h.seconds ? { seconds: h.seconds } : {}),
+            query: trackQuery(h.title, h.artist),
+            saavn: true, // a real JioSaavn credit — resolve JioSaavn-first
+          })),
       );
       setLoading(false);
     })();
