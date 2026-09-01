@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { linkPassword, sendReset, signInWithEmail, signInWithGoogle, signOutOfMehfil, signUpWithEmail } from '@/lib/auth';
+import ShareButton from '@/components/ShareButton';
 import { syncNow } from '@/lib/sync';
 import { toast } from '@/lib/toast';
 import Sheet from '@/components/Sheet';
@@ -51,6 +52,11 @@ export default function AuthSheet() {
           {!user.hasPassword && <SetPasswordControl email={user.email} />}
           <div className="mt-4 flex flex-wrap gap-2">
             <SyncButton />
+            <ShareButton
+              kind="app"
+              label="Share Mehfil"
+              className="pill flex items-center gap-1.5 !px-4 !py-2 !text-[0.78125rem]"
+            />
             <button
               type="button"
               onClick={() => void signOutOfMehfil().then(close)}

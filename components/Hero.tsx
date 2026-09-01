@@ -9,6 +9,7 @@ import Quote from '@/components/Quote';
 import Stats from '@/components/Stats';
 import TasteShelf from '@/components/TasteShelf';
 import ArtistRow from '@/components/ArtistRow';
+import ShareButton from '@/components/ShareButton';
 
 /** Shown until a list is loaded: wordmark, one input, nothing else. */
 export default function Hero() {
@@ -96,6 +97,15 @@ export default function Hero() {
       <TasteShelf />
 
       <HomeShelves />
+
+      {/* Share Mehfil, at the very end of the home — an easy one-tap invite. */}
+      <div className="mt-8 flex justify-center">
+        <ShareButton
+          kind="app"
+          label="Share Mehfil"
+          className="pill flex items-center gap-1.5 !py-2 text-cream-100"
+        />
+      </div>
     </div>
   );
 }
