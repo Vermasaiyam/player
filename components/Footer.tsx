@@ -175,6 +175,25 @@ export default function Footer() {
         </a>
         {' · MIT'}
       </p>
+
+      {/* Branded sign-off — the "Crafted with ❤️ in India" wordmark that closes
+          the home feed, matching the app's home footer. */}
+      <div className="mt-10 flex flex-col items-center">
+        <div className="hairline mb-5 h-px w-full max-w-[220px]" />
+        <p
+          className="select-none text-[2.125rem] font-black leading-none tracking-tight text-cream-50/[0.14]"
+          style={{ fontFamily: 'var(--font-display), serif' }}
+        >
+          महफ़िल
+        </p>
+        <p className="mt-2.5 flex items-center gap-1 text-[0.78125rem] font-semibold text-cream-200/60">
+          Crafted with <span className="text-[#E53935]">♥</span> in India
+        </p>
+        <p className="mt-1 text-[0.6875rem] text-cream-400/55">Your everyday music companion</p>
+        <p className="mt-2.5 text-[0.65625rem] tracking-wide text-cream-400/45">
+          © {new Date().getFullYear()} महफ़िल
+        </p>
+      </div>
     </footer>
   );
 }
