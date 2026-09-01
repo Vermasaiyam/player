@@ -1191,13 +1191,13 @@ export const usePlayer = create<State & Actions>()(
         const manualQueue = get().manualQueue.filter((m) => !sameSong(m, track));
         set({ songs: trimSongs({ ...cur, [id]: entry }), manualQueue });
 
-        // A song played on its OWN — a search, or a link holding one track — is
-        // collected into "Mixes" rather than becoming its own one-track playlist.
-        // Only a genuine standalone play: `listId` is null for a search/link/song
-        // tap, but names the list for a saved playlist, Liked Songs or On Repeat —
-        // so playing a list that happens to hold ONE track never spawns a Mixes
-        // copy of it.
-        if (get().tracks.length === 1 && get().listId === null) {
+        // Any song played OUTSIDE a real saved collection is collected into
+        // "Mixes": `listId` is null for a search/link/song tap, and the shared
+        // discovery id ('mehfil:for-you') for a shelf / artist / Popular / radio
+        // play. A saved playlist, Liked Songs, On Repeat or Mixes itself names
+        // its own list id, so a song played from one never spawns a Mixes copy.
+        const lid = get().listId;
+        if (lid === null || lid === 'mehfil:for-you') {
           get().addToMixes({
             id,
             title: entry.t,
