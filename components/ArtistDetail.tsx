@@ -38,6 +38,7 @@ export default function ArtistDetail() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(0);
   const hasMore = useRef(true);
+  const fetchingMore = useRef(false); // synchronous re-entrancy guard for loadMore
   const seen = useRef<Set<string>>(new Set()); // songTitleKey — dedupe across pages
   const reqId = useRef(0);
   const body = useRef<HTMLDivElement>(null);
@@ -75,6 +76,7 @@ export default function ArtistDetail() {
     const id = ++reqId.current;
     seen.current = new Set();
     hasMore.current = true;
+    fetchingMore.current = false;
     setTracks([]);
     setPage(0);
     setLoading(true);
@@ -91,12 +93,17 @@ export default function ArtistDetail() {
 
   // Load the next page (infinite scroll), appending only songs not already shown.
   const loadMore = useCallback(async () => {
-    if (!name || loading || loadingMore || !hasMore.current) return;
+    // fetchingMore (a ref, set synchronously) closes the window where two scroll
+    // events both pass the async `loadingMore` state and double-fetch the same
+    // page — whose all-duplicate result would wrongly end pagination.
+    if (!name || loading || fetchingMore.current || !hasMore.current) return;
+    fetchingMore.current = true;
     const id = reqId.current;
     setLoadingMore(true);
     const next = page + 1;
     const hits = await artistSongsClient(name, next);
     if (id !== reqId.current) {
+      fetchingMore.current = false;
       setLoadingMore(false);
       return;
     }
@@ -104,9 +111,10 @@ export default function ArtistDetail() {
     setPage(next);
     setTracks((cur) => [...cur, ...fresh]);
     if (hits.length === 0 || fresh.length === 0) hasMore.current = false; // exhausted
+    fetchingMore.current = false;
     setLoadingMore(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, page, loading, loadingMore]);
+  }, [name, page, loading]);
 
   // Fire loadMore as the scroll nears the bottom of the overlay.
   useEffect(() => {
