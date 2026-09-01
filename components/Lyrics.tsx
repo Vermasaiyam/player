@@ -34,7 +34,12 @@ export default function Lyrics() {
     const controller = new AbortController();
     setState('loading');
     setLyrics(null);
-    void fetchLyrics(title, track?.artist ?? '', duration, controller.signal)
+    // Prefer the track's OWN length (stable, arrives with its metadata) over the
+    // live `duration`, which settles a beat after the track changes — LRCLIB
+    // matches the right-timed recording only when given a correct length, and
+    // the fetch is cached by title+artist, so the first call must carry it.
+    const seconds = track?.seconds && track.seconds > 0 ? track.seconds : duration;
+    void fetchLyrics(title, track?.artist ?? '', seconds, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         setLyrics(result);
