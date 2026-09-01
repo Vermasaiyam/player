@@ -21,6 +21,7 @@ import TasteShelf from '@/components/TasteShelf';
 import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { listShareUrl, performShare } from '@/lib/shareClient';
+import { shareLikedSongs } from '@/lib/playlistBundle';
 import { shareText } from '@/lib/share';
 import { shareQuote } from '@/lib/quotes';
 
@@ -210,7 +211,20 @@ export default function LibrarySheet() {
       </Section>
 
       {liked.length > 0 && (
-        <Section label={`Liked songs · ${liked.length}`}>
+        <Section
+          label={`Liked songs · ${liked.length}`}
+          action={
+            <button
+              type="button"
+              onClick={() => void shareLikedSongs()}
+              {...labelled('Share your liked songs')}
+              className="flex items-center gap-1 text-[0.6875rem] text-cream-400 transition hover:text-cream-100"
+            >
+              <Share className="text-[0.75rem]" />
+              Share
+            </button>
+          }
+        >
           {liked.map((s) => (
             <SongRow
               key={s.v}
@@ -361,16 +375,21 @@ function Section({
   label,
   children,
   className = '',
+  action,
 }: {
   label: string;
   children: React.ReactNode;
   className?: string;
+  action?: React.ReactNode;
 }) {
   return (
     <section className={`mt-5 ${className}`}>
-      <h3 className="px-3 pb-2 text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cream-600">
-        {label}
-      </h3>
+      <div className="flex items-center justify-between px-3 pb-2">
+        <h3 className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cream-600">
+          {label}
+        </h3>
+        {action}
+      </div>
       {children}
     </section>
   );
