@@ -55,7 +55,7 @@ export default function TasteShelf() {
 
   return (
     <div>
-      <SeedShelf title={title} seeds={seeds} />
+      <SeedShelf title={title} seeds={seeds} fallbackPopular />
       {topArtists.map((a) => (
         <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} />
       ))}
@@ -63,7 +63,18 @@ export default function TasteShelf() {
   );
 }
 
-function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
+function SeedShelf({
+  title,
+  seeds,
+  fallbackPopular = false,
+}: {
+  title: string;
+  seeds: string[];
+  // The main "Made for you" shelf falls back to the popular seeds when the
+  // taste seeds return nothing, so the recommendations appear for EVERY online
+  // listener (an "Because you listened" row does NOT — it just hides).
+  fallbackPopular?: boolean;
+}) {
   const [tracks, setTracks] = useState<Track[]>([]);
   const reqId = useRef(0);
   const key = seeds.join(',');
@@ -92,9 +103,7 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
   useEffect(() => {
     const id = ++reqId.current;
     setTracks([]);
-    (async () => {
-      const lists = await Promise.all(seeds.map((q) => searchSaavnClient(q)));
-      if (id !== reqId.current) return;
+    const merge = (lists: Awaited<ReturnType<typeof searchSaavnClient>>[]): Track[] => {
       const seen = new Set<string>();
       const out: Track[] = [];
       for (let i = 0; i < 4; i++) {
@@ -115,7 +124,21 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
           });
         }
       }
-      setTracks(out.slice(0, 18));
+      return out.slice(0, 18);
+    };
+    (async () => {
+      const lists = await Promise.all(seeds.map((q) => searchSaavnClient(q)));
+      if (id !== reqId.current) return;
+      let out = merge(lists);
+      // Nothing came back for the taste seeds — fall back to popular so the
+      // shelf still appears (only the main shelf; see fallbackPopular).
+      const popular = POPULAR_SEEDS.slice(0, 3);
+      if (out.length === 0 && fallbackPopular && key !== popular.join(',')) {
+        const pop = await Promise.all(popular.map((q) => searchSaavnClient(q)));
+        if (id !== reqId.current) return;
+        out = merge(pop);
+      }
+      setTracks(out);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
