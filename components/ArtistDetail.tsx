@@ -84,9 +84,12 @@ export default function ArtistDetail() {
     (async () => {
       const hits = await artistSongsClient(name, 0);
       if (id !== reqId.current) return;
-      setTracks(hitsToTracks(hits));
+      const fresh = hitsToTracks(hits);
+      setTracks(fresh);
       hasMore.current = hits.length > 0; // no first page → nothing to page through
       setLoading(false);
+      // Remember this artist (with a cover) so it joins the "Artists for you" row.
+      usePlayer.getState().recordArtistView(name, fresh[0]?.art);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, name]);

@@ -46,13 +46,16 @@ export function ArtistCover({ img, label, size }: { img?: string; label: string;
 export default function ArtistRow() {
   const songs = usePlayer((s) => s.songs);
   const taste = usePlayer((s) => s.taste);
+  const recentArtists = usePlayer((s) => s.recentArtists);
   const set = usePlayer((s) => s.set);
 
-  // Candidates in priority order — habits (with a cover), taste, genre artists,
-  // then one artist per genre as a never-empty fallback; dedupeArtists keeps the
-  // first of each name (so a played cover beats a later art-less seed).
+  // Candidates in priority order — artists just searched/opened first (so a
+  // fresh search shows at once), then habits (with a cover), taste, genre
+  // artists, then one artist per genre as a never-empty fallback; dedupeArtists
+  // keeps the first of each name (so a played/recent cover beats an art-less seed).
   const artists = useMemo(() => {
     const cands: ArtistCircle[] = [];
+    for (const r of recentArtists) if (r.name.trim()) cands.push({ name: r.name, art: r.art });
     for (const e of recentSongs(songs)) {
       const a = e.a?.trim();
       if (a) cands.push({ name: a, art: e.u || thumbUrl(e.v) });
@@ -63,7 +66,7 @@ export default function ArtistRow() {
     }
     for (const g of GENRES) if (g.artists.length) cands.push({ name: g.artists[0] });
     return dedupeArtists(cands, 12);
-  }, [songs, taste]);
+  }, [songs, taste, recentArtists]);
   if (!artists.length) return null;
 
   return (

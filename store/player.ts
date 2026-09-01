@@ -335,6 +335,11 @@ type State = {
   recapOpen: boolean;
   /** The guided tour is running. */
   tourOpen: boolean;
+  /** Artists the listener has opened (searched / tapped an avatar of), newest
+   *  first — so a just-searched artist joins the "Artists for you" row. */
+  recentArtists: { name: string; art?: string }[];
+  /** Record an opened artist at the front of recentArtists (deduped by name). */
+  recordArtistView: (name: string, art?: string) => void;
   /** Picked genres + artists from onboarding, or null if never set. Drives the
    *  "Made for you" home shelf. */
   taste: { genres: string[]; artists: string[] } | null;
@@ -624,6 +629,7 @@ export const usePlayer = create<State & Actions>()(
       lyricsOpen: false,
       detailKey: null,
       artistView: null,
+      recentArtists: [],
       shareOpen: null,
       shareSong: null,
       shareList: null,
@@ -840,6 +846,18 @@ export const usePlayer = create<State & Actions>()(
         const q = get().tracks.slice();
         q.splice(index + 1, 0, ...pending);
         set({ tracks: q, truncated: false });
+      },
+
+      recordArtistView: (name, art) => {
+        const n = name.trim();
+        if (!n) return;
+        const prev = get().recentArtists;
+        const carried = art ?? prev.find((r) => r.name.toLowerCase() === n.toLowerCase())?.art;
+        const next = [
+          carried ? { name: n, art: carried } : { name: n },
+          ...prev.filter((r) => r.name.toLowerCase() !== n.toLowerCase()),
+        ].slice(0, 12);
+        set({ recentArtists: next });
       },
 
       moveTrack: (from, to) => {
@@ -1329,6 +1347,7 @@ export const usePlayer = create<State & Actions>()(
         // The onboarding taste + whether the wizard has been shown, so a fresh
         // home stays personalized across reloads and the wizard shows once.
         taste: s.taste,
+        recentArtists: s.recentArtists,
         tasteSeen: s.tasteSeen,
         loginPromptSeen: s.loginPromptSeen,
         // videoMode is deliberately NOT persisted: a revisit would open in
