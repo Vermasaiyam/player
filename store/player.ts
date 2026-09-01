@@ -311,6 +311,9 @@ type State = {
   lyricsOpen: boolean;
   /** The library key of the playlist whose full detail screen is open, or null. */
   detailKey: string | null;
+  /** The artist whose songs overlay is open, or null. Session-only (like
+   *  detailKey) — never persisted. */
+  artistView: string | null;
   /** Which share card sheet is open, or null. */
   shareOpen: 'playlist' | 'song' | 'app' | 'jam' | 'playlists' | null;
   /** A specific song to share (song kind), when it isn't the playing one. */
@@ -604,6 +607,7 @@ export const usePlayer = create<State & Actions>()(
       libraryOpen: false,
       lyricsOpen: false,
       detailKey: null,
+      artistView: null,
       shareOpen: null,
       shareSong: null,
       shareList: null,

@@ -8,6 +8,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import Quote from '@/components/Quote';
 import Stats from '@/components/Stats';
 import TasteShelf from '@/components/TasteShelf';
+import ArtistRow from '@/components/ArtistRow';
 
 /** Shown until a list is loaded: wordmark, one input, nothing else. */
 export default function Hero() {
@@ -88,6 +89,10 @@ export default function Hero() {
       {/* Personalized "Made for you" (from onboarding taste) or "Popular right
           now" (skipped / no taste). Above HomeShelves and outside its
           empty-guard so a brand-new home is never blank. */}
+      {/* Circular artist avatars — Spotify-style — from your habits, then taste,
+          then a fallback; tap one to open that artist's songs. */}
+      <ArtistRow />
+
       <TasteShelf />
 
       <HomeShelves />

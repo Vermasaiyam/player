@@ -9,6 +9,8 @@ import { cacheAll } from '@/lib/trackCache';
 import type { LyricsResult } from '@/lib/lyrics';
 import { Play, Search } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
+import { ArtistCover } from '@/components/ArtistRow';
+import { thumbUrl } from '@/lib/format';
 
 /**
  * Search every song this browser has played, across all playlists — and the
@@ -33,6 +35,7 @@ export default function SongSearch() {
    * loaded were then invisible to the search for the rest of the session.
    */
   const open = usePlayer((s) => s.libraryOpen);
+  const set = usePlayer((s) => s.set);
   const [query, setQuery] = useState('');
 
   // Once per open rather than per keystroke: parsing the index on every letter
@@ -62,6 +65,22 @@ export default function SongSearch() {
     [query, songs],
   );
 
+  // Spotify-style: the artists present in the matches, as circular chips above
+  // the songs. Derived from the results (distinct artists, first-seen), each
+  // with one of that artist's covers. Tapping opens the artist's songs.
+  const artists = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { name: string; art?: string }[] = [];
+    for (const { item } of results) {
+      const a = item.artist?.trim();
+      if (!a || seen.has(a.toLowerCase())) continue;
+      seen.add(a.toLowerCase());
+      out.push(item.id ? { name: a, art: thumbUrl(item.id) } : { name: a });
+      if (out.length >= 6) break;
+    }
+    return out;
+  }, [results]);
+
   const withLyrics = Object.keys(lyrics).length;
 
   return (
@@ -83,6 +102,26 @@ export default function SongSearch() {
 
       {query.trim() && (
         <>
+          {artists.length > 0 && (
+            <div className="mt-2">
+              <p className="mb-2 px-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cream-500">
+                Artists
+              </p>
+              <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
+                {artists.map((a) => (
+                  <button
+                    key={a.name}
+                    type="button"
+                    onClick={() => set({ artistView: a.name })}
+                    className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"
+                  >
+                    <ArtistCover img={a.art} label={a.name} size={60} />
+                    <span className="w-full truncate text-center text-[0.6875rem] text-cream-400">{a.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {results.length === 0 ? (
             <p className="px-2 py-4 text-[0.75rem] leading-relaxed text-cream-600">
               Nothing matched. Only playlists you have opened can be searched — this browser has

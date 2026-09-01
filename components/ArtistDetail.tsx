@@ -1,0 +1,161 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { usePlayer } from '@/store/player';
+import { searchSaavnClient } from '@/lib/saavnSearchClient';
+import { playTasteTracks } from '@/lib/actions';
+import { trackQuery } from '@/lib/resolveClient';
+import { ArtistCover } from '@/components/ArtistRow';
+import { Play, Shuffle } from '@/components/icons';
+import { labelled } from '@/lib/labelled';
+import type { Track } from '@/store/player';
+
+/**
+ * An artist's songs, Spotify-style: a circular header, Play + Shuffle, then the
+ * songs fetched live from JioSaavn by the artist's name. A full-screen overlay
+ * gated by `artistView`, opened by tapping an artist avatar anywhere. Mirrors
+ * PlaylistDetail's overlay pattern (z below the mini player, Escape to close).
+ */
+export default function ArtistDetail() {
+  const name = usePlayer((s) => s.artistView);
+  const set = usePlayer((s) => s.set);
+
+  const open = name !== null;
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [loading, setLoading] = useState(false);
+  const reqId = useRef(0);
+  const body = useRef<HTMLDivElement>(null);
+
+  // One live search per artist, superseded if the artist changes mid-flight.
+  useEffect(() => {
+    if (!open || !name) return;
+    const id = ++reqId.current;
+    setTracks([]);
+    setLoading(true);
+    if (body.current) body.current.scrollTop = 0;
+    (async () => {
+      const hits = await searchSaavnClient(name);
+      if (id !== reqId.current) return;
+      setTracks(
+        hits.map((h) => ({
+          title: h.title,
+          ...(h.artist ? { artist: h.artist } : {}),
+          ...(h.image ? { art: h.image } : {}),
+          ...(h.seconds ? { seconds: h.seconds } : {}),
+          query: trackQuery(h.title, h.artist),
+          saavn: true, // a real JioSaavn credit — resolve JioSaavn-first
+        })),
+      );
+      setLoading(false);
+    })();
+  }, [open, name]);
+
+  // Escape to close, matching the sheets and PlaylistDetail.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') set({ artistView: null });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, set]);
+
+  const close = () => set({ artistView: null });
+  const headerArt = tracks[0]?.art;
+
+  return (
+    <div
+      className={`fixed inset-0 z-[35] transition-opacity duration-300 ${
+        open ? 'opacity-100' : 'pointer-events-none opacity-0'
+      }`}
+      aria-hidden={!open}
+    >
+      <div
+        ref={body}
+        className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#3a2f1e] to-ink-900"
+      >
+        {/* Pinned back bar (mirrors PlaylistDetail). */}
+        <div
+          className="sticky top-0 z-10 flex items-center gap-2 bg-gradient-to-b from-ink-900/85 via-ink-900/45 to-transparent px-3 py-2.5"
+          style={{ paddingTop: 'max(0.625rem, env(safe-area-inset-top))' }}
+        >
+          <button
+            type="button"
+            onClick={close}
+            {...labelled('Back')}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-cream-50 transition hover:bg-white/[0.08]"
+          >
+            <span className="text-[1.4rem] leading-none">‹</span>
+          </button>
+        </div>
+
+        {name && (
+          <div className="mx-auto max-w-2xl px-5 pb-28">
+            <div className="flex flex-col items-center pt-2 text-center">
+              <ArtistCover img={headerArt} label={name} size={176} />
+              <h1 className="mt-5 font-display text-2xl font-black text-cream-50">{name}</h1>
+              <p className="mt-1.5 text-[0.8125rem] text-cream-400">
+                {loading ? 'Loading…' : `${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}`}
+              </p>
+            </div>
+
+            {tracks.length > 0 && (
+              <div className="mt-4 flex items-center justify-center gap-5">
+                <button
+                  type="button"
+                  onClick={() => playTasteTracks([...tracks].sort(() => Math.random() - 0.5), 0, name)}
+                  {...labelled('Shuffle')}
+                  className="icon-btn h-11 w-11 text-[1.25rem] text-cream-200"
+                >
+                  <Shuffle />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => playTasteTracks(tracks, 0, name)}
+                  {...labelled('Play')}
+                  className="grid h-14 w-14 place-items-center rounded-full bg-gold-400 text-ink-900 shadow-lg transition hover:scale-[1.04]"
+                >
+                  <Play className="text-[1.5rem]" />
+                </button>
+              </div>
+            )}
+
+            <ol className="mt-6 space-y-0.5">
+              {loading ? (
+                <p className="py-10 text-center text-[0.8125rem] text-cream-600">Loading songs…</p>
+              ) : tracks.length === 0 ? (
+                <p className="py-10 text-center text-[0.8125rem] text-cream-600">
+                  No songs found for this artist right now.
+                </p>
+              ) : (
+                tracks.map((t, i) => (
+                  <li
+                    key={`${t.title}-${i}`}
+                    className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => playTasteTracks(tracks, i, name)}
+                      className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                    >
+                      <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                        {t.art && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={t.art} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[0.9rem] font-semibold text-cream-50">{t.title}</span>
+                        {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))
+              )}
+            </ol>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
