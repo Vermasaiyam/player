@@ -173,7 +173,7 @@ function SeedShelf({ title, seeds }: { title: string; seeds: string[] }) {
  * actions as a song anywhere else: add to queue, add to a playlist, share.
  * These are query-tracks (no id yet); add-to-playlist resolves one on demand.
  */
-function RowMenu({ track }: { track: Track }) {
+export function RowMenu({ track }: { track: Track }) {
   const [open, setOpen] = useState(false);
   const appendTracks = usePlayer((s) => s.appendTracks);
   const set = usePlayer((s) => s.set);

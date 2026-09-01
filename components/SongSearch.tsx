@@ -14,6 +14,20 @@ import { thumbUrl } from '@/lib/format';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { trackQuery } from '@/lib/resolveClient';
 import type { SaavnSearchHit } from '@/lib/saavn';
+import type { Track } from '@/store/player';
+import { RowMenu } from '@/components/TasteShelf';
+
+/** A catalogue hit as a playable query-track (resolves JioSaavn-first on play). */
+function hitToTrack(h: SaavnSearchHit): Track {
+  return {
+    title: h.title,
+    ...(h.artist ? { artist: h.artist } : {}),
+    ...(h.image ? { art: h.image } : {}),
+    ...(h.seconds ? { seconds: h.seconds } : {}),
+    query: trackQuery(h.title, h.artist),
+    saavn: true,
+  };
+}
 
 /**
  * Search — your own songs AND the wider catalogue, like Spotify. Your played
@@ -95,21 +109,7 @@ export default function SongSearch() {
     };
   }, [query]);
 
-  const playHit = (h: SaavnSearchHit) =>
-    playTasteTracks(
-      [
-        {
-          title: h.title,
-          ...(h.artist ? { artist: h.artist } : {}),
-          ...(h.image ? { art: h.image } : {}),
-          ...(h.seconds ? { seconds: h.seconds } : {}),
-          query: trackQuery(h.title, h.artist),
-          saavn: true,
-        },
-      ],
-      0,
-      h.title,
-    );
+  const playHit = (h: SaavnSearchHit) => playTasteTracks([hitToTrack(h)], 0, h.title);
 
   // Spotify-style: the artists present in the matches, as circular chips above
   // the songs. Drawn from your own results first, then the catalogue hits
@@ -210,11 +210,14 @@ export default function SongSearch() {
               </p>
               <ul className="space-y-0.5">
                 {saavn.map((h, i) => (
-                  <li key={`${h.title}-${i}`}>
+                  <li
+                    key={`${h.title}-${i}`}
+                    className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
+                  >
                     <button
                       type="button"
                       onClick={() => playHit(h)}
-                      className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.05]"
+                      className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
                     >
                       <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
                         {h.image && (
@@ -231,6 +234,9 @@ export default function SongSearch() {
                         )}
                       </span>
                     </button>
+                    {/* The full options on a catalogue hit — add to queue, add to
+                        a playlist, share — like a song anywhere else. */}
+                    <RowMenu track={hitToTrack(h)} />
                   </li>
                 ))}
               </ul>
