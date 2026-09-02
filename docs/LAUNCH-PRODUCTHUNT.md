@@ -1,7 +1,7 @@
 # Product Hunt launch — everything to paste
 
 Every field Product Hunt asks for, filled in. The images are in
-[`docs/launch/`](launch/) at the sizes PH wants.
+`[docs/launch/](launch/)` at the sizes PH wants.
 
 **Launch at 00:01 Pacific = 12:31 PM IST.** Ranking is per-day and starts from
 that minute, so launching later throws away hours of the only day that counts.
@@ -10,14 +10,16 @@ that minute, so launching later throws away hours of the only day that counts.
 
 ## Assets
 
-| File | Size | Where it goes |
-|---|---|---|
-| `launch/logo-240.png` | 240×240 | Thumbnail |
-| `launch/gallery-1-paste.png` | 1270×760 | Gallery, first |
-| `launch/gallery-2-one-screen.png` | 1270×760 | Gallery |
-| `launch/gallery-3-lyrics.png` | 1270×760 | Gallery |
-| `launch/gallery-4-playlist.png` | 1270×760 | Gallery |
-| `launch/gallery-5-phone.png` | 1270×760 | Gallery, last |
+
+| File                              | Size     | Where it goes  |
+| --------------------------------- | -------- | -------------- |
+| `launch/logo-240.png`             | 240×240  | Thumbnail      |
+| `launch/gallery-1-paste.png`      | 1270×760 | Gallery, first |
+| `launch/gallery-2-one-screen.png` | 1270×760 | Gallery        |
+| `launch/gallery-3-lyrics.png`     | 1270×760 | Gallery        |
+| `launch/gallery-4-playlist.png`   | 1270×760 | Gallery        |
+| `launch/gallery-5-phone.png`      | 1270×760 | Gallery, last  |
+
 
 All five are real captures of the live site, not mockups. **The first gallery
 image is the one that shows in the feed** — that is why it is the plain "paste a
@@ -48,12 +50,14 @@ Paste any playlist link and it plays, start to finish
 
 Alternatives, if you want a different angle:
 
-| Chars | Tagline |
-|---|---|
-| 52 | `Paste any playlist link and it plays, start to finish` |
-| 47 | `A music player with no feed and no suggestions` |
-| 58 | `Play any Spotify or YouTube playlist without the algorithm` |
-| 44 | `Your playlists, start to finish, no feed` |
+
+| Chars | Tagline                                                      |
+| ----- | ------------------------------------------------------------ |
+| 52    | `Paste any playlist link and it plays, start to finish`      |
+| 47    | `A music player with no feed and no suggestions`             |
+| 58    | `Play any Spotify or YouTube playlist without the algorithm` |
+| 44    | `Your playlists, start to finish, no feed`                   |
+
 
 The first one wins because it describes a mechanic rather than a mood. Someone
 reading it knows exactly what will happen when they click.
@@ -69,21 +73,31 @@ lyrics, and an Android app that plays offline. Free, no account.
 
 ## Links
 
-| Field | Value |
-|---|---|
-| Website | `https://mehfilmusic.vercel.app` |
+
+| Field   | Value                                     |
+| ------- | ----------------------------------------- |
+| Website | `https://mehfilmusic.vercel.app`          |
 | Android | `https://mehfilmusic.vercel.app/download` |
 
-## Topics
 
-Pick four or five, in this order:
+## Launch tags (maximum three)
 
 ```
-Music, Android, Web App, Music Discovery, Open Source
+Music, Open Source, Android
 ```
 
-Drop **Open Source** unless the repo is public by launch day — a topic that
-leads to a 404 is worse than one fewer topic.
+**Music** is the core. **Open Source** is the strongest differentiator and a
+browse category with an engaged audience — valid now that both repos are public.
+**Android** because there is a real native app, in a big category with far less
+competition than the web ones.
+
+Two to avoid:
+
+- **Music Discovery** — someone browsing it wants recommendations, and not
+  recommending anything is the entire pitch. The mismatch arrives as clicks that
+  bounce.
+- **Web App** — enormous, undifferentiated, and competing with every SaaS
+  launching that day.
 
 ---
 
@@ -133,12 +147,14 @@ it is the thing makers actually reply to. The honest paragraph pre-empts the
 
 ## The day itself
 
-| When (IST) | What |
-|---|---|
-| 12:31 PM | Launch goes live. Post the first comment immediately. |
-| 12:35 PM | Share the PH link on LinkedIn, X, and to friends — "I'm live on Product Hunt" |
-| All day | Reply to every single comment. This is the whole game. |
-| Evening | Reply again to anything that came in while you slept — PH days end at 00:00 PT (12:30 PM IST the next day) |
+
+| When (IST) | What                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------- |
+| 12:31 PM   | Launch goes live. Post the first comment immediately.                                                      |
+| 12:35 PM   | Share the PH link on LinkedIn, X, and to friends — "I'm live on Product Hunt"                              |
+| All day    | Reply to every single comment. This is the whole game.                                                     |
+| Evening    | Reply again to anything that came in while you slept — PH days end at 00:00 PT (12:30 PM IST the next day) |
+
 
 **Ask people to comment, never to upvote.** PH detects solicited upvotes and
 will de-rank the launch; comments are both allowed and worth more, because
@@ -155,24 +171,24 @@ This launch is also groundwork for the next one, and two of these only work if
 you do them *now* rather than then.
 
 1. **Fill in your maker profile properly today** — photo, one-line bio, links.
-   Every visitor to this launch who taps your name sees it, and "maker of
+  Every visitor to this launch who taps your name sees it, and "maker of
    Mehfil" is what makes a second launch look like a track record instead of a
    first attempt.
 2. **Ask for followers in the thread, not just feedback.** One line at the end
-   of a reply — *"I'm building a couple of other things, follow along if you
+  of a reply — *"I'm building a couple of other things, follow along if you
    like"* — converts far better than anything you can do on launch day two.
    People who follow you get notified when you launch again. This is the single
    highest-value thing you get out of today for Nirmaan AI.
 3. **Do not mention Nirmaan AI in the launch copy.** A launch that pitches two
-   products ranks as neither. One line in your *bio* is fine; a paragraph in the
+  products ranks as neither. One line in your *bio* is fine; a paragraph in the
    description is not.
 4. **Comment on other launches between now and then** — a few a week, in the
-   dev-tool and AI categories Nirmaan AI will launch into. PH surfaces active
+  dev-tool and AI categories Nirmaan AI will launch into. PH surfaces active
    accounts, and hunters notice makers who show up for other people.
 5. **Keep the same handle everywhere** — PH, GitHub, LinkedIn, X. In two months
-   you want someone who liked Mehfil to recognise the name instantly.
+  you want someone who liked Mehfil to recognise the name instantly.
 6. **Reuse this document.** The gallery slides are generated from real
-   screenshots by a repeatable process: capture the product states, drop them
+  screenshots by a repeatable process: capture the product states, drop them
    into the slide templates, render at 1270×760. Nirmaan AI's launch needs the
    same six files and the same three fields.
 
