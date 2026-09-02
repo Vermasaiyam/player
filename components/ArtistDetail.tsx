@@ -7,7 +7,7 @@ import { playTasteTracks } from '@/lib/actions';
 import { trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
 import { ArtistCover } from '@/components/ArtistRow';
-import { Play, Shuffle } from '@/components/icons';
+import { Close, Play, Search, Shuffle } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import type { Track } from '@/store/player';
 
@@ -37,6 +37,11 @@ export default function ArtistDetail() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(0);
+  // Search-within-artist: filter the loaded songs by title/artist. Opening it
+  // eagerly pages in the rest of the catalogue (bounded) so the filter sees more
+  // than the first page.
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
   const hasMore = useRef(true);
   const fetchingMore = useRef(false); // synchronous re-entrancy guard for loadMore
   const seen = useRef<Set<string>>(new Set()); // songTitleKey — dedupe across pages
@@ -79,6 +84,8 @@ export default function ArtistDetail() {
     fetchingMore.current = false;
     setTracks([]);
     setPage(0);
+    setSearching(false);
+    setQuery('');
     setLoading(true);
     if (body.current) body.current.scrollTop = 0;
     (async () => {
@@ -140,8 +147,21 @@ export default function ArtistDetail() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, set]);
 
+  // While searching, eagerly page in the rest of the catalogue (bounded to 8
+  // pages) so the filter can find songs beyond the first page. Each loadMore
+  // grows tracks, re-running this until hasMore is false or the cap is hit.
+  useEffect(() => {
+    if (searching && hasMore.current && !fetchingMore.current && page < 8) void loadMore();
+  }, [searching, tracks.length, page, loadMore]);
+
   const close = () => set({ artistView: null });
   const headerArt = tracks[0]?.art;
+  const q = query.trim().toLowerCase();
+  const visible = q
+    ? tracks.filter(
+        (t) => (t.title ?? '').toLowerCase().includes(q) || (t.artist ?? '').toLowerCase().includes(q),
+      )
+    : tracks;
 
   return (
     <div
@@ -167,6 +187,28 @@ export default function ArtistDetail() {
           >
             <span className="text-[1.4rem] leading-none">‹</span>
           </button>
+          {searching && (
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={name ? `Search ${name}…` : 'Search…'}
+              className="min-w-0 flex-1 bg-transparent text-[0.95rem] text-cream-50 placeholder:text-cream-600 focus:outline-none"
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setSearching((s) => !s);
+              if (searching) setQuery('');
+            }}
+            {...labelled(searching ? 'Close search' : 'Search in this artist')}
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-cream-50 transition hover:bg-white/[0.08] ${
+              searching ? '' : 'ml-auto'
+            }`}
+          >
+            {searching ? <Close /> : <Search />}
+          </button>
         </div>
 
         {name && (
@@ -179,11 +221,11 @@ export default function ArtistDetail() {
               </p>
             </div>
 
-            {tracks.length > 0 && (
+            {visible.length > 0 && (
               <div className="mt-4 flex items-center justify-center gap-5">
                 <button
                   type="button"
-                  onClick={() => playTasteTracks(shuffled(tracks), 0, name)}
+                  onClick={() => playTasteTracks(shuffled(visible), 0, name)}
                   {...labelled('Shuffle')}
                   className="icon-btn h-11 w-11 text-[1.25rem] text-cream-200"
                 >
@@ -191,7 +233,7 @@ export default function ArtistDetail() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => playTasteTracks(tracks, 0, name)}
+                  onClick={() => playTasteTracks(visible, 0, name)}
                   {...labelled('Play')}
                   className="grid h-14 w-14 place-items-center rounded-full bg-gold-400 text-ink-900 shadow-lg transition hover:scale-[1.04]"
                 >
@@ -203,19 +245,21 @@ export default function ArtistDetail() {
             <ol className="mt-6 space-y-0.5">
               {loading ? (
                 <p className="py-10 text-center text-[0.8125rem] text-cream-600">Loading songs…</p>
-              ) : tracks.length === 0 ? (
+              ) : visible.length === 0 ? (
                 <p className="py-10 text-center text-[0.8125rem] text-cream-600">
-                  No songs found for this artist right now.
+                  {query.trim()
+                    ? `No songs match “${query.trim()}”.`
+                    : 'No songs found for this artist right now.'}
                 </p>
               ) : (
-                tracks.map((t, i) => (
+                visible.map((t, i) => (
                   <li
                     key={`${t.title}-${i}`}
                     className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
                   >
                     <button
                       type="button"
-                      onClick={() => playTasteTracks(tracks, i, name)}
+                      onClick={() => playTasteTracks(visible, i, name)}
                       className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
                     >
                       <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
