@@ -8,7 +8,9 @@ import { pushRecentArtists } from '@/lib/sync';
 import { trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
 import { ArtistCover } from '@/components/ArtistRow';
-import { Close, Play, Search, Shuffle } from '@/components/icons';
+import { Close, Play, Search, Share, Shuffle } from '@/components/icons';
+import { performShare } from '@/lib/shareClient';
+import { shareQuote } from '@/lib/quotes';
 import { labelled } from '@/lib/labelled';
 import type { Track } from '@/store/player';
 
@@ -227,6 +229,25 @@ export default function ArtistDetail() {
               className="min-w-0 flex-1 bg-transparent text-[0.95rem] text-cream-50 placeholder:text-cream-600 focus:outline-none"
             />
           )}
+          {!searching && name && (
+            <button
+              type="button"
+              onClick={() =>
+                void performShare(
+                  {
+                    title: name,
+                    text: `${shareQuote()}\n\n🎤 ${name} on Mehfil — open the link to play their songs on one quiet screen.`,
+                    url: `${window.location.origin}/?artist=${encodeURIComponent(name)}`,
+                  },
+                  'artist',
+                )
+              }
+              {...labelled('Share this artist')}
+              className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full text-cream-50 transition hover:bg-white/[0.08]"
+            >
+              <Share />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -235,7 +256,7 @@ export default function ArtistDetail() {
             }}
             {...labelled(searching ? 'Close search' : 'Search in this artist')}
             className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-cream-50 transition hover:bg-white/[0.08] ${
-              searching ? '' : 'ml-auto'
+              searching ? 'ml-auto' : ''
             }`}
           >
             {searching ? <Close /> : <Search />}

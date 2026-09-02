@@ -1786,6 +1786,13 @@ export function restoreSession(): void {
     return;
   }
 
+  // A shared artist link (?artist=<name>) opens that artist's screen.
+  const sharedArtist = params.get('artist')?.trim();
+  if (sharedArtist) {
+    usePlayer.getState().set({ artistView: sharedArtist.slice(0, 120), unlocked: true });
+    return;
+  }
+
   const saved = usePlayer.getState();
 
   /**
