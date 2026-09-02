@@ -17,6 +17,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
+import ArtistRow from '@/components/ArtistRow';
 import TasteShelf from '@/components/TasteShelf';
 import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
@@ -120,6 +121,13 @@ export default function LibrarySheet() {
 
       <div className="px-1">
         <Stats />
+      </div>
+
+      {/* Artists to explore — habits first, then taste, then a genre fallback,
+          so even a listener who has played nothing yet sees some artists here
+          (ArtistRow hides itself only when truly empty). */}
+      <div className="px-3">
+        <ArtistRow />
       </div>
 
       {stations.length > 0 && (
