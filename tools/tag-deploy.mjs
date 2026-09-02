@@ -16,7 +16,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { parseDeployMeta } from '../lib/deployMeta.ts';
+import { parseDeployMeta, planTag } from '../lib/deployMeta.ts';
 
 const SITE = process.argv[2] ?? process.env.SITE_URL ?? 'https://mehfilmusic.vercel.app';
 
@@ -43,35 +43,61 @@ if (!meta) {
 
 const { tag, sha } = meta;
 
-// The tag is worthless if it points at a commit nobody else has.
+/**
+ * Resolve the live short SHA to a full commit hash. Doubles as the check that
+ * the commit is in this clone at all — a tag pointing at a commit nobody else
+ * has is worthless.
+ */
+let liveCommit;
 try {
-  git('cat-file', '-e', `${sha}^{commit}`);
+  liveCommit = git('rev-parse', `${sha}^{commit}`);
 } catch {
   die(`the live commit ${sha} is not in this clone — run \`git fetch\` and retry`);
 }
 
-const subject = git('log', '-1', '--format=%s', sha);
+const subject = git('log', '-1', '--format=%s', liveCommit);
 
-const existing = git('tag', '--list', tag);
-if (existing) {
-  const at = git('rev-parse', '--short', tag);
-  console.log(
-    at.startsWith(sha) || sha.startsWith(at)
-      ? `✓ already tagged: ${tag} → ${sha}  ${subject}`
-      : `✗ ${tag} already exists but points at ${at}, not the live ${sha}`,
-  );
-  process.exit(at.startsWith(sha) || sha.startsWith(at) ? 0 : 1);
+/**
+ * `^{commit}` IS LOAD-BEARING. `git rev-parse` on an ANNOTATED tag returns the
+ * tag object's own hash, not the commit it points at — so comparing that to the
+ * live commit never matches, and a deploy that was already correctly tagged
+ * failed CI claiming a conflict with itself.
+ */
+const existingCommit = git('tag', '--list', tag)
+  ? git('rev-parse', `${tag}^{commit}`)
+  : null;
+
+const plan = planTag({ tag, sha, liveCommit, existingCommit });
+
+if (plan.verb === 'already') {
+  console.log(`✓ already tagged: ${plan.tag} → ${sha}  ${subject}`);
+  process.exit(0);
+}
+
+// A disambiguated name can itself be taken if this reruns after a clash.
+if (plan.tag !== tag && git('tag', '--list', plan.tag)) {
+  const already = git('rev-parse', `${plan.tag}^{commit}`);
+  if (already === liveCommit) {
+    console.log(`✓ already tagged: ${plan.tag} → ${sha}  ${subject}`);
+    process.exit(0);
+  }
+  die(`${plan.tag} exists and points somewhere else — tag ${sha} by hand`);
+}
+
+if (plan.tag !== tag) {
+  console.log(`! ${tag} is taken by another commit — two builds inside one minute`);
+  console.log(`  using ${plan.tag} instead, rather than moving a tag or giving up`);
 }
 
 git(
   'tag',
   '-a',
-  tag,
-  sha,
+  plan.tag,
+  liveCommit,
   '-m',
   `Production deploy: ${tag} (IST)\n\nRead from ${SITE}, which reported this stamp and commit.\n${sha} ${subject}`,
 );
-git('push', 'origin', tag);
+git('push', 'origin', plan.tag);
 
-console.log(`✓ tagged ${tag} → ${sha}  ${subject}`);
+console.log(`✓ tagged ${plan.tag} → ${sha}  ${subject}`);
 console.log('  pushed to origin');
