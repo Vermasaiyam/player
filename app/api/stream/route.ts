@@ -31,6 +31,71 @@ const API_KEY = process.env.STREAM_API_KEY; // optional, if the instance require
 // A short-lived redirect: reusable for a moment, never cached as permanent.
 const REDIRECT = { status: 302 as const, headers: { 'Cache-Control': 'private, max-age=60' } };
 
+/**
+ * Free community YouTube extractors — Piped and Invidious — a stand-in for cobalt
+ * that needs no self-hosting. When set, they do the extraction on THEIR servers
+ * and return a directly-playable audio URL, so a YouTube-only song plays without
+ * the app extracting on-device (which YouTube rate-limits → the "server busy"
+ * wall).
+ *
+ * OFF by default, and deliberately so: as of now the public Piped/Invidious
+ * instances are almost all down or blocked by YouTube (verified), so racing dead
+ * hosts would only add latency before the client falls back to on-device. Set
+ * STREAM_PIPED and/or STREAM_INVIDIOUS (comma-separated API base URLs) to a host
+ * that works — a public instance that comes back, or a tiny self-hosted one — to
+ * turn this on with zero code change. A handful are raced in parallel; the first
+ * playable answer wins; if none answer, the client falls back exactly as before.
+ */
+const PIPED = (process.env.STREAM_PIPED ?? '')
+  .split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+const INVIDIOUS = (process.env.STREAM_INVIDIOUS ?? '')
+  .split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+
+const bitrateOf = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0);
+
+async function fromPiped(base: string, id: string): Promise<string | null> {
+  const res = await fetch(`${base}/streams/${id}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(3500),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { audioStreams?: { url?: string; bitrate?: number; mimeType?: string }[] };
+  const streams = (data.audioStreams ?? []).filter((s) => typeof s.url === 'string' && /^https:\/\//.test(s.url!));
+  if (!streams.length) return null;
+  streams.sort((x, y) => bitrateOf(y.bitrate) - bitrateOf(x.bitrate));
+  // Prefer an mp4/aac container — the broadest device support in just_audio.
+  return (streams.find((s) => (s.mimeType ?? '').includes('mp4')) ?? streams[0]).url ?? null;
+}
+
+async function fromInvidious(base: string, id: string): Promise<string | null> {
+  // local=true proxies the media through the instance, so the URL plays from the
+  // phone's IP rather than being locked to the extractor's.
+  const res = await fetch(`${base}/api/v1/videos/${id}?fields=adaptiveFormats&local=true`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(3500),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { adaptiveFormats?: { url?: string; bitrate?: string; type?: string }[] };
+  const audio = (data.adaptiveFormats ?? []).filter((f) => (f.type ?? '').startsWith('audio/') && typeof f.url === 'string');
+  if (!audio.length) return null;
+  audio.sort((x, y) => bitrateOf(y.bitrate) - bitrateOf(x.bitrate));
+  return (audio.find((f) => (f.type ?? '').includes('mp4')) ?? audio[0]).url ?? null;
+}
+
+/** The first playable audio URL any community extractor yields, or null. */
+async function resolveCommunity(id: string): Promise<string | null> {
+  const attempts = [
+    ...PIPED.map((b) => fromPiped(b, id)),
+    ...INVIDIOUS.map((b) => fromInvidious(b, id)),
+  ].map((p) => p.then((u) => (u ? u : Promise.reject(new Error('empty')))));
+  if (!attempts.length) return null;
+  try {
+    return await Promise.any(attempts);
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request) {
   // Compliance mode: resolve nothing. The client already stays on the YouTube
   // embed (see useAudioEngine), so this is only ever hit by a stale request —
@@ -64,19 +129,30 @@ export async function GET(request: Request) {
     // configured YouTube extractor below before giving up.
   }
 
-  // ── Fallback: self-hosted cobalt extractor, by YouTube video id ──
+  // ── Fallback: extract the YouTube audio by video id ──
+  const id = params.get('v') ?? '';
+  const hasId = /^[A-Za-z0-9_-]{11}$/.test(id);
+
+  // Free community extractors (Piped/Invidious) — the primary fallback when no
+  // cobalt is configured, so a YouTube-only song still plays without the app
+  // extracting on-device (the source of the rate-limit "server busy"). Tried
+  // whether or not cobalt is set; cobalt (below) wins when it's available.
+  if (hasId && !ENDPOINT) {
+    const community = await resolveCommunity(id);
+    if (community) return NextResponse.redirect(community, REDIRECT);
+  }
+
   if (!ENDPOINT) {
-    // Nothing configured. If JioSaavn was tried and missed, this track has no
-    // audio here (404); otherwise streaming is simply off (501). Both are
-    // normal states the client treats as "use the embed / skip".
+    // Nothing configured and no community extractor answered. If JioSaavn was
+    // tried and missed, this track has no audio here (404); otherwise streaming
+    // is simply off (501). Both are states the client treats as "skip".
     return NextResponse.json(
-      { error: q ? 'no audio for this track' : 'streaming not configured' },
-      { status: q ? 404 : 501 },
+      { error: q || hasId ? 'no audio for this track' : 'streaming not configured' },
+      { status: q || hasId ? 404 : 501 },
     );
   }
 
-  const id = params.get('v') ?? '';
-  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) {
+  if (!hasId) {
     return NextResponse.json({ error: 'a valid video id is required' }, { status: 400 });
   }
 
