@@ -1,26 +1,61 @@
-# महफ़िल · Mehfil
+<h1 align="center">महफ़िल · Mehfil</h1>
 
-A listening room for **your** playlists. Paste a link from YouTube, YouTube Music or
-Spotify and it plays start to finish in a calm, single screen — no feed, no thumbnail
-grid, no next-video roulette.
+<p align="center">
+  <b>Paste a playlist link and it plays.</b><br>
+  YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer — first song to last, on one
+  quiet screen. No feed, no suggestions, nothing asking to be clicked.
+</p>
 
-```
-┌──────────────────────────────────────────────────────┐
-│  10:28 pm                    [Lyrics][Library][Queue]│
-│  THURSDAY, 14 AUGUST · IST                           │
-│                                                      │
-│                    ┌──────────┐                      │
-│                    │ artwork  │  ← Watch video       │
-│                    └──────────┘                      │
-│              Despacito ft. Daddy Yankee              │
-│                     LUIS FONSI                       │
-│                                                      │
-│        0:41 ──────●──────────────────── 4:41         │
-│              ⇄   ⏮   ( ▶ )   ⏭   ⟲                  │
-│      🔊 ──────  [1x Speed]  [Lyrics]                 │
-│      Most Viewed · 1/200   ⇄  ♡  ↗  Spotify          │
-└──────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <a href="https://mehfilmusic.vercel.app"><b>▶&nbsp; Open Mehfil</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://mehfilmusic.vercel.app/download">Get the Android app</a>
+  &nbsp;·&nbsp;
+  <a href="https://mehfilmusic.vercel.app/how-it-works">How it works</a>
+  &nbsp;·&nbsp;
+  <a href="https://mehfilmusic.vercel.app/privacy">Privacy</a>
+</p>
+
+<p align="center">
+  <i>No account. Nothing to pay. Nothing to install.</i>
+</p>
+
+<!--
+  THIS IMAGE DECIDES WHETHER ANYONE READS ON, so it is worth replacing with a
+  screen recording: paste a Spotify link on your phone, let the song start, ~8
+  seconds, no narration. Save it as docs/demo.gif (keep it under about 10MB or
+  GitHub will not autoplay it) and change the src below to docs/demo.gif. The
+  still is a real capture of the live site, not a mockup — regenerate it by
+  screenshotting https://mehfilmusic.vercel.app at 1280x800 after skipping the
+  first-run wizard.
+-->
+<p align="center">
+  <img src="docs/screenshot.png" width="820"
+       alt="Mehfil's home screen: the महफ़िल mark, a greeting, and one box to paste a playlist link into.">
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-phone.png" width="260"
+       alt="The same screen on a phone, with the artists row below the paste box.">
+</p>
+
+## What it does
+
+- **Any playlist, start to finish.** Paste a link from YouTube or YouTube Music, or a
+  playlist, album or single song from Spotify, Apple Music, JioSaavn, Gaana or Deezer.
+- **One screen.** No recommendations, no home feed, no next-video roulette. The list you
+  pasted is the list that plays.
+- **Words as they are sung.** Synced lyrics where they exist, tap any line to jump there.
+- **Play together.** Start a jam, read out the code, and every phone that joins hears the
+  same song at the same second.
+- **Made for a weak signal.** Effects switch off and artwork gets lighter when the
+  connection drops, and a stopped song carries on from where it was.
+- **On Android**, downloads a whole playlist for offline, and survives a locked screen —
+  two things a browser is not allowed to do.
+
+No ads of its own, no trackers following you around, nothing sold — and a
+[privacy page](https://mehfilmusic.vercel.app/privacy) that says what leaves your device,
+including the parts that are not flattering.
 
 ---
 
@@ -44,7 +79,7 @@ Worth knowing up front:
 | | |
 |---|---|
 | Ads | Embedded playback of music is usually uninterrupted, but YouTube may still serve an ad. Nothing here blocks or strips ads — that is YouTube's call, not ours. |
-| Playlist size | The embed hands over at most **200 tracks** per list; a Spotify import reads up to 100. The UI says so when a list is clipped. |
+| Playlist size | **1,000 songs**, or **5,000** signed in (`lib/limits.ts`). The embed itself stops at 200 whatever the playlist holds, so the playlist page is read directly and its continuations followed — real work for our server, hence a ceiling rather than none at all. An import is however long the service publishes in one go. The UI says so when a list is clipped, rather than quietly dropping the rest. |
 | Speed | The embedded player only honours the rates in `getAvailablePlaybackRates()` — **0.25x to 2x**. A higher rate cannot be forced from outside the iframe, because the media element is cross-origin. The custom speed field accepts any value, then snaps to the nearest rate the player will really honour and tells you it did. |
 | What cannot play | Watch Later, Liked Videos, private lists, and any video whose owner disabled embedding. All are caught and explained instead of failing silently. Mixes (`RD…`) DO play — the embed refuses them, so their contents are read and played as a queue of our own. |
 
@@ -52,14 +87,19 @@ Worth knowing up front:
 
 | Source | Examples |
 |---|---|
-| YouTube | `youtube.com/playlist?list=…`, `watch?v=…&list=…`, `youtu.be/…`, a bare id |
+| YouTube | `youtube.com/playlist?list=…`, `watch?v=…&list=…`, `youtu.be/…`, a bare id, `RD…` mixes |
 | YouTube Music | `music.youtube.com/playlist?list=VL…` (the `VL` prefix is stripped), `OLAK5uy_…` album playlists |
 | Spotify | `open.spotify.com/playlist|album|track/…`, `spotify:playlist:…` |
+| Apple Music | `music.apple.com/…/playlist/…`, `/album/…`, a single song |
+| JioSaavn | `jiosaavn.com/featured/…`, `/album/…`, `/song/…` |
+| Gaana | `gaana.com/playlist/…`, `/album/…`, `/song/…` |
+| Deezer | `deezer.com/…/playlist/…`, `/album/…`, `/track/…` |
 
-**Spotify works by importing, not streaming.** Spotify audio is DRM-protected and only
-their own SDK can decode it, so nothing is ever played from Spotify. What is imported is
-the song *list* — titles, artists, durations, read from the `__NEXT_DATA__` payload
-their public embed page already serves (no account, no key). Each song is then matched
+**Everything except YouTube works by importing, not streaming.** Each of those services
+only lets its own app play its audio — Spotify's is DRM-protected and only their SDK can
+decode it — so nothing is ever played from any of them. What is imported is the song
+*list*: titles, artists and durations, read from what their own public embed pages
+already serve (no account, no key; for Spotify that is the `__NEXT_DATA__` payload). Each song is then matched
 to its YouTube video and played through the same embed as everything else. Search is
 restricted to videos and candidates are scored, so a lyric video, live cut, cover,
 remix or reaction loses to the real thing. Anything unmatched is marked and skipped.
