@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tourMayStart, type FirstRunState } from './firstRun.ts';
+import { tasteWizardEnabled, tourMayStart, type FirstRunState } from './firstRun.ts';
 
 const state = (over: Partial<FirstRunState> = {}): FirstRunState => ({
   tasteDecided: false,
@@ -31,4 +31,17 @@ test('a returning visitor, already onboarded, is not made to wait', () => {
   // PlayerHost marks the decision immediately for anyone with taste already —
   // without that this predicate would block the tour for everyone, forever.
   assert.equal(tourMayStart(state({ tasteDecided: true })), true);
+});
+
+test('the wizard is on unless the flag says off', () => {
+  assert.equal(tasteWizardEnabled(undefined), true);
+  assert.equal(tasteWizardEnabled(''), true);
+  assert.equal(tasteWizardEnabled('on'), true);
+  assert.equal(tasteWizardEnabled('1'), true);
+});
+
+test('"off" turns it off, however it is typed', () => {
+  assert.equal(tasteWizardEnabled('off'), false);
+  assert.equal(tasteWizardEnabled('OFF'), false);
+  assert.equal(tasteWizardEnabled(' off '), false);
 });

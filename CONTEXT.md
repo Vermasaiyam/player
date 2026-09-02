@@ -375,6 +375,7 @@ and a client assuming rules that do not exist is the shape of a data leak.
 | `RSA_PUBLIC_KEY` / `RSA_PRIVATE_KEY` | Response encryption. |
 | `RESPONSE_ENCRYPTION_STRICT` | Refuse unencrypted clients outright. |
 | `NEXT_PUBLIC_FIREBASE_*` | Analytics only. Everything works without them. |
+| `NEXT_PUBLIC_TASTE_WIZARD` | `off` suppresses the unprompted first-run taste wizard (launch days — see `lib/firstRun.ts`). Does not mark it seen, so flipping it back asks normally. Settings → "Personalize my home" is unaffected. |
 
 Full setup instructions live in [README.md](README.md).
 

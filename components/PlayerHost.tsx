@@ -33,6 +33,7 @@ import Artwork from '@/components/Artwork';
 import { enterLandscape, exitLandscape, fullscreenElement } from '@/lib/fullscreen';
 import { VideoTapLayer } from '@/components/VideoTapLayer';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
+import { tasteWizardEnabled } from '@/lib/firstRun';
 
 /**
  * Mount point plus every side effect around playback: progress ticks, load
@@ -346,6 +347,18 @@ export default function PlayerHost() {
       // library on a fresh browser — isn't wrongly shown the wizard.
       const decide = async () => {
         let st = usePlayer.getState();
+        /**
+         * Switched off for a launch day (NEXT_PUBLIC_TASTE_WIZARD=off): a
+         * visitor arriving from a link gives the site seconds, and asking what
+         * music they like before they can paste anything spends that on the
+         * wrong thing. `tasteSeen` is deliberately NOT set — flip the flag back
+         * and the next visit asks normally, rather than the flag having
+         * silently burned the one chance to ask.
+         */
+        if (!tasteWizardEnabled(process.env.NEXT_PUBLIC_TASTE_WIZARD)) {
+          usePlayer.getState().set({ tasteDecided: true });
+          return;
+        }
         // Already onboarded — the commonest case by far, and it still has to
         // mark the decision made or the tour would never start for anyone.
         if (st.tasteSeen || st.taste) {

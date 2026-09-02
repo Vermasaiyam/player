@@ -37,3 +37,22 @@ export type FirstRunState = {
 export function tourMayStart(s: FirstRunState): boolean {
   return s.tasteDecided && !s.onboardingOpen && !s.authOpen;
 }
+
+/**
+ * Whether the first-run taste wizard may open ON ITS OWN.
+ *
+ * `NEXT_PUBLIC_TASTE_WIZARD=off` suppresses it — for a launch day, where the
+ * visitor arrives from a link, gives the site about five seconds, and being
+ * asked what music they like before they can paste anything is friction paid
+ * at the worst possible moment. Unset, or any other value, leaves it on.
+ *
+ * It does NOT mark the wizard as seen. Turn the flag back off and the next
+ * visit asks normally — a flag that quietly burned the one chance to ask would
+ * be a much worse trade than the friction it saved.
+ *
+ * Only the unprompted opening is affected. Settings → "Personalize my home"
+ * still works, because that is someone asking for it.
+ */
+export function tasteWizardEnabled(raw: string | undefined): boolean {
+  return raw?.trim().toLowerCase() !== 'off';
+}
