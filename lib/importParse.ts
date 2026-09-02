@@ -157,6 +157,16 @@ function spotify(url: URL): Source | null {
  * name-driven artist screen instead. Pure, so the paste/search box can detect
  * it per keystroke.
  */
+/**
+ * A `spotify.link/xxxxx` mobile short link (the default the Spotify phone app
+ * shares), else null. It hides the real entity behind a redirect, so the caller
+ * expands it server-side (see /api/spotify/resolve) and re-parses the result.
+ */
+export function spotifyShortLink(value: string): string | null {
+  const m = value.trim().match(/^https:\/\/spotify\.link\/[A-Za-z0-9]+$/);
+  return m ? m[0] : null;
+}
+
 export function spotifyArtistId(value: string): string | null {
   const m =
     value.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?artist\/([A-Za-z0-9]{22})/) ??

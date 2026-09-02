@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanTitle, fmtTime, splitArtist } from './format.ts';
 import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
-import { parseArtistLink, spotifyArtistId, unwrapSelfLink } from './importParse.ts';
+import { parseArtistLink, spotifyArtistId, spotifyShortLink, unwrapSelfLink } from './importParse.ts';
 import { greetingFor } from './greeting.ts';
 import { QUOTES, nextQuote } from './quotes.ts';
 import { pickLyrics, songName } from './lyricsMatch.ts';
@@ -677,4 +677,13 @@ test('parseArtistLink — every platform, name from slug or a resolve target', (
   assert.equal(parseArtistLink('https://music.apple.com/us/album/x/123'), null);
   assert.equal(parseArtistLink('https://www.deezer.com/en/artist/not-numeric'), null);
   assert.equal(parseArtistLink('just some text'), null);
+});
+
+test('spotifyShortLink — matches the mobile share short link only', () => {
+  assert.equal(spotifyShortLink('https://spotify.link/abc123XYZ'), 'https://spotify.link/abc123XYZ');
+  assert.equal(spotifyShortLink('  https://spotify.link/abc123XYZ  '), 'https://spotify.link/abc123XYZ');
+  // The canonical form is not a short link (it's parsed directly).
+  assert.equal(spotifyShortLink('https://open.spotify.com/track/1yMP2gzEFgUkib4khXN6hi'), null);
+  assert.equal(spotifyShortLink('https://spotify.link/'), null);
+  assert.equal(spotifyShortLink('not a link'), null);
 });

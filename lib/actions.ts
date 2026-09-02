@@ -17,6 +17,7 @@ import {
   PLATFORM_NAME,
   parseArtistLink,
   parseSource,
+  spotifyShortLink,
   unwrapSelfLink,
   type Platform,
 } from '@/lib/importParse';
@@ -1495,6 +1496,7 @@ export function isImportableLink(value: string): boolean {
   if (!v) return false;
   const target = unwrapSelfLink(v) ?? v;
   return (
+    !!spotifyShortLink(target) ||
     !!parseArtistLink(target) ||
     !!parseSource(target) ||
     !!parsePlaylistId(target) ||
@@ -1539,6 +1541,19 @@ export async function openPastedLink(
   const v = value.trim();
   if (!v) return { ok: false };
   usePlayer.getState().set({ unlocked: true });
+  // A spotify.link mobile short link hides the real entity behind a redirect —
+  // expand it, then open the canonical URL like any other Spotify link.
+  const short = spotifyShortLink(v);
+  if (short) {
+    try {
+      const res = await fetch(`/api/spotify/resolve?u=${encodeURIComponent(short)}`);
+      const url = res.ok ? ((await res.json()) as { url?: string }).url : null;
+      if (!url) return { ok: false, error: 'Could not open that Spotify link.' };
+      return openPastedLink(url);
+    } catch {
+      return { ok: false, error: 'Could not open that Spotify link.' };
+    }
+  }
   const target = unwrapSelfLink(v) ?? v;
   // An artist link (any platform) resolves to a name and opens the artist
   // screen — it has no track list to import.
