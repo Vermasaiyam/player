@@ -540,6 +540,44 @@ export async function pullTaste(): Promise<Taste | null> {
   }
 }
 
+export type RecentArtist = { name: string; art?: string };
+
+/**
+ * The artists the listener has opened/searched → the account, so the "Artists
+ * for you" row follows them across devices. Same user-doc field both apps read.
+ */
+export async function pushRecentArtists(items: RecentArtist[]): Promise<void> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return;
+  try {
+    const { mod, db } = await firestore();
+    const recentArtists = items.map((a) => (a.art ? { name: a.name, art: a.art } : { name: a.name }));
+    await mod.setDoc(mod.doc(db, 'users', id), { recentArtists }, { merge: true });
+  } catch {
+    /* stays local */
+  }
+}
+
+export async function pullRecentArtists(): Promise<RecentArtist[] | null> {
+  const id = uid();
+  if (!firebaseEnabled || !id) return null;
+  try {
+    const { mod, db } = await firestore();
+    const snap = await mod.getDoc(mod.doc(db, 'users', id));
+    const list = snap.data()?.recentArtists;
+    if (!Array.isArray(list)) return null;
+    const out: RecentArtist[] = [];
+    for (const e of list) {
+      const name = typeof e?.name === 'string' ? e.name.trim() : '';
+      if (!name) continue;
+      out.push(typeof e.art === 'string' ? { name, art: e.art } : { name });
+    }
+    return out.length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 function deviceStatsFingerprint(dSeconds: number, dSongs: number, events: PlayEvent[]): string {
   return `${dSeconds}:${dSongs}:${events.length}:${events[events.length - 1]?.ts ?? 0}`;
 }
@@ -658,6 +696,28 @@ export async function syncOnSignIn(): Promise<void> {
   } else {
     const t = usePlayer.getState().taste;
     if (t && (t.genres.length || t.artists.length)) await pushTaste(t);
+  }
+
+  // Recently-opened artists follow the listener too: merge the account's with
+  // this browser's (local-first, deduped by name, capped 12), then push the
+  // union back so both converge.
+  const remoteArtists = await pullRecentArtists();
+  if (remoteArtists) {
+    const local = usePlayer.getState().recentArtists;
+    const seen = new Set<string>();
+    const merged: RecentArtist[] = [];
+    for (const a of [...local, ...remoteArtists]) {
+      const key = a.name.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(a);
+      if (merged.length >= 12) break;
+    }
+    usePlayer.getState().set({ recentArtists: merged });
+    await pushRecentArtists(merged);
+  } else {
+    const local = usePlayer.getState().recentArtists;
+    if (local.length) await pushRecentArtists(local);
   }
 
   const remote = await fetchRemote();

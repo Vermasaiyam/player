@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { artistSongsClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
+import { pushRecentArtists } from '@/lib/sync';
 import { trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
 import { ArtistCover } from '@/components/ArtistRow';
@@ -95,8 +96,10 @@ export default function ArtistDetail() {
       setTracks(fresh);
       hasMore.current = hits.length > 0; // no first page → nothing to page through
       setLoading(false);
-      // Remember this artist (with a cover) so it joins the "Artists for you" row.
+      // Remember this artist (with a cover) so it joins the "Artists for you"
+      // row, then sync it to the account so it follows the listener across devices.
       usePlayer.getState().recordArtistView(name, fresh[0]?.art);
+      void pushRecentArtists(usePlayer.getState().recentArtists);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, name]);
