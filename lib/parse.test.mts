@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanTitle, fmtTime, splitArtist } from './format.ts';
 import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
-import { spotifyArtistId, unwrapSelfLink } from './importParse.ts';
+import { parseArtistLink, spotifyArtistId, unwrapSelfLink } from './importParse.ts';
 import { greetingFor } from './greeting.ts';
 import { QUOTES, nextQuote } from './quotes.ts';
 import { pickLyrics, songName } from './lyricsMatch.ts';
@@ -652,4 +652,29 @@ test('spotifyArtistId — matches artist links, rejects other Spotify links', ()
   assert.equal(spotifyArtistId('https://open.spotify.com/track/1yMP2gzEFgUkib4khXN6hi'), null);
   assert.equal(spotifyArtistId('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), null);
   assert.equal(spotifyArtistId('not a link'), null);
+});
+
+test('parseArtistLink — every platform, name from slug or a resolve target', () => {
+  // Spotify + Deezer use opaque ids → a resolve target for the caller.
+  assert.deepEqual(parseArtistLink('https://open.spotify.com/artist/1yMP2gzEFgUkib4khXN6hi?si=x'), {
+    resolve: 'spotify',
+    id: '1yMP2gzEFgUkib4khXN6hi',
+  });
+  assert.deepEqual(parseArtistLink('https://www.deezer.com/en/artist/119'), {
+    resolve: 'deezer',
+    id: '119',
+  });
+  // Apple / JioSaavn / Gaana carry the name in the slug → no network needed.
+  assert.deepEqual(parseArtistLink('https://music.apple.com/us/artist/arijit-singh/1116931439'), {
+    name: 'Arijit Singh',
+  });
+  assert.deepEqual(parseArtistLink('https://www.jiosaavn.com/artist/arijit-singh/ABC123'), {
+    name: 'Arijit Singh',
+  });
+  assert.deepEqual(parseArtistLink('https://gaana.com/artist/the-weeknd'), { name: 'The Weeknd' });
+  // Not an artist link → null (these still go through the import/track path).
+  assert.equal(parseArtistLink('https://open.spotify.com/track/1yMP2gzEFgUkib4khXN6hi'), null);
+  assert.equal(parseArtistLink('https://music.apple.com/us/album/x/123'), null);
+  assert.equal(parseArtistLink('https://www.deezer.com/en/artist/not-numeric'), null);
+  assert.equal(parseArtistLink('just some text'), null);
 });

@@ -15,8 +15,8 @@ import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
 import { recommendTracks } from '@/lib/recommend';
 import {
   PLATFORM_NAME,
+  parseArtistLink,
   parseSource,
-  spotifyArtistId,
   unwrapSelfLink,
   type Platform,
 } from '@/lib/importParse';
@@ -1495,11 +1495,36 @@ export function isImportableLink(value: string): boolean {
   if (!v) return false;
   const target = unwrapSelfLink(v) ?? v;
   return (
-    !!spotifyArtistId(target) ||
+    !!parseArtistLink(target) ||
     !!parseSource(target) ||
     !!parsePlaylistId(target) ||
     !!parseVideoId(target)
   );
+}
+
+/**
+ * Resolve an artist link to its display name, opening the artist screen. Returns
+ * true if it handled the link (a name resolved, or an artist link that failed —
+ * either way it must not fall through to the import path). null-ish name shows
+ * an error via the caller.
+ */
+async function openArtistLink(link: NonNullable<ReturnType<typeof parseArtistLink>>): Promise<
+  { ok: boolean; error?: string; detailKey?: string | null }
+> {
+  let name: string | null = null;
+  if ('name' in link) {
+    name = link.name;
+  } else {
+    try {
+      const res = await fetch(`/api/${link.resolve}/artist?id=${link.id}`);
+      name = res.ok ? ((await res.json()) as { name?: string }).name ?? null : null;
+    } catch {
+      name = null;
+    }
+  }
+  if (!name) return { ok: false, error: 'Could not open that artist.' };
+  usePlayer.getState().set({ artistView: name });
+  return { ok: true, detailKey: null };
 }
 
 /**
@@ -1515,20 +1540,10 @@ export async function openPastedLink(
   if (!v) return { ok: false };
   usePlayer.getState().set({ unlocked: true });
   const target = unwrapSelfLink(v) ?? v;
-  // A Spotify artist link resolves to a name and opens the artist screen — it
-  // has no track list to import.
-  const artistId = spotifyArtistId(target);
-  if (artistId) {
-    try {
-      const res = await fetch(`/api/spotify/artist?id=${artistId}`);
-      const name = res.ok ? ((await res.json()) as { name?: string }).name : null;
-      if (!name) return { ok: false, error: 'Could not open that Spotify artist.' };
-      usePlayer.getState().set({ artistView: name });
-      return { ok: true, detailKey: null };
-    } catch {
-      return { ok: false, error: 'Could not open that Spotify artist.' };
-    }
-  }
+  // An artist link (any platform) resolves to a name and opens the artist
+  // screen — it has no track list to import.
+  const artist = parseArtistLink(target);
+  if (artist) return openArtistLink(artist);
   const source = parseSource(target);
   const result = source ? await loadImport(target, true) : loadList(target, true);
   if (!result.ok) return { ok: false, error: result.error ?? 'Could not read that link.' };

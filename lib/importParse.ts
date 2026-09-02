@@ -165,6 +165,70 @@ export function spotifyArtistId(value: string): string | null {
 }
 
 /**
+ * An artist link across every platform we know, reduced to what's needed to
+ * open the (name-driven, JioSaavn-powered) artist screen. An artist page has no
+ * track list, so it's NOT a Source to import.
+ *
+ * Apple / JioSaavn / Gaana put the artist's NAME in the URL slug, so those need
+ * no network at all. Spotify and Deezer use opaque ids, so those come back as a
+ * `resolve` target the caller turns into a name (Spotify oEmbed / Deezer's
+ * keyless API). Pure, so the paste/search box can detect it per keystroke.
+ */
+export type ArtistLink = { name: string } | { resolve: 'spotify' | 'deezer'; id: string };
+
+export function parseArtistLink(input: string): ArtistLink | null {
+  const raw = input.trim().slice(0, MAX_INPUT);
+  if (!raw) return null;
+
+  const sid = spotifyArtistId(raw);
+  if (sid) return { resolve: 'spotify', id: sid };
+
+  let url: URL;
+  try {
+    url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^www\./, '');
+  const path = url.pathname.split('/').filter(Boolean).map(decodeSafe);
+  const at = path.indexOf('artist');
+  if (at < 0) return null;
+  const slug = path[at + 1] ?? '';
+
+  // Apple / JioSaavn / Gaana: the segment after /artist/ is a human name slug.
+  const slugHost =
+    /^(music|embed\.music|beta\.music|geo\.music)\.apple\.com$/.test(host) ||
+    host === 'itunes.apple.com' ||
+    /^(m\.)?jiosaavn\.com$/.test(host) ||
+    /^(m\.)?gaana\.com$/.test(host);
+  if (slugHost) {
+    const name = slugToName(slug);
+    return name ? { name } : null;
+  }
+  // Deezer: `/artist/<numeric id>`, needs a keyless api.deezer.com lookup.
+  if (/^deezer\.com$/.test(host)) {
+    return /^\d{1,18}$/.test(slug) ? { resolve: 'deezer', id: slug } : null;
+  }
+  return null;
+}
+
+/**
+ * A URL name-slug (`arijit-singh`, `the-weeknd`) → a display name (`Arijit
+ * Singh`, `The Weeknd`). The JioSaavn artist search that backs the screen is
+ * case-insensitive, so this only has to be good enough to read as a heading.
+ * Returns '' for anything that isn't a plausible name slug (an id, empty).
+ */
+function slugToName(slug: string): string {
+  const s = slug.replace(/[_+]/g, '-').trim();
+  if (!/^[\p{L}0-9][\p{L}0-9-]{0,80}$/u.test(s) || /^\d+$/.test(s)) return '';
+  return s
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+/**
  * `music.apple.com/<store>/<kind>/<slug>/<id>`, with or without the storefront,
  * and `…/album/<slug>/<id>?i=<song>` — the shape Apple's own share sheet
  * produces for a single song inside an album. That `i` names the song, so the
