@@ -10,7 +10,6 @@ import { songTitleKey } from '@/lib/format';
 import { ArtistCover } from '@/components/ArtistRow';
 import { Close, Play, Search, Share, Shuffle } from '@/components/icons';
 import { performShare } from '@/lib/shareClient';
-import { shareQuote } from '@/lib/quotes';
 import { labelled } from '@/lib/labelled';
 import type { Track } from '@/store/player';
 
@@ -236,7 +235,9 @@ export default function ArtistDetail() {
                 void performShare(
                   {
                     title: name,
-                    text: `${shareQuote()}\n\n🎤 ${name} on Mehfil — open the link to play their songs on one quiet screen.`,
+                    // Kept identical to the app's shareArtist so a shared artist
+                    // reads the same MEHFIL style everywhere.
+                    text: `🎤 ${name} on Mehfil — open the link and their songs play start to finish, on one quiet screen.`,
                     url: `${window.location.origin}/?artist=${encodeURIComponent(name)}`,
                   },
                   'artist',
