@@ -328,11 +328,13 @@ type State = {
    *  so it opens the connector rather than playing). Session-only, consumed once. */
   connectorSeed: string | null;
   /** Which share card sheet is open, or null. */
-  shareOpen: 'playlist' | 'song' | 'app' | 'jam' | 'playlists' | 'liked' | null;
+  shareOpen: 'playlist' | 'song' | 'app' | 'jam' | 'playlists' | 'liked' | 'artist' | null;
   /** A specific song to share (song kind), when it isn't the playing one. */
   shareSong: OwnTrack | null;
   /** A specific list to share (playlist kind), when it isn't the playing one. */
   shareList: SavedList | null;
+  /** The artist to share (artist kind): name, a cover, and a few songs. */
+  shareArtist: { name: string; cover?: string; songs: { id?: string; title: string; artist?: string }[] } | null;
   /** The Insights panel (Mehfil Wrapped, any day) is open. */
   insightsOpen: boolean;
   /** The full-screen Recap story is open. */
@@ -638,6 +640,7 @@ export const usePlayer = create<State & Actions>()(
       shareOpen: null,
       shareSong: null,
       shareList: null,
+      shareArtist: null,
       insightsOpen: false,
       recapOpen: false,
       tourOpen: false,

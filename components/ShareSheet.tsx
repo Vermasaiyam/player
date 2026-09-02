@@ -32,6 +32,7 @@ export default function ShareSheet() {
   const set = usePlayer((s) => s.set);
   const shareSong = usePlayer((s) => s.shareSong);
   const shareList = usePlayer((s) => s.shareList);
+  const shareArtist = usePlayer((s) => s.shareArtist);
   const listTitle = usePlayer((s) => s.listTitle);
   const listId = usePlayer((s) => s.listId);
   const sourceUrl = usePlayer((s) => s.sourceUrl);
@@ -140,6 +141,16 @@ export default function ShareSheet() {
                 songs: liked.slice(0, 4).map((e) => ({ id: e.v, title: e.t, artist: e.a })),
                 footer: `${liked.length} ${liked.length === 1 ? 'song' : 'songs'}`,
               }
+        : kind === 'artist'
+            ? {
+                // Renders playlist-style (cover, name, songs); outer kind drives the link.
+                kind: 'playlists' as const,
+                title: shortTitle(shareArtist?.name ?? 'Artist'),
+                subtitle: 'Artist',
+                cover: shareArtist?.cover ?? null,
+                songs: (shareArtist?.songs ?? []).slice(0, 4),
+                footer: 'Artist',
+              }
         : kind === 'song'
             ? {
                 kind,
@@ -196,6 +207,8 @@ export default function ShareSheet() {
       else if (kind === 'liked')
         u = await buildShareAllUrl(typeof window !== 'undefined' ? window.location.origin : '', [likedList]);
       else if (kind === 'app') u = shareUrlFor('app');
+      else if (kind === 'artist')
+        u = `${SITE_URL}/?artist=${encodeURIComponent(shareArtist?.name ?? '')}`;
       else if (kind === 'song') u = songShareUrl(song?.id);
       else if (shareList) u = listShareUrl(shareList) ?? shareUrlFor('playlist');
       else if (kind) u = shareUrlFor('playlist');
@@ -205,9 +218,9 @@ export default function ShareSheet() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, jamCode, shareList?.list, song?.id, allCount, liked.length]);
+  }, [kind, jamCode, shareList?.list, song?.id, allCount, liked.length, shareArtist?.name]);
 
-  const close = () => set({ shareOpen: null, shareSong: null, shareList: null });
+  const close = () => set({ shareOpen: null, shareSong: null, shareList: null, shareArtist: null });
 
   const [copied, setCopied] = useState(false);
   const doCopy = async () => {

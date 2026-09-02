@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
+import { artistSongsClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
 import { pushRecentArtists } from '@/lib/sync';
 import { trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
 import { ArtistCover } from '@/components/ArtistRow';
 import { Close, Play, Search, Share, Shuffle } from '@/components/icons';
-import { performShare } from '@/lib/shareClient';
 import { labelled } from '@/lib/labelled';
 import type { Track } from '@/store/player';
 
@@ -44,8 +43,6 @@ export default function ArtistDetail() {
   // than the first page.
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Track[] | null>(null); // global "<artist> <query>" results
-  const [searchBusy, setSearchBusy] = useState(false);
   const hasMore = useRef(true);
   const fetchingMore = useRef(false); // synchronous re-entrancy guard for loadMore
   const seen = useRef<Set<string>>(new Set()); // songTitleKey — dedupe across pages
@@ -90,8 +87,6 @@ export default function ArtistDetail() {
     setPage(0);
     setSearching(false);
     setQuery('');
-    setResults(null);
-    setSearchBusy(false);
     setLoading(true);
     if (body.current) body.current.scrollTop = 0;
     (async () => {
@@ -155,45 +150,23 @@ export default function ArtistDetail() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, set]);
 
-  // Search within the artist: query JioSaavn GLOBALLY for "<artist> <query>", so
-  // a deep cut is found even if its catalogue page hasn't been loaded. Debounced.
-  const searchReq = useRef(0);
+  // Search within the artist: page the WHOLE catalogue in (bounded) while a query
+  // is active, then filter it locally. Because it's THIS artist's catalogue, the
+  // search is global across their songs and never returns other artists'.
   useEffect(() => {
-    const q = query.trim();
-    if (!q) {
-      setResults(null);
-      setSearchBusy(false);
-      return;
-    }
-    setSearchBusy(true);
-    const id = ++searchReq.current;
-    const timer = setTimeout(async () => {
-      const hits = await searchSaavnClient(`${name ?? ''} ${q}`);
-      if (id !== searchReq.current) return;
-      const seenK = new Set<string>();
-      const out: Track[] = [];
-      for (const h of hits) {
-        const k = songTitleKey(h.title);
-        if (!k || seenK.has(k)) continue;
-        seenK.add(k);
-        out.push({
-          title: h.title,
-          ...(h.artist ? { artist: h.artist } : {}),
-          ...(h.image ? { art: h.image } : {}),
-          ...(h.seconds ? { seconds: h.seconds } : {}),
-          query: trackQuery(h.title, h.artist),
-          saavn: true,
-        });
-      }
-      setResults(out);
-      setSearchBusy(false);
-    }, 320);
-    return () => clearTimeout(timer);
-  }, [query, name]);
+    if (query.trim() && hasMore.current && !fetchingMore.current && page < 15) void loadMore();
+  }, [query, tracks.length, page, loadMore]);
 
   const close = () => set({ artistView: null });
   const headerArt = tracks[0]?.art;
-  const visible = query.trim() ? results ?? [] : tracks;
+  const q = query.trim().toLowerCase();
+  const visible = q
+    ? tracks.filter(
+        (t) => (t.title ?? '').toLowerCase().includes(q) || (t.artist ?? '').toLowerCase().includes(q),
+      )
+    : tracks;
+  // Still paging the catalogue in for a search → show a spinner, not "no match".
+  const searchBusy = q !== '' && hasMore.current;
 
   return (
     <div
@@ -232,16 +205,16 @@ export default function ArtistDetail() {
             <button
               type="button"
               onClick={() =>
-                void performShare(
-                  {
-                    title: name,
-                    // Kept identical to the app's shareArtist so a shared artist
-                    // reads the same MEHFIL style everywhere.
-                    text: `🎤 ${name} on Mehfil — open the link and their songs play start to finish, on one quiet screen.`,
-                    url: `${window.location.origin}/?artist=${encodeURIComponent(name)}`,
+                set({
+                  shareOpen: 'artist',
+                  shareArtist: {
+                    name,
+                    ...(headerArt ? { cover: headerArt } : {}),
+                    songs: tracks
+                      .slice(0, 4)
+                      .map((t) => ({ title: t.title ?? '', ...(t.artist ? { artist: t.artist } : {}) })),
                   },
-                  'artist',
-                )
+                })
               }
               {...labelled('Share this artist')}
               className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full text-cream-50 transition hover:bg-white/[0.08]"
