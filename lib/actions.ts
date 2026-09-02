@@ -36,6 +36,7 @@ import {
   parsePlaylistId,
   parseVideoId,
 } from '@/lib/yt';
+import { channelPath } from '@/lib/ytchannelParse';
 import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
 import { unplayableAction } from '@/lib/backgroundSkip';
@@ -1498,10 +1499,23 @@ export function isImportableLink(value: string): boolean {
   return (
     !!spotifyShortLink(target) ||
     !!parseArtistLink(target) ||
+    !!channelLink(target) ||
     !!parseSource(target) ||
     !!parsePlaylistId(target) ||
     !!parseVideoId(target)
   );
+}
+
+/**
+ * A YouTube CHANNEL link, but only when the text actually looks like a link or
+ * an @handle — NOT a bare word. channelPath itself treats a lone word as the
+ * handle someone forgot to prefix (great in the dedicated connector box), which
+ * would wrongly flag every one-word SEARCH here as an openable link.
+ */
+function channelLink(value: string): string | null {
+  const v = value.trim();
+  const looksLink = /youtube\.com/i.test(v) || v.startsWith('@') || /^https?:/i.test(v);
+  return looksLink ? channelPath(v) : null;
 }
 
 /**
@@ -1559,6 +1573,13 @@ export async function openPastedLink(
   // screen — it has no track list to import.
   const artist = parseArtistLink(target);
   if (artist) return openArtistLink(artist);
+  // A YouTube channel link has no single playable item — open the Library's
+  // Connectors panel pre-filled with it, so its public playlists can be brought
+  // across (the machinery that panel already runs).
+  if (channelLink(target)) {
+    usePlayer.getState().set({ libraryOpen: true, connectorSeed: target });
+    return { ok: true, detailKey: null };
+  }
   const source = parseSource(target);
   const result = source ? await loadImport(target, true) : loadList(target, true);
   if (!result.ok) return { ok: false, error: result.error ?? 'Could not read that link.' };

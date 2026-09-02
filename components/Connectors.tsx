@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LIBRARY_MAX, usePlayer, type SavedList } from '@/store/player';
 import { openSaved } from '@/lib/actions';
 import { apiFetch } from '@/lib/responseCipher';
@@ -39,10 +39,25 @@ export default function Connectors() {
 
   const library = usePlayer((s) => s.library);
   const importLists = usePlayer((s) => s.importLists);
+  const connectorSeed = usePlayer((s) => s.connectorSeed);
+  const set = usePlayer((s) => s.set);
 
-  async function find(event: React.FormEvent) {
-    event.preventDefault();
-    if (!value.trim() || busy) return;
+  // A channel link pasted into the main box lands here (openPastedLink opens the
+  // Library with a connectorSeed): pre-fill and auto-run, then clear the seed so
+  // it fires once. `find` is a hoisted function declaration, so referencing it
+  // above its definition is fine.
+  useEffect(() => {
+    if (!connectorSeed) return;
+    set({ connectorSeed: null });
+    void find(undefined, connectorSeed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectorSeed]);
+
+  async function find(event?: React.FormEvent, override?: string) {
+    event?.preventDefault();
+    const query = (override ?? value).trim();
+    if (!query || busy) return;
+    if (override !== undefined) setValue(override);
 
     /**
      * Checked here as well as on the server, with the same parser.
@@ -53,7 +68,7 @@ export default function Connectors() {
      * answer instantly and costs no round trip; the server keeps its own check,
      * because a guard that only runs in the browser is not a guard.
      */
-    if (!channelPath(value)) {
+    if (!channelPath(query)) {
       setFound(null);
       setError(
         'That is not a YouTube channel link. Open your channel on YouTube and copy the address — it looks like youtube.com/@yourname.',
@@ -65,7 +80,7 @@ export default function Connectors() {
     setError(null);
 
     const data = await apiFetch<{ channel?: string; playlists?: Found[]; more?: boolean; error?: string }>(
-      `/api/ytchannel?channel=${encodeURIComponent(value.trim())}`,
+      `/api/ytchannel?channel=${encodeURIComponent(query)}`,
     );
     setBusy(false);
 

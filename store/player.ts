@@ -323,6 +323,10 @@ type State = {
   /** The artist whose songs overlay is open, or null. Session-only (like
    *  detailKey) — never persisted. */
   artistView: string | null;
+  /** A YouTube channel URL to pre-fill and auto-run in the Library's Connectors
+   *  panel — set when a channel link is pasted (it has no single playable item,
+   *  so it opens the connector rather than playing). Session-only, consumed once. */
+  connectorSeed: string | null;
   /** Which share card sheet is open, or null. */
   shareOpen: 'playlist' | 'song' | 'app' | 'jam' | 'playlists' | 'liked' | null;
   /** A specific song to share (song kind), when it isn't the playing one. */
@@ -629,6 +633,7 @@ export const usePlayer = create<State & Actions>()(
       lyricsOpen: false,
       detailKey: null,
       artistView: null,
+      connectorSeed: null,
       recentArtists: [],
       shareOpen: null,
       shareSong: null,
