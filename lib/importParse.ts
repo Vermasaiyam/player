@@ -151,6 +151,20 @@ function spotify(url: URL): Source | null {
 }
 
 /**
+ * The Spotify artist id in a `.../artist/<id>` URL or a `spotify:artist:<id>`
+ * URI, else null. An artist link carries no track list, so it is NOT a Source
+ * to import — the caller resolves the id to a name (oEmbed) and opens the
+ * name-driven artist screen instead. Pure, so the paste/search box can detect
+ * it per keystroke.
+ */
+export function spotifyArtistId(value: string): string | null {
+  const m =
+    value.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?artist\/([A-Za-z0-9]{22})/) ??
+    value.match(/^spotify:artist:([A-Za-z0-9]{22})$/);
+  return m ? m[1] : null;
+}
+
+/**
  * `music.apple.com/<store>/<kind>/<slug>/<id>`, with or without the storefront,
  * and `…/album/<slug>/<id>?i=<song>` — the shape Apple's own share sheet
  * produces for a single song inside an album. That `i` names the song, so the

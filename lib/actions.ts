@@ -13,7 +13,13 @@ import { POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { readPlayLog } from '@/lib/playLog';
 import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
 import { recommendTracks } from '@/lib/recommend';
-import { PLATFORM_NAME, parseSource, unwrapSelfLink, type Platform } from '@/lib/importParse';
+import {
+  PLATFORM_NAME,
+  parseSource,
+  spotifyArtistId,
+  unwrapSelfLink,
+  type Platform,
+} from '@/lib/importParse';
 import { trackLimit } from '@/lib/limits';
 import { cacheGet, cacheSet } from '@/lib/trackCache';
 import { hydrateSpotifyArt } from '@/lib/spotifyArt';
@@ -1488,7 +1494,12 @@ export function isImportableLink(value: string): boolean {
   const v = value.trim();
   if (!v) return false;
   const target = unwrapSelfLink(v) ?? v;
-  return !!parseSource(target) || !!parsePlaylistId(target) || !!parseVideoId(target);
+  return (
+    !!spotifyArtistId(target) ||
+    !!parseSource(target) ||
+    !!parsePlaylistId(target) ||
+    !!parseVideoId(target)
+  );
 }
 
 /**
@@ -1504,6 +1515,20 @@ export async function openPastedLink(
   if (!v) return { ok: false };
   usePlayer.getState().set({ unlocked: true });
   const target = unwrapSelfLink(v) ?? v;
+  // A Spotify artist link resolves to a name and opens the artist screen — it
+  // has no track list to import.
+  const artistId = spotifyArtistId(target);
+  if (artistId) {
+    try {
+      const res = await fetch(`/api/spotify/artist?id=${artistId}`);
+      const name = res.ok ? ((await res.json()) as { name?: string }).name : null;
+      if (!name) return { ok: false, error: 'Could not open that Spotify artist.' };
+      usePlayer.getState().set({ artistView: name });
+      return { ok: true, detailKey: null };
+    } catch {
+      return { ok: false, error: 'Could not open that Spotify artist.' };
+    }
+  }
   const source = parseSource(target);
   const result = source ? await loadImport(target, true) : loadList(target, true);
   if (!result.ok) return { ok: false, error: result.error ?? 'Could not read that link.' };

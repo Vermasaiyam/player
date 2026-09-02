@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanTitle, fmtTime, splitArtist } from './format.ts';
 import { explainBadLink, isRadioList, parsePlaylistId, parseVideoId } from './yt.ts';
-import { unwrapSelfLink } from './importParse.ts';
+import { spotifyArtistId, unwrapSelfLink } from './importParse.ts';
 import { greetingFor } from './greeting.ts';
 import { QUOTES, nextQuote } from './quotes.ts';
 import { pickLyrics, songName } from './lyricsMatch.ts';
@@ -632,4 +632,24 @@ test('a mix seed is read from the id, My-Mix (RDMM) prefix included', () => {
   assert.equal(mixSeed('RDMMY3_eC0MkkJY', 'abcdefghijk'), 'abcdefghijk');
   // Curated lists carry no bare seed, so without a v= there is nothing to read.
   assert.equal(mixSeed('RDCLAK5uy_kLWtDPHYt5MvXypQjV6d7A8Zf0abc123', null), null);
+});
+
+test('spotifyArtistId — matches artist links, rejects other Spotify links', () => {
+  // The exact link from the report (with tracking params).
+  assert.equal(
+    spotifyArtistId(
+      'https://open.spotify.com/artist/1yMP2gzEFgUkib4khXN6hi?si=-YY_40J5SAey7LBWkG3WKw&utm_source=copy-link',
+    ),
+    '1yMP2gzEFgUkib4khXN6hi',
+  );
+  // Localised path and the URI form.
+  assert.equal(
+    spotifyArtistId('https://open.spotify.com/intl-de/artist/1yMP2gzEFgUkib4khXN6hi'),
+    '1yMP2gzEFgUkib4khXN6hi',
+  );
+  assert.equal(spotifyArtistId('spotify:artist:1yMP2gzEFgUkib4khXN6hi'), '1yMP2gzEFgUkib4khXN6hi');
+  // Not an artist link → null (these go through the normal import/track path).
+  assert.equal(spotifyArtistId('https://open.spotify.com/track/1yMP2gzEFgUkib4khXN6hi'), null);
+  assert.equal(spotifyArtistId('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), null);
+  assert.equal(spotifyArtistId('not a link'), null);
 });
