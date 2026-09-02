@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { artistSongsClient } from '@/lib/saavnSearchClient';
+import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
 import { pushRecentArtists } from '@/lib/sync';
 import { trackQuery } from '@/lib/resolveClient';
@@ -43,6 +43,8 @@ export default function ArtistDetail() {
   // than the first page.
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Track[] | null>(null); // global "<artist> <query>" results
+  const [searchBusy, setSearchBusy] = useState(false);
   const hasMore = useRef(true);
   const fetchingMore = useRef(false); // synchronous re-entrancy guard for loadMore
   const seen = useRef<Set<string>>(new Set()); // songTitleKey — dedupe across pages
@@ -87,6 +89,8 @@ export default function ArtistDetail() {
     setPage(0);
     setSearching(false);
     setQuery('');
+    setResults(null);
+    setSearchBusy(false);
     setLoading(true);
     if (body.current) body.current.scrollTop = 0;
     (async () => {
@@ -150,21 +154,45 @@ export default function ArtistDetail() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, set]);
 
-  // While searching, eagerly page in the rest of the catalogue (bounded to 8
-  // pages) so the filter can find songs beyond the first page. Each loadMore
-  // grows tracks, re-running this until hasMore is false or the cap is hit.
+  // Search within the artist: query JioSaavn GLOBALLY for "<artist> <query>", so
+  // a deep cut is found even if its catalogue page hasn't been loaded. Debounced.
+  const searchReq = useRef(0);
   useEffect(() => {
-    if (searching && hasMore.current && !fetchingMore.current && page < 8) void loadMore();
-  }, [searching, tracks.length, page, loadMore]);
+    const q = query.trim();
+    if (!q) {
+      setResults(null);
+      setSearchBusy(false);
+      return;
+    }
+    setSearchBusy(true);
+    const id = ++searchReq.current;
+    const timer = setTimeout(async () => {
+      const hits = await searchSaavnClient(`${name ?? ''} ${q}`);
+      if (id !== searchReq.current) return;
+      const seenK = new Set<string>();
+      const out: Track[] = [];
+      for (const h of hits) {
+        const k = songTitleKey(h.title);
+        if (!k || seenK.has(k)) continue;
+        seenK.add(k);
+        out.push({
+          title: h.title,
+          ...(h.artist ? { artist: h.artist } : {}),
+          ...(h.image ? { art: h.image } : {}),
+          ...(h.seconds ? { seconds: h.seconds } : {}),
+          query: trackQuery(h.title, h.artist),
+          saavn: true,
+        });
+      }
+      setResults(out);
+      setSearchBusy(false);
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [query, name]);
 
   const close = () => set({ artistView: null });
   const headerArt = tracks[0]?.art;
-  const q = query.trim().toLowerCase();
-  const visible = q
-    ? tracks.filter(
-        (t) => (t.title ?? '').toLowerCase().includes(q) || (t.artist ?? '').toLowerCase().includes(q),
-      )
-    : tracks;
+  const visible = query.trim() ? results ?? [] : tracks;
 
   return (
     <div
@@ -246,8 +274,10 @@ export default function ArtistDetail() {
             )}
 
             <ol className="mt-6 space-y-0.5">
-              {loading ? (
-                <p className="py-10 text-center text-[0.8125rem] text-cream-600">Loading songs…</p>
+              {loading || (searchBusy && visible.length === 0) ? (
+                <p className="py-10 text-center text-[0.8125rem] text-cream-600">
+                  {searchBusy ? 'Searching…' : 'Loading songs…'}
+                </p>
               ) : visible.length === 0 ? (
                 <p className="py-10 text-center text-[0.8125rem] text-cream-600">
                   {query.trim()
@@ -280,7 +310,7 @@ export default function ArtistDetail() {
                 ))
               )}
             </ol>
-            {loadingMore && (
+            {loadingMore && !query.trim() && (
               <p className="py-6 text-center text-[0.8125rem] text-cream-600">Loading more…</p>
             )}
           </div>
