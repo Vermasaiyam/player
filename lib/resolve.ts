@@ -64,8 +64,25 @@ export async function resolveOnYouTube(
 ): Promise<{ id: string; title: string } | null> {
   const key = query.trim().toLowerCase();
   if (!key) return null;
-  const pick = (list: { id: string; title: string }[] | null) =>
-    list?.find((c) => !exclude.includes(c.id)) ?? null;
+  // The query is "artist title" (trackQuery). Prefer a candidate whose title
+  // carries EVERY distinctive query word — so it names the artist, not just the
+  // (common) title — before falling back to the top-scored hit. This keeps two
+  // same-title songs by different artists on DIFFERENT video ids, so they don't
+  // merge in Liked / a playlist; the fallback keeps playback working when no
+  // result names the artist (the app can go id-less, but the web must play SOME
+  // video). A titled candidate is required for the match — an id-only fallback
+  // (title: '') can't be checked.
+  const qWords = key.split(/\s+/).filter((w) => w.length > 2);
+  const namesAll = (title: string) => {
+    if (!title || !qWords.length) return false;
+    const t = title.toLowerCase();
+    return qWords.every((w) => t.includes(w));
+  };
+  const pick = (list: { id: string; title: string }[] | null) => {
+    const usable = (list ?? []).filter((c) => !exclude.includes(c.id));
+    if (!usable.length) return null;
+    return usable.find((c) => namesAll(c.title)) ?? usable[0];
+  };
   if (cache.has(key)) return pick(cache.get(key) ?? null);
 
   // The most expensive call in the app — a ~1MB search page. Everyone importing

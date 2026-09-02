@@ -35,10 +35,13 @@ test('without an id, the title AND the artist have to agree', () => {
   assert.ok(!sameSong({ title: 'Kesariya', artist: 'Arijit Singh' }, { title: 'Kesariya', artist: 'Someone Else' }));
 });
 
-test('one side knowing the artist and the other not still matches', () => {
-  // History rows carry no artist. Refusing to match there would add the song
-  // again every single time it was played.
-  assert.ok(sameSong({ title: 'Kesariya', artist: 'Arijit Singh' }, { title: 'Kesariya' }));
+test('one side knowing the artist and the other not is NOT a match', () => {
+  // A same-titled song by a different artist often arrives with no artist (a
+  // history row). Matching it against a known-artist track would merge the two —
+  // adding one is refused as a duplicate, removing one removes the wrong one.
+  assert.ok(!sameSong({ title: 'Kesariya', artist: 'Arijit Singh' }, { title: 'Kesariya' }));
+  // With NEITHER side knowing the artist, a shared title is all there is to go on.
+  assert.ok(sameSong({ title: 'Kesariya' }, { title: 'kesariya!' }));
 });
 
 test('adding the same song twice leaves one of it', () => {

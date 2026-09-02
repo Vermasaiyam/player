@@ -56,12 +56,14 @@ export function sameSong(
   if (a.id && b.id) return a.id === b.id;
   const title = bare(a.title ?? '');
   if (!title || title !== bare(b.title ?? '')) return false;
-  // No artist on either side is not agreement, it is two unknowns — but one
-  // side knowing and the other not is common (history rows carry no artist),
-  // and refusing to match there would duplicate the song on every add.
   const aa = bare(a.artist ?? '');
   const ba = bare(b.artist ?? '');
-  return !aa || !ba || aa === ba;
+  // Both artists known → they must AGREE. If ONE side knows the artist and the
+  // other doesn't, they are NOT the same song — otherwise a same-titled song by
+  // a different artist merges (adding one is refused as a duplicate, removing
+  // one removes the wrong one). Only when NEITHER knows does the title stand in.
+  if (!aa && !ba) return true;
+  return !!aa && !!ba && aa === ba;
 }
 
 /** A key stable enough for a Firestore document id and unique per list. */
