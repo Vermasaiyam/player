@@ -207,7 +207,7 @@ export default function SongSearch() {
               <p className="mb-2 px-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cream-500">
                 Artists
               </p>
-              <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
+              <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
                 {artists.map((a) => (
                   <button
                     key={a.name}

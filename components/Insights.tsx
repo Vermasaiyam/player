@@ -132,7 +132,7 @@ export default function Insights() {
       )}
 
       {/* Range selector */}
-      <div className="-mx-1 mb-5 flex gap-1.5 overflow-x-auto pb-1">
+      <div className="no-scrollbar -mx-1 mb-5 flex gap-1.5 overflow-x-auto pb-1">
         {RANGES.map((r) => (
           <button
             key={r}

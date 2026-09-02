@@ -72,7 +72,7 @@ export default function ArtistRow() {
   return (
     <section className="mt-6">
       <h2 className="mb-3 px-1 font-display text-lg font-bold text-cream-50">Artists for you</h2>
-      <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-1">
+      <div className="no-scrollbar -mx-1 flex gap-4 overflow-x-auto px-1 pb-1">
         {artists.map((a) => (
           <button
             key={a.name}
