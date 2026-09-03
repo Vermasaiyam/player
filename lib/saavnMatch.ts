@@ -355,16 +355,18 @@ const strip = (s: string) => s.replace(JUNK, ' ').replace(/\s+/g, ' ').trim();
  * protect short titles, and searched the whole unreadable line.
  *
  * So every segment is tried in turn and the first that still has something in
- * it after the junk words are removed wins. Four characters is the bar: it
- * clears an artist's initials without touching a real short title, which the
- * segments after it would still catch anyway.
+ * it after the junk words are removed wins. Three characters is the bar: it
+ * clears a two-letter initialism ("KK | Zara Sa …") while keeping a real
+ * three-letter title — "WOH", "Woh" and their like are common song names, and
+ * a 4-char floor dropped them, leaving only the welded-on artist string to
+ * search, which found a different song.
  */
 export function clean(raw: string): string {
   const t = raw.slice(0, 200);
   const segments: string[] = [];
   for (const segment of t.split(/[|(\[]/)) {
     const s = strip(segment);
-    if (s.length >= 4) segments.push(s);
+    if (s.length >= 3) segments.push(s);
   }
   // Some uploads LEAD with a descriptor — "90s Romantic Song | Madhosh Dil Ki
   // Dhadkan | …", "Best Bollywood Song | …". The first segment then names no

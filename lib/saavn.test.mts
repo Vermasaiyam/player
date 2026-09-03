@@ -236,6 +236,12 @@ test('a title that opens with an artist initialism skips past it', () => {
   assert.equal(clean('KK | Zara Sa - Audio Lyrical | Emraan Hashmi | Pritam'), 'Zara Sa -');
 });
 
+test('a real three-letter title is kept, not dropped for the artist string', () => {
+  // "WOH (…) - Ikka x Dino James x Badshah | Def Jam India": the 4-char floor
+  // dropped "WOH" and searched the artists, which found a different song.
+  assert.equal(clean('WOH (Official Video) - Ikka x Dino James x Badshah | Def Jam India'), 'WOH');
+});
+
 test('ordinary titles clean exactly as before', () => {
   assert.equal(clean('Kesariya - Brahmastra | Ranbir Kapoor | Alia Bhatt'), 'Kesariya - Brahmastra');
   assert.equal(clean('Shape of You (Official Music Video)'), 'Shape of You');
