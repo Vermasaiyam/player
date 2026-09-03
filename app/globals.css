@@ -117,15 +117,18 @@
   /* "Canvas" — a slow living-cover motion on the now-playing artwork. Opt-in;
      paused when the song is paused (.canvas-live is only added while playing). */
   .canvas-live {
+    /* Centred zoom only — no drift, so the cover never spills sideways past its
+       frame. The animation drives `transform`, overriding art-3d's hover pop. */
     animation: canvas-breathe 14s ease-in-out infinite alternate;
+    transform-origin: center;
     will-change: transform;
   }
   @keyframes canvas-breathe {
     from {
-      transform: scale(1) translateX(0);
+      transform: scale(1);
     }
     to {
-      transform: scale(1.08) translateX(6px);
+      transform: scale(1.05);
     }
   }
   @media (prefers-reduced-motion: reduce) {
