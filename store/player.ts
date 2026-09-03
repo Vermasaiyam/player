@@ -325,11 +325,11 @@ type State = {
   setSleepTimer: (ms: number | null) => void;
   /** Stop at the end of the current song — timed to the audio remaining. */
   sleepAtTrackEnd: () => void;
-  /** Crossfade length in seconds between songs, 0 = off (default). Opt-in — the
-   *  Crossfade controller only fades when > 0, so default playback is unchanged. */
+  /** Crossfade length in seconds between songs, 0 = off. On by default at 6s; the
+   *  Crossfade controller only fades when > 0. */
   crossfadeSeconds: number;
   setCrossfadeSeconds: (s: number) => void;
-  /** "Canvas" — a slow living-cover animation on the now-playing art. Off by
+  /** "Canvas" — a slow living-cover animation on the now-playing art. On by
    *  default; purely visual, never affects playback. */
   canvasEnabled: boolean;
   setCanvasEnabled: (on: boolean) => void;
@@ -652,8 +652,8 @@ export const usePlayer = create<State & Actions>()(
       libraryOpen: false,
       lyricsOpen: false,
       sleepUntil: null,
-      crossfadeSeconds: 0,
-      canvasEnabled: false,
+      crossfadeSeconds: 6,
+      canvasEnabled: true,
       detailKey: null,
       artistView: null,
       connectorSeed: null,
