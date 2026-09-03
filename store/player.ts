@@ -338,6 +338,9 @@ type State = {
   /** The artist whose songs overlay is open, or null. Session-only (like
    *  detailKey) — never persisted. */
   artistView: string | null;
+  /** The joined artist credit whose "open an artist" sheet is open, or null.
+   *  Session-only (like artistView) — never persisted. */
+  artistsOf: string | null;
   /** A YouTube channel URL to pre-fill and auto-run in the Library's Connectors
    *  panel — set when a channel link is pasted (it has no single playable item,
    *  so it opens the connector rather than playing). Session-only, consumed once. */
@@ -656,6 +659,7 @@ export const usePlayer = create<State & Actions>()(
       canvasEnabled: true,
       detailKey: null,
       artistView: null,
+      artistsOf: null,
       connectorSeed: null,
       recentArtists: [],
       shareOpen: null,

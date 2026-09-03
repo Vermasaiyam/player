@@ -38,6 +38,30 @@ export function thumbUrl(videoId: string, lite = false): string {
 }
 
 /**
+ * The individual artists named in a joined credit — "Ikka, Dino James &
+ * Badshah", "Lashcurry x Aditya Pushkarna", "Arijit Singh feat. Shreya" — so
+ * tapping the credit can offer each one on its own (the "open this artist"
+ * sheet). Splits on comma, ampersand, semicolon, a spaced "x", and feat/ft;
+ * trims, drops empties and de-duplicates case-insensitively, keeping order.
+ * Mirrors the app's artistNames (models/track.dart).
+ */
+export function artistNames(credit?: string | null): string[] {
+  if (!credit) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of credit.split(/,|&|;|\s+x\s+|\s+feat\.?\s+|\s+ft\.?\s+/i)) {
+    const name = part.trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(name);
+    }
+  }
+  return out;
+}
+
+/**
  * A normalized key for "the same song", used to de-duplicate search results so
  * the same title doesn't fill a queue as a dozen album/compilation versions
  * ("Tum Hi Ho", 'Tum Hi Ho (From "Aashiqui 2")' and "Apna Bana Le" x7 all

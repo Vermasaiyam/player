@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer, type Track } from '@/store/player';
 import { saveCurrentList } from '@/lib/actions';
+import { artistNames } from '@/lib/format';
 import {
   External,
   Heart,
@@ -173,11 +174,32 @@ export default function NowPlaying() {
             />
           )}
         </h1>
-        {track.artist && (
-          <p className="mt-2.5 text-[0.8125rem] font-medium uppercase tracking-[0.2em] text-cream-400">
-            {track.artist}
-          </p>
-        )}
+        {track.artist &&
+          (() => {
+            // Tapping the credit opens the artists in this song; a single artist
+            // opens straight away, two or more via the sheet. No credit → plain text.
+            const names = artistNames(track.artist);
+            if (!names.length) {
+              return (
+                <p className="mt-2.5 text-[0.8125rem] font-medium uppercase tracking-[0.2em] text-cream-400">
+                  {track.artist}
+                </p>
+              );
+            }
+            return (
+              <button
+                type="button"
+                onClick={() =>
+                  names.length === 1
+                    ? set({ artistView: names[0] })
+                    : set({ artistsOf: track.artist ?? null })
+                }
+                className="mt-2.5 text-[0.8125rem] font-medium uppercase tracking-[0.2em] text-cream-400 transition-colors hover:text-cream-200"
+              >
+                {track.artist}
+              </button>
+            );
+          })()}
         {backgroundUnavailable && onPhone && (
           <p className="mx-auto mt-3 max-w-xs text-balance text-[0.6875rem] leading-relaxed text-cream-500">
             {/*
