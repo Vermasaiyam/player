@@ -47,6 +47,36 @@ export type JamMember = {
 
 const ROOMS = 'jams';
 
+/**
+ * A stable per-BROWSER id, distinct from the account uid, so two devices signed
+ * into the SAME account are still two participants: each ignores only its OWN
+ * writes (the echo guard) and measures its own clock offset. Without it the
+ * shared uid made device B treat device A's update as its own and never follow
+ * it — the "same account, no sync" bug. Falls back to a per-session id when
+ * localStorage is unavailable (private mode).
+ */
+let deviceId: string | null = null;
+export function jamDeviceId(): string {
+  if (deviceId) return deviceId;
+  try {
+    const stored = localStorage.getItem('mehfil.jam.deviceId.v1');
+    if (stored) {
+      deviceId = stored;
+      return stored;
+    }
+  } catch {
+    /* private mode — fall through to a session id */
+  }
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  deviceId = id;
+  try {
+    localStorage.setItem('mehfil.jam.deviceId.v1', id);
+  } catch {
+    /* not persisted; still unique for this session */
+  }
+  return id;
+}
+
 // ── the shared clock ────────────────────────────────────────────────────────
 
 let offset = 0;
@@ -105,7 +135,9 @@ async function measure(): Promise<void> {
     const { mod, db } = await firestore();
     const uid = usePlayer.getState().user?.uid;
     if (!uid) return;
-    const ref = mod.doc(db, ROOMS, '_clock', 'pings', uid);
+    // Keyed by device, not uid, so two devices on one account don't overwrite
+    // each other's clock ping mid-measurement.
+    const ref = mod.doc(db, ROOMS, '_clock', 'pings', jamDeviceId());
     let best = Infinity;
     for (let i = 0; i < 3; i++) {
       const before = Date.now();
@@ -179,7 +211,7 @@ export async function createJam(open: boolean): Promise<string | null> {
         since: serverNow(),
         playing: false,
         rate: 1,
-        updatedBy: user.uid,
+        updatedBy: jamDeviceId(),
         createdAt: mod.serverTimestamp(),
       });
       return code;
@@ -260,7 +292,9 @@ export async function publishJam(code: string, line: JamTimeline): Promise<void>
       since,
       playing: line.playing,
       rate: line.rate,
-      updatedBy: uid,
+      // Stamp the DEVICE, not the account — so the echo guard skips only this
+      // device, and another device on the same account still follows.
+      updatedBy: jamDeviceId(),
     });
   } catch {
     /* refused (a guest in a closed room) or offline — the room keeps its state */

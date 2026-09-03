@@ -24,7 +24,7 @@ import {
   jamFollow,
   type JamTimeline,
 } from '@/lib/jam';
-import { askToJoin, dropMember, publishJam, serverNow, watchJam, watchMembers } from '@/lib/jamRoom';
+import { askToJoin, dropMember, jamDeviceId, publishJam, serverNow, watchJam, watchMembers } from '@/lib/jamRoom';
 import { loadList, playTasteTracks } from '@/lib/actions';
 import { trackQuery } from '@/lib/resolveClient';
 import { usePlayer } from '@/store/player';
@@ -287,8 +287,10 @@ export function startJamEngine(): () => void {
         remote = doc;
         // Our own write coming back. Following it would mean seeking to a
         // position we published a round trip ago: a stutter for nothing, on
-        // the one device that was already right.
-        if (doc.updatedBy === uid) return;
+        // the one device that was already right. Matched by DEVICE, not account,
+        // so a second device on the same account is NOT mistaken for us — it
+        // follows, which is what makes same-account multi-device jam sync.
+        if (doc.updatedBy === jamDeviceId()) return;
         follow();
       },
       () => {
