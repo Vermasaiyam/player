@@ -55,7 +55,17 @@ export default function MiniPlayer() {
       dragged.current = false; // that was a swipe, not a tap
       return;
     }
-    usePlayer.setState({ homeOpen: false, queueOpen: false, libraryOpen: false });
+    // Close every overlay that sits over the player — home, queue, library AND a
+    // detail overlay (an artist / playlist page). The bar is shown on top of
+    // those too (see `detailOpen`), so without closing them the scroll went to
+    // the player UNDERNEATH the still-open overlay and the tap looked dead.
+    usePlayer.setState({
+      homeOpen: false,
+      queueOpen: false,
+      libraryOpen: false,
+      detailKey: null,
+      artistView: null,
+    });
     requestAnimationFrame(() => {
       document.getElementById('player')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
