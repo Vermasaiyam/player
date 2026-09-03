@@ -8,6 +8,7 @@ import PlaylistInput from '@/components/PlaylistInput';
 import Quote from '@/components/Quote';
 import Stats from '@/components/Stats';
 import TasteShelf from '@/components/TasteShelf';
+import DailyMixes from '@/components/DailyMixes';
 import ArtistRow from '@/components/ArtistRow';
 import ShareButton from '@/components/ShareButton';
 
@@ -95,6 +96,8 @@ export default function Hero() {
       <ArtistRow />
 
       <TasteShelf />
+
+      <DailyMixes />
 
       <HomeShelves />
 
