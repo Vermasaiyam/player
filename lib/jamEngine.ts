@@ -25,7 +25,8 @@ import {
   type JamTimeline,
 } from '@/lib/jam';
 import { askToJoin, dropMember, publishJam, serverNow, watchJam, watchMembers } from '@/lib/jamRoom';
-import { loadList } from '@/lib/actions';
+import { loadList, playTasteTracks } from '@/lib/actions';
+import { trackQuery } from '@/lib/resolveClient';
 import { usePlayer } from '@/store/player';
 import { chime } from '@/lib/chime';
 import { toast } from '@/lib/toast';
@@ -45,6 +46,10 @@ function local() {
   return {
     state: s,
     videoId: t?.id ?? null,
+    // Title/artist go to jamSongKey, so a song with no videoId still matches the
+    // room's identity instead of looking like a different (empty-id) song.
+    title: t?.title ?? null,
+    artist: t?.artist ?? null,
     /**
      * OFF THE PLAYER, NOT THE STORE.
      *
@@ -82,7 +87,30 @@ function follow(): void {
     correctedAt = Date.now();
     // A guest plays the room's song and nothing else — the jam broadcasts what
     // is playing, not a queue, so there is no list to open here.
-    loadList(plan.load, plan.setPlaying !== false, { index: 0, startAt: plan.seekTo ?? 0 });
+    if (remote.videoId) {
+      // A YouTube-backed song: the embed loads it directly (web's engine).
+      loadList(remote.videoId, plan.setPlaying !== false, { index: 0, startAt: plan.seekTo ?? 0 });
+    } else {
+      // An audio-only song (no videoId — a JioSaavn track the host played by
+      // name): play it as a single virtual track resolved the SAME way the host
+      // did, JioSaavn-first, so the same song plays instead of the room dropping
+      // it for having no id.
+      playTasteTracks(
+        [
+          {
+            title: remote.title ?? '',
+            ...(remote.artist ? { artist: remote.artist } : {}),
+            ...(remote.art ? { art: remote.art } : {}),
+            query: trackQuery(remote.title ?? '', remote.artist ?? undefined),
+            saavn: true,
+          },
+        ],
+        0,
+        'Jam',
+      );
+      if (plan.seekTo) me.state.seek(plan.seekTo);
+      if (plan.setPlaying === false) me.state.toggle();
+    }
     return;
   }
 

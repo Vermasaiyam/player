@@ -77,6 +77,25 @@ export type JamTimeline = {
   rate: number;
 };
 
+/**
+ * A song's identity for the room — its videoId when it has one, else its
+ * title+artist. Two devices that resolved the SAME song by different routes (the
+ * host from JioSaavn, a guest from YouTube) share a key, so the room tracks "the
+ * same song" even when one side has no videoId. It also lets an audio-only song
+ * (no videoId at all) sync, which keying on videoId could not.
+ */
+export function jamSongKey(
+  videoId: string | null | undefined,
+  title: string | null | undefined,
+  artist: string | null | undefined,
+): string {
+  if (videoId) return `v:${videoId}`;
+  const t = (title ?? '').trim().toLowerCase();
+  if (!t) return '';
+  const a = (artist ?? '').trim().toLowerCase();
+  return `s:${t}|${a}`;
+}
+
 /** Who is allowed to change what everyone hears. */
 export function canControl(jam: { host: string; open: boolean }, uid: string | null): boolean {
   if (!uid) return false;
@@ -129,7 +148,13 @@ export const JAM_SEEK = 0.9;
 export const JAM_SETTLE_MS = 2500;
 
 export type JamFollow = {
-  /** Load this video: the room is on a different song. */
+  /**
+   * The room is on a different song — load it. This is the song's `jamSongKey`
+   * (not a bare videoId): the follower rebuilds the track from the whole
+   * timeline (title/artist/videoId/art) so it resolves the SAME source the host
+   * did — JioSaavn-first — instead of re-resolving a bare id as YouTube (which
+   * could fall to video). Non-null means "load"; the value is the identity.
+   */
   load: string | null;
   /** Seek here: same song, but somewhere else in it. */
   seekTo: number | null;
@@ -165,6 +190,8 @@ export const JAM_NOTHING: JamFollow = {
 export function jamFollow(o: {
   local: {
     videoId: string | null;
+    title?: string | null;
+    artist?: string | null;
     position: number;
     playing: boolean;
     rate: number;
@@ -180,16 +207,18 @@ export function jamFollow(o: {
   const settled = (o.correctedAgoMs ?? Infinity) >= JAM_SETTLE_MS;
   const roomRate = remote.rate || 1;
 
-  // Nothing is playing in the room yet — a jam that has just been made.
-  if (!remote.videoId) return JAM_NOTHING;
+  // Nothing is playing in the room yet — a jam that has just been made. Keyed by
+  // identity, not videoId, so an audio-only song (no videoId) still counts.
+  const remoteKey = jamSongKey(remote.videoId, remote.title, remote.artist);
+  if (!remoteKey) return JAM_NOTHING;
 
   const target = jamTarget(remote, serverNowMs);
 
   // A different song: everything else follows from the load, and asking for a
   // seek on a video that is about to be replaced is a wasted round trip.
-  if (local.videoId !== remote.videoId) {
+  if (jamSongKey(local.videoId, local.title, local.artist) !== remoteKey) {
     return {
-      load: remote.videoId,
+      load: remoteKey,
       seekTo: target,
       setPlaying: remote.playing,
       playerRate: roomRate,
@@ -237,7 +266,11 @@ export function jamFollow(o: {
  */
 export function jamChanged(a: JamTimeline | null, b: JamTimeline): boolean {
   if (!a) return true;
-  if (a.videoId !== b.videoId || a.playing !== b.playing) return true;
+  if (
+    jamSongKey(a.videoId, a.title, a.artist) !== jamSongKey(b.videoId, b.title, b.artist) ||
+    a.playing !== b.playing
+  )
+    return true;
   if (Math.abs((a.rate || 1) - (b.rate || 1)) > 0.001) return true;
   // A seek: the same song at a position the old timeline does not predict.
   return Math.abs(jamTarget(a, b.since) - b.position) > 1;

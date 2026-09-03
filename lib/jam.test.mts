@@ -68,13 +68,33 @@ test('the timeline says where the song is, and a paused room is frozen', () => {
   assert.equal(jamTarget(line({ position: 2 }), 990_000), 0);
 });
 
+test('an audio-only song (no videoId) still syncs, keyed by title+artist', () => {
+  // The host is on a JioSaavn song with no videoId; a guest on another song must
+  // still be told to load it — keying on videoId alone would drop it.
+  const f = jamFollow({
+    local: { videoId: 'old', title: 'Old Song', position: 12, playing: true, rate: 1 },
+    remote: line({ videoId: null, title: 'Kesariya', artist: 'Arijit Singh' }),
+    serverNowMs: 1_005_000,
+  });
+  assert.equal(f.load, 's:kesariya|arijit singh');
+  assert.equal(f.setPlaying, true);
+
+  // Same song by identity (a guest that resolved it but has no id yet) → alone.
+  const settled = jamFollow({
+    local: { videoId: null, title: 'Kesariya', artist: 'Arijit Singh', position: 35, playing: true, rate: 1 },
+    remote: line({ videoId: null, title: 'Kesariya', artist: 'Arijit Singh' }),
+    serverNowMs: 1_005_000,
+  });
+  assert.equal(settled.load, null);
+});
+
 test('a device on another song loads it and lands at the right second', () => {
   const f = jamFollow({
     local: { videoId: 'old', position: 12, playing: true, rate: 1 },
     remote: line(),
     serverNowMs: 1_005_000,
   });
-  assert.equal(f.load, 'abc');
+  assert.equal(f.load, 'v:abc');
   assert.equal(f.seekTo, 35, 'five seconds on from the published position');
   assert.equal(f.setPlaying, true);
 });
