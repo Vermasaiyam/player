@@ -100,8 +100,8 @@ player can honestly claim otherwise, and the privacy page says so plainly.
 Honest limits: Mehfil does not block ads. Most songs play from a plain audio
 file that carries none at all; the few that exist only as a video carry
 whatever that video carries. The native app is Android-only, because iOS
-requires an annual developer subscription. Free, open source (MIT), no paid
-tier.
+requires an annual developer subscription. Free, no paid tier. The source is
+public, though the licence is not OSI-approved.
 ```
 
 ### Supported Languages
@@ -175,9 +175,13 @@ The Android app, if it asks for a second: `https://github.com/Vermasaiyam/mehfil
 ### Categories / tags
 
 ```
-music, music-player, playlist, youtube, spotify, lyrics, open-source,
-distraction-free, web-app, android
+music, music-player, playlist, youtube, spotify, lyrics, audio-player,
+distraction-free
 ```
+
+The field autocompletes against tags that already exist — take the closest
+match it offers rather than inventing one. **Not `open-source`**: see the
+licence section.
 
 ### Screenshots — upload in this order
 
@@ -205,7 +209,6 @@ leave annoyed and say so in the comments.
 
 - No registration required
 - Ad-free *(Mehfil shows no advertising of its own — see the caveat below)*
-- Open Source
 - Lyrics support
 - Playlist import
 - Cross-platform sync
