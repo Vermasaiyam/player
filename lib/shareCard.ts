@@ -30,6 +30,10 @@ const S = 3; // pixel ratio — crisp on retina and big enough for Stories
 
 const thumb = (id?: string) => (id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null);
 
+// The Mehfil logo, drawn as a small tile before the MEHFIL wordmark on every
+// card and story so the brand mark is always present.
+const LOGO = '/icon-512.png';
+
 function loadImage(url: string | null): Promise<HTMLImageElement | null> {
   if (!url) return Promise.resolve(null);
   return new Promise((resolve) => {
@@ -112,9 +116,10 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
   const rows = isApp || isJam || isSong ? [] : spec.songs.slice(0, 4);
   const covers = await Promise.all([
     loadImage(spec.cover),
+    loadImage(LOGO), // the wordmark's logo tile
     ...rows.map((s) => loadImage(thumb(s.id))),
   ]);
-  const [heroImg, ...rowImgs] = covers;
+  const [heroImg, logoImg, ...rowImgs] = covers;
 
   // Height depends on the kind and how many songs there are.
   let H: number;
@@ -155,7 +160,15 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
       } catch {
         /* noop */
       }
-      ctx.fillText('MEHFIL', W / 2, 56);
+      // Logo tile + wordmark, centred as one lockup.
+      const mark = 22;
+      const gap = 8;
+      const wordW = ctx.measureText('MEHFIL').width;
+      const startX = (W - (mark + gap + wordW)) / 2;
+      if (logoImg) drawCover(ctx, logoImg, startX, 56 - mark + 3, mark);
+      ctx.textAlign = 'left';
+      ctx.fillText('MEHFIL', startX + mark + gap, 56);
+      ctx.textAlign = 'center';
       try {
         ctx.letterSpacing = '0px';
       } catch {
@@ -222,7 +235,7 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
     ctx.fillStyle = dim;
     ctx.font = '500 13px system-ui, sans-serif';
     ctx.fillText(ellipsize(ctx, spec.subtitle, W - PAD * 2), W / 2, PAD + size + 30 + 22);
-    drawFooter(ctx, gold, white, dim, H, spec.footer);
+    drawFooter(ctx, gold, white, dim, H, spec.footer, logoImg);
     return exportCanvas(canvas);
   }
 
@@ -255,7 +268,7 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
     y += 44;
   }
 
-  drawFooter(ctx, gold, white, dim, H, spec.footer);
+  drawFooter(ctx, gold, white, dim, H, spec.footer, logoImg);
   return exportCanvas(canvas);
 }
 
@@ -267,7 +280,7 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
 async function renderStory(spec: ShareCardSpec): Promise<{ blob: Blob; url: string } | null> {
   const SW = 360;
   const SH = 640;
-  const hero = await loadImage(spec.cover);
+  const [hero, logo] = await Promise.all([loadImage(spec.cover), loadImage(LOGO)]);
 
   const canvas = document.createElement('canvas');
   canvas.width = SW * S;
@@ -307,12 +320,20 @@ async function renderStory(spec: ShareCardSpec): Promise<{ blob: Blob; url: stri
   } catch {
     /* older engine */
   }
-  ctx.fillText('MEHFIL', SW / 2, SH - 60);
+  // Logo tile, then the wordmark beside it — centred as one lockup.
+  const mark = 20;
+  const gap = 8;
+  const wordW = ctx.measureText('MEHFIL').width;
+  const startX = (SW - (mark + gap + wordW)) / 2;
+  if (logo) drawCover(ctx, logo, startX, SH - 60 - mark + 3, mark);
+  ctx.textAlign = 'left';
+  ctx.fillText('MEHFIL', startX + mark + gap, SH - 60);
   try {
     ctx.letterSpacing = '0px';
   } catch {
     /* noop */
   }
+  ctx.textAlign = 'center';
   // Footer line only when the spec has one — a brand/jam card (empty footer)
   // shows just the wordmark, not a stray "Now playing".
   if (spec.footer) {
@@ -331,8 +352,13 @@ function drawFooter(
   dim: string,
   H: number,
   right: string,
+  logo: HTMLImageElement | null,
 ) {
   const y = H - PAD - 4;
+  // The logo tile, then the wordmark beside it.
+  const mark = 16;
+  if (logo) drawCover(ctx, logo, PAD, y - mark + 2, mark);
+  const textX = PAD + (logo ? mark + 6 : 0);
   ctx.textAlign = 'left';
   ctx.fillStyle = gold;
   ctx.font = '800 14px Montserrat, system-ui, sans-serif';
@@ -341,7 +367,7 @@ function drawFooter(
   } catch {
     /* noop */
   }
-  ctx.fillText('MEHFIL', PAD, y);
+  ctx.fillText('MEHFIL', textX, y);
   try {
     ctx.letterSpacing = '0px';
   } catch {
