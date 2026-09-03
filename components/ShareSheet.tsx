@@ -115,7 +115,7 @@ export default function ShareSheet() {
   const spec: ShareCardSpec | null = !kind
     ? null
     : kind === 'app'
-      ? { kind, title: 'Mehfil', subtitle: '', cover: null, songs: [], footer: '' }
+      ? { kind, title: 'Mehfil', subtitle: 'A quieter way to listen.', cover: '/icon-512.png', songs: [], footer: 'mehfilmusic.vercel.app' }
       : kind === 'jam'
         ? {
             kind,

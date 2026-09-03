@@ -118,7 +118,8 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
 
   // Height depends on the kind and how many songs there are.
   let H: number;
-  if (isApp || isJam) H = 210;
+  if (isJam) H = 210;
+  else if (isApp) H = 250; // room for the logo hero above the wordmark
   else if (isSong) H = PAD + 150 + 16 + 30 + 8 + 20 + 18 + 20 + PAD;
   else H = PAD + 96 + (rows.length ? 16 + rows.length * 44 : 0) + 18 + 20 + PAD;
 
@@ -181,13 +182,20 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
       ctx.fillText(spec.subtitle, W / 2, 180);
       return exportCanvas(canvas);
     }
-    ctx.font = '700 40px Montserrat, system-ui, sans-serif';
+    // The Mehfil logo as the hero — a rounded tile whose dark ground blends into
+    // the card gradient. drawCover clips it to a rounded square and falls back to
+    // a gradient tile if the asset can't be read.
+    const logo = 76;
+    drawCover(ctx, heroImg, (W - logo) / 2, 22, logo);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = gold;
+    ctx.font = '700 34px Montserrat, system-ui, sans-serif';
     try {
       ctx.letterSpacing = '4px';
     } catch {
       /* older engine */
     }
-    ctx.fillText('MEHFIL', W / 2, 96);
+    ctx.fillText('MEHFIL', W / 2, 138);
     try {
       ctx.letterSpacing = '0px';
     } catch {
@@ -195,11 +203,11 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
     }
     ctx.fillStyle = white;
     ctx.font = '600 15px Montserrat, system-ui, sans-serif';
-    ctx.fillText('A quieter way to listen.', W / 2, 128);
+    ctx.fillText('A quieter way to listen.', W / 2, 168);
     ctx.fillStyle = dim;
     ctx.font = '400 12px system-ui, sans-serif';
-    ctx.fillText('Paste a playlist. Press play. No feed,', W / 2, 156);
-    ctx.fillText('no account, no next-video roulette.', W / 2, 174);
+    ctx.fillText('Paste a playlist. Press play. No feed,', W / 2, 196);
+    ctx.fillText('no account, no next-video roulette.', W / 2, 214);
     return exportCanvas(canvas);
   }
 
