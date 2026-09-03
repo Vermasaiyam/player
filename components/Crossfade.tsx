@@ -72,6 +72,17 @@ export default function Crossfade() {
   useEffect(() => {
     if (crossfadeSeconds <= 0 || !playing || !duration) return;
     const remaining = duration - position;
+    // The tail fade already ran (mul → 0) but we're no longer near the end: the
+    // SAME track restarted (repeat-one keeps `index`, so the fade-in effect never
+    // fires) or the listener seeked back out of the tail. Fade back in, or the
+    // track would play silent. This is the repeat-one recovery.
+    if (fadingOutRef.current && remaining > crossfadeSeconds) {
+      fadingOutRef.current = false;
+      mulRef.current = 0;
+      apply();
+      ramp(1, crossfadeSeconds * 1000);
+      return;
+    }
     if (remaining > 0 && remaining <= crossfadeSeconds && !fadingOutRef.current) {
       fadingOutRef.current = true;
       ramp(0, Math.max(200, remaining * 1000));
