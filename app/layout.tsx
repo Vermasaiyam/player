@@ -217,6 +217,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   // The player is a single fixed screen; zoom is still allowed for a11y.
   maximumScale: 5,
+  // Let the on-screen keyboard RESIZE the layout (not just the visual viewport),
+  // so a `fixed` bottom sheet — Jam, sign-in, add-to-playlist — stays above the
+  // keyboard and its text field isn't hidden behind it (Chrome Android).
+  interactiveWidget: 'resizes-content',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
