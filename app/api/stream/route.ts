@@ -143,12 +143,20 @@ export async function GET(request: Request) {
   }
 
   if (!ENDPOINT) {
-    // Nothing configured and no community extractor answered. If JioSaavn was
-    // tried and missed, this track has no audio here (404); otherwise streaming
-    // is simply off (501). Both are states the client treats as "skip".
+    // Distinguish "an extractor was tried and missed THIS track" (404 — the
+    // client should skip it but keep asking for others) from "there is no
+    // extractor here at all" (501 — the client should STOP asking this session).
+    //
+    // Getting this wrong is what filled the logs with 404s: the app's probe
+    // sends only `?v=`, so the old `q || hasId` test hit 404 every time — the app
+    // never saw the 501 that makes it stop, and re-probed on every single track.
+    // Something was actually TRIED only if JioSaavn was searched (a `q`) or a
+    // community extractor is configured; a bare `v=` with neither is "not
+    // configured", which is 501.
+    const tried = !!q || PIPED.length > 0 || INVIDIOUS.length > 0;
     return NextResponse.json(
-      { error: q || hasId ? 'no audio for this track' : 'streaming not configured' },
-      { status: q || hasId ? 404 : 501 },
+      { error: tried ? 'no audio for this track' : 'streaming not configured' },
+      { status: tried ? 404 : 501 },
     );
   }
 
