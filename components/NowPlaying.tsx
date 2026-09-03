@@ -39,6 +39,11 @@ export default function NowPlaying() {
   const canvasEnabled = usePlayer((s) => s.canvasEnabled);
   const playing = usePlayer((s) => s.playing);
   const set = usePlayer((s) => s.set);
+  const next = usePlayer((s) => s.next);
+  const prev = usePlayer((s) => s.prev);
+  // Swipe across the cover to change songs (Spotify-style): the touch start, so
+  // touchend can tell a horizontal fling (change song) from a tap or a scroll.
+  const swipe = useRef<{ x: number; y: number } | null>(null);
 
   // Only phones freeze a backgrounded tab — on a laptop the embed keeps playing
   // with another window in front, so the "won't background" note would be wrong
@@ -76,6 +81,24 @@ export default function NowPlaying() {
       <div
         data-tour="artwork"
         className="relative mx-auto aspect-square w-[min(66vw,272px)] sm:w-[300px]"
+        // Right-to-left plays the next song, left-to-right the previous — the
+        // same gesture as the app. A horizontal fling only (must beat the
+        // vertical delta), so a scroll or a tap on the cover is left alone.
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          swipe.current = t ? { x: t.clientX, y: t.clientY } : null;
+        }}
+        onTouchEnd={(e) => {
+          const start = swipe.current;
+          swipe.current = null;
+          const t = e.changedTouches[0];
+          if (!start || !t) return;
+          const dx = t.clientX - start.x;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(t.clientY - start.y)) {
+            if (dx < 0) next();
+            else prev();
+          }
+        }}
       >
         <div className="ambient absolute -inset-6 rounded-[36px] bg-gold-500/10 blur-3xl" />
         {/*
