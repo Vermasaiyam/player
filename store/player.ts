@@ -325,6 +325,10 @@ type State = {
   setSleepTimer: (ms: number | null) => void;
   /** Stop at the end of the current song — timed to the audio remaining. */
   sleepAtTrackEnd: () => void;
+  /** Crossfade length in seconds between songs, 0 = off (default). Opt-in — the
+   *  Crossfade controller only fades when > 0, so default playback is unchanged. */
+  crossfadeSeconds: number;
+  setCrossfadeSeconds: (s: number) => void;
   /** The library key of the playlist whose full detail screen is open, or null. */
   detailKey: string | null;
   /** The artist whose songs overlay is open, or null. Session-only (like
@@ -644,6 +648,7 @@ export const usePlayer = create<State & Actions>()(
       libraryOpen: false,
       lyricsOpen: false,
       sleepUntil: null,
+      crossfadeSeconds: 0,
       detailKey: null,
       artistView: null,
       connectorSeed: null,
@@ -1149,6 +1154,17 @@ export const usePlayer = create<State & Actions>()(
         get().setSleepTimer(left > 0 ? left : 1000);
       },
 
+      setCrossfadeSeconds: (s) => {
+        const v = Math.max(0, Math.min(12, Math.round(s)));
+        set({ crossfadeSeconds: v });
+        // Turning it off mid-fade: restore the listener's real level at once.
+        if (v === 0) {
+          const { player, volume, muted } = get();
+          try { player?.setVolume(muted ? 0 : volume); } catch { /* not ready */ }
+        }
+        track('crossfade', { seconds: v });
+      },
+
       setVideoSize: (videoSize) => {
         set({ videoSize });
         track('set_video_size', { size: videoSize });
@@ -1388,6 +1404,7 @@ export const usePlayer = create<State & Actions>()(
         shuffle: s.shuffle,
         repeat: s.repeat,
         rate: s.rate,
+        crossfadeSeconds: s.crossfadeSeconds,
         videoSize: s.videoSize,
         textScale: s.textScale,
         // The onboarding taste + whether the wizard has been shown, so a fresh

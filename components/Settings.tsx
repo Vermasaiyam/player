@@ -66,6 +66,7 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
           </div>
 
           <SpeedSection />
+          <CrossfadeSection />
           <SizeSection />
           <PersonalizeSection onDone={() => setOpen(false)} />
         </div>
@@ -177,6 +178,39 @@ function SpeedSection() {
       </form>
 
       {note && <p className="mt-1.5 text-[0.65625rem] leading-relaxed text-gold-300/90">{note}</p>}
+    </section>
+  );
+}
+
+/** Crossfade length between songs — 0 = off (a clean cut), else a fade. */
+function CrossfadeSection() {
+  const seconds = usePlayer((s) => s.crossfadeSeconds);
+  const setSeconds = usePlayer((s) => s.setCrossfadeSeconds);
+  const options = [0, 3, 6, 9, 12];
+
+  return (
+    <section className="mt-4 border-t border-white/[0.07] pt-3">
+      <p className="text-[0.71875rem] text-cream-400">Crossfade</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {options.map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => setSeconds(s)}
+            aria-pressed={s === seconds}
+            className={`rounded-lg px-2 py-1 text-[0.71875rem] tabular-nums transition ${
+              s === seconds
+                ? 'bg-gold-400 font-semibold text-ink-900'
+                : 'bg-white/[0.06] text-cream-200 hover:bg-white/[0.12]'
+            }`}
+          >
+            {s === 0 ? 'Off' : `${s}s`}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[0.65625rem] leading-relaxed text-cream-600">
+        Songs fade into each other instead of cutting.
+      </p>
     </section>
   );
 }

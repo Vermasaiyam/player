@@ -23,6 +23,7 @@ import ShareSheet from '@/components/ShareSheet';
 import JamSheet from '@/components/JamSheet';
 import NetworkNote from '@/components/NetworkNote';
 import Lyrics from '@/components/Lyrics';
+import Crossfade from '@/components/Crossfade';
 import About from '@/components/About';
 import Announcer from '@/components/Announcer';
 import Faq from '@/components/Faq';
@@ -146,6 +147,7 @@ export default function Page() {
       <MiniPlayer />
       <Toasts />
       <Lyrics />
+      <Crossfade />
       <DebugLog />
     </main>
   );
