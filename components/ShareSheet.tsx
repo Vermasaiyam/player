@@ -66,6 +66,9 @@ export default function ShareSheet() {
 
   const [card, setCard] = useState<{ url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Card (square) or Story (9:16) format. Reset whenever the sheet's subject
+  // changes so reopening a different share doesn't stay stuck on story.
+  const [format, setFormat] = useState<'card' | 'story'>('card');
 
   // Song to share: the explicit one, else what's playing.
   const song = shareSong ?? tracks[index];
@@ -169,16 +172,28 @@ export default function ShareSheet() {
                 footer: `${listCount} ${listCount === 1 ? 'song' : 'songs'}`,
               };
 
+  // Story format re-renders the same subject on a 9:16 canvas (not for the
+  // brand-only app/jam cards, which have no cover).
+  const renderSpec: ShareCardSpec | null =
+    spec && format === 'story' && kind !== 'app' && kind !== 'jam'
+      ? { ...spec, kind: 'story' }
+      : spec;
+
+  // Reset to the square card whenever the shared subject changes.
+  useEffect(() => {
+    setFormat('card');
+  }, [kind, shareSong?.id, shareList?.list]);
+
   // Render the card whenever the sheet opens (or what it shows changes). The
   // object URL is revoked on cleanup so a re-render doesn't leak blobs.
   useEffect(() => {
-    if (!spec) {
+    if (!renderSpec) {
       setCard(null);
       return;
     }
     let live = true;
     let made: { url: string; blob: Blob } | null = null;
-    void renderShareCard(spec).then((r) => {
+    void renderShareCard(renderSpec).then((r) => {
       if (!live) {
         if (r) URL.revokeObjectURL(r.url);
         return;
@@ -192,7 +207,7 @@ export default function ShareSheet() {
     };
     // The spec is derived from these; re-render when any of them change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name, jamCode, allCount, liked.length]);
+  }, [kind, format, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name, jamCode, allCount, liked.length]);
 
   // The link to send, computed up front (the share-all bundle needs an async
   // build) so the Share tap does no async work before navigator.share.
@@ -298,13 +313,30 @@ export default function ShareSheet() {
       }
     >
       <div className="flex flex-col items-center gap-5 px-2 pb-2">
+        {kind !== 'app' && kind !== 'jam' && (
+          <div className="flex gap-1.5 rounded-full bg-white/[0.06] p-1">
+            {(['card', 'story'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFormat(f)}
+                aria-pressed={format === f}
+                className={`rounded-full px-4 py-1.5 text-[0.8125rem] font-medium capitalize transition ${
+                  format === f ? 'bg-gold-400 text-ink-900' : 'text-cream-200 hover:text-cream-50'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid min-h-[180px] w-full place-items-center">
           {card ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={card.url}
               alt="Share card preview"
-              className="w-full max-w-[320px] rounded-2xl shadow-lift"
+              className="max-h-[52vh] w-full max-w-[320px] rounded-2xl object-contain shadow-lift"
             />
           ) : (
             <Spinner className="text-2xl text-cream-500" />

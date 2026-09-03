@@ -15,7 +15,7 @@
 export type ShareCardSong = { id?: string; title?: string; artist?: string };
 
 export type ShareCardSpec = {
-  kind: 'playlist' | 'song' | 'app' | 'jam' | 'playlists';
+  kind: 'playlist' | 'song' | 'app' | 'jam' | 'playlists' | 'story';
   title: string;
   subtitle: string;
   /** Cover art url (already resolved), or null to draw the gradient tile. */
@@ -102,6 +102,9 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
   } catch {
     /* fonts API missing — the fallback stack is fine */
   }
+
+  // A 9:16 story image draws on its own canvas (the square card's W is fixed).
+  if (spec.kind === 'story') return renderStory(spec);
 
   const isSong = spec.kind === 'song';
   const isApp = spec.kind === 'app';
@@ -245,6 +248,67 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
   }
 
   drawFooter(ctx, gold, white, dim, H, spec.footer);
+  return exportCanvas(canvas);
+}
+
+/**
+ * A 9:16 story card (Instagram / WhatsApp status) — full-bleed indigo, a big
+ * centred cover, the song and artist, the wordmark near the bottom. Same MEHFIL
+ * look as the square card, sized 360×640 → 1080×1920 at 3×.
+ */
+async function renderStory(spec: ShareCardSpec): Promise<{ blob: Blob; url: string } | null> {
+  const SW = 360;
+  const SH = 640;
+  const hero = await loadImage(spec.cover);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = SW * S;
+  canvas.height = SH * S;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.scale(S, S);
+  ctx.textBaseline = 'alphabetic';
+
+  const bg = ctx.createLinearGradient(0, 0, 0, SH);
+  bg.addColorStop(0, '#2A2350');
+  bg.addColorStop(1, '#120E20');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, SW, SH);
+
+  const gold = '#C8A24A';
+  const white = '#FFFFFF';
+  const dim = 'rgba(255,255,255,0.72)';
+
+  const size = 250;
+  drawCover(ctx, hero, (SW - size) / 2, 150, size);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = white;
+  ctx.font = '800 26px Montserrat, system-ui, sans-serif';
+  ctx.fillText(ellipsize(ctx, spec.title, SW - 48), SW / 2, 150 + size + 44);
+  if (spec.subtitle) {
+    ctx.fillStyle = dim;
+    ctx.font = '500 15px system-ui, sans-serif';
+    ctx.fillText(ellipsize(ctx, spec.subtitle, SW - 48), SW / 2, 150 + size + 44 + 26);
+  }
+
+  ctx.fillStyle = gold;
+  ctx.font = '800 18px Montserrat, system-ui, sans-serif';
+  try {
+    ctx.letterSpacing = '3px';
+  } catch {
+    /* older engine */
+  }
+  ctx.fillText('MEHFIL', SW / 2, SH - 60);
+  try {
+    ctx.letterSpacing = '0px';
+  } catch {
+    /* noop */
+  }
+  ctx.fillStyle = dim;
+  ctx.font = '400 12px system-ui, sans-serif';
+  ctx.fillText(spec.footer || 'Now playing', SW / 2, SH - 38);
+
   return exportCanvas(canvas);
 }
 
