@@ -67,6 +67,7 @@ export default function Settings({ align = 'right' }: { align?: 'right' | 'cente
 
           <SpeedSection />
           <CrossfadeSection />
+          <CanvasSection />
           <SizeSection />
           <PersonalizeSection onDone={() => setOpen(false)} />
         </div>
@@ -211,6 +212,35 @@ function CrossfadeSection() {
       <p className="mt-1.5 text-[0.65625rem] leading-relaxed text-cream-600">
         Songs fade into each other instead of cutting.
       </p>
+    </section>
+  );
+}
+
+/** Canvas — a slow living-cover motion on the now-playing artwork. */
+function CanvasSection() {
+  const enabled = usePlayer((s) => s.canvasEnabled);
+  const setEnabled = usePlayer((s) => s.setCanvasEnabled);
+  return (
+    <section className="mt-4 border-t border-white/[0.07] pt-3">
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          <span className="block text-[0.71875rem] text-cream-200">Canvas</span>
+          <span className="mt-0.5 block text-[0.65625rem] leading-relaxed text-cream-600">
+            A slow, living motion on the artwork while a song plays.
+          </span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          onClick={() => setEnabled(!enabled)}
+          className={`relative h-6 w-10 shrink-0 rounded-full transition ${enabled ? 'bg-gold-400' : 'bg-white/[0.14]'}`}
+        >
+          <span
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${enabled ? 'left-[1.125rem]' : 'left-0.5'}`}
+          />
+        </button>
+      </label>
     </section>
   );
 }

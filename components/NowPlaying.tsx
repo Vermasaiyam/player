@@ -35,6 +35,8 @@ export default function NowPlaying() {
   const toggleVideoMode = usePlayer((s) => s.toggleVideoMode);
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const backgroundUnavailable = usePlayer((s) => s.backgroundUnavailable);
+  const canvasEnabled = usePlayer((s) => s.canvasEnabled);
+  const playing = usePlayer((s) => s.playing);
   const set = usePlayer((s) => s.set);
 
   // Only phones freeze a backgrounded tab — on a laptop the embed keeps playing
@@ -98,7 +100,9 @@ export default function NowPlaying() {
             eager
             width={320}
             height={320}
-            className="relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10"
+            className={`relative h-full w-full rounded-[26px] object-cover shadow-art ring-1 ring-white/10 ${
+              canvasEnabled && playing ? 'canvas-live' : ''
+            }`}
             fallback={
               /**
                * Nothing to show. Two very different reasons, and a spinner for

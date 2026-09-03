@@ -329,6 +329,10 @@ type State = {
    *  Crossfade controller only fades when > 0, so default playback is unchanged. */
   crossfadeSeconds: number;
   setCrossfadeSeconds: (s: number) => void;
+  /** "Canvas" — a slow living-cover animation on the now-playing art. Off by
+   *  default; purely visual, never affects playback. */
+  canvasEnabled: boolean;
+  setCanvasEnabled: (on: boolean) => void;
   /** The library key of the playlist whose full detail screen is open, or null. */
   detailKey: string | null;
   /** The artist whose songs overlay is open, or null. Session-only (like
@@ -649,6 +653,7 @@ export const usePlayer = create<State & Actions>()(
       lyricsOpen: false,
       sleepUntil: null,
       crossfadeSeconds: 0,
+      canvasEnabled: false,
       detailKey: null,
       artistView: null,
       connectorSeed: null,
@@ -1165,6 +1170,11 @@ export const usePlayer = create<State & Actions>()(
         track('crossfade', { seconds: v });
       },
 
+      setCanvasEnabled: (on) => {
+        set({ canvasEnabled: on });
+        track('canvas', { on });
+      },
+
       setVideoSize: (videoSize) => {
         set({ videoSize });
         track('set_video_size', { size: videoSize });
@@ -1405,6 +1415,7 @@ export const usePlayer = create<State & Actions>()(
         repeat: s.repeat,
         rate: s.rate,
         crossfadeSeconds: s.crossfadeSeconds,
+        canvasEnabled: s.canvasEnabled,
         videoSize: s.videoSize,
         textScale: s.textScale,
         // The onboarding taste + whether the wizard has been shown, so a fresh

@@ -113,6 +113,26 @@
   .no-scrollbar {
     scrollbar-width: none;
   }
+
+  /* "Canvas" — a slow living-cover motion on the now-playing artwork. Opt-in;
+     paused when the song is paused (.canvas-live is only added while playing). */
+  .canvas-live {
+    animation: canvas-breathe 14s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  @keyframes canvas-breathe {
+    from {
+      transform: scale(1) translateX(0);
+    }
+    to {
+      transform: scale(1.08) translateX(6px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .canvas-live {
+      animation: none;
+    }
+  }
 }
 
 /* ── Seek + volume sliders: native input, custom skin ───────────────────── */
