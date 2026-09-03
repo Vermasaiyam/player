@@ -15,6 +15,7 @@ import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
 import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
+import { RowMenu } from '@/components/TasteShelf';
 import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
 import ArtistRow from '@/components/ArtistRow';
@@ -603,6 +604,14 @@ function SongRow({
       >
         <Heart className={liked ? 'fill-current' : ''} />
       </button>
+      <RowMenu
+        track={{
+          id: song.v,
+          title: song.t,
+          ...(song.a ? { artist: song.a } : {}),
+          ...(song.u ? { art: song.u } : {}),
+        }}
+      />
     </div>
   );
 }

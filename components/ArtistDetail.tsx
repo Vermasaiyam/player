@@ -5,10 +5,11 @@ import { usePlayer } from '@/store/player';
 import { artistSongsClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
 import { pushRecentArtists } from '@/lib/sync';
-import { trackQuery } from '@/lib/resolveClient';
+import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
 import { ArtistCover } from '@/components/ArtistRow';
-import { Close, Play, Search, Share, Shuffle } from '@/components/icons';
+import { RowMenu } from '@/components/TasteShelf';
+import { Close, Heart, Play, Search, Share, Shuffle } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import type { Track } from '@/store/player';
 
@@ -32,6 +33,8 @@ export default function ArtistDetail() {
   const name = usePlayer((s) => s.artistView);
   const set = usePlayer((s) => s.set);
   const videoMode = usePlayer((s) => s.videoMode);
+  const songs = usePlayer((s) => s.songs);
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
 
   const open = name !== null;
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -158,6 +161,25 @@ export default function ArtistDetail() {
   }, [query, tracks.length, page, loadMore]);
 
   const close = () => set({ artistView: null });
+
+  // Like a row in place. These are query-tracks (no id — likes are id-keyed), so
+  // resolve one first, remember it on the track (same object ref lives in
+  // `tracks`) so the heart reflects the like, then toggle. Mirrors TasteShelf.
+  const likeRow = async (t: Track) => {
+    let id = t.id;
+    if (!id) {
+      id = (await resolveQuery(t.query ?? trackQuery(t.title ?? '', t.artist))) ?? undefined;
+      if (!id) return;
+      setTracks((cur) => cur.map((x) => (x === t ? { ...x, id } : x)));
+    }
+    toggleLikeSong({
+      id,
+      title: t.title,
+      ...(t.artist ? { artist: t.artist } : {}),
+      ...(t.art ? { art: t.art } : {}),
+    });
+  };
+
   const headerArt = tracks[0]?.art;
   const q = query.trim().toLowerCase();
   const visible = q
@@ -280,29 +302,42 @@ export default function ArtistDetail() {
                     : 'No songs found for this artist right now.'}
                 </p>
               ) : (
-                visible.map((t, i) => (
-                  <li
-                    key={`${t.title}-${i}`}
-                    className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => playTasteTracks(visible, i, name)}
-                      className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                visible.map((t, i) => {
+                  const liked = Boolean(t.id && (songs[t.id]?.l ?? 0) > 0);
+                  return (
+                    <li
+                      key={`${t.title}-${i}`}
+                      className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
                     >
-                      <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
-                        {t.art && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={t.art} alt="" loading="lazy" className="h-full w-full object-cover" />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[0.9rem] font-semibold text-cream-50">{t.title}</span>
-                        {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
-                      </span>
-                    </button>
-                  </li>
-                ))
+                      <button
+                        type="button"
+                        onClick={() => playTasteTracks(visible, i, name)}
+                        className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                      >
+                        <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                          {t.art && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={t.art} alt="" loading="lazy" className="h-full w-full object-cover" />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[0.9rem] font-semibold text-cream-50">{t.title}</span>
+                          {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void likeRow(t)}
+                        aria-pressed={liked}
+                        {...labelled(liked ? 'Unlike' : 'Like')}
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full"
+                      >
+                        <Heart className={liked ? 'fill-current text-gold-400' : 'text-cream-400'} />
+                      </button>
+                      <RowMenu track={t} />
+                    </li>
+                  );
+                })
               )}
             </ol>
             {loadingMore && !query.trim() && (

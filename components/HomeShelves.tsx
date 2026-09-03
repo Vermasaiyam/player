@@ -5,6 +5,7 @@ import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type Song
 import { ON_REPEAT_ID, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
 import { Heart, List, More, Pause, Play, Plus, Share } from '@/components/icons';
+import { RowMenu } from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
 
 /** A song as the expand panel needs it, however the list stores them. */
@@ -606,12 +607,11 @@ function SongCard({
   onRemove?: () => void;
 }) {
   const art = song.u || `https://i.ytimg.com/vi/${song.v}/mqdefault.jpg`;
-  const set = usePlayer((s) => s.set);
   return (
     /*
-      A wrapper rather than one big button, because the card now carries two
-      actions — play it, and file it — and a button inside a button is not
-      valid HTML and does not reliably fire.
+      A wrapper rather than one big button, because the card carries actions
+      besides play (the 3-dot menu), and a button inside a button is not valid
+      HTML and does not reliably fire.
     */
     <div className="group relative w-32 shrink-0">
     <button
@@ -652,19 +652,14 @@ function SongCard({
     </button>
 
     {/*
-      Always there, not hover-only: a phone has no hover, and a control that
-      only appears to a mouse is a control half the listeners never find.
+      The full 3-dot menu (add to queue / like / add to playlist / share) —
+      always there, not hover-only (a phone has no hover), so every song card has
+      the same actions as a song row anywhere else. On a chip so it stays legible
+      over the cover art.
     */}
-    <button
-      type="button"
-      onClick={() =>
-        set({ addingSong: { id: song.v, title: song.t, ...(song.a ? { artist: song.a } : {}), ...(song.u ? { art: song.u } : {}) } })
-      }
-      {...labelled(`Add ${song.t} to a playlist`)}
-      className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-ink-900/70 text-cream-100 opacity-80 backdrop-blur-sm transition hover:bg-ink-900/90 hover:opacity-100 focus-visible:opacity-100"
-    >
-      <Plus className="text-[0.8125rem]" />
-    </button>
+    <span className="absolute right-1.5 top-1.5 grid place-items-center rounded-full bg-ink-900/70 text-cream-100 backdrop-blur-sm">
+      <RowMenu track={{ id: song.v, title: song.t, ...(song.a ? { artist: song.a } : {}), ...(song.u ? { art: song.u } : {}) }} />
+    </span>
     {onRemove && (
       <button
         type="button"
