@@ -175,9 +175,7 @@ export default function ShareSheet() {
   // Story format re-renders the same subject on a 9:16 canvas (not for the
   // brand-only app/jam cards, which have no cover).
   const renderSpec: ShareCardSpec | null =
-    spec && format === 'story' && kind !== 'app' && kind !== 'jam'
-      ? { ...spec, kind: 'story' }
-      : spec;
+    spec && format === 'story' ? { ...spec, kind: 'story' } : spec;
 
   // Reset to the square card whenever the shared subject changes.
   useEffect(() => {
@@ -313,7 +311,7 @@ export default function ShareSheet() {
       }
     >
       <div className="flex flex-col items-center gap-5 px-2 pb-2">
-        {kind !== 'app' && kind !== 'jam' && (
+        {kind && (
           <div className="flex gap-1.5 rounded-full bg-white/[0.06] p-1">
             {(['card', 'story'] as const).map((f) => (
               <button

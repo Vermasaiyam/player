@@ -305,9 +305,13 @@ async function renderStory(spec: ShareCardSpec): Promise<{ blob: Blob; url: stri
   } catch {
     /* noop */
   }
-  ctx.fillStyle = dim;
-  ctx.font = '400 12px system-ui, sans-serif';
-  ctx.fillText(spec.footer || 'Now playing', SW / 2, SH - 38);
+  // Footer line only when the spec has one — a brand/jam card (empty footer)
+  // shows just the wordmark, not a stray "Now playing".
+  if (spec.footer) {
+    ctx.fillStyle = dim;
+    ctx.font = '400 12px system-ui, sans-serif';
+    ctx.fillText(spec.footer, SW / 2, SH - 38);
+  }
 
   return exportCanvas(canvas);
 }
