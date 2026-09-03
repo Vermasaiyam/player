@@ -1,7 +1,11 @@
 # Mehfil — for AI agents
 
 A Next.js 14 music player with no database, no accounts and no server-side
-state. All audio comes from a single YouTube IFrame embed.
+state. All audio comes from a single YouTube IFrame embed. Companion to the
+Flutter [app](../mehfil_app); they share a backend + Firebase project and are
+expected to stay **feature-consistent** — anything shared (playback rules,
+dedup/identity logic in `lib/ownLists.ts` / `lib/format.ts`, a new feature)
+should land on **both** repos or be a conscious web-only choice.
 
 > **Read [CONTEXT.md](CONTEXT.md) first.** It maps the architecture, the two
 > queue modes, the data sources (none of them official APIs), caching, security
@@ -64,8 +68,12 @@ is plain, honest English: no jargon, and limitations stated rather than hidden.
 ## Commits
 
 Commit and push to `main`, **one thing per commit** — do not batch several fixes
-or features together, even when they were asked for in a single message. No
-`Co-Authored-By` trailer. Conventional messages (`feat(...)`, `fix(...)`), with a
-body explaining the root cause when it was not obvious.
+or features together, even when they were asked for in a single message. Author
+as **vermasaiyam9@gmail.com**, **no `Co-Authored-By` trailer**. Conventional
+messages (`feat(...)`, `fix(...)`), with a body explaining the root cause when it
+was not obvious.
 
 Bump `VERSION` in `public/sw.js` whenever the service worker's logic changes.
+
+Deliver docs as **repo markdown**, never a published claude.ai artifact (this is
+a shared work account).
