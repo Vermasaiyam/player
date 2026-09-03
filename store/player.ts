@@ -318,6 +318,13 @@ type State = {
   queueOpen: boolean;
   libraryOpen: boolean;
   lyricsOpen: boolean;
+  /** Epoch ms at which the sleep timer will pause playback, or null if off.
+   *  Session-only (not persisted) — a timer shouldn't survive a reload. */
+  sleepUntil: number | null;
+  /** Arm/replace the sleep timer for [ms] from now, or null to cancel. */
+  setSleepTimer: (ms: number | null) => void;
+  /** Stop at the end of the current song — timed to the audio remaining. */
+  sleepAtTrackEnd: () => void;
   /** The library key of the playlist whose full detail screen is open, or null. */
   detailKey: string | null;
   /** The artist whose songs overlay is open, or null. Session-only (like
@@ -571,6 +578,9 @@ const holdWritesUntilHydrated = createJSONStorage(() => ({
   },
 }));
 
+// The sleep-timer handle — module scope, not state (a raw timeout id).
+let sleepHandle: ReturnType<typeof setTimeout> | null = null;
+
 export const usePlayer = create<State & Actions>()(
   persist(
     (set, get) => ({
@@ -633,6 +643,7 @@ export const usePlayer = create<State & Actions>()(
       queueOpen: false,
       libraryOpen: false,
       lyricsOpen: false,
+      sleepUntil: null,
       detailKey: null,
       artistView: null,
       connectorSeed: null,
@@ -1109,6 +1120,33 @@ export const usePlayer = create<State & Actions>()(
         }
         set({ rate, rateChangedAt: Date.now() });
         track('set_rate', { rate });
+      },
+
+      // ── sleep timer ─────────────────────────────────────────────────────────
+      // Pause after a set time (or at the end of the song). A plain setTimeout
+      // that calls pause() — no engine change. The handle lives in module scope
+      // (sleepHandle) since it isn't state; sleepUntil drives the countdown UI.
+      setSleepTimer: (ms) => {
+        if (sleepHandle) { clearTimeout(sleepHandle); sleepHandle = null; }
+        if (ms == null || ms <= 0) {
+          set({ sleepUntil: null });
+          return;
+        }
+        sleepHandle = setTimeout(() => {
+          sleepHandle = null;
+          set({ sleepUntil: null });
+          const s = get();
+          // Pause via intent so the reconcile loop keeps it paused.
+          if (s.playing || s.intent === 'play') s.toggle();
+        }, ms);
+        set({ sleepUntil: Date.now() + ms });
+        track('sleep_timer', { minutes: Math.round(ms / 60000) });
+      },
+
+      sleepAtTrackEnd: () => {
+        const { duration, position } = get();
+        const left = (duration - position) * 1000;
+        get().setSleepTimer(left > 0 ? left : 1000);
       },
 
       setVideoSize: (videoSize) => {

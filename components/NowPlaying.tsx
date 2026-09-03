@@ -211,6 +211,7 @@ export default function NowPlaying() {
           <LyricsIcon className="text-[0.875rem] text-gold-400" />
           Lyrics
         </button>
+        <SleepButton />
       </div>
 
       <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-3">
@@ -242,6 +243,97 @@ export default function NowPlaying() {
         <BufferingBadge />
       </div>
     </article>
+  );
+}
+
+/**
+ * Sleep timer — pause after a set time, or at the end of the song. A pill with
+ * a small popover of presets; when armed it shows a live countdown and cancels
+ * on tap. Mirrors the app's sleep sheet.
+ */
+function SleepButton() {
+  const sleepUntil = usePlayer((s) => s.sleepUntil);
+  const setSleepTimer = usePlayer((s) => s.setSleepTimer);
+  const sleepAtTrackEnd = usePlayer((s) => s.sleepAtTrackEnd);
+  const [open, setOpen] = useState(false);
+  const [, force] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Tick a countdown while armed.
+  useEffect(() => {
+    if (sleepUntil == null) return;
+    const id = setInterval(() => force((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [sleepUntil]);
+
+  // Close on outside tap.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  const left = sleepUntil == null ? null : Math.max(0, sleepUntil - Date.now());
+  const label = left == null
+    ? 'Sleep'
+    : left >= 60000 ? `${Math.round(left / 60000)}m` : `${Math.round(left / 1000)}s`;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`pill !py-1.5 !text-[0.71875rem] ${left != null ? 'text-gold-400' : ''}`}
+        aria-expanded={open}
+      >
+        <MoonIcon className="text-[0.875rem] text-gold-400" />
+        {label}
+      </button>
+      {open && (
+        <div className="absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2 rounded-xl border border-ink-700 bg-ink-800 p-2 shadow-xl">
+          <div className="flex w-max flex-wrap justify-center gap-1.5 max-w-[220px]">
+            {[5, 10, 15, 30, 45, 60].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => { setSleepTimer(m * 60000); setOpen(false); }}
+                className="pill !py-1 !text-[0.6875rem]"
+              >
+                {m} min
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => { sleepAtTrackEnd(); setOpen(false); }}
+              className="pill !py-1 !text-[0.6875rem]"
+            >
+              End of track
+            </button>
+            {left != null && (
+              <button
+                type="button"
+                onClick={() => { setSleepTimer(null); setOpen(false); }}
+                className="pill !py-1 !text-[0.6875rem] text-gold-400"
+              >
+                Turn off
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MoonIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} width="1em" height="1em" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
   );
 }
 
