@@ -26,6 +26,25 @@ around, so match by meaning rather than expecting an exact match.
 
 ---
 
+## THE LICENCE, AND WHY THE FORM ASKS
+
+`LICENSE` in both repos is **proprietary** — "All Rights Reserved", no
+permission granted to use, copy, modify or distribute. GitHub confirms it:
+`license: NOASSERTION`. Public source is not open source, and the README, both
+site footers, `/privacy` and `/download` all still say MIT.
+
+AlternativeTo's form has exactly the right option for this, so nothing is
+blocked:
+
+| Option | Meaning | Ours |
+|---|---|---|
+| Proprietary | Source not published | no — it is published |
+| Open source | OSI-approved licence (MIT, GPL, Apache) | not while LICENSE says all rights reserved |
+| **Source available** | **Published, licence not OSI-approved** | **yes — pick this** |
+
+Until the licence changes, "Source available" is the honest answer here, and
+**Open Source is the wrong tag on Product Hunt too.**
+
 ## The fields
 
 ### Name
@@ -85,15 +104,65 @@ requires an annual developer subscription. Free, open source (MIT), no paid
 tier.
 ```
 
+### Supported Languages
+
+`English` only. The interface is English — it shows Hindi couplets, but it is
+not a translated UI, and claiming languages it does not have is the fastest way
+to a bad first review.
+
+### Pricing
+
+**Free.** True either way, and true permanently — there is no paid tier waiting.
+
+### Source code
+
+**Source available.** See the licence section above.
+
 ### Platforms
 
-Tick **Web** and **Android**. Nothing else — there is no iOS app, and claiming
-one is the fastest way to get a bad first review.
+**Online** and **Android**, nothing else. The form says it explicitly: web apps
+use Online / SaaS, and only add a mobile OS if there is an app for it. There is
+no iOS app.
 
-### Licensing / pricing
+### Company / Author
 
-- **Free**
-- **Open Source** — both repos are public under MIT
+```
+Saiyam Verma
+```
+
+An individual, not a company. Create it if the picker has no match.
+
+### Application Icon
+
+`launch/icon-512.png` — 512×512, well past their 128 minimum. It has a solid
+dark ground rather than transparency, which their FAQ suggests but does not
+require; the mark is designed for that ground.
+
+### Videos (YouTube only)
+
+Worth doing. Upload the demo recording — the one from the LinkedIn post — to
+YouTube as **public** (unlisted will not embed here) and paste the URL. An
+animated demo does more than five screenshots, and the form says animated
+screenshots are not supported, so this is the only way to show motion.
+
+### Note about your changes (the Meta box)
+
+Optional, and it genuinely speeds up approval — the admin reading it can see
+you are not spamming:
+
+```
+Personal project, built and maintained by me. Mehfil plays playlists you paste
+from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer, start to finish,
+with no feed or recommendations. Web app plus an Android app.
+
+Playback is YouTube's own youtube-nocookie embed — nothing is extracted,
+re-hosted or proxied, and it does not block ads. Source is public
+(github.com/Vermasaiyam/player) but the licence is not OSI-approved yet, so I
+have marked it Source available rather than Open source.
+
+Closest existing entries are Musi, ViMusic and InnerTune. Happy to correct
+anything that is wrong or add whatever else you need.
+```
 
 ### Repository
 
