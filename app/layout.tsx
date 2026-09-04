@@ -24,10 +24,28 @@ const display = Instrument_Serif({
   variable: '--font-display',
 });
 
+/**
+ * NOT PRELOADED — 62KB for the six glyphs of महफ़िल.
+ *
+ * A Devanagari subset is a whole writing system, and this one is the single
+ * heaviest thing the page preloads: more than Inter and Instrument Serif put
+ * together, for one word in the wordmark. On a 3G connection that is about a
+ * second of the critical path spent before anything can play, which is the
+ * opposite of what this app claims to be.
+ *
+ * `preload: false` does not stop it loading — the browser still fetches it on
+ * discovering the rule, just at normal priority, behind the JavaScript that
+ * makes the page work. `display: swap` was already here, so the wordmark
+ * renders immediately either way; until this arrives it renders in whatever
+ * Devanagari face the device has (Noto on Android, Nirmala UI on Windows,
+ * Devanagari Sangam on Apple), then swaps. Every platform that can show Hindi
+ * at all has one, so this is a swap between two faces and never tofu.
+ */
 const devanagari = Tiro_Devanagari_Hindi({
   subsets: ['devanagari'],
   weight: '400',
   display: 'swap',
+  preload: false,
   variable: '--font-devanagari',
 });
 

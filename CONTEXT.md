@@ -431,3 +431,7 @@ Full setup instructions live in [README.md](README.md).
   Android chips report 8 — so the old both-signals rule called a 2GB phone
   capable and handed it the full 3D backdrop. A reading of 4 still needs the
   core count to agree, because that is what a 6GB phone reports.
+- The Devanagari face is `preload: false` in `app/layout.tsx`: 62KB, more than
+  Inter and Instrument Serif together, for the six glyphs of महफ़िल. It still
+  loads, just off the critical path, and `display: swap` means the wordmark
+  paints immediately in the platform's own Devanagari font first.
