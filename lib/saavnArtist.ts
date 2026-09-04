@@ -12,11 +12,19 @@ export function parseArtistToken(results: unknown, name: string): string | null 
   if (!key || !Array.isArray(results)) return null;
   for (const r of results) {
     const info = (r as Record<string, unknown>)?.more_info as Record<string, unknown> | undefined;
-    const map = info?.artistMap as { primary_artists?: Record<string, unknown>[] } | undefined;
-    for (const a of map?.primary_artists ?? []) {
-      if (String(a?.name ?? '').trim().toLowerCase() === key) {
-        const seg = String(a?.perma_url ?? '').split('/').filter(Boolean);
-        if (seg.length) return seg[seg.length - 1];
+    const map = info?.artistMap as Record<string, unknown> | undefined;
+    // An artist can be credited as PRIMARY, FEATURED, or in the flat `artists`
+    // list — check all three, not just primary. A singer who only features on the
+    // songs that top their name search would otherwise miss their own page, and
+    // lose its popularity-sorted order to the plain relevance fallback.
+    for (const role of ['primary_artists', 'featured_artists', 'artists'] as const) {
+      const list = map?.[role];
+      if (!Array.isArray(list)) continue;
+      for (const a of list as Record<string, unknown>[]) {
+        if (String(a?.name ?? '').trim().toLowerCase() === key) {
+          const seg = String(a?.perma_url ?? '').split('/').filter(Boolean);
+          if (seg.length) return seg[seg.length - 1];
+        }
       }
     }
   }

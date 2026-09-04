@@ -26,6 +26,22 @@ test('no exact-name match returns null (caller falls back to plain search)', () 
   assert.equal(parseArtistToken(results, 'Unknown Person'), null);
 });
 
+test('an artist credited as featured (not primary) still resolves their token', () => {
+  // A singer who only FEATURES on the songs that top their name search would
+  // otherwise miss their page and lose the popularity-sorted order.
+  const feat = [
+    {
+      more_info: {
+        artistMap: {
+          primary_artists: [{ name: 'Badshah', perma_url: 'https://www.jiosaavn.com/artist/badshah/bbb_' }],
+          featured_artists: [{ name: 'Aastha Gill', perma_url: 'https://www.jiosaavn.com/artist/aastha-gill/ccc_' }],
+        },
+      },
+    },
+  ];
+  assert.equal(parseArtistToken(feat, 'Aastha Gill'), 'ccc_');
+});
+
 test('hostile / empty shapes never throw, just null', () => {
   assert.equal(parseArtistToken(null, 'x'), null);
   assert.equal(parseArtistToken('not-an-array', 'x'), null);
