@@ -35,6 +35,13 @@ export default function ArtistDetail() {
   const videoMode = usePlayer((s) => s.videoMode);
   const songs = usePlayer((s) => s.songs);
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+  // The song playing right now, so its row gets the same "now playing" cue the
+  // playlists use. Match by id, or by title-key when the row hasn't resolved an
+  // id yet (an artist row starts id-less until it's played).
+  const curTrack = usePlayer((s) => s.tracks[s.index]);
+  const playing = usePlayer((s) => s.playing);
+  const curId = curTrack?.id;
+  const curKey = curTrack ? songTitleKey(curTrack.title ?? '') : '';
 
   const open = name !== null;
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -304,24 +311,45 @@ export default function ArtistDetail() {
               ) : (
                 visible.map((t, i) => {
                   const liked = Boolean(t.id && (songs[t.id]?.l ?? 0) > 0);
+                  const active =
+                    (!!t.id && t.id === curId) ||
+                    (curKey !== '' && songTitleKey(t.title ?? '') === curKey);
                   return (
                     <li
                       key={`${t.title}-${i}`}
-                      className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
+                      className={`flex items-center gap-1 rounded-2xl transition ${
+                        active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
+                      }`}
                     >
                       <button
                         type="button"
                         onClick={() => playTasteTracks(visible, i, name)}
+                        aria-current={active ? 'true' : undefined}
                         className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
                       >
-                        <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                        <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
                           {t.art && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={t.art} alt="" loading="lazy" className="h-full w-full object-cover" />
                           )}
+                          {active && (
+                            <span className="absolute inset-0 grid place-items-center bg-black/45" aria-label="Now playing">
+                              {playing ? (
+                                <span className="eq flex h-[14px] items-end gap-[2px]">
+                                  <span />
+                                  <span />
+                                  <span />
+                                </span>
+                              ) : (
+                                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-gold-400">
+                                  <path d="M8 5v14l11-7z" />
+                                </svg>
+                              )}
+                            </span>
+                          )}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[0.9rem] font-semibold text-cream-50">{t.title}</span>
+                          <span className={`block truncate text-[0.9rem] font-semibold ${active ? 'text-gold-400' : 'text-cream-50'}`}>{t.title}</span>
                           {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
                         </span>
                       </button>
