@@ -144,6 +144,20 @@ export default function PlayerHost() {
     return () => query.removeEventListener('change', read);
   }, []);
 
+  // Analytics: count a LISTENER as an active user while audio plays, even with
+  // the tab in the background. Firebase engagement pauses once the tab is hidden,
+  // so a long listen (screen locked, other tab) would drop out of the "active
+  // users in the last 30 minutes" view even though the person is using the app —
+  // listening IS activity. Log a light 'listening' heartbeat: once when playback
+  // starts, then every 5 minutes while it's still playing (well inside the
+  // 30-minute realtime window). Mirrors the app's heartbeat.
+  useEffect(() => {
+    if (!playing) return;
+    logEvent('listening', {});
+    const id = window.setInterval(() => logEvent('listening', {}), 5 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [playing]);
+
   // Print the deploy stamp once, so "when did the live site last ship?" is a
   // glance in the console from anywhere in the app, not just the landing page.
   useEffect(() => {
