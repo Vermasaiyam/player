@@ -8,22 +8,9 @@ import TopBar from '@/components/TopBar';
 import Hero from '@/components/Hero';
 import NowPlaying from '@/components/NowPlaying';
 import NowPlayingShelf from '@/components/NowPlayingShelf';
-import Queue from '@/components/Queue';
-import LibrarySheet from '@/components/LibrarySheet';
-import Insights from '@/components/Insights';
-import Recap from '@/components/Recap';
-import AddToPlaylist from '@/components/AddToPlaylist';
-import AuthSheet from '@/components/AuthSheet';
-import MergeChoice from '@/components/MergeChoice';
 import Toasts from '@/components/Toasts';
 import MiniPlayer from '@/components/MiniPlayer';
-import PlaylistDetail from '@/components/PlaylistDetail';
-import ArtistDetail from '@/components/ArtistDetail';
-import ArtistsSheet from '@/components/ArtistsSheet';
-import ShareSheet from '@/components/ShareSheet';
-import JamSheet from '@/components/JamSheet';
 import NetworkNote from '@/components/NetworkNote';
-import Lyrics from '@/components/Lyrics';
 import Crossfade from '@/components/Crossfade';
 import About from '@/components/About';
 import Announcer from '@/components/Announcer';
@@ -31,10 +18,33 @@ import Faq from '@/components/Faq';
 import FaqSchema from '@/components/FaqSchema';
 import Feedback from '@/components/Feedback';
 import Footer from '@/components/Footer';
-import Tour from '@/components/Tour';
-import Onboarding from '@/components/Onboarding';
 import AppDownload from '@/components/AppDownload';
-import DebugLog from '@/components/DebugLog';
+
+/**
+ * The sixteen panels below arrive as their own chunks rather than inside this
+ * page's — see components/panels.ts. They are closed dialogs on arrival, so
+ * none of them render anything until something is pressed, and warmPanels()
+ * fetches them during idle so opening one still costs nothing.
+ */
+import {
+  AddToPlaylist,
+  ArtistDetail,
+  ArtistsSheet,
+  AuthSheet,
+  DebugLog,
+  Insights,
+  JamSheet,
+  LibrarySheet,
+  Lyrics,
+  MergeChoice,
+  Onboarding,
+  PlaylistDetail,
+  Queue,
+  Recap,
+  ShareSheet,
+  Tour,
+  warmPanels,
+} from '@/components/panels';
 
 export default function Page() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
@@ -53,6 +63,13 @@ export default function Page() {
   useEffect(() => {
     usePlayer.setState({ homeOpen: false });
   }, [queueKey]);
+
+  /**
+   * Fetch the panel chunks once the browser has a spare frame, so that the
+   * first press of Queue or Library opens instantly instead of starting a
+   * download. Runs once; see components/panels.ts for why idle and not a timer.
+   */
+  useEffect(warmPanels, []);
 
   return (
     <main className="relative flex min-h-[100dvh] flex-col">

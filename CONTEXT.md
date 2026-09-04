@@ -413,3 +413,16 @@ Full setup instructions live in [README.md](README.md).
   correct, which is the worst way for this to fail. Safe to run twice.
 - Bump `VERSION` in `public/sw.js` whenever its logic changes, or returning
   visitors keep the old worker.
+- **The dialogs are not in the first load.** `components/panels.ts` is the one
+  place that `next/dynamic`s the sixteen closed panels (Queue, Library, Recap,
+  Insights, ShareSheet, JamSheet, …); `app/page.tsx` imports them from there and
+  nowhere else. They were 108KB of eager JavaScript and 9 `role="dialog"`
+  subtrees in the served HTML, all of it parsed before a note could play. Add a
+  new panel to that file, not to `page.tsx`'s static imports.
+  **Do not move `About`, `Faq`, `FaqSchema` or `Footer` there** — crawlers read
+  them, and FAQPage markup is only valid where its answers are actually in the
+  HTML. `Crossfade`, `Toasts` and `MiniPlayer` stay eager too: playback path.
+- `warmPanels()` fetches those chunks during `requestIdleCallback`, so the first
+  press of Queue does not start a download — except on a slow connection or
+  Save-Data, where it deliberately does nothing and each panel is fetched when
+  actually opened. Splitting without the warm-up would just move the wait.
