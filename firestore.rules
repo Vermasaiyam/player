@@ -176,13 +176,16 @@ service cloud.firestore {
     }
 
     /**
-     * The clock ping each device writes once to measure its offset from the
-     * server — the shared clock a jam's timeline is written on. Its own
-     * document, its own account, and nothing to read but the timestamp it just
-     * wrote.
+     * The clock ping each device writes to measure its offset from the server —
+     * the shared clock a jam's timeline is written on. The document id is the
+     * per-DEVICE id (two devices on one account each measure their own clock), so
+     * it is NOT the account uid — matching it against request.auth.uid rejected
+     * every write and left every device on its own (minute-out) clock, which is
+     * exactly the "jam won't stay in sync" symptom. It holds nothing but a
+     * server timestamp the writer reads straight back, so signed-in is the check.
      */
-    match /jams/_clock/pings/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    match /jams/_clock/pings/{pingId} {
+      allow read, write: if request.auth != null;
     }
 
     /**
