@@ -4,7 +4,7 @@ import { fetchMeta } from '@/lib/meta';
 import { importSharedFromUrl } from '@/lib/playlistBundle';
 import { caps, touchDevice } from '@/lib/device';
 import { record, recordOurs, stateName } from '@/lib/diagnostics';
-import { track as logEvent } from '@/lib/firebase';
+import { track as logEvent, markOpen } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
@@ -1794,6 +1794,9 @@ export async function joinJam(code: string): Promise<boolean> {
 
 /** Restores the room from a shared link, falling back to the last list used. */
 export function restoreSession(): void {
+  // A clean per-visit "web opened" marker (plus a one-time first-visit), before
+  // any of the URL-branch early returns below, so every load is counted.
+  markOpen();
   const params = new URLSearchParams(window.location.search);
   const urlResume = urlResumePoint(params);
 

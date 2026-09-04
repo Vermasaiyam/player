@@ -70,6 +70,21 @@ export function track(name: string, params: Record<string, unknown> = {}): void 
   })();
 }
 
+/** Mark this visit (`web_opened`), and — the first ever visit on this browser —
+ *  a one-time `web_first_visit`, so install/first-use funnels have a clean
+ *  marker instead of leaning on session_start alone. Fire-and-forget. */
+export function markOpen(): void {
+  track('web_opened');
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (localStorage.getItem('mehfil.firstVisit') === 'done') return;
+    localStorage.setItem('mehfil.firstVisit', 'done');
+    track('web_first_visit');
+  } catch {
+    /* private mode / blocked storage — the marker is a bonus */
+  }
+}
+
 /** Tag every event with whether this visitor has an account, so Analytics can
  *  tell guest listeners from signed-in ones. Fire-and-forget, never throws. */
 export function setSignedIn(signedIn: boolean): void {
