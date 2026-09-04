@@ -158,6 +158,14 @@ export default function PlayerHost() {
     return () => window.clearInterval(id);
   }, [playing]);
 
+  // The core music-analytics event: one `play` per song, keyed off the current
+  // track's id so it fires once when a new song starts (not on every re-render
+  // or a same-song update). Mirrors the app.
+  const currentId = current?.id;
+  useEffect(() => {
+    if (currentId) logEvent('play', {});
+  }, [currentId]);
+
   // Print the deploy stamp once, so "when did the live site last ship?" is a
   // glance in the console from anywhere in the app, not just the landing page.
   useEffect(() => {
