@@ -10,7 +10,7 @@ import type { LyricsResult } from '@/lib/lyrics';
 import { Play, Search, Spinner } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
-import { thumbUrl, songTitleKey } from '@/lib/format';
+import { thumbUrl, songTitleKey, artistNames } from '@/lib/format';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { trackQuery } from '@/lib/resolveClient';
 import type { SaavnSearchHit } from '@/lib/saavn';
@@ -147,10 +147,16 @@ export default function SongSearch() {
     const seen = new Set<string>();
     const out: { name: string; art?: string }[] = [];
     const add = (name: string | undefined, art?: string) => {
-      const a = name?.trim();
-      if (!a || seen.has(a.toLowerCase()) || out.length >= 8) return;
-      seen.add(a.toLowerCase());
-      out.push(art ? { name: a, art } : { name: a });
+      // Split a joined credit ("Sachin-Jigar, Arijit Singh") into its individual
+      // artists, so each shows as its own chip — tapping "Arijit Singh" opens HIS
+      // feed (which already includes his collabs and features), not the combined
+      // act. A plain single name comes back as one entry unchanged.
+      for (const a of artistNames(name)) {
+        if (out.length >= 8) break;
+        if (seen.has(a.toLowerCase())) continue;
+        seen.add(a.toLowerCase());
+        out.push(art ? { name: a, art } : { name: a });
+      }
     };
     for (const { item } of results) add(item.artist, item.id ? thumbUrl(item.id) : undefined);
     for (const h of saavn) add(h.artist, h.image);
