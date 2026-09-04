@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { usePlayer } from '@/store/player';
 import Sheet from '@/components/Sheet';
-import { canControl, readJamCode } from '@/lib/jam';
+import { canControl, jamFromUrl, readJamCode } from '@/lib/jam';
+import { JamScanner } from '@/components/JamScanner';
 import { createJam, decideMember, endJam, findJam, setJamOpen } from '@/lib/jamRoom';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -153,7 +154,17 @@ function Start() {
 function Join() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const set = usePlayer((s) => s.set);
+
+  async function joinCode(wanted: string) {
+    setBusy(true);
+    const room = await findJam(wanted);
+    setBusy(false);
+    if (!room) return toast('No jam with that code. It may have ended.', 'bad');
+    set({ jam: room });
+    toast(`Joined ${room.hostName}'s jam.`);
+  }
 
   async function join(event: React.FormEvent) {
     event.preventDefault();
@@ -162,12 +173,15 @@ function Join() {
     // common case, and "that is not a code" is a better answer than "no such
     // room" for something with an O in it.
     if (!wanted) return toast('That is not a jam code — six letters and numbers.', 'bad');
-    setBusy(true);
-    const room = await findJam(wanted);
-    setBusy(false);
-    if (!room) return toast('No jam with that code. It may have ended.', 'bad');
-    set({ jam: room });
-    toast(`Joined ${room.hostName}'s jam.`);
+    await joinCode(wanted);
+  }
+
+  // A scanned QR holds the ?jam= link (or a bare code) — accept either.
+  function onScanned(raw: string) {
+    setScanning(false);
+    const wanted = jamFromUrl(raw) ?? readJamCode(raw);
+    if (!wanted) return toast('That QR is not a Mehfil jam code.', 'bad');
+    void joinCode(wanted);
   }
 
   return (
@@ -193,6 +207,17 @@ function Join() {
           {busy ? <Spinner /> : 'Join'}
         </button>
       </div>
+      {scanning ? (
+        <JamScanner onCode={onScanned} onClose={() => setScanning(false)} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setScanning(true)}
+          className="mt-2 text-[0.78125rem] text-cream-400 transition hover:text-cream-50"
+        >
+          Or scan a QR
+        </button>
+      )}
     </form>
   );
 }

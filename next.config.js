@@ -129,11 +129,13 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   /**
    * Deny the hardware APIs this app never uses, so a compromised dependency
-   * cannot quietly ask for them.
+   * cannot quietly ask for them. `camera=(self)` — and only self, never a
+   * third-party frame — because the jam QR scanner (this origin's own code)
+   * needs getUserMedia; everything else stays fully denied.
    */
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+    value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
   },
   // Two years, subdomains included — Vercel serves HTTPS only anyway.
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
