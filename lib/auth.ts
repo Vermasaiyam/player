@@ -111,6 +111,12 @@ export function watchAuth(): void {
           authReady: true,
         });
         setSignedIn(!!user); // segment guests vs signed-in in Analytics
+        // Signed in specifically to join a jam they opened a link/QR for → do it
+        // now. Lazy import so auth stays free of the actions/engine graph.
+        const pending = usePlayer.getState().jamPendingJoin;
+        if (user && pending) {
+          void import('@/lib/actions').then((m) => m.joinJam(pending));
+        }
       });
     } catch {
       // No auth available is the same as signed out — the app is fully usable.

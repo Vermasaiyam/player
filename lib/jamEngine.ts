@@ -34,6 +34,39 @@ import { toast } from '@/lib/toast';
 /** How often to check for drift nobody announced. */
 const TICK_MS = 3000;
 
+/**
+ * A browser notification to the HOST that someone is asking to join — for when
+ * the tab isn't the thing they're looking at. Clicking it focuses the tab and
+ * opens the jam sheet, where the host lets them in (that write is synced to
+ * everyone). Best-effort: no permission, no Notification API → nothing, and the
+ * request still shows in the sheet's member list.
+ *
+ * A plain Notification carries no action buttons (those need a service worker);
+ * the click-to-open-the-sheet is the web's "let them in".
+ */
+function notifyJoinRequest(name: string): void {
+  try {
+    if (typeof window === 'undefined' || typeof Notification === 'undefined') return;
+    if (Notification.permission !== 'granted') return;
+    const n = new Notification(`${name} wants to join your jam`, {
+      body: 'Open Mehfil to let them in.',
+      icon: '/icon-192.png',
+      tag: 'mehfil-jam-join', // one at a time, not a stack
+    });
+    n.onclick = () => {
+      try {
+        window.focus();
+      } catch {
+        /* focus can throw in some embeds */
+      }
+      usePlayer.getState().set({ jamOpen: true });
+      n.close();
+    };
+  } catch {
+    /* notifications are a bonus, never a blocker */
+  }
+}
+
 let remote: JamTimeline | null = null;
 let published: JamTimeline | null = null;
 let followedAt = 0;
@@ -220,6 +253,12 @@ export function startJamEngine(): () => void {
      * person decides this rather than a distance.
      */
     usePlayer.getState().set({ jamApproved: host, jamMembers: [] });
+    // The host may not be looking at the tab when someone asks, so line up a
+    // browser notification too — ask permission now (closest to the gesture of
+    // starting the jam), and show it when a request arrives (see below).
+    if (host && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      void Notification.requestPermission().catch(() => {});
+    }
     // Counted rather than diffed by uid: somebody leaving and somebody else
     // asking in the same snapshot is one request, and it should sound once.
     let waiting = 0;
@@ -242,6 +281,7 @@ export function startJamEngine(): () => void {
           chime('down');
           const who = members.find((m) => !m.approved)?.name ?? 'Someone';
           toast(`${who} wants to join your jam.`);
+          notifyJoinRequest(who);
         }
         waiting = asking;
       }

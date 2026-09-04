@@ -40,7 +40,8 @@ import { channelPath } from '@/lib/ytchannelParse';
 import type { ListedTrack } from '@/lib/ytlistParse';
 import { createAudioEngine, isAudioEngine } from '@/lib/audioEngine';
 import { unplayableAction } from '@/lib/backgroundSkip';
-import { jamFromUrl } from '@/lib/jam';
+import { jamFromUrl, readJamCode } from '@/lib/jam';
+import { findJam } from '@/lib/jamRoom';
 import { shouldResume } from '@/lib/resumePolicy';
 import { streamQuery } from '@/lib/streamQuery';
 import { SAFE_MODE } from '@/lib/safeMode';
@@ -1774,6 +1775,23 @@ function urlResumePoint(params: URLSearchParams): Resume | undefined {
   return { index, startAt: Number.isFinite(startAt) && startAt > 0 ? startAt : 0 };
 }
 
+/**
+ * Join a jam by code — look the room up and set it, which the jam engine picks
+ * up to enter and ask to be let in. Returns whether a room was found. Used by a
+ * scanned/typed code and by the deferred join after signing in. Fails soft
+ * (Firebase off / no such room → false, and clears the pending flag).
+ */
+export async function joinJam(code: string): Promise<boolean> {
+  const wanted = readJamCode(code);
+  if (!wanted) {
+    usePlayer.getState().set({ jamPendingJoin: null });
+    return false;
+  }
+  const room = await findJam(wanted);
+  usePlayer.getState().set({ jamPendingJoin: null, ...(room ? { jam: room, jamInvite: null } : {}) });
+  return room != null;
+}
+
 /** Restores the room from a shared link, falling back to the last list used. */
 export function restoreSession(): void {
   const params = new URLSearchParams(window.location.search);
@@ -1804,13 +1822,17 @@ export function restoreSession(): void {
    * leaving the jam gives the queue back untouched. Restoring the old list
    * first would mean two songs starting, one of them about to be interrupted.
    *
-   * The sheet is opened rather than the room joined outright: joining is
-   * audible on every other device in it, and doing that to somebody who
-   * followed a link out of curiosity is not ours to decide.
+   * Signed in → send the join request now (the host still approves, and this
+   * device hears nothing until they do — so auto-join is safe, and it is what a
+   * scanned QR should do). Signed out → open the sheet's sign-in prompt and
+   * remember the code; the join fires the moment they're in (see watchAuth).
    */
-  const jam = jamFromUrl(window.location.href);
-  if (jam) {
-    usePlayer.getState().set({ jamOpen: true, jamInvite: jam });
+  const jamCode = jamFromUrl(window.location.href);
+  if (jamCode) {
+    const st = usePlayer.getState();
+    st.set({ jamOpen: true, jamInvite: jamCode });
+    if (st.user) void joinJam(jamCode);
+    else st.set({ jamPendingJoin: jamCode });
     return;
   }
 

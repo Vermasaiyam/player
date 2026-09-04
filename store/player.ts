@@ -264,6 +264,9 @@ type State = {
    * and not a distance.
    */
   jamApproved: boolean;
+  /** A jam code from a `?jam=` link/QR opened while signed out — joined the
+   *  moment they sign in (see watchAuth). Session-only. */
+  jamPendingJoin: string | null;
 
   rates: number[];
   /**
@@ -636,6 +639,7 @@ export const usePlayer = create<State & Actions>()(
       jamInvite: null,
       jamMembers: [],
       jamApproved: false,
+      jamPendingJoin: null,
       rates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
       rateChangedAt: 0,
       videoSize: 'large',
