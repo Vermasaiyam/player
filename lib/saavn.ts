@@ -1,4 +1,5 @@
 import { desEcbDecrypt } from './des';
+import { isCompilationAlbum, songTitleKey } from './format';
 import { parseArtistToken } from './saavnArtist';
 import { singleflight } from './singleflight';
 import { clean, isShort, namesTheFilm, pickBest, titleSides, type SaavnSong } from './saavnMatch';
@@ -229,20 +230,41 @@ export async function searchSaavn(query: string, limit = 20): Promise<SaavnSearc
 }
 
 /** JioSaavn song rows (search results OR an artist's topSongs — same shape) →
- * playable display hits. */
+ * playable display hits, ONE per song name.
+ *
+ * JioSaavn returns the same song several times — compilation entries ("World
+ * Music Day - Best Of Bollywood", "Best Of <artist>") often rank ABOVE the
+ * original release, and their cover is a generic collage, not the film/album
+ * art. Keep one per title, preferring an original over a compilation, so the
+ * cover comes from the real release (the "Tum Hi Ho" showed a World Music Day
+ * cover bug). */
 function rowsToHits(rows: Record<string, unknown>[]): SaavnSearchHit[] {
   const out: SaavnSearchHit[] = [];
+  const pos = new Map<string, number>(); // title key → index in out
+  const keptAlbum = new Map<string, string>(); // album kept for that title
   for (const r of rows) {
     const info = r?.more_info as Record<string, unknown> | undefined;
     if (!info?.encrypted_media_url) continue; // unplayable
     const title = decodeEntities(String(r?.title ?? '')).trim();
     if (!title) continue;
-    out.push({
+    const album = decodeEntities(String(info?.album ?? ''));
+    const hit: SaavnSearchHit = {
       title,
       artist: artistOf(r),
       image: hiRes(String(r?.image ?? '')),
       seconds: Number(info?.duration) || undefined,
-    });
+    };
+    const key = songTitleKey(title);
+    if (!key) continue;
+    const at = pos.get(key);
+    if (at === undefined) {
+      pos.set(key, out.length);
+      keptAlbum.set(key, album);
+      out.push(hit);
+    } else if (isCompilationAlbum(keptAlbum.get(key)) && !isCompilationAlbum(album)) {
+      keptAlbum.set(key, album);
+      out[at] = hit; // swap the compilation entry for the original release
+    }
   }
   return out;
 }

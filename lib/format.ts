@@ -37,6 +37,22 @@ export function thumbUrl(videoId: string, lite = false): string {
   return `https://i.ytimg.com/vi/${videoId}/${lite ? 'default' : 'mqdefault'}.jpg`;
 }
 
+/** A compilation / "best of" release rather than an original album — its cover
+ * is a generic collage, so an original of the same song is preferred for the
+ * artwork when the same song appears more than once. Matched loosely on the
+ * album name. Mirrors the app's MehfilAudioHandler.isCompilationAlbum. */
+export function isCompilationAlbum(album?: string | null): boolean {
+  if (!album) return false;
+  const a = album.toLowerCase();
+  const hints = [
+    'best of', 'hits', 'collection', 'trending', 'chartbuster', 'top ',
+    'mashup', 'nonstop', 'non stop', 'non-stop', 'greatest', 'compilation',
+    'classics', 'world music day', 'dil se dance', 'love songs', 'jukebox',
+    'party mix', 'bollywood', 'romantic',
+  ];
+  return hints.some((h) => a.includes(h));
+}
+
 /**
  * The individual artists named in a joined credit — "Ikka, Dino James &
  * Badshah", "Lashcurry x Aditya Pushkarna", "Arijit Singh feat. Shreya" — so
