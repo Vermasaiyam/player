@@ -5,6 +5,8 @@ import { usePlayer } from '@/store/player';
 import Sheet from '@/components/Sheet';
 import { canControl, readJamCode } from '@/lib/jam';
 import { createJam, decideMember, endJam, findJam, setJamOpen } from '@/lib/jamRoom';
+import { QRCodeSVG } from 'qrcode.react';
+
 import { SITE_URL } from '@/lib/site';
 import { toast } from '@/lib/toast';
 import { Check, Headphones, Share, Spinner, Swap } from '@/components/icons';
@@ -230,6 +232,16 @@ function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
         <Waiting />
         <p className="text-[0.71875rem] text-cream-400">Room code</p>
         <p className="mt-1 font-mono text-[1.75rem] tracking-[0.3em] text-gold-400">{jam.code}</p>
+
+        {/* The join link as a QR — a friend points a phone camera (or Google
+            Lens) at it and it opens the ?jam= link, joining them. Inline SVG, so
+            no CSP worries. On white so it always scans. */}
+        <div className="mt-4 flex flex-col items-center gap-1.5">
+          <div className="rounded-xl bg-white p-3">
+            <QRCodeSVG value={link} size={168} marginSize={0} />
+          </div>
+          <p className="text-[0.6875rem] text-cream-500">Point a camera here to join</p>
+        </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
           <button

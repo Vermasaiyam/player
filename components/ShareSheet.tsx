@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { likedSongs, usePlayer, type SavedList } from '@/store/player';
 import Sheet from '@/components/Sheet';
+import { QRCodeSVG } from 'qrcode.react';
+
 import { renderShareCard, type ShareCardSpec } from '@/lib/shareCard';
 import { shareCardImage, shareUrlFor, songShareUrl, listShareUrl, copy } from '@/lib/shareClient';
 import { shareText, shortTitle } from '@/lib/share';
@@ -340,6 +342,18 @@ export default function ShareSheet() {
             <Spinner className="text-2xl text-cream-500" />
           )}
         </div>
+
+        {/* A jam is joined by scanning too: show the join link as a QR here so
+            someone across the table can point a camera at it. The Share button
+            still sends the link, which opens Mehfil on the tapper's device. */}
+        {kind === 'jam' && link && (
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="rounded-xl bg-white p-3">
+              <QRCodeSVG value={link} size={148} marginSize={0} />
+            </div>
+            <p className="text-[0.6875rem] text-cream-500">Point a camera here to join</p>
+          </div>
+        )}
 
         <button
           type="button"
