@@ -2827,7 +2827,7 @@ export function playTasteTracks(tracks: Track[], startIndex = 0, title = 'Made f
   kickVirtualPlayback(at);
 }
 
-export function playRecommended(startIndex = 0): boolean {
+export function playRecommended(startIndex = 0, shuffle = false): boolean {
   const recs = recommendedList();
   if (recs.length < 4) return false;
   const tracks: Track[] = recs.map((r) => ({
@@ -2837,6 +2837,15 @@ export function playRecommended(startIndex = 0): boolean {
     ...(r.art ? { art: r.art } : {}),
     query: trackQuery(r.title ?? '', r.artist),
   }));
+  // Shuffle plays the same mix in a random order (a single pass, like the
+  // artist screen's Shuffle) — Fisher–Yates, then start from the top.
+  if (shuffle) {
+    for (let i = tracks.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [tracks[i], tracks[j]] = [tracks[j], tracks[i]];
+    }
+    startIndex = 0;
+  }
   const at = Math.min(Math.max(0, startIndex), tracks.length - 1);
   window.history.replaceState(null, '', window.location.pathname);
   usePlayer.getState().set({

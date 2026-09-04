@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { ON_REPEAT_ID, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
-import { Heart, List, More, Pause, Play, Plus, Share } from '@/components/icons';
+import { Heart, List, More, Pause, Play, Plus, Share, Shuffle } from '@/components/icons';
 import { RowMenu } from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
 
@@ -265,6 +265,7 @@ export default function HomeShelves() {
           currentId={currentId}
           playing={playing}
           onPlayAll={() => playRecommended(0)}
+          onShuffle={() => playRecommended(0, true)}
           onPlaySong={(_song, i) => (onRepeatActive ? playAt(i) : playRecommended(i))}
           onClose={() => setOpenKey(null)}
         />
@@ -361,6 +362,7 @@ export function SongPanel({
   playing,
   emptyNote,
   onPlayAll,
+  onShuffle,
   onPlaySong,
   onClose,
 }: {
@@ -370,6 +372,7 @@ export function SongPanel({
   playing: boolean;
   emptyNote?: string;
   onPlayAll: () => void;
+  onShuffle?: () => void;
   onPlaySong: (song: PanelSong, index: number) => void;
   onClose: () => void;
 }) {
@@ -385,6 +388,16 @@ export function SongPanel({
         >
           <Play className="text-[1.05rem]" />
         </button>
+        {onShuffle && (
+          <button
+            type="button"
+            onClick={onShuffle}
+            {...labelled(`Shuffle ${title}`)}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-cream-200 ring-1 ring-white/10 transition hover:text-gold-400"
+          >
+            <Shuffle className="text-[1rem]" />
+          </button>
+        )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-[0.84375rem] font-medium text-cream-50">{title}</p>
           <p className="truncate text-[0.6875rem] text-cream-600">
