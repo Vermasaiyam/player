@@ -30,6 +30,22 @@ let cached: Caps | null = null;
  * invisible, and was, for every Safari, Firefox and Brave user.
  */
 export function modestDevice(cores: number, memoryGb: number): boolean {
+  /**
+   * A REPORTED 2GB OR LESS DECIDES ON ITS OWN, whatever the core count says.
+   *
+   * The rule below this used to be the whole test, and it missed the single
+   * most common cheap phone there is. `hardwareConcurrency` counts cores, not
+   * power: a budget Snapdragon or Helio ships eight small ones and reports 8,
+   * exactly like a laptop. So a 2GB Android running an entry-level chip scored
+   * `cores > 4` and was called capable — and got the full 3D scene, the blur
+   * layers and the grain, which is precisely the device that cannot paint them.
+   *
+   * `deviceMemory` is rounded DOWN to a power of two, so a reading of 2 means
+   * under 4GB of real RAM and there is no capable device hiding behind it. That
+   * is not true one step up: 4 is what a 6GB phone reports, which is why the
+   * rule below still wants both signals before it acts on that one.
+   */
+  if (memoryGb > 0 && memoryGb <= 2) return true;
   return cores > 0 && cores <= 4 && memoryGb > 0 && memoryGb <= 4;
 }
 

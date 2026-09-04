@@ -29,3 +29,14 @@ test('a capable device is left alone', () => {
   // which is why one low reading on its own must not decide this.
   assert.equal(modestDevice(8, 4), false);
 });
+
+test('a cheap phone with many weak cores is recognised by its memory alone', () => {
+  // The gap this closes: budget Android chips ship eight small cores and report
+  // 8, so the both-signals rule called a 2GB phone capable and handed it the
+  // full 3D backdrop.
+  assert.equal(modestDevice(8, 2), true, '8 cores but 2GB — an entry-level phone');
+  assert.equal(modestDevice(8, 1), true);
+  assert.equal(modestDevice(6, 0.5), true);
+  // Still not evidence when the browser declined to say.
+  assert.equal(modestDevice(8, 0), false);
+});

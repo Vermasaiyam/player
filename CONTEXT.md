@@ -426,3 +426,8 @@ Full setup instructions live in [README.md](README.md).
   press of Queue does not start a download — except on a slow connection or
   Save-Data, where it deliberately does nothing and each panel is fetched when
   actually opened. Splitting without the warm-up would just move the wait.
+- Lite mode (`lib/device.ts`) treats a reported `deviceMemory` of 2 or less as
+  decisive on its own. `hardwareConcurrency` counts cores, not power — budget
+  Android chips report 8 — so the old both-signals rule called a 2GB phone
+  capable and handed it the full 3D backdrop. A reading of 4 still needs the
+  core count to agree, because that is what a 6GB phone reports.
