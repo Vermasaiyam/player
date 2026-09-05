@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { likedSongs, usePlayer, type SavedList } from '@/store/player';
 import Sheet from '@/components/Sheet';
-import { QRCodeSVG } from 'qrcode.react';
+import { QRCodeCanvas } from 'qrcode.react';
 
 import { renderShareCard, type ShareCardSpec } from '@/lib/shareCard';
 import { shareCardImage, shareUrlFor, songShareUrl, listShareUrl, copy } from '@/lib/shareClient';
@@ -68,6 +68,10 @@ export default function ShareSheet() {
 
   const [card, setCard] = useState<{ url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState(false);
+  // A hidden QRCodeCanvas renders the jam join link; its pixels are read into
+  // the share card so the QR is baked INTO the shared image (middle, code below).
+  const qrRef = useRef<HTMLCanvasElement>(null);
+  const [qrData, setQrData] = useState<string | null>(null);
   // Card (square) or Story (9:16) format. Reset whenever the sheet's subject
   // changes so reopening a different share doesn't stay stuck on story.
   const [format, setFormat] = useState<'card' | 'story'>('card');
@@ -122,10 +126,11 @@ export default function ShareSheet() {
         ? {
             kind,
             title: jamCode ?? '— — — —',
-            subtitle: 'Open Mehfil and enter this code',
+            subtitle: 'Scan the code, or enter it in Mehfil',
             cover: null,
             songs: [],
             footer: '',
+            qr: qrData,
           }
         : kind === 'playlists'
           ? {
@@ -207,7 +212,7 @@ export default function ShareSheet() {
     };
     // The spec is derived from these; re-render when any of them change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, format, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name, jamCode, allCount, liked.length]);
+  }, [kind, format, shareSong?.id, shareList?.list, listTitle, index, tracks.length, listArt, user?.name, jamCode, qrData, allCount, liked.length]);
 
   // The link to send, computed up front (the share-all bundle needs an async
   // build) so the Share tap does no async work before navigator.share.
@@ -234,6 +239,20 @@ export default function ShareSheet() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, jamCode, shareList?.list, song?.id, allCount, liked.length, shareArtist?.name]);
+
+  // Read the hidden QR canvas into a data-URL for the card. The QRCodeCanvas is a
+  // child, so its draw effect has already run when this parent effect fires.
+  useEffect(() => {
+    if (kind !== 'jam' || !link) {
+      setQrData(null);
+      return;
+    }
+    try {
+      setQrData(qrRef.current?.toDataURL('image/png') ?? null);
+    } catch {
+      setQrData(null);
+    }
+  }, [kind, link]);
 
   const close = () => set({ shareOpen: null, shareSong: null, shareList: null, shareArtist: null });
 
@@ -343,16 +362,10 @@ export default function ShareSheet() {
           )}
         </div>
 
-        {/* A jam is joined by scanning too: show the join link as a QR here so
-            someone across the table can point a camera at it. The Share button
-            still sends the link, which opens Mehfil on the tapper's device. */}
+        {/* The jam join link as a QR, rendered off-screen and read into the card
+            so it's baked into the shared image (middle, code below). */}
         {kind === 'jam' && link && (
-          <div className="flex flex-col items-center gap-1.5">
-            <div className="rounded-xl bg-white p-3">
-              <QRCodeSVG value={link} size={148} marginSize={0} />
-            </div>
-            <p className="text-[0.6875rem] text-cream-500">Point a camera here to join</p>
-          </div>
+          <QRCodeCanvas ref={qrRef} value={link} size={360} marginSize={0} level="M" className="hidden" />
         )}
 
         <button

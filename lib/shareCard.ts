@@ -22,6 +22,9 @@ export type ShareCardSpec = {
   cover: string | null;
   songs: ShareCardSong[];
   footer: string;
+  /** A jam QR as a data-URL (from a QRCodeCanvas), baked into the card so the
+   *  shared image is join-by-scan. Only set for jam shares. */
+  qr?: string | null;
 };
 
 const W = 320; // logical width; the app card is 320 too
@@ -48,6 +51,18 @@ function loadImage(url: string | null): Promise<HTMLImageElement | null> {
     // to a key the opaque cache doesn't hold gets its own cors-cached copy the
     // canvas can actually read. YouTube ignores the extra param.
     img.src = url + (url.includes('?') ? '&' : '?') + 'cors=1';
+  });
+}
+
+/** Load a same-origin image (a data: URL) without the CORS/param mangling
+ *  loadImage does for cross-origin thumbnails — used for the baked-in jam QR. */
+function loadPlain(url: string | null | undefined): Promise<HTMLImageElement | null> {
+  if (!url) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
   });
 }
 
@@ -123,7 +138,7 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
 
   // Height depends on the kind and how many songs there are.
   let H: number;
-  if (isJam) H = 210;
+  if (isJam) H = 342; // wordmark + tagline + QR (170) + code + caption
   else if (isApp) H = 250; // room for the logo hero above the wordmark
   else if (isSong) H = PAD + 150 + 16 + 30 + 8 + 20 + 18 + 20 + PAD;
   else H = PAD + 96 + (rows.length ? 16 + rows.length * 44 : 0) + 18 + 20 + PAD;
@@ -165,9 +180,9 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
       const gap = 8;
       const wordW = ctx.measureText('MEHFIL').width;
       const startX = (W - (mark + gap + wordW)) / 2;
-      if (logoImg) drawCover(ctx, logoImg, startX, 56 - mark + 3, mark);
+      if (logoImg) drawCover(ctx, logoImg, startX, 44 - mark + 3, mark);
       ctx.textAlign = 'left';
-      ctx.fillText('MEHFIL', startX + mark + gap, 56);
+      ctx.fillText('MEHFIL', startX + mark + gap, 44);
       ctx.textAlign = 'center';
       try {
         ctx.letterSpacing = '0px';
@@ -176,15 +191,25 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
       }
       ctx.fillStyle = white;
       ctx.font = '500 13px system-ui, sans-serif';
-      ctx.fillText('Listen together — join my jam', W / 2, 88);
+      ctx.fillText('Listen together — join my jam', W / 2, 70);
+      // The QR in the middle, on a white tile so it scans; the code goes BELOW.
+      const qrImg = await loadPlain(spec.qr);
+      const box = 170;
+      const qz = 9; // quiet zone inside the white tile
+      const boxX = (W - box) / 2;
+      const boxY = 86;
+      roundRect(ctx, boxX, boxY, box, box, 12);
+      ctx.fillStyle = white;
+      ctx.fill();
+      if (qrImg) ctx.drawImage(qrImg, boxX + qz, boxY + qz, box - qz * 2, box - qz * 2);
       ctx.fillStyle = gold;
-      ctx.font = '800 46px Montserrat, system-ui, sans-serif';
+      ctx.font = '800 42px Montserrat, system-ui, sans-serif';
       try {
         ctx.letterSpacing = '6px';
       } catch {
         /* noop */
       }
-      ctx.fillText(spec.title, W / 2 + 3, 150);
+      ctx.fillText(spec.title, W / 2 + 3, boxY + box + 44);
       try {
         ctx.letterSpacing = '0px';
       } catch {
@@ -192,7 +217,7 @@ export async function renderShareCard(spec: ShareCardSpec): Promise<{ blob: Blob
       }
       ctx.fillStyle = dim;
       ctx.font = '400 12px system-ui, sans-serif';
-      ctx.fillText(spec.subtitle, W / 2, 180);
+      ctx.fillText(spec.subtitle, W / 2, boxY + box + 44 + 22);
       return exportCanvas(canvas);
     }
     // The Mehfil logo as the hero — a rounded tile whose dark ground blends into
@@ -301,7 +326,20 @@ async function renderStory(spec: ShareCardSpec): Promise<{ blob: Blob; url: stri
   const dim = 'rgba(255,255,255,0.72)';
 
   const size = 250;
-  drawCover(ctx, hero, (SW - size) / 2, 150, size);
+  // A jam story leads with the QR (on a white tile) instead of a cover, so the
+  // code below it is join-by-scan; every other story keeps its big cover.
+  const qrImg = await loadPlain(spec.qr);
+  if (qrImg) {
+    const qz = 14;
+    const bx = (SW - size) / 2;
+    const by = 150;
+    roundRect(ctx, bx, by, size, size, 20);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.drawImage(qrImg, bx + qz, by + qz, size - qz * 2, size - qz * 2);
+  } else {
+    drawCover(ctx, hero, (SW - size) / 2, 150, size);
+  }
 
   ctx.textAlign = 'center';
   ctx.fillStyle = white;
