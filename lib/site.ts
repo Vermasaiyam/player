@@ -12,8 +12,14 @@
  *   2. VERCEL_PROJECT_PRODUCTION_URL — Vercel's stable production host. NOT
  *      VERCEL_URL, which is a different per-deployment hostname every push and
  *      would make every deploy claim a new canonical.
- *   3. localhost, for development.
+ *   3. The public production host — NOT localhost. Every use of SITE_URL is a
+ *      link meant to be OPENED ELSEWHERE (a shared jam/artist link, a QR another
+ *      phone scans, the SEO canonical) — a localhost URL is useless for all of
+ *      them: a scanned jam QR gave "http://localhost:3000/?jam=…", unreachable
+ *      on the scanner's phone. So a local dev build still emits real, scannable
+ *      links (in-page navigation uses window.location.origin, not this).
  */
+const PUBLIC_ORIGIN = 'https://mehfilmusic.vercel.app';
 
 function resolve(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -22,7 +28,7 @@ function resolve(): string {
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
   if (vercel) return `https://${vercel.replace(/\/+$/, '')}`;
 
-  return 'http://localhost:3000';
+  return PUBLIC_ORIGIN;
 }
 
 export const SITE_URL = resolve();
