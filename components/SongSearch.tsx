@@ -43,7 +43,7 @@ function hitToTrack(h: SaavnSearchHit): Track {
  * stalls for a minute. So the panel says which songs it could search rather
  * than quietly returning nothing for the rest.
  */
-export default function SongSearch() {
+export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean } = {}) {
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
   /**
@@ -173,6 +173,7 @@ export default function SongSearch() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           type="search"
+          autoFocus={autoFocus}
           autoComplete="off"
           spellCheck={false}
           maxLength={120}

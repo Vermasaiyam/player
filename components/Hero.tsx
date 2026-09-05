@@ -4,7 +4,7 @@ import { usePlayer } from '@/store/player';
 import Greeting from '@/components/Greeting';
 import HomeShelves from '@/components/HomeShelves';
 import NowPlayingShelf from '@/components/NowPlayingShelf';
-import PlaylistInput from '@/components/PlaylistInput';
+import SongSearch from '@/components/SongSearch';
 import Quote from '@/components/Quote';
 import Stats from '@/components/Stats';
 import TasteShelf from '@/components/TasteShelf';
@@ -61,8 +61,12 @@ export default function Hero() {
           choice. One line, English or Hindi at random. */}
       <Quote />
 
-      <div className="mt-7">
-        <PlaylistInput autoFocus={!homeOpen} />
+      {/* The one search bar — mirrors the app: type a song or artist to search
+          your library AND the catalogue (with artist chips), or paste a link to
+          open it. The old paste-only input's job (links) is covered by the
+          "Open this link" card inside this search. */}
+      <div className="mt-7 text-left">
+        <SongSearch autoFocus={!homeOpen} />
       </div>
 
       {/* The tagline and the list of services used to be two paragraphs, one
