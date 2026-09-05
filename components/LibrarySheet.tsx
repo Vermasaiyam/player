@@ -13,7 +13,6 @@ import { pushTextScale } from '@/lib/sync';
 import { PLATFORM_NAME, parseSource } from '@/lib/importParse';
 import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
-import PlaylistInput from '@/components/PlaylistInput';
 import SongSearch from '@/components/SongSearch';
 import { RowMenu } from '@/components/TasteShelf';
 import Stats from '@/components/Stats';
@@ -107,16 +106,13 @@ export default function LibrarySheet() {
       title="Library"
       subtitle="Saved on this device"
     >
-      <div className="px-2 pb-2">
-        <PlaylistInput />
-      </div>
-
       {/*
-        Also here, not only on the front page — the hero is replaced by the
-        player the moment a playlist loads, so after the first visit the
-        numbers would almost never be seen.
+        The one search — songs, artists, your library, and pasted links (its
+        "Open this link" card) — same component as the home hero. Also here, not
+        only on the front page, because the hero is replaced by the player the
+        moment a playlist loads.
       */}
-      <div className="px-2 pt-1">
+      <div className="px-2 pt-1 pb-2">
         <SongSearch />
       </div>
 

@@ -65,7 +65,7 @@ export default function Hero() {
           your library AND the catalogue (with artist chips), or paste a link to
           open it. The old paste-only input's job (links) is covered by the
           "Open this link" card inside this search. */}
-      <div className="mt-7 text-left">
+      <div className="mt-7 text-left" data-tour="paste">
         <SongSearch autoFocus={!homeOpen} />
       </div>
 
