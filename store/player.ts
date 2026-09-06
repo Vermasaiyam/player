@@ -1288,7 +1288,7 @@ export const usePlayer = create<State & Actions>()(
         const existing = cur[id];
         const entry: SongEntry = {
           v: id,
-          t: existing?.t || track.title || 'Unknown',
+          t: track.title || existing?.t || 'Unknown',
           a: track.artist ?? existing?.a,
           u: track.art ?? existing?.u,
           p: Date.now(),
@@ -1326,7 +1326,7 @@ export const usePlayer = create<State & Actions>()(
         const nowLiked = (existing?.l ?? 0) <= 0; // liked only when currently positive
         const entry: SongEntry = {
           v: id,
-          t: existing?.t || track.title || 'Unknown',
+          t: track.title || existing?.t || 'Unknown',
           a: track.artist ?? existing?.a,
           u: track.art ?? existing?.u,
           p: existing?.p,
