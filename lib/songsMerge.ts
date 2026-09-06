@@ -103,12 +103,18 @@ export function mergeSongMaps(
   for (const r of remote) {
     if (!r.v) continue;
     const l = cur[r.v];
+    // Metadata (title/artist/cover) follows whichever side PLAYED it more
+    // recently, so a corrected cover travels between devices instead of the
+    // first-seen art pinning forever (a fresh browser used to adopt the remote's
+    // stale `u` with no way to replace it). Fall back to the other side's value.
+    const fresh = (l?.p ?? 0) >= (r.p ?? 0) ? l : r;
+    const other = fresh === l ? r : l;
     cur[r.v] = l
       ? {
           v: r.v,
-          t: l.t || r.t,
-          a: l.a ?? r.a,
-          u: l.u ?? r.u,
+          t: fresh!.t || other!.t,
+          a: fresh!.a ?? other!.a,
+          u: fresh!.u ?? other!.u,
           p: newer(l.p, r.p),
           l: laterLike(l.l, r.l),
           r: newer(l.r, r.r),
