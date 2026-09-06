@@ -253,6 +253,13 @@ type State = {
    * in the room can hear.
    */
   jam: { code: string; host: string; hostName: string; open: boolean } | null;
+  /**
+   * True only on the device that STARTED this room. Host-ness is the device that
+   * created the room, not the account — so two devices on ONE account are host +
+   * follower, not two co-hosts fighting over the music (the "same account jam
+   * didn't work" bug). Set true when creating, false when joining. Session-only.
+   */
+  jamHost: boolean;
   jamOpen: boolean;
   /** A code from a `?jam=` link, waiting for the person to accept it. */
   jamInvite: string | null;
@@ -635,6 +642,7 @@ export const usePlayer = create<State & Actions>()(
 
       rate: 1,
       jam: null,
+      jamHost: false,
       jamOpen: false,
       jamInvite: null,
       jamMembers: [],

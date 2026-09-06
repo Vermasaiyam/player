@@ -19,13 +19,12 @@
 
 import {
   JAM_SETTLE_MS,
-  canControl,
   jamChanged,
   jamFollow,
   type JamTimeline,
 } from '@/lib/jam';
 import { askToJoin, dropMember, jamDeviceId, publishJam, serverNow, watchJam, watchMembers } from '@/lib/jamRoom';
-import { loadList, playTasteTracks } from '@/lib/actions';
+import { loadList, playTasteTracks, resumeAfterJam, snapshotForJam, type JamResumeSnapshot } from '@/lib/actions';
 import { trackQuery } from '@/lib/resolveClient';
 import { usePlayer } from '@/store/player';
 import { chime } from '@/lib/chime';
@@ -72,6 +71,9 @@ let published: JamTimeline | null = null;
 let followedAt = 0;
 let correctedAt = 0;
 let nudging = false;
+// What a FOLLOWER was playing before the jam, to continue on leave. Captured
+// once (a host never captures; switching rooms keeps the original).
+let preJam: JamResumeSnapshot | null = null;
 
 function local() {
   const s = usePlayer.getState();
@@ -174,10 +176,13 @@ function follow(): void {
 }
 
 function publish(): void {
-  const jam = usePlayer.getState().jam;
+  const state = usePlayer.getState();
+  const jam = state.jam;
   if (!jam) return;
-  const uid = usePlayer.getState().user?.uid ?? null;
-  if (!canControl(jam, uid)) return;
+  // The host drives always; in an open room any device drives. Host is the
+  // device that STARTED the room (jamHost), not the account — so a second device
+  // on the same account doesn't publish over the room in a closed jam.
+  if (!(jam.open || state.jamHost)) return;
   // Just followed: whatever changed here was the room's doing, and telling the
   // room about its own change is the echo.
   if (Date.now() - followedAt < JAM_SETTLE_MS) return;
@@ -245,7 +250,12 @@ export function startJamEngine(): () => void {
   const enter = (jam: { code: string; host: string }) => {
     code = jam.code;
     const uid = usePlayer.getState().user?.uid ?? null;
-    const host = jam.host === uid;
+    // Host-ness is the DEVICE that started the room (jamHost), not the account —
+    // so a second device on the same account is a follower that ASKS to join.
+    const host = usePlayer.getState().jamHost;
+    // Remember what a follower was playing, to continue it on leave. Once only,
+    // so switching rooms keeps the ORIGINAL pre-jam song; a host never captures.
+    if (!host && !preJam) preJam = snapshotForJam();
 
     /**
      * The host is in their own room already. Everyone else ASKS, and hears
@@ -370,7 +380,14 @@ export function startJamEngine(): () => void {
     if (now !== last) {
       last = now;
       leave();
-      if (state.jam) enter(state.jam);
+      if (state.jam) {
+        enter(state.jam);
+      } else if (preJam) {
+        // Truly leaving (not switching rooms) → continue the pre-jam song.
+        const p = preJam;
+        preJam = null;
+        resumeAfterJam(p);
+      }
       return;
     }
     if (now) publish();

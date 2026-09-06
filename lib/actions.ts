@@ -1788,7 +1788,8 @@ export async function joinJam(code: string): Promise<boolean> {
     return false;
   }
   const room = await findJam(wanted);
-  usePlayer.getState().set({ jamPendingJoin: null, ...(room ? { jam: room, jamInvite: null } : {}) });
+  // Joining (a link/QR/typed code) → this device is a follower, not the host.
+  usePlayer.getState().set({ jamPendingJoin: null, ...(room ? { jam: room, jamHost: false, jamInvite: null } : {}) });
   return room != null;
 }
 
@@ -1999,6 +2000,72 @@ function restoreQueue(override?: Resume): void {
   if (nameless.length) hydrateTitles(nameless.slice(0, 200), null);
 
   if (usePlayer.getState().unlocked) ensurePlayer();
+}
+
+/**
+ * A jam replaces what a follower was playing with the room's song. These two
+ * capture that pre-jam playback on JOIN and put it back on LEAVE, so leaving a
+ * jam continues your own song from where it was rather than stranding you on the
+ * room's last one — the app does the same. Only a follower ever captures (a host
+ * keeps their own playback throughout).
+ */
+export type JamResumeSnapshot = {
+  mode: 'yt' | 'virtual';
+  listId: string | null;
+  listTitle: string;
+  listArt: string | null;
+  sourceUrl: string | null;
+  tracks: Track[];
+  index: number;
+  position: number;
+};
+
+export function snapshotForJam(): JamResumeSnapshot | null {
+  const s = usePlayer.getState();
+  if (!s.tracks.length) return null;
+  return {
+    mode: s.mode,
+    listId: s.listId,
+    listTitle: s.listTitle,
+    listArt: s.listArt,
+    sourceUrl: s.sourceUrl,
+    tracks: s.tracks,
+    index: s.index,
+    // Off the player, not the throttled store timer — see local() in jamEngine.
+    position: s.player?.getCurrentTime?.() ?? s.position,
+  };
+}
+
+export function resumeAfterJam(snap: JamResumeSnapshot): void {
+  // A VIRTUAL queue (a single song, a merged/own list) lives entirely in
+  // `tracks`, so put it straight back at the same place — exactly as a cold
+  // restore does. A YouTube PLAYLIST is re-opened by its id, which is how the
+  // embed owns its own running order.
+  if (snap.mode === 'virtual' && snap.tracks.length) {
+    const st = usePlayer.getState();
+    st.set({
+      status: 'ready',
+      mode: 'virtual',
+      listId: snap.listId,
+      listTitle: snap.listTitle,
+      listArt: snap.listArt,
+      sourceUrl: snap.sourceUrl,
+      tracks: snap.tracks,
+      index: Math.min(Math.max(0, snap.index), snap.tracks.length - 1),
+      position: snap.position,
+      duration: 0,
+      error: null,
+      playing: false,
+      intent: 'play',
+      backgroundUnavailable: false,
+      truncated: false,
+    });
+    if (st.unlocked) ensurePlayer();
+    return;
+  }
+  if (snap.listId) {
+    loadList(snap.listId, true, { index: snap.index, startAt: snap.position });
+  }
 }
 
 /**

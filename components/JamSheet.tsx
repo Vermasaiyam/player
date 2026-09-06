@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { usePlayer } from '@/store/player';
 import Sheet from '@/components/Sheet';
-import { canControl, jamFromUrl, readJamCode } from '@/lib/jam';
+import { jamFromUrl, readJamCode } from '@/lib/jam';
 import { JamScanner } from '@/components/JamScanner';
 import { createJam, decideMember, endJam, findJam, setJamOpen } from '@/lib/jamRoom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -84,7 +84,7 @@ function Invite() {
       set({ jamInvite: null });
       return toast('That jam has ended.', 'bad');
     }
-    set({ jam: room, jamInvite: null });
+    set({ jam: room, jamHost: false, jamInvite: null });
     toast(`Joined ${room.hostName}'s jam.`);
   }
 
@@ -116,7 +116,9 @@ function Start() {
     setBusy(false);
     if (!code) return toast('Could not start a jam — check your connection.', 'bad');
     const user = usePlayer.getState().user;
-    set({ jam: { code, host: user?.uid ?? '', hostName: user?.name ?? 'You', open } });
+    // This device STARTED the room → it is the host (jamHost), even if another
+    // device on the same account joins later.
+    set({ jam: { code, host: user?.uid ?? '', hostName: user?.name ?? 'You', open }, jamHost: true });
   }
 
   return (
@@ -162,7 +164,7 @@ function Join() {
     const room = await findJam(wanted);
     setBusy(false);
     if (!room) return toast('No jam with that code. It may have ended.', 'bad');
-    set({ jam: room });
+    set({ jam: room, jamHost: false });
     toast(`Joined ${room.hostName}'s jam.`);
   }
 
@@ -224,9 +226,10 @@ function Join() {
 
 function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
   const jam = usePlayer((s) => s.jam)!;
-  const user = usePlayer((s) => s.user);
   const set = usePlayer((s) => s.set);
-  const host = jam.host === user?.uid;
+  // The host is the device that STARTED the room, not merely the account — so a
+  // second device on the same account sees the guest UI, not host controls.
+  const host = usePlayer((s) => s.jamHost);
   const link = `${SITE_URL}/?jam=${jam.code}`;
 
   async function copy() {
@@ -242,7 +245,7 @@ function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
     // A guest leaves; the host ending it takes the room with them, because
     // every other device is watching that document and nothing else.
     if (host) void endJam(jam.code);
-    set({ jam: null, jamOpen: false });
+    set({ jam: null, jamHost: false, jamOpen: false });
     toast(host ? 'Jam ended.' : 'Left the jam.');
   }
 
@@ -316,7 +319,7 @@ function InRoom({ open, onClose }: { open: boolean; onClose: () => void }) {
         ) : (
           <p className="mt-5 flex items-start gap-2 rounded-2xl border border-white/10 p-3 text-[0.71875rem] leading-relaxed text-cream-400">
             <Swap className="mt-0.5 shrink-0 text-gold-400" />
-            {canControl(jam, user?.uid ?? null)
+            {jam.open
               ? 'Everyone here can skip, pause and pick songs — including you.'
               : `Only ${jam.hostName} can change the music — you are listening along.`}
           </p>
