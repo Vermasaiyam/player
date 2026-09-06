@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { ON_REPEAT_ID, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
+import { readPlayLog } from '@/lib/playLog';
+import { RECAP_MIN_SONGS } from '@/lib/insights';
 import { Heart, List, More, Pause, Play, Plus, Share, Shuffle } from '@/components/icons';
 import { RowMenu } from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
@@ -172,6 +174,13 @@ export default function HomeShelves() {
     recs[0]?.art ?? (recs[0]?.id ? `https://i.ytimg.com/vi/${recs[0].id}/mqdefault.jpg` : null);
   const onRepeatActive = isActiveList(ON_REPEAT_ID);
 
+  // Show "Your Recap" only when the Recap itself would have enough to build — it
+  // gates on real play EVENTS (distinct top songs), not on `recs`, which seeds
+  // synthetic events from synced history and so can reach 5 with zero listening.
+  // Reading the same signal stops Home offering a Recap that opens empty.
+  const recapReadyNow =
+    new Set(readPlayLog().filter((e) => e.ts > 0).map((e) => e.v)).size >= RECAP_MIN_SONGS;
+
   if (!playlists.length && !liked.length && !recent.length && !onRepeat) return null;
 
   // First known video id per list, for a playlist cover. Built once from the
@@ -185,7 +194,7 @@ export default function HomeShelves() {
     <div className="mx-auto mt-12 w-full max-w-3xl space-y-8 px-1 text-left">
       {/* Your Recap (Wrapped), surfaced on Home the way Spotify does — not
           buried under Insights. Shown once there is enough listening. */}
-      {recs.length >= 5 && (
+      {recapReadyNow && (
         <button
           type="button"
           onClick={() => usePlayer.getState().set({ recapOpen: true, insightsOpen: false })}
