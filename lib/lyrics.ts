@@ -105,5 +105,9 @@ export function activeLine(lines: LyricLine[], position: number): number {
       high = mid - 1;
     }
   }
+  // Skip the blank/marker lines LRC files place over an instrumental intro (and
+  // between verses): highlight the last actually-sung line, so lyrics don't crawl
+  // line-by-line through a long intro.
+  while (found >= 0 && !lines[found].text.trim()) found--;
   return found;
 }
