@@ -377,14 +377,20 @@ export default function PlayerHost() {
          * and the next visit asks normally, rather than the flag having
          * silently burned the one chance to ask.
          */
+        // On every load/refresh, a guest is asked to sign in — merged into the
+        // terminal decisions below so it opens once auth has settled (authReady
+        // gates decide) and NEVER stacks over the taste wizard: the wizard branch
+        // (count < 10) omits it, and Onboarding opens the sheet after the wizard
+        // instead. A signed-in visitor is never asked.
+        const guestAuth = () => (usePlayer.getState().user == null ? { authOpen: true } : {});
         if (!tasteWizardEnabled(process.env.NEXT_PUBLIC_TASTE_WIZARD)) {
-          usePlayer.getState().set({ tasteDecided: true });
+          usePlayer.getState().set({ tasteDecided: true, ...guestAuth() });
           return;
         }
         // Already onboarded — the commonest case by far, and it still has to
         // mark the decision made or the tour would never start for anyone.
         if (st.tasteSeen || st.taste) {
-          usePlayer.getState().set({ tasteDecided: true });
+          usePlayer.getState().set({ tasteDecided: true, ...guestAuth() });
           return;
         }
         let count = Object.keys(st.songs).length;
@@ -419,7 +425,7 @@ export default function PlayerHost() {
         usePlayer.getState().set(
           count < 10
             ? { onboardingOpen: true, tasteDecided: true }
-            : { tasteSeen: true, tasteDecided: true },
+            : { tasteSeen: true, tasteDecided: true, ...guestAuth() },
         );
       };
       if (usePlayer.getState().authReady) void decide();
