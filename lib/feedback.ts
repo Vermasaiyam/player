@@ -19,6 +19,7 @@
  */
 
 import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
+import { containsLink } from '@/lib/noLinks';
 
 export type Feedback = {
   id: string;
@@ -70,6 +71,9 @@ export async function sendFeedback(input: {
   const message = input.message.trim().slice(0, MAX_MESSAGE);
   if (message.length < MIN_MESSAGE) {
     return { ok: false, error: 'Write a little more and it will make sense at the other end.' };
+  }
+  if (containsLink(message)) {
+    return { ok: false, error: 'Links are not allowed — please write without a web address.' };
   }
   if (!firebaseEnabled) {
     return { ok: false, error: 'Messages are switched off in this copy of Mehfil.' };
