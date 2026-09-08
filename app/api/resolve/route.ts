@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withEncryptedResponse } from '@/lib/responseEncryption';
-import { resolveOnYouTube } from '@/lib/resolve';
+import { resolveOnYouTube, youTubeCandidates } from '@/lib/resolve';
 
 /**
  * "Artist — Title" → the best matching YouTube video id.
@@ -22,6 +22,20 @@ const MAX_QUERY_LENGTH = 200;
 
 export const GET = withEncryptedResponse(async (request) => {
   const params = new URL(request.url).searchParams;
+
+  // list=1: several ranked candidates for ONE query, for the search box to offer
+  // songs JioSaavn's India-heavy catalogue lacks (international / less-famous).
+  // Same scraper + cache as the single-id resolve, just not narrowed to one.
+  if (params.get('list')) {
+    const q = (params.get('q') ?? '').trim().slice(0, MAX_QUERY_LENGTH);
+    if (!q) return NextResponse.json({ items: [] });
+    const items = (await youTubeCandidates(q)).slice(0, 8);
+    return NextResponse.json(
+      { items },
+      { headers: { 'Cache-Control': 'public, s-maxage=604800, stale-while-revalidate=604800' } },
+    );
+  }
+
   const queries = params
     .getAll('q')
     .flatMap((q) => q.split('\n'))

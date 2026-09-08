@@ -12,7 +12,7 @@ import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
 import { thumbUrl, songTitleKey, artistNames } from '@/lib/format';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
-import { trackQuery } from '@/lib/resolveClient';
+import { trackQuery, searchYouTubeClient } from '@/lib/resolveClient';
 import type { SaavnSearchHit } from '@/lib/saavn';
 import type { Track } from '@/store/player';
 import { RowMenu } from '@/components/TasteShelf';
@@ -104,32 +104,50 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
   // The wider catalogue, debounced — so the search covers songs you've never
   // played, not just your own. Never throws (searchSaavnClient returns []).
   const [saavn, setSaavn] = useState<SaavnSearchHit[]>([]);
+  // YouTube fallback hits, for songs JioSaavn's India-heavy catalogue lacks
+  // (international / less-famous artists). Each carries a videoId, so it plays
+  // directly. Only fetched when JioSaavn is sparse — the common Indian search is
+  // unchanged and pays for no extra request.
+  const [yt, setYt] = useState<{ id: string; title: string }[]>([]);
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2 || isImportableLink(q)) {
       setSaavn([]);
+      setYt([]);
       setSearching(false);
       return;
     }
     let live = true;
     setSearching(true);
+    setYt([]);
     const t = setTimeout(async () => {
       const hits = await searchSaavnClient(q);
-      if (live) {
-        // De-duplicate by song name so the results aren't the same title as many
-        // album/compilation versions.
-        const seen = new Set<string>();
-        setSaavn(
-          hits.filter((h) => {
-            const k = songTitleKey(h.title);
-            if (!k || seen.has(k)) return false;
-            seen.add(k);
-            return true;
+      if (!live) return;
+      // De-duplicate by song name so the results aren't the same title as many
+      // album/compilation versions.
+      const seen = new Set<string>();
+      const deduped = hits.filter((h) => {
+        const k = songTitleKey(h.title);
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      setSaavn(deduped);
+      // Sparse → likely an international / less-famous song JioSaavn doesn't have.
+      // Pull YouTube results (which cover any artist) so it's still offered and
+      // playable, dropping any that are the same song JioSaavn already showed.
+      if (deduped.length < 4) {
+        const cands = await searchYouTubeClient(q);
+        if (!live) return;
+        setYt(
+          cands.filter((c) => {
+            const k = songTitleKey(c.title);
+            return !!k && !seen.has(k);
           }),
         );
-        setSearching(false);
       }
+      setSearching(false);
     }, 300);
     return () => {
       live = false;
@@ -138,6 +156,13 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
   }, [query]);
 
   const playHit = (h: SaavnSearchHit) => playTasteTracks([hitToTrack(h)], 0, h.title);
+  /** A YouTube search hit as a playable track — its videoId plays directly. */
+  const ytTrack = (c: { id: string; title: string }): Track => ({
+    id: c.id,
+    title: c.title,
+    art: thumbUrl(c.id),
+    query: c.title,
+  });
 
   // Spotify-style: the artists present in the matches, as circular chips above
   // the songs. Drawn from your own results first, then the catalogue hits
@@ -315,9 +340,48 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
             </>
           )}
 
+          {/* YouTube fallback — songs JioSaavn's catalogue lacks (international /
+              less-famous). Shown beneath the JioSaavn songs, only when Saavn was
+              sparse; each plays directly by its videoId. */}
+          {yt.length > 0 && (
+            <>
+              <p className="mb-1 mt-3 px-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cream-500">
+                More songs
+              </p>
+              <ul className="space-y-0.5">
+                {yt.map((c) => (
+                  <li
+                    key={c.id}
+                    className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => playTasteTracks([ytTrack(c)], 0, c.title)}
+                      className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                    >
+                      <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={thumbUrl(c.id)}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[0.8125rem] text-cream-50">{c.title}</span>
+                      </span>
+                    </button>
+                    <RowMenu track={ytTrack(c)} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
           {/* Only when nothing matched anywhere AND the catalogue search has
               settled — otherwise the note flashes during the debounce/fetch. */}
-          {results.length === 0 && saavn.length === 0 && !searching && (
+          {results.length === 0 && saavn.length === 0 && yt.length === 0 && !searching && (
             <p className="px-2 py-4 text-[0.75rem] leading-relaxed text-cream-600">
               Nothing matched. Your library has {songs.length} song{songs.length === 1 ? '' : 's'} indexed
               {withLyrics > 0 && `, ${withLyrics} of them with lyrics`}.

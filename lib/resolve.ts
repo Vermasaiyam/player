@@ -91,6 +91,24 @@ export async function resolveOnYouTube(
   return pick(await singleflight(`resolve:${key}`, () => search(key, query)));
 }
 
+/**
+ * The ranked YouTube candidates for a query (best first) — the same list
+ * `resolveOnYouTube` picks its winner from, exposed for SEARCH fallback where
+ * JioSaavn lacks a song (international / less-famous artists). Only titled
+ * candidates, since a title-less id can't be shown or de-duplicated. Shares the
+ * same cache + singleflight, so it costs nothing extra once a query is warm.
+ */
+export async function youTubeCandidates(
+  query: string,
+): Promise<{ id: string; title: string }[]> {
+  const key = query.trim().toLowerCase();
+  if (!key) return [];
+  const list = cache.has(key)
+    ? cache.get(key) ?? null
+    : await singleflight(`resolve:${key}`, () => search(key, query));
+  return (list ?? []).filter((c) => c.title);
+}
+
 async function search(
   key: string,
   query: string,

@@ -89,6 +89,25 @@ export function resolveQuery(query: string, exclude?: readonly string[]): Promis
   return request;
 }
 
+/**
+ * Ranked YouTube results for a free-text search — for songs JioSaavn's
+ * India-heavy catalogue lacks, so the search box can still offer (and play)
+ * international / less-famous artists. Each carries a videoId, so playing one
+ * skips re-resolution. Never throws; empty on any failure.
+ */
+export async function searchYouTubeClient(
+  q: string,
+): Promise<{ id: string; title: string }[]> {
+  try {
+    const data = await apiFetch<{ items: { id: string; title: string }[] }>(
+      `/api/resolve?list=1&q=${encodeURIComponent(q)}`,
+    );
+    return data?.items ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Warms the cache for upcoming tracks, one request, nothing awaited. */
 export function prefetchQueries(queries: string[]): void {
   const fresh = queries.filter(
