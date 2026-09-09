@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePlayer } from '@/store/player';
+import { reportError } from '@/lib/errors';
 
 /**
  * The whole-site safety net. A client-side exception anywhere under the page
@@ -24,6 +25,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
     }
     // eslint-disable-next-line no-console
     console.error(error);
+    reportError('boundary', error); // so the admin sees it, not just this console
   }, [error]);
 
   return (

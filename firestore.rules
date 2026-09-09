@@ -85,6 +85,29 @@ service cloud.firestore {
     }
 
     /**
+     * Client error reports: write-only for the world, readable by admins — the
+     * same posture as feedback, for the same reason (a guest's browser breaking
+     * is exactly the failure nobody would otherwise hear about). The browser
+     * cuts every field down (lib/errorReport.ts) and the rule refuses anything
+     * bigger, so this cannot become a way to burn the free tier. No identity
+     * fields at all: a report is about the page, not the person.
+     */
+    match /errors/{id} {
+      allow read: if isAdmin();
+      allow update, delete: if false;
+      allow create: if
+        request.resource.data.keys().hasOnly(['kind', 'message', 'stack', 'url', 'ua', 'deploy', 'trace', 'at'])
+        && request.resource.data.kind in ['error', 'rejection', 'boundary']
+        && request.resource.data.message is string && request.resource.data.message.size() <= 500
+        && request.resource.data.stack is string && request.resource.data.stack.size() <= 4000
+        && request.resource.data.url is string && request.resource.data.url.size() <= 200
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 300
+        && request.resource.data.deploy is string && request.resource.data.deploy.size() <= 60
+        && request.resource.data.trace is string && request.resource.data.trace.size() <= 6000
+        && request.resource.data.at == request.time;
+    }
+
+    /**
      * JAMS — a room several devices play from together.
      *
      * A jam document is a timeline, not anything about a person: what is

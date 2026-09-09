@@ -391,6 +391,13 @@ inbox appears in the same place the form is.
 3. In the console, create a document at `admin/{your uid}` — the contents do not matter,
    its existence is the permission. Reload, and the inbox is there.
 
+**Errors (the website's crash log)** — every uncaught page error, unhandled promise
+rejection and error-boundary catch is written to an `errors` collection (same rules
+posture as feedback: anyone may write one bounded report, only an admin reads them),
+with the build stamp, browser and the playback flight recorder's tail. It shows as an
+"Errors" panel under the inbox for the admin, and fires an Analytics `exception` event.
+Needs the same rules deploy as step 1. Free: Firestore's own quota.
+
 Nothing about who is an admin lives in this repository, so adding or removing one takes
 effect immediately and without a deploy.
 

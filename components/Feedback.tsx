@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { MAX_MESSAGE, fetchFeedback, isAdmin, sendFeedback, type Feedback } from '@/lib/feedback';
+import { fetchErrors, type ErrorRecord } from '@/lib/errors';
 import { firebaseEnabled, track as logEvent } from '@/lib/firebase';
 import { toast } from '@/lib/toast';
 import { labelled } from '@/lib/labelled';
@@ -162,7 +163,14 @@ export default function Feedback() {
           </form>
         </div>
 
-        {admin ? <Inbox /> : <Aside />}
+        {admin ? (
+          <div className="space-y-8">
+            <Inbox />
+            <Errors />
+          </div>
+        ) : (
+          <Aside />
+        )}
       </div>
     </section>
   );
@@ -258,6 +266,82 @@ function Inbox() {
                   {item.email}
                 </a>
               )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
+  );
+}
+
+/**
+ * The admin's other half: what has BROKEN for people, newest first — the
+ * website's crash log (see lib/errors). Each row opens to the stack and the
+ * playback trace that led there. Loaded on demand, like the inbox.
+ */
+function Errors() {
+  const [items, setItems] = useState<ErrorRecord[] | null>(null);
+  const [reloading, setReloading] = useState(false);
+
+  const load = async () => {
+    setReloading(true);
+    setItems(await fetchErrors());
+    setReloading(false);
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  return (
+    <aside aria-labelledby="errors-heading">
+      <div className="flex items-center justify-between gap-3">
+        <h3
+          id="errors-heading"
+          className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-gold-400/80"
+        >
+          Errors{items?.length ? ` · ${items.length}` : ''}
+        </h3>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="pill !py-1.5 !text-[0.6875rem]"
+          disabled={reloading}
+        >
+          {reloading ? 'Loading…' : 'Refresh'}
+        </button>
+      </div>
+
+      {items === null ? (
+        <p className="mt-3 text-[0.78125rem] text-cream-600">Loading…</p>
+      ) : items.length === 0 ? (
+        <p className="mt-3 text-[0.78125rem] leading-relaxed text-cream-600">
+          Nothing has broken for anyone. Any page error lands here with its trace.
+        </p>
+      ) : (
+        <ul className="mt-3 max-h-[26rem] space-y-2 overflow-y-auto pr-1">
+          {items.map((item) => (
+            <li key={item.id} className="glass rounded-2xl px-3.5 py-3">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[0.6875rem] text-cream-600">
+                <span className="text-gold-400">{item.kind}</span>
+                <span className="text-cream-300">{item.url}</span>
+                <span>{item.deploy}</span>
+                <span>{item.at ? new Date(item.at).toLocaleString() : 'just now'}</span>
+              </div>
+              {/* Plain text: a message may echo whatever a page threw. */}
+              <p className="mt-1.5 break-words text-[0.8125rem] leading-relaxed text-cream-100">
+                {item.message}
+              </p>
+              <details className="mt-1.5 text-[0.6875rem] text-cream-500">
+                <summary className="cursor-pointer">stack · trace · browser</summary>
+                <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words">
+                  {item.stack || '(no stack)'}
+                </pre>
+                <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words">
+                  {item.trace}
+                </pre>
+                <p className="mt-1.5 break-words">{item.ua}</p>
+              </details>
             </li>
           ))}
         </ul>

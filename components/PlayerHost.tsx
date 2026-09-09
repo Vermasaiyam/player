@@ -22,6 +22,7 @@ import { startJamEngine } from '@/lib/jamEngine';
 import { keepAudible } from '@/lib/keepAudible';
 import { SAFE_MODE } from '@/lib/safeMode';
 import { initPerformance, track as logEvent } from '@/lib/firebase';
+import { installErrorReporting } from '@/lib/errors';
 import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
 import { readPlayLog, recordPlay } from '@/lib/playLog';
@@ -357,6 +358,7 @@ export default function PlayerHost() {
   useEffect(() => {
     const c = applyCaps();
     initPerformance();
+    installErrorReporting(); // uncaught errors → Firestore `errors` (see lib/errors)
     logEvent('app_open', { lite: c.lite, slow_network: c.slowNetwork, cores: c.cores });
 
     // Saved prefs first, then whatever the link (or last session) asked for.

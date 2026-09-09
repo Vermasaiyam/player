@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
+import { reportError } from '@/lib/errors';
+
 /**
  * The last-resort safety net, one level above app/error.tsx. Next's route-level
  * error boundary (error.tsx) sits INSIDE the root layout, so it can't catch a
@@ -7,7 +10,8 @@
  * whole document when that happens — it must render its own <html>/<body>, and
  * gets no layout, fonts or CSS classes, so it is styled inline.
  */
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => reportError('boundary', error), [error]);
   return (
     <html lang="en">
       <body

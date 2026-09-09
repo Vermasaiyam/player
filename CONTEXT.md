@@ -354,6 +354,13 @@ still gets nothing back.
 `firebase deploy --only firestore:rules`. The client assumes those rules exist,
 and a client assuming rules that do not exist is the shape of a data leak.
 
+**Errors** (`lib/errors.ts`, `lib/errorReport.ts`): the website's crash log, since
+Crashlytics has no web SDK. Uncaught errors / rejections / boundary catches become
+one bounded `errors` document each (kind, message, stack, path, UA, deploy stamp,
+the diagnostics trace tail) — write-only for the world, admin-read, de-duped and
+capped per session so a throwing loop is one write. The admin's Feedback section
+grows an "Errors" panel; an Analytics `exception` event fires too.
+
 ## 7. Security
 
 - **CSP** with an allowlist in `next.config.js`, `frame-ancestors 'none'`, HSTS,
