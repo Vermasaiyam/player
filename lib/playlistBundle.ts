@@ -109,10 +109,29 @@ export async function buildShareAllUrl(origin: string, lists: SavedList[]): Prom
  * short `?s=` code fetched from the account, or an inline `?bundle=`), clean the
  * query out of the address bar, and open the library. No-op when neither is set.
  */
-export async function importSharedFromUrl(bundle: string | null, code: string | null): Promise<void> {
+export async function importSharedFromUrl(
+  bundle: string | null,
+  code: string | null,
+  /** Opens ONE shared source list after saving it — a playlist share is an
+   *  invitation to listen, not only a library copy. */
+  open?: (url: string) => Promise<unknown>,
+): Promise<void> {
   if (!bundle && !code) return;
   const b = bundle ?? (code ? await fetchShareCode(code) : null);
   const n = b ? importPlaylistBundle(b) : 0;
+  const lists = b ? decodePlaylistBundle(b) : [];
+  if (open && lists.length === 1 && lists[0].url) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('bundle');
+      url.searchParams.delete('s');
+      window.history.replaceState(null, '', url.pathname + url.search);
+    } catch {
+      /* address bar just keeps the query — harmless */
+    }
+    await open(lists[0].url);
+    return;
+  }
   try {
     const url = new URL(window.location.href);
     url.searchParams.delete('bundle');

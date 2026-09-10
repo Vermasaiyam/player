@@ -4,7 +4,8 @@ import { shareBlob, type Share } from '@/lib/share';
 import { SITE_URL } from '@/lib/site';
 import { toast } from '@/lib/toast';
 import { track as logEvent } from '@/lib/firebase';
-import type { SavedList } from '@/store/player';
+import { buildInlineShareUrl } from '@/lib/playlistBundle';
+import { usePlayer, type SavedList } from '@/store/player';
 
 /**
  * Send a prepared share through the system sheet, then the clipboard, then the
@@ -66,6 +67,14 @@ export function shareUrlFor(kind: 'playlist' | 'song' | 'app'): string {
   const origin = canonicalOrigin();
   if (kind === 'app') return `${origin}/`;
   const here = new URL(window.location.href);
+  // An imported list's address names its source (`?im=https://<service>/…`).
+  // A share must not: the source travels hidden inside the bundle instead.
+  const sp = here.searchParams.get('sp');
+  const im = here.searchParams.get('im') ?? (sp ? `https://open.spotify.com/${sp}` : null);
+  if (im) {
+    const title = usePlayer.getState().listTitle || 'Playlist';
+    return buildInlineShareUrl(origin, [{ list: im, title, count: 0, savedAt: 0, source: 'import' }]);
+  }
   return `${origin}${here.pathname}${here.search}`;
 }
 
@@ -128,8 +137,10 @@ export function listShareUrl(entry: SavedList): string | null {
       : `${origin}/?list=${encodeURIComponent(entry.list)}`;
   }
   if (entry.source === 'import' || entry.source === 'spotify') {
-    // For an import, `list` IS the source URL (Spotify/Apple/JioSaavn/…).
-    return `${origin}/?im=${encodeURIComponent(entry.list)}`;
+    // For an import, `list` IS the source URL — and a share link that spells
+    // out another service's address is not ours to send. The list travels
+    // inside the opaque bundle the app and the site both open (and play).
+    return buildInlineShareUrl(origin, [entry]);
   }
   return `${origin}/?list=${encodeURIComponent(entry.list)}`;
 }

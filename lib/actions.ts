@@ -1801,10 +1801,10 @@ export function restoreSession(): void {
   const params = new URLSearchParams(window.location.search);
   const urlResume = urlResumePoint(params);
 
-  // A "copy all my playlists" link (?s=code or ?bundle=…) is not a request to
-  // play — import the whole library it carries and stop here.
+  // A bundle link (?s=code or ?bundle=…) carries playlists: a whole library is
+  // imported and stops here; a single shared playlist is saved and then opened.
   if (params.has('s') || params.has('bundle')) {
-    void importSharedFromUrl(params.get('bundle'), params.get('s'));
+    void importSharedFromUrl(params.get('bundle'), params.get('s'), openPastedLink);
     return;
   }
 

@@ -69,7 +69,7 @@ export function shareText(input: {
   if (kind === 'app') {
     return {
       title: 'Mehfil',
-      text: `${opener}🎧 Mehfil — paste a playlist from YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer and it plays start to finish on one quiet screen. No account, no feed, no next-video roulette.`,
+      text: `${opener}🎧 Mehfil — paste any playlist link and it plays start to finish on one quiet screen. No account, no feed, no next-video roulette.`,
       url,
     };
   }

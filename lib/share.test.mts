@@ -43,7 +43,8 @@ test('a song and the app get their own message', () => {
   assert.ok(song.text.includes('by Arijit Singh'));
 
   const app = shareText({ kind: 'app', url: 'https://mehfil.example/' });
-  assert.ok(app.text.includes('Apple Music'), 'the message names what it can open');
+  // A share is read in public: it says what Mehfil does, never whose catalogue.
+  assert.ok(!/youtube|spotify|apple|jiosaavn|saavn|gaana|deezer/i.test(app.text), 'no service is named');
   // No quote passed means no empty gap where one would have been.
   assert.ok(!app.text.startsWith('\n'));
 });
