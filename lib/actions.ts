@@ -1532,12 +1532,8 @@ async function openArtistLink(link: NonNullable<ReturnType<typeof parseArtistLin
   if ('name' in link) {
     name = link.name;
   } else {
-    try {
-      const res = await fetch(`/api/${link.resolve}/artist?id=${link.id}`);
-      name = res.ok ? ((await res.json()) as { name?: string }).name ?? null : null;
-    } catch {
-      name = null;
-    }
+    const data = await apiFetch<{ name?: string }>(`/api/${link.resolve}/artist?id=${link.id}`);
+    name = data?.name ?? null;
   }
   if (!name) return { ok: false, error: 'Could not open that artist.' };
   usePlayer.getState().set({ artistView: name });
@@ -1560,14 +1556,9 @@ export async function openPastedLink(
   // expand it, then open the canonical URL like any other Spotify link.
   const short = spotifyShortLink(v);
   if (short) {
-    try {
-      const res = await fetch(`/api/spotify/resolve?u=${encodeURIComponent(short)}`);
-      const url = res.ok ? ((await res.json()) as { url?: string }).url : null;
-      if (!url) return { ok: false, error: 'Could not open that Spotify link.' };
-      return openPastedLink(url);
-    } catch {
-      return { ok: false, error: 'Could not open that Spotify link.' };
-    }
+    const data = await apiFetch<{ url?: string }>(`/api/spotify/resolve?u=${encodeURIComponent(short)}`);
+    if (!data?.url) return { ok: false, error: 'Could not open that Spotify link.' };
+    return openPastedLink(data.url);
   }
   const target = unwrapSelfLink(v) ?? v;
   // An artist link (any platform) resolves to a name and opens the artist

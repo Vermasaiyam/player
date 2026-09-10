@@ -1,4 +1,5 @@
 import { usePlayer } from '@/store/player';
+import { apiFetch } from '@/lib/responseCipher';
 import { cacheGet, cacheSetMany } from '@/lib/trackCache';
 
 /**
@@ -72,12 +73,6 @@ function applyArt(art: Record<string, string>): void {
 }
 
 async function fetchArt(ids: string[]): Promise<Record<string, string>> {
-  try {
-    const res = await fetch(`/api/spotify/art?ids=${ids.join(',')}`);
-    if (!res.ok) return {};
-    const data = (await res.json()) as { art?: Record<string, string> };
-    return data.art ?? {};
-  } catch {
-    return {};
-  }
+  const data = await apiFetch<{ art?: Record<string, string> }>(`/api/spotify/art?ids=${ids.join(',')}`);
+  return data?.art ?? {};
 }

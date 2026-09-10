@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { withEncryptedResponse } from '@/lib/responseEncryption';
 import { singleflight } from '@/lib/singleflight';
 
 /**
@@ -34,7 +35,7 @@ async function nameFor(id: string): Promise<string | null> {
   });
 }
 
-export async function GET(request: Request) {
+export const GET = withEncryptedResponse(async (request: Request) => {
   const id = (new URL(request.url).searchParams.get('id') ?? '').trim();
   if (!ID.test(id)) {
     return NextResponse.json({ name: null }, { headers: { 'Cache-Control': 'no-store' } });
@@ -50,4 +51,4 @@ export async function GET(request: Request) {
       },
     },
   );
-}
+});

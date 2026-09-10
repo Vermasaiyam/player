@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { withEncryptedResponse } from '@/lib/responseEncryption';
 import { singleflight } from '@/lib/singleflight';
 
 /**
@@ -44,7 +45,7 @@ async function coverFor(id: string): Promise<string | null> {
   });
 }
 
-export async function GET(request: Request) {
+export const GET = withEncryptedResponse(async (request: Request) => {
   const raw = new URL(request.url).searchParams.get('ids') ?? '';
   const ids = [...new Set(raw.split(',').map((s) => s.trim()).filter((s) => ID.test(s)))].slice(
     0,
@@ -63,4 +64,4 @@ export async function GET(request: Request) {
     { art },
     { headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' } },
   );
-}
+});
