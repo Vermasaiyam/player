@@ -1,6 +1,8 @@
 'use client';
 
+import { bundleSourceUrl } from '@/lib/bundleSource';
 import { isOwnList } from '@/lib/ownLists';
+import { isMix, mixSeed, parsePlaylistId, parseVideoId } from '@/lib/yt';
 import { toast } from '@/lib/toast';
 import { usePlayer, type OwnTrack, type SavedList } from '@/store/player';
 
@@ -35,8 +37,10 @@ export function encodePlaylistBundle(lists: SavedList[], maxTracks = 100): strin
   const out: Entry[] = [];
   for (const e of lists) {
     const title = e.name || e.title;
-    if (e.list.startsWith('http')) {
-      out.push({ t: title, u: e.list });
+    // A YouTube playlist, a mix, an import, a Spotify URI: one URL reopens it.
+    const u = isOwnList(e) ? null : bundleSourceUrl(e);
+    if (u) {
+      out.push({ t: title, u });
     } else {
       const ts = (e.tracks ?? []).slice(0, maxTracks).map((t): Row => [t.id ?? '', t.title, t.artist ?? '']);
       if (!ts.length) continue; // an empty local list carries nothing useful
@@ -84,6 +88,8 @@ const SHARE_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789'; // no look-alikes
  */
 export async function buildShareAllUrl(origin: string, lists: SavedList[]): Promise<string> {
   const base = origin.replace(/\/+$/, '');
+  // Inline, the link IS the data, so a built list is capped at 100 songs to
+  // keep it pasteable; stored under a code it can carry the whole list.
   const bundle = encodePlaylistBundle(lists);
   try {
     const uid = usePlayer.getState().user?.uid;
@@ -95,7 +101,10 @@ export async function buildShareAllUrl(origin: string, lists: SavedList[]): Prom
       const { db } = await firestore();
       let code = '';
       for (let i = 0; i < 9; i++) code += SHARE_ALPHABET[Math.floor(Math.random() * SHARE_ALPHABET.length)];
-      await mod.setDoc(mod.doc(db, 'shares', code), { b: bundle, at: mod.serverTimestamp() });
+      await mod.setDoc(mod.doc(db, 'shares', code), {
+        b: encodePlaylistBundle(lists, 1000),
+        at: mod.serverTimestamp(),
+      });
       return `${base}/?s=${code}`;
     }
   } catch {
@@ -179,9 +188,22 @@ export function importPlaylistBundle(b64: string): number {
   const refs: SavedList[] = [];
   for (const b of lists) {
     if (b.url) {
-      const have = st.library.some((l) => l.list === b.url) || refs.some((l) => l.list === b.url);
+      // A YouTube playlist or mix comes back as the native entry it was, not as
+      // an "import" of a youtube.com address; anything else is an import.
+      const yt = parsePlaylistId(b.url);
+      const ref: SavedList = yt
+        ? {
+            list: yt,
+            title: b.title,
+            count: 0,
+            savedAt: now,
+            source: isMix(yt) ? 'mix' : 'youtube',
+            ...(isMix(yt) && mixSeed(yt, parseVideoId(b.url)) ? { seed: mixSeed(yt, parseVideoId(b.url))! } : {}),
+          }
+        : { list: b.url, title: b.title, count: 0, savedAt: now, source: 'import' };
+      const have = st.library.some((l) => l.list === ref.list) || refs.some((l) => l.list === ref.list);
       if (have) continue;
-      refs.push({ list: b.url, title: b.title, count: 0, savedAt: now, source: 'import' });
+      refs.push(ref);
       added++;
     } else if (b.tracks.length) {
       // Don't duplicate a same-named own list on a repeat open of the link.
