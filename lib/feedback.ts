@@ -20,6 +20,7 @@
 
 import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
 import { containsLink } from '@/lib/noLinks';
+import { containsProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 export type Feedback = {
   id: string;
@@ -74,6 +75,9 @@ export async function sendFeedback(input: {
   }
   if (containsLink(message)) {
     return { ok: false, error: 'Links are not allowed — please write without a web address.' };
+  }
+  if (containsProfanity(message)) {
+    return { ok: false, error: PROFANITY_MESSAGE };
   }
   if (!firebaseEnabled) {
     return { ok: false, error: 'Messages are switched off in this copy of Mehfil.' };

@@ -66,6 +66,10 @@ service cloud.firestore {
         && request.resource.data.message is string
         && request.resource.data.message.size() >= 3
         && request.resource.data.message.size() <= 1000
+        // The severe part of the profanity filter (lib/profanity.ts SEVERE_SUBSTRINGS —
+        // its test keeps this regex in step): a client that skips the filter is
+        // still refused. (?s) so a word after a line break is not missed.
+        && !request.resource.data.message.lower().matches('(?s).*(fuck|nigger|nigga|faggot|asshole|bitch|pussy|slut|whore|blowjob|handjob|dildo|masturbat|gangbang|cocksuck|chutiy|bhosdi|bhosad|madarchod|maderchod|behenchod|bhenchod|betichod|gandu|gaandu|haramkhor|bhadwa|chinal|kutiya|चूतिया|चुतिया|मादरचोद|भोसड़ी|गांडू|रंडी|बहनचोद|भेनचोद|लौड़ा).*')
         && (request.resource.data.rating == null
             || (request.resource.data.rating is int
                 && request.resource.data.rating >= 1
