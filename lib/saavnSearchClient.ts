@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/responseCipher';
 import type { SaavnSearchHit } from '@/lib/saavn';
+import type { SaavnListHit } from '@/lib/saavnLists';
 
 /**
  * Client helper for the onboarding wizard / "Made for you" shelf: a genre or
@@ -25,20 +26,31 @@ export async function artistSongsClient(name: string, page = 0): Promise<SaavnSe
   return fetchHits('/api/saavn-artist', name, artistCache, page);
 }
 
-async function fetchHits(
+const listCache = new Map<string, SaavnListHit[]>();
+
+/**
+ * The albums and playlists matching a search ("dhurandhar songs" → the film's
+ * album), each with the jiosaavn.com URL the link import opens. Empty on failure.
+ */
+export async function searchSaavnListsClient(query: string): Promise<SaavnListHit[]> {
+  return fetchHits('/api/saavn-search', query, listCache, 0, '&kind=lists');
+}
+
+async function fetchHits<T>(
   path: string,
   query: string,
-  store: Map<string, SaavnSearchHit[]>,
+  store: Map<string, T[]>,
   page = 0,
-): Promise<SaavnSearchHit[]> {
+  extra = '',
+): Promise<T[]> {
   const q = query.trim();
   if (!q) return [];
   const key = `${page}|${q.toLowerCase()}`;
   const cached = store.get(key);
   if (cached) return cached;
   try {
-    const data = await apiFetch<{ results?: SaavnSearchHit[] }>(
-      `${path}?q=${encodeURIComponent(q)}${page ? `&p=${page}` : ''}`,
+    const data = await apiFetch<{ results?: T[] }>(
+      `${path}?q=${encodeURIComponent(q)}${page ? `&p=${page}` : ''}${extra}`,
     );
     const results = Array.isArray(data?.results) ? data.results : [];
     store.set(key, results);

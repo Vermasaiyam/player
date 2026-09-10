@@ -2404,6 +2404,41 @@ export async function loadImport(
 }
 
 /**
+ * Keep an album/playlist LINK in the library WITHOUT playing it — the search
+ * results' save button. Read exactly as loadImport reads it (and cached the same
+ * way, so opening it later is instant), then pinned, so it sits with the
+ * playlists the listener chose. The queue that is playing is not touched.
+ * Returns an error sentence, or null when saved.
+ */
+export async function saveImportLink(url: string, title?: string): Promise<string | null> {
+  const input = url.trim();
+  const parsed = parseSource(input);
+  if (!parsed) return 'That does not look like a playlist link.';
+  if (parsed.kind === 'track') return 'That is a single song — play it and it joins your Mixes.';
+  if (SAFE_MODE) return 'Importing from other services is turned off here.';
+  const data = await apiFetch<ImportPayload & { error?: string }>(
+    `/api/import?url=${encodeURIComponent(input)}`,
+  );
+  if (!data?.tracks?.length) return data?.error ?? 'Could not read that link right now.';
+  cacheSet('splist', `${parsed.platform}:${parsed.kind}:${parsed.id}`, {
+    platform: parsed.platform,
+    kind: data.kind,
+    title: data.title,
+    art: data.art ?? null,
+    tracks: data.tracks,
+  });
+  usePlayer.getState().saveToLibrary({
+    list: input,
+    title: title ?? data.title,
+    count: data.tracks.length,
+    savedAt: Date.now(),
+    source: 'import',
+  });
+  logEvent('playlist_save', { count: data.tracks.length });
+  return null;
+}
+
+/**
  * ADDS TO THE QUEUE THAT IS ALREADY PLAYING, instead of replacing it.
  *
  * Accepts everything the paste box does — a single video, a YouTube playlist, a

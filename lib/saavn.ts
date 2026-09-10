@@ -2,6 +2,7 @@ import { desEcbDecrypt } from './des';
 import { isCompilationAlbum, songTitleKey } from './format';
 import { parseArtistToken } from './saavnArtist';
 import { singleflight } from './singleflight';
+import { parseSaavnLists, type SaavnListHit } from './saavnLists';
 import { clean, isShort, namesTheFilm, pickBest, titleSides, type SaavnSong } from './saavnMatch';
 
 /**
@@ -224,6 +225,30 @@ export async function searchSaavn(query: string, limit = 20): Promise<SaavnSearc
     const body = (await res.json()) as { results?: unknown };
     if (!Array.isArray(body.results)) return [];
     return rowsToHits(body.results as Record<string, unknown>[]);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Albums and playlists for a query — see lib/saavnLists. search.getResults is
+ * songs only; autocomplete.get returns albums/playlists alongside, each with the
+ * public URL the link import opens. Empty on any failure. Server-only.
+ */
+export async function searchSaavnLists(query: string): Promise<SaavnListHit[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const url =
+    `https://www.jiosaavn.com/api.php?__call=autocomplete.get&_format=json&_marker=0` +
+    `&cursor=&ctx=web6dot0&query=${encodeURIComponent(q)}`;
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 86_400 },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    return parseSaavnLists(await res.json());
   } catch {
     return [];
   }

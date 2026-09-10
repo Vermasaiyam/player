@@ -2,16 +2,18 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { openSong, playTasteTracks, isImportableLink, openPastedLink } from '@/lib/actions';
+import { openSong, playTasteTracks, isImportableLink, openPastedLink, saveImportLink } from '@/lib/actions';
 import { rank } from '@/lib/fuzzy';
 import { readSongs, type IndexedSong } from '@/lib/songIndex';
 import { cacheAll } from '@/lib/trackCache';
 import type { LyricsResult } from '@/lib/lyrics';
-import { Play, Search, Spinner } from '@/components/icons';
+import { Play, Plus, Search, Spinner } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
 import { thumbUrl, songTitleKey, artistNames } from '@/lib/format';
-import { searchSaavnClient } from '@/lib/saavnSearchClient';
+import { searchSaavnClient, searchSaavnListsClient } from '@/lib/saavnSearchClient';
+import type { SaavnListHit } from '@/lib/saavnLists';
+import { toast } from '@/lib/toast';
 import { trackQuery, searchYouTubeClient } from '@/lib/resolveClient';
 import type { SaavnSearchHit } from '@/lib/saavn';
 import type { Track } from '@/store/player';
@@ -109,19 +111,28 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
   // directly. Only fetched when JioSaavn is sparse — the common Indian search is
   // unchanged and pays for no extra request.
   const [yt, setYt] = useState<{ id: string; title: string }[]>([]);
+  // Albums & playlists the words match ("dhurandhar songs" → the film's
+  // album) — each opens through the ordinary link import, so playing one saves
+  // it like any pasted JioSaavn link. Its own request; the songs never wait on it.
+  const [lists, setLists] = useState<SaavnListHit[]>([]);
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2 || isImportableLink(q)) {
       setSaavn([]);
       setYt([]);
+      setLists([]);
       setSearching(false);
       return;
     }
     let live = true;
     setSearching(true);
     setYt([]);
+    setLists([]);
     const t = setTimeout(async () => {
+      void searchSaavnListsClient(q).then((l) => {
+        if (live) setLists(l);
+      });
       const hits = await searchSaavnClient(q);
       if (!live) return;
       // De-duplicate by song name so the results aren't the same title as many
@@ -156,6 +167,22 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
   }, [query]);
 
   const playHit = (h: SaavnSearchHit) => playTasteTracks([hitToTrack(h)], 0, h.title);
+  /** Play an album/playlist hit — the same path as pasting its link, so it is
+   *  remembered in the library the moment it loads. */
+  const openList = async (l: SaavnListHit) => {
+    const r = await openPastedLink(l.url);
+    if (r.ok) {
+      setQuery('');
+      set({ libraryOpen: false, ...(r.detailKey ? { detailKey: r.detailKey } : {}) });
+    } else {
+      toast(r.error ?? 'Could not open that.', 'bad');
+    }
+  };
+  /** Keep an album/playlist for later, without playing it. */
+  const saveList = async (l: SaavnListHit) => {
+    const err = await saveImportLink(l.url, l.title);
+    toast(err ?? `Saved “${l.title}” to your library.`, err ? 'bad' : 'ok');
+  };
   /** A YouTube search hit as a playable track — its videoId plays directly. */
   const ytTrack = (c: { id: string; title: string }): Track => ({
     id: c.id,
@@ -250,6 +277,42 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                     <ArtistCover img={a.art} label={a.name} size={60} />
                     <span className="w-full truncate text-center text-[0.6875rem] text-cream-400">{a.name}</span>
                   </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* Albums & playlists — a film's soundtrack, an editorial list. Tap
+              plays (and saves) the whole list; the + keeps it for later. */}
+          {lists.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-2 px-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cream-500">
+                Albums &amp; playlists
+              </p>
+              <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
+                {lists.map((l) => (
+                  <div key={l.url} className="relative w-[124px] shrink-0">
+                    <button type="button" onClick={() => void openList(l)} className="block w-full text-left">
+                      <span className="block h-[124px] w-[124px] overflow-hidden rounded-xl bg-white/[0.06]">
+                        {l.image && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={l.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        )}
+                      </span>
+                      <span className="mt-1.5 line-clamp-2 block text-[0.75rem] leading-snug text-cream-50">{l.title}</span>
+                      <span className="mt-0.5 block truncate text-[0.6875rem] text-cream-600">
+                        {l.kind === 'album' ? 'Album' : 'Playlist'}
+                        {l.subtitle ? ` · ${l.subtitle}` : ''}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void saveList(l)}
+                      {...labelled(`Save ${l.title} to your library`)}
+                      className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-cream-50 transition hover:bg-black/80"
+                    >
+                      <Plus className="text-[0.75rem]" />
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -381,7 +444,7 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
 
           {/* Only when nothing matched anywhere AND the catalogue search has
               settled — otherwise the note flashes during the debounce/fetch. */}
-          {results.length === 0 && saavn.length === 0 && yt.length === 0 && !searching && (
+          {results.length === 0 && saavn.length === 0 && yt.length === 0 && lists.length === 0 && !searching && (
             <p className="px-2 py-4 text-[0.75rem] leading-relaxed text-cream-600">
               Nothing matched. Your library has {songs.length} song{songs.length === 1 ? '' : 's'} indexed
               {withLyrics > 0 && `, ${withLyrics} of them with lyrics`}.
