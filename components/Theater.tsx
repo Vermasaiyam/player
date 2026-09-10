@@ -15,6 +15,7 @@ import {
   Pause,
   Play,
   Prev,
+  Share,
   Swap,
 } from '@/components/icons';
 import Settings from '@/components/Settings';
@@ -116,6 +117,18 @@ export function TheaterHeader({
         >
           <LyricsIcon className="text-[0.875rem] text-gold-400" />
           <span className="hidden sm:inline">Lyrics</span>
+        </button>
+        {/* The same share card the player offers — beside Like, where the
+            eye goes for "about this song" controls, in the window and in the
+            floating band a sideways phone shows. */}
+        <button
+          type="button"
+          className="pill !py-1.5 !text-[0.71875rem]"
+          onClick={() => set({ shareOpen: 'song' })}
+          {...labelled('Share')}
+        >
+          <Share className="text-[0.875rem] text-gold-400" />
+          <span className="hidden sm:inline">Share</span>
         </button>
         {/* Queue only where the page header is not there to carry it: it sits
             directly above this one everywhere else, with a count on it, and a
