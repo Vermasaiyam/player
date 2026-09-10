@@ -2,7 +2,7 @@ import { desEcbDecrypt } from './des';
 import { isCompilationAlbum, songTitleKey } from './format';
 import { parseArtistToken } from './saavnArtist';
 import { singleflight } from './singleflight';
-import { parseSaavnLists, type SaavnListHit } from './saavnLists';
+import { parseSaavnLists, type SaavnListHit, listQueries, mergeSaavnLists } from './saavnLists';
 import { clean, isShort, namesTheFilm, pickBest, titleSides, type SaavnSong } from './saavnMatch';
 
 /**
@@ -236,8 +236,25 @@ export async function searchSaavn(query: string, limit = 20): Promise<SaavnSearc
  * public URL the link import opens. Empty on any failure. Server-only.
  */
 export async function searchSaavnLists(query: string): Promise<SaavnListHit[]> {
-  const q = query.trim();
-  if (!q) return [];
+  const queries = listQueries(query);
+  if (queries.length === 0) return [];
+  // Fuzzy: the words as typed AND with the filler stripped ("dhurandar songs"
+  // → "dhurandar"), so a typo or an extra word still finds the album.
+  const found = mergeSaavnLists(await Promise.all(queries.map(fetchSaavnLists)));
+  // Autocomplete forgives a misspelt ALBUM but not a misspelt playlist
+  // ("dhurandar" → the Dhurandhar album, no playlists; "dhurandhar" → both).
+  // With the album found, its proper title is the spelling that finds them.
+  if (!found.some((l) => l.kind === 'playlist')) {
+    const album = found.find((l) => l.kind === 'album');
+    if (album && album.title.toLowerCase() !== queries[queries.length - 1].toLowerCase()) {
+      const more = await fetchSaavnLists(album.title);
+      return mergeSaavnLists([found, more.filter((l) => l.kind === 'playlist')]);
+    }
+  }
+  return found;
+}
+
+async function fetchSaavnLists(q: string): Promise<SaavnListHit[]> {
   const url =
     `https://www.jiosaavn.com/api.php?__call=autocomplete.get&_format=json&_marker=0` +
     `&cursor=&ctx=web6dot0&query=${encodeURIComponent(q)}`;

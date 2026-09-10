@@ -115,6 +115,8 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
   // album) — each opens through the ordinary link import, so playing one saves
   // it like any pasted JioSaavn link. Its own request; the songs never wait on it.
   const [lists, setLists] = useState<SaavnListHit[]>([]);
+  /** URL of the album/playlist card being saved+opened — shows a spinner. */
+  const [openingList, setOpeningList] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const q = query.trim();
@@ -167,16 +169,20 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
   }, [query]);
 
   const playHit = (h: SaavnSearchHit) => playTasteTracks([hitToTrack(h)], 0, h.title);
-  /** Play an album/playlist hit — the same path as pasting its link, so it is
-   *  remembered in the library the moment it loads. */
+  /** Open an album/playlist hit the way a library entry opens: SAVE it to the
+   *  library (resolved like a pasted JioSaavn link), then show its detail view
+   *  — the songs, ready to play from there. */
   const openList = async (l: SaavnListHit) => {
-    const r = await openPastedLink(l.url);
-    if (r.ok) {
-      setQuery('');
-      set({ libraryOpen: false, ...(r.detailKey ? { detailKey: r.detailKey } : {}) });
-    } else {
-      toast(r.error ?? 'Could not open that.', 'bad');
+    if (openingList) return;
+    setOpeningList(l.url);
+    const err = await saveImportLink(l.url, l.title);
+    setOpeningList(null);
+    if (err) {
+      toast(err, 'bad');
+      return;
     }
+    setQuery('');
+    set({ libraryOpen: false, detailKey: l.url.trim() });
   };
   /** Keep an album/playlist for later, without playing it. */
   const saveList = async (l: SaavnListHit) => {
@@ -292,10 +298,15 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                 {lists.map((l) => (
                   <div key={l.url} className="relative w-[124px] shrink-0">
                     <button type="button" onClick={() => void openList(l)} className="block w-full text-left">
-                      <span className="block h-[124px] w-[124px] overflow-hidden rounded-xl bg-white/[0.06]">
+                      <span className="relative block h-[124px] w-[124px] overflow-hidden rounded-xl bg-white/[0.06]">
                         {l.image && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={l.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        )}
+                        {openingList === l.url && (
+                          <span className="absolute inset-0 grid place-items-center rounded-xl bg-black/60">
+                            <span className="h-5 w-5 animate-spin rounded-full border-2 border-cream-50 border-t-transparent" />
+                          </span>
                         )}
                       </span>
                       <span className="mt-1.5 line-clamp-2 block text-[0.75rem] leading-snug text-cream-50">{l.title}</span>

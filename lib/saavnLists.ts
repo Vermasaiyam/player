@@ -57,3 +57,36 @@ export function parseSaavnLists(body: unknown): SaavnListHit[] {
   }
   return out;
 }
+
+/** Filler a listener types around a film/album/artist name that only narrows
+ *  JioSaavn's autocomplete ("dhurandar songs", "animal movie all songs"). */
+const FILLER =
+  /\b(songs?|playlists?|albums?|movie|film|all|full|hits?|music|ost|soundtrack|gaane|gane|ke|ka|ki)\b/gi;
+
+/** The queries worth asking for `query`: as typed, then with the filler
+ *  stripped when that leaves something different. Empty for a blank query. */
+export function listQueries(query: string): string[] {
+  const q = query.trim();
+  if (!q) return [];
+  const bare = q.replace(FILLER, ' ').replace(/\s+/g, ' ').trim();
+  if (!bare || bare.toLowerCase() === q.toLowerCase()) return [q];
+  return [q, bare];
+}
+
+/** One list per URL across several autocomplete answers, albums first then
+ *  playlists, keeping the order each answer ranked them in. */
+export function mergeSaavnLists(batches: SaavnListHit[][]): SaavnListHit[] {
+  const seen = new Set<string>();
+  const out: SaavnListHit[] = [];
+  for (const kind of ['album', 'playlist'] as const) {
+    for (const b of batches) {
+      for (const l of b) {
+        if (l.kind === kind && !seen.has(l.url)) {
+          seen.add(l.url);
+          out.push(l);
+        }
+      }
+    }
+  }
+  return out;
+}

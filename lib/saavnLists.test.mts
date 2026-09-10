@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseSaavnLists } from './saavnLists.ts';
+import { listQueries, mergeSaavnLists, parseSaavnLists } from './saavnLists.ts';
 
 /**
  * The shape seen live for "dhurandhar": albums first, covers bumped to 500×500,
@@ -46,4 +46,21 @@ test('albums then playlists, decoded, hi-res, linkless dropped', () => {
 test('garbage in, nothing out', () => {
   assert.deepEqual(parseSaavnLists(null), []);
   assert.deepEqual(parseSaavnLists({ albums: 'nope' }), []);
+});
+
+test('fuzzy: filler words are stripped into a second query', () => {
+  assert.deepEqual(listQueries('dhurandar songs'), ['dhurandar songs', 'dhurandar']);
+  assert.deepEqual(listQueries('Animal movie all songs'), ['Animal movie all songs', 'Animal']);
+  assert.deepEqual(listQueries('dhurandhar'), ['dhurandhar']);
+  assert.deepEqual(listQueries('songs'), ['songs']); // nothing left → only as typed
+  assert.deepEqual(listQueries('  '), []);
+});
+
+test('merge: one entry per URL, albums before playlists, ranks kept', () => {
+  const l = (kind: 'album' | 'playlist', url: string) => ({ title: url, url, kind });
+  const merged = mergeSaavnLists([
+    [l('playlist', 'p1'), l('album', 'a1')],
+    [l('album', 'a1'), l('album', 'a2'), l('playlist', 'p2')],
+  ]);
+  assert.deepEqual(merged.map((e) => e.url), ['a1', 'a2', 'p1', 'p2']);
 });
