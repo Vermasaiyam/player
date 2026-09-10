@@ -7,7 +7,8 @@ import { rank } from '@/lib/fuzzy';
 import { readSongs, type IndexedSong } from '@/lib/songIndex';
 import { cacheAll } from '@/lib/trackCache';
 import type { LyricsResult } from '@/lib/lyrics';
-import { Play, Plus, Search, Spinner } from '@/components/icons';
+import { Close, Play, Plus, Search, Spinner } from '@/components/icons';
+import { addRecentSearch, removeRecentSearch } from '@/lib/searchHistory';
 import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
 import { thumbUrl, songTitleKey, artistNames } from '@/lib/format';
@@ -45,6 +46,9 @@ function hitToTrack(h: SaavnSearchHit): Track {
  * stalls for a minute. So the panel says which songs it could search rather
  * than quietly returning nothing for the rest.
  */
+/** Where the chips live between visits — the app's key, the same shape. */
+const RECENT_KEY = 'mehfil.searches.v1';
+
 export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean } = {}) {
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
@@ -57,6 +61,36 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
   const open = usePlayer((s) => s.libraryOpen);
   const set = usePlayer((s) => s.set);
   const [query, setQuery] = useState('');
+
+  // Recent searches — the words that led somewhere, as chips under an empty
+  // box (the app keeps the same list under the same rule). Remembered when a
+  // result is USED — a song played, a list opened or saved, an artist opened —
+  // never merely typed, so half-typed words and pasted links stay out.
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(RECENT_KEY);
+      const v = raw ? (JSON.parse(raw) as unknown) : null;
+      if (Array.isArray(v)) setRecent(v.filter((e): e is string => typeof e === 'string'));
+    } catch {
+      /* no stored history — start empty */
+    }
+  }, []);
+  const storeRecent = (update: (prev: string[]) => string[]) =>
+    setRecent((prev) => {
+      const next = update(prev);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {
+        /* private mode / full — the chips just don't survive a reload */
+      }
+      return next;
+    });
+  const remember = () => {
+    const q = query.trim();
+    if (!q || isImportableLink(q)) return;
+    storeRecent((prev) => addRecentSearch(prev, q));
+  };
 
   // A pasted/typed LINK isn't a song to search for — it gets an "Open link" card
   // (opened on click, so an in-progress paste is never opened half-typed).
@@ -168,12 +202,16 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
     };
   }, [query]);
 
-  const playHit = (h: SaavnSearchHit) => playTasteTracks([hitToTrack(h)], 0, h.title);
+  const playHit = (h: SaavnSearchHit) => {
+    remember();
+    return playTasteTracks([hitToTrack(h)], 0, h.title);
+  };
   /** Open an album/playlist hit the way a library entry opens: SAVE it to the
    *  library (resolved like a pasted JioSaavn link), then show its detail view
    *  — the songs, ready to play from there. */
   const openList = async (l: SaavnListHit) => {
     if (openingList) return;
+    remember();
     setOpeningList(l.url);
     const err = await saveImportLink(l.url, l.title);
     setOpeningList(null);
@@ -186,6 +224,7 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
   };
   /** Keep an album/playlist for later, without playing it. */
   const saveList = async (l: SaavnListHit) => {
+    remember();
     const err = await saveImportLink(l.url, l.title);
     toast(err ?? `Saved “${l.title}” to your library.`, err ? 'bad' : 'ok');
   };
@@ -241,6 +280,40 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
         />
       </div>
 
+      {!query.trim() && recent.length > 0 && (
+        <div className="mt-3">
+          <div className="mb-2 flex items-center justify-between px-1">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cream-500">
+              Recent searches
+            </p>
+            <button
+              type="button"
+              onClick={() => storeRecent(() => [])}
+              className="text-[0.6875rem] text-cream-600 transition hover:text-cream-300"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {recent.map((term) => (
+              <span key={term} className="pill !gap-1 !py-1 !pr-1.5 !text-[0.71875rem]">
+                <button type="button" onClick={() => setQuery(term)} className="max-w-[12rem] truncate">
+                  {term}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => storeRecent((prev) => removeRecentSearch(prev, term))}
+                  {...labelled(`Remove ${term} from recent searches`)}
+                  className="grid h-5 w-5 place-items-center rounded-full text-cream-600 transition hover:bg-white/10 hover:text-cream-200"
+                >
+                  <Close className="text-[0.625rem]" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {query.trim() && link && (
         <div className="mt-2">
           <button
@@ -277,7 +350,10 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                   <button
                     key={a.name}
                     type="button"
-                    onClick={() => set({ artistView: a.name })}
+                    onClick={() => {
+                      remember();
+                      set({ artistView: a.name });
+                    }}
                     className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"
                   >
                     <ArtistCover img={a.art} label={a.name} size={60} />
@@ -344,7 +420,10 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                   >
                     <button
                       type="button"
-                      onClick={() => openSong(item)}
+                      onClick={() => {
+                        remember();
+                        openSong(item);
+                      }}
                       className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
                     >
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[0.6875rem] text-cream-200">
@@ -430,7 +509,10 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                   >
                     <button
                       type="button"
-                      onClick={() => playTasteTracks([ytTrack(c)], 0, c.title)}
+                      onClick={() => {
+                        remember();
+                        void playTasteTracks([ytTrack(c)], 0, c.title);
+                      }}
                       className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
                     >
                       <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
