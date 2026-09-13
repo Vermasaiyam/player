@@ -6,6 +6,7 @@ import { artistCandidates } from '@/lib/artistCircles';
 import { dailyMixId, fnv1a } from '@/lib/dailyMix';
 import { openDailyMix, saveDailyMix } from '@/lib/actions';
 import { artistSources } from '@/components/ArtistRow';
+import { useArtistArt } from '@/lib/artistArt';
 import AutoPlaylistRow, { type AutoTile } from '@/components/AutoPlaylistRow';
 
 /**
@@ -24,17 +25,23 @@ export default function DailyMixes() {
   const recentArtists = usePlayer((s) => s.recentArtists);
   const library = usePlayer((s) => s.library);
 
+  const artists = useMemo(
+    () => artistCandidates(artistSources(recentArtists, songs, taste), 6),
+    [songs, taste, recentArtists],
+  );
+  // A seed artist has no cover of its own — borrow one from a song of theirs.
+  const covers = useArtistArt(artists.filter((a) => !a.art).map((a) => a.name));
   const tiles = useMemo<AutoTile[]>(
     () =>
-      artistCandidates(artistSources(recentArtists, songs, taste), 6).map((a, i) => ({
+      artists.map((a, i) => ({
         key: dailyMixId(a.name),
         name: a.name,
         badge: `Daily Mix ${i + 1}`,
-        art: a.art,
+        art: a.art ?? covers[a.name],
         glyph: [...a.name.trim()][0]?.toUpperCase() ?? '♪',
         hue: fnv1a(a.name) % 360,
       })),
-    [songs, taste, recentArtists],
+    [artists, covers],
   );
   const savedKeys = useMemo(() => new Set(library.map((l) => l.list)), [library]);
 

@@ -5,6 +5,7 @@ import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, GENRES } from '@/lib/tasteGenres';
 import { artistNames, thumbUrl } from '@/lib/format';
 import { artistCandidates, type ArtistCircle } from '@/lib/artistCircles';
+import { useArtistArt } from '@/lib/artistArt';
 
 /**
  * A circular artist avatar — the song cover when known, else a letter tile — so
@@ -79,6 +80,8 @@ export default function ArtistRow() {
     () => artistCandidates(artistSources(recentArtists, songs, taste), 12),
     [songs, taste, recentArtists],
   );
+  // Seed artists (taste, genre leads) have no cover — borrow a song's.
+  const covers = useArtistArt(artists.filter((a) => !a.art).map((a) => a.name));
   if (!artists.length) return null;
 
   return (
@@ -92,7 +95,7 @@ export default function ArtistRow() {
             onClick={() => set({ artistView: a.name })}
             className="flex w-[84px] shrink-0 flex-col items-center gap-2"
           >
-            <ArtistCover img={a.art} label={a.name} size={76} />
+            <ArtistCover img={a.art ?? covers[a.name]} label={a.name} size={76} />
             <span className="w-full truncate text-center text-xs text-cream-200">{a.name}</span>
           </button>
         ))}

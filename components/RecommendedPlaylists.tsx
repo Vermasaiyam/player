@@ -6,6 +6,7 @@ import { usePhone } from '@/lib/useDesktop';
 import { GENRES } from '@/lib/tasteGenres';
 import { fnv1a, recGenreOrder, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { openRecPlaylist, saveRecPlaylist } from '@/lib/actions';
+import { useArtistArt } from '@/lib/artistArt';
 import AutoPlaylistRow, { type AutoTile } from '@/components/AutoPlaylistRow';
 
 /**
@@ -22,6 +23,9 @@ export default function RecommendedPlaylists({ limit = 8, vertical = false }: { 
   const phone = usePhone();
 
   const genres = useMemo(() => recGenreOrder(taste?.genres ?? [], GENRES).slice(0, limit), [taste, limit]);
+  // A cover per genre — its lead artist's — filled in after the row shows.
+  const leads = useMemo(() => genres.map((g) => g.artists[0]).filter(Boolean), [genres]);
+  const covers = useArtistArt(leads);
   const tiles = useMemo<AutoTile[]>(
     () =>
       genres.map((g) => ({
@@ -30,8 +34,9 @@ export default function RecommendedPlaylists({ limit = 8, vertical = false }: { 
         badge: 'Made for you',
         glyph: g.emoji,
         hue: fnv1a(g.id) % 360,
+        art: g.artists[0] ? covers[g.artists[0]] : undefined,
       })),
-    [genres],
+    [genres, covers],
   );
   const savedKeys = useMemo(() => new Set(library.map((l) => l.list)), [library]);
   const byKey = (key: string) => genres.find((g) => recPlaylistId(g.id) === key);
