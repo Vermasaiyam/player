@@ -108,7 +108,9 @@ export default function Hero() {
 
       <DailyMixes />
 
-      <RecommendedPlaylists />
+      {/* On the home these stack — a grid that scrolls with the page — where the
+          library and search sheets keep the sideways row. */}
+      <RecommendedPlaylists vertical />
 
       <HomeShelves />
 

@@ -15,7 +15,7 @@ import AutoPlaylistRow, { type AutoTile } from '@/components/AutoPlaylistRow';
  * side by side when a playlist is opened; tapping opens the playlist screen,
  * listening (or the +) saves it — see AutoPlaylistRow.
  */
-export default function RecommendedPlaylists({ limit = 8 }: { limit?: number }) {
+export default function RecommendedPlaylists({ limit = 8, vertical = false }: { limit?: number; vertical?: boolean }) {
   const taste = usePlayer((s) => s.taste);
   const library = usePlayer((s) => s.library);
 
@@ -40,6 +40,7 @@ export default function RecommendedPlaylists({ limit = 8 }: { limit?: number }) 
       tiles={tiles}
       savedKeys={savedKeys}
       wide
+      vertical={vertical}
       onOpen={async (t) => {
         const g = byKey(t.key);
         return g ? openRecPlaylist(g) : false;

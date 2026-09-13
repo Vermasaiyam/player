@@ -29,6 +29,7 @@ export default function AutoPlaylistRow({
   onOpen,
   onSave,
   wide = false,
+  vertical = false,
 }: {
   title: string;
   tiles: AutoTile[];
@@ -37,6 +38,9 @@ export default function AutoPlaylistRow({
   onSave: (tile: AutoTile) => Promise<unknown>;
   /** Landscape covers (the Recommended playlists) instead of squares. */
   wide?: boolean;
+  /** A two-column grid that scrolls with the page instead of a sideways row
+   *  (the home's Recommended playlists). */
+  vertical?: boolean;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   if (!tiles.length) return null;
@@ -51,20 +55,20 @@ export default function AutoPlaylistRow({
     }
   };
 
-  const w = wide ? 'w-48' : 'w-36';
-  const h = wide ? 'h-28' : 'h-36';
+  const w = vertical ? 'w-full' : wide ? 'w-48' : 'w-36';
+  const h = vertical ? 'aspect-[16/10]' : wide ? 'h-28' : 'h-36';
 
   return (
     <section className="mt-6">
       <h2 className="mb-2 px-1 text-[0.8125rem] font-medium uppercase tracking-[0.16em] text-cream-400">
         {title}
       </h2>
-      <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+      <div className={vertical ? 'grid grid-cols-2 gap-3 sm:grid-cols-3' : 'flex gap-3 overflow-x-auto pb-1 no-scrollbar'}>
         {tiles.map((tile) => {
           const mine = savedKeys.has(tile.key);
           const working = busy === tile.key;
           return (
-            <div key={tile.key} className={`relative ${w} shrink-0`}>
+            <div key={tile.key} className={`relative ${w} ${vertical ? 'min-w-0' : 'shrink-0'}`}>
               <button
                 type="button"
                 onClick={() => void run(tile, onOpen)}
