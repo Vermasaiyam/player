@@ -16,6 +16,7 @@ export default function Sheet({
   children,
   tourTarget,
   managesScroll = false,
+  inline = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -29,13 +30,19 @@ export default function Sheet({
    * current line — so it must not be reset to the top underneath that.
    */
   managesScroll?: boolean;
+  /**
+   * Rendered IN PLACE as a column of the desktop layout — no backdrop, no
+   * slide, always open, `open`/`onClose` ignored — instead of as a dialog.
+   * The library sidebar on a wide screen.
+   */
+  inline?: boolean;
 }) {
   const closeBtn = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) closeBtn.current?.focus();
-  }, [open]);
+    if (open && !inline) closeBtn.current?.focus();
+  }, [open, inline]);
 
   /**
    * OPEN AT THE TOP, EVERY TIME.
@@ -53,6 +60,24 @@ export default function Sheet({
   useEffect(() => {
     if (open && !managesScroll && body.current) body.current.scrollTop = 0;
   }, [open, managesScroll]);
+
+  if (inline) {
+    return (
+      <section aria-label={title} data-tour={tourTarget} className="flex h-full min-h-0 flex-col">
+        <header className="px-4 pb-3 pt-4">
+          <h2 className="font-display text-[1.25rem] leading-tight text-cream-50">{title}</h2>
+          {subtitle && <p className="mt-0.5 truncate text-[0.6875rem] text-cream-600">{subtitle}</p>}
+        </header>
+        <div className="h-px shrink-0 hairline" />
+        <div
+          ref={body}
+          className="mask-fade-b min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 pb-6 pt-3"
+        >
+          {children}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div

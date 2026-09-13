@@ -102,10 +102,12 @@ export default function TopBar() {
           Only shown once there IS something to come back to; with an empty
           queue the shelves are already what you are looking at.
         */}
+        {/* On a wide screen the middle column IS home and the library is a
+            column of its own, so these two pills have nothing to toggle. */}
         {trackCount > 0 && (
           <button
             type="button"
-            className="pill"
+            className="pill lg:hidden"
             aria-pressed={homeOpen}
             {...labelled(homeOpen ? 'Back to the song' : 'Home, without stopping the music')}
             // Also leave theater mode: the whole home/shelves area is gated behind
@@ -123,7 +125,7 @@ export default function TopBar() {
 
         <button
           type="button"
-          className="pill"
+          className="pill lg:hidden"
           aria-expanded={libraryOpen}
           // The word beside the icon is `hidden sm:inline`, so on a phone this
           // is an icon and nothing else — with no name at all for a screen

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDesktop } from '@/lib/useDesktop';
 import { usePlayer } from '@/store/player';
 import { artistSongsClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
@@ -31,6 +32,7 @@ function shuffled<T>(items: T[]): T[] {
 
 export default function ArtistDetail() {
   const name = usePlayer((s) => s.artistView);
+  const desktop = useDesktop();
   const set = usePlayer((s) => s.set);
   const videoMode = usePlayer((s) => s.videoMode);
   const songs = usePlayer((s) => s.songs);
@@ -199,14 +201,25 @@ export default function ArtistDetail() {
 
   return (
     <div
-      className={`fixed inset-0 z-[35] transition-opacity duration-300 ${
-        open ? 'opacity-100' : 'pointer-events-none opacity-0'
-      }`}
+      // A full-screen overlay on a phone; on a wide screen it is the middle
+      // column's content (the page's own scroll), and gone entirely when
+      // closed so the shelves take the column back.
+      className={
+        desktop
+          ? `relative z-10 w-full ${open ? '' : 'hidden'}`
+          : `fixed inset-0 z-[35] transition-opacity duration-300 ${
+              open ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`
+      }
       aria-hidden={!open}
     >
       <div
         ref={body}
-        className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#3a2f1e] to-ink-900"
+        className={
+          desktop
+            ? 'relative rounded-2xl bg-gradient-to-b from-[#3a2f1e] to-ink-900'
+            : 'absolute inset-0 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#3a2f1e] to-ink-900'
+        }
       >
         {/* Pinned back bar (mirrors PlaylistDetail). */}
         <div

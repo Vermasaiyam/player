@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useDesktop } from '@/lib/useDesktop';
 import {
   likedSongs,
   recentSongs,
@@ -53,6 +54,8 @@ export default function LibrarySheet() {
   const liked = likedSongs(songs);
   const recent = recentSongs(songs).slice(0, 50);
   const set = usePlayer((s) => s.set);
+  // On a wide screen this is the left column, always open — see useDesktop.
+  const desktop = useDesktop();
 
   /**
    * Curated stations come from Firestore — but only once this panel is opened.
@@ -68,10 +71,10 @@ export default function LibrarySheet() {
    */
   const fetched = useRef(false);
   useEffect(() => {
-    if (!open || fetched.current) return;
+    if ((!open && !desktop) || fetched.current) return;
     fetched.current = true;
     void fetchStations().then((rows) => rows.length && usePlayer.getState().set({ stations: rows }));
-  }, [open]);
+  }, [open, desktop]);
 
   /**
    * Pinned first, then most recently played. Ordering by when something was
@@ -100,6 +103,7 @@ export default function LibrarySheet() {
 
   return (
     <Sheet
+      inline={desktop}
       tourTarget="library-open"
       open={open}
       onClose={() => set({ libraryOpen: false })}

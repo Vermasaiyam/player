@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useDesktop } from '@/lib/useDesktop';
 import { usePlayer } from '@/store/player';
 import { clearList } from '@/lib/actions';
 import Artwork from '@/components/Artwork';
@@ -188,7 +189,10 @@ export default function MiniPlayer() {
    */
   // Also over the playlist detail overlay (z below this bar), so the now-playing
   // transport stays reachable there — the app's detail screen keeps it too.
-  const shown = (away || homeOpen || detailOpen) && !videoMode && Boolean(track);
+  // On a wide screen the bottom bar is <DesktopBar/>, always there — this one
+  // would sit on top of it.
+  const desktop = useDesktop();
+  const shown = (away || homeOpen || detailOpen) && !videoMode && Boolean(track) && !desktop;
   const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
   /**

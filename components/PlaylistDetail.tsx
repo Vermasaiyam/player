@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useDesktop } from '@/lib/useDesktop';
 import { usePlayer } from '@/store/player';
 import { openSaved, openSong } from '@/lib/actions';
 import { isOwnList } from '@/lib/ownLists';
@@ -18,6 +19,7 @@ import { labelled } from '@/lib/labelled';
  */
 export default function PlaylistDetail() {
   const key = usePlayer((s) => s.detailKey);
+  const desktop = useDesktop();
   const library = usePlayer((s) => s.library);
   const set = usePlayer((s) => s.set);
   const tracks = usePlayer((s) => s.tracks);
@@ -129,15 +131,26 @@ export default function PlaylistDetail() {
 
   return (
     <div
-      className={`fixed inset-0 z-[35] transition-opacity duration-300 ${
-        open ? 'opacity-100' : 'pointer-events-none opacity-0'
-      }`}
+      // A full-screen overlay on a phone; on a wide screen it is the middle
+      // column's content (the page's own scroll), and gone entirely when
+      // closed so the shelves take the column back.
+      className={
+        desktop
+          ? `relative z-10 w-full ${open ? '' : 'hidden'}`
+          : `fixed inset-0 z-[35] transition-opacity duration-300 ${
+              open ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`
+      }
       aria-hidden={!open}
     >
       {/* Warm top wash fading into the page, like the app's detail screen. */}
       <div
         ref={body}
-        className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#3a2f1e] to-ink-900"
+        className={
+          desktop
+            ? 'relative rounded-2xl bg-gradient-to-b from-[#3a2f1e] to-ink-900'
+            : 'absolute inset-0 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#3a2f1e] to-ink-900'
+        }
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 210)}
       >
         {/* Pinned bar: a back button, and — once the header scrolls away — the

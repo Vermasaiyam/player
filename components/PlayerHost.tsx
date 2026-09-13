@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { toast } from '@/lib/toast';
 import { usePlayer } from '@/store/player';
 import {
   audioEngineAvailable,
@@ -1762,9 +1763,28 @@ function registerServiceWorker() {
   if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
 
   const start = () => {
-    void navigator.serviceWorker.register('/sw.js').catch(() => {
-      /* unsupported, or blocked by the user's settings — the app is unaffected */
-    });
+    void navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        /**
+         * UPDATES, FOR AN INSTALLED APP. A deploy ships a new worker; it installs
+         * behind the open window and takes over on the NEXT open (see sw.js on
+         * why not mid-session). A desktop app window can stay open for days, so
+         * say so once, the moment the new build is ready — reload, or close and
+         * reopen, and it is the new version. `controller` distinguishes an update
+         * from the very first install, which needs no announcement.
+         */
+        reg.addEventListener('updatefound', () => {
+          const next = reg.installing;
+          if (!next || !navigator.serviceWorker.controller) return;
+          next.addEventListener('statechange', () => {
+            if (next.state === 'installed') toast('Mehfil has an update — reload to get it');
+          });
+        });
+      })
+      .catch(() => {
+        /* unsupported, or blocked by the user's settings — the app is unaffected */
+      });
   };
 
   /**

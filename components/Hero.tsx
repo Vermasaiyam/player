@@ -18,9 +18,13 @@ export default function Hero() {
   // Opened over a playing song, this is a browse — grabbing the caret would
   // throw a phone keyboard over the shelves the moment you arrived.
   const homeOpen = usePlayer((s) => s.homeOpen);
+  // Nor while a song is playing: on a wide screen these shelves sit beside the
+  // playing song, and a focused box turns Space into a typed space instead of
+  // pause. A phone never shows the two together, so nothing changes there.
+  const hasTracks = usePlayer((s) => s.tracks.length > 0);
 
   return (
-    <div className="mx-auto w-full max-w-xl animate-fade-up px-6 text-center">
+    <div className="mx-auto w-full max-w-xl animate-fade-up px-6 text-center lg:max-w-3xl">
       {/*
         NOTE: there is no "A listening room" eyebrow above the wordmark any
         more. Between it, the wordmark, the Latin "Mehfil", a greeting, a quote
@@ -66,7 +70,7 @@ export default function Hero() {
           open it. The old paste-only input's job (links) is covered by the
           "Open this link" card inside this search. */}
       <div className="mt-7 text-left" data-tour="paste">
-        <SongSearch autoFocus={!homeOpen} />
+        <SongSearch autoFocus={!homeOpen && !hasTracks} />
       </div>
 
       {/* The tagline and the list of services used to be two paragraphs, one

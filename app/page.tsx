@@ -20,6 +20,8 @@ import Feedback from '@/components/Feedback';
 import Footer from '@/components/Footer';
 import AppDownload from '@/components/AppDownload';
 import AppCta from '@/components/AppCta';
+import DesktopBar from '@/components/DesktopBar';
+import { useDesktop, useWide } from '@/lib/useDesktop';
 
 /**
  * The sixteen panels below arrive as their own chunks rather than inside this
@@ -52,6 +54,19 @@ export default function Page() {
   const videoMode = usePlayer((s) => s.videoMode);
   const homeOpen = usePlayer((s) => s.homeOpen);
   /**
+   * THE DESKTOP LAYOUT — Spotify's three columns from 1024px up: the library
+   * on the left, this page's content in the middle, the playing song on the
+   * right, and a player bar along the bottom (<DesktopBar/>). The SAME React
+   * tree serves both layouts; only classes and a few `desktop` branches
+   * differ, because <PlayerHost/> holds the video iframe and moving that
+   * node in the tree would reload it and restart the song (see its notes).
+   * Below 1024px every wrapper here is `display: contents` and nothing about
+   * the phone layout changes.
+   */
+  const desktop = useDesktop();
+  const wide = useWide(); // the right column exists from 1280px
+  const detailOpen = usePlayer((s) => Boolean(s.detailKey || s.artistView));
+  /**
    * Home closes itself when a DIFFERENT queue starts, so picking a playlist
    * from the shelves lands on it playing rather than leaving you looking at
    * the shelves. Pressing the one already playing does not change this key, so
@@ -73,7 +88,7 @@ export default function Page() {
   useEffect(warmPanels, []);
 
   return (
-    <main className="relative flex min-h-[100dvh] flex-col">
+    <main className="relative flex min-h-[100dvh] flex-col lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-2 lg:px-2 xl:grid-cols-[300px_minmax(0,1fr)_360px] 2xl:grid-cols-[330px_minmax(0,1fr)_400px]">
       {/*
         The first thing a keyboard reaches, and invisible until it does. Without
         it, getting to the player means tabbing through the clock, the tour, the
@@ -91,11 +106,27 @@ export default function Page() {
       </a>
       <Backdrop />
       <Announcer />
-      <TopBar />
+      <div className="contents lg:col-span-2 lg:block xl:col-span-3">
+        <TopBar />
+      </div>
+
+      {/* Left column: the library, in place. On a phone this wrapper is
+          `contents` and the sheet inside positions itself. */}
+      <aside className="contents lg:glass lg:sticky lg:top-2 lg:block lg:h-[calc(100dvh-1rem-5.75rem)] lg:min-h-0 lg:overflow-hidden lg:rounded-2xl">
+        <LibrarySheet />
+      </aside>
+
+      {/* Middle column. */}
+      <div className="contents lg:block lg:min-w-0 lg:pb-[6.5rem]">
       {/* After the header, so theater mode reads top to bottom: page header,
           video, then the rest of the page. In listening mode this sits parked
           off-screen, where its position in the order does not matter. */}
       <PlayerHost />
+
+      {/* A playlist or an artist, opened: a full-screen overlay on a phone; on
+          a wide screen it takes the middle column in place of the shelves. */}
+      <PlaylistDetail />
+      <ArtistDetail />
 
       {/* First screen: exactly one viewport tall, so the player is always
           centred and the section below is a deliberate scroll away.
@@ -104,15 +135,17 @@ export default function Page() {
           carries the title, the seek bar, the transport and the volume, so
           rendering this too showed every control twice — plus an empty artwork
           frame, since the picture had moved into the video. */}
-      {!videoMode && (
+      {!videoMode && !(desktop && detailOpen) && (
         <div
           id="player"
           // Focusable only as a skip-link target: a screen reader lands here and
           // reads on from the song, rather than starting again at the top.
           tabIndex={-1}
-          className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 outline-none sm:py-12"
+          className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 outline-none sm:py-12 lg:min-h-0 lg:items-start lg:py-6"
         >
-          {hasTracks && !homeOpen ? <NowPlaying /> : <Hero />}
+          {/* On a wide screen the song lives in the right column, so the
+              middle always shows the shelves — Spotify's home. */}
+          {!desktop && hasTracks && !homeOpen ? <NowPlaying /> : <Hero />}
         </div>
       )}
 
@@ -125,7 +158,7 @@ export default function Page() {
         whole thing, in order, with the playing one marked — and every row taps
         to play. The queue panel still owns reordering; this is the read.
       */}
-      {!videoMode && hasTracks && !homeOpen && (
+      {!videoMode && hasTracks && !homeOpen && !desktop && (
         <div className="relative z-10 px-5 pb-4">
           <NowPlayingShelf full />
         </div>
@@ -147,24 +180,41 @@ export default function Page() {
       <FaqSchema />
       <Feedback />
       <Footer />
+      </div>
+
+      {/* Right column: the playing song — artwork, controls, its list. Only
+          on a wide screen; a phone shows it in the middle instead. */}
+      <aside className="hidden xl:sticky xl:top-2 xl:block xl:h-[calc(100dvh-1rem-5.75rem)] xl:min-h-0 xl:overflow-y-auto xl:overflow-x-hidden xl:rounded-2xl xl:glass xl:py-5">
+        {wide && hasTracks && !videoMode && (
+          <>
+            <NowPlaying />
+            <div className="px-3 pt-4">
+              <NowPlayingShelf />
+            </div>
+          </>
+        )}
+        {wide && !hasTracks && (
+          <p className="px-6 pt-8 text-center text-[0.8125rem] leading-relaxed text-cream-600">
+            Nothing playing yet. Paste a link or pick a playlist and it appears here.
+          </p>
+        )}
+      </aside>
 
       {/* Panels come after the player in DOM order so they layer above theater
           mode at the same z-index. */}
       <Tour />
       <Onboarding />
       <Queue />
-      <LibrarySheet />
       <Insights />
       <Recap />
       <AddToPlaylist />
       <AuthSheet />
       <JamSheet />
       <MergeChoice />
-      <PlaylistDetail />
-      <ArtistDetail />
       <ArtistsSheet />
       <ShareSheet />
       <MiniPlayer />
+      <DesktopBar />
       <Toasts />
       {/* The sticky Android CTA — phone only, and only before a queue
           exists. See components/AppCta.tsx for why it is not in GetAppPrompt. */}
