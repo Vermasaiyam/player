@@ -67,9 +67,9 @@ export const CONTENT_PAGES: ContentPage[] = [
   {
     slug: '/download',
     nav: 'Get the app',
-    title: 'Get Mehfil — Android, Windows and Mac',
+    title: 'Get Mehfil — Android, Mac, Windows and Linux',
     description:
-      'The Android app downloads whole playlists and survives a locked screen; on Windows and Mac it installs as an app from the browser. All free.',
+      'The Android app downloads whole playlists and survives a locked screen; on Mac, Windows and Linux it installs as an app from the browser. All free.',
   },
   {
     slug: '/privacy',

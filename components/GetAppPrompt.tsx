@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { captureInstallPrompt } from '@/lib/installPrompt';
+import { track } from '@/lib/firebase';
+import { MACHINE, type DesktopOs } from '@/lib/deviceOs';
+import {
+  captureInstallPrompt,
+  desktopOs,
+  getInstallPrompt,
+  onInstallPromptChange,
+  showInstallPrompt,
+} from '@/lib/installPrompt';
 
 /**
  * Steer "install" to the right thing for the phone in hand.
@@ -17,18 +25,25 @@ import { captureInstallPrompt } from '@/lib/installPrompt';
  * CONTEXT.md). Safari only — other iOS browsers are WebKit too but cannot add to
  * the Home Screen — and only when not already installed.
  *
- * Desktop is left alone here: an APK is useless there. The Download page
- * offers the browser's own install instead (see InstallDesktop) — the event is
- * caught from this component because it is on every page.
+ * DESKTOP (Mac / Windows / Linux): a slim bar at the top, the twin of the
+ * phone's — "Install Mehfil on your Mac". Where the browser has handed us its
+ * install event (Chrome, Edge, Brave) the button installs on the spot; where
+ * it has not (Safari, Firefox, or not yet) it goes to the Download page, whose
+ * card knows this system's own route. Never inside the installed window, and
+ * never on the Download page itself, where the card is already the whole point.
  */
 const APK_URL = process.env.NEXT_PUBLIC_APK_URL;
 const DISMISS_KEY = 'mehfil.getapp.dismissed';
 
-/** Only iOS is offered from here now — see the Android note in the effect. */
-type Mode = 'ios';
+type Mode = 'ios' | 'desktop';
 
 export default function GetAppPrompt() {
   const [mode, setMode] = useState<Mode | null>(null);
+  const [os, setOs] = useState<DesktopOs | null>(null);
+  // Re-render when the browser's install event arrives, so the button flips
+  // from "open the Download page" to "install right here".
+  const [, bump] = useState(0);
+  useEffect(() => onInstallPromptChange(() => bump((n) => n + 1)), []);
 
   useEffect(() => {
     // Keep the browser's install offer for the Download page's desktop button
@@ -74,6 +89,15 @@ export default function GetAppPrompt() {
     if (isIOS && !standalone) {
       const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
       if (isSafari) setMode('ios');
+      return;
+    }
+
+    // A computer, in a browser tab → offer the desktop app.
+    const mine = desktopOs();
+    if (mine && !standalone && window.location.pathname !== '/download') {
+      setOs(mine);
+      setMode('desktop');
+      track('desktop_install_bar_shown', { os: mine });
     }
   }, []);
 
@@ -87,6 +111,47 @@ export default function GetAppPrompt() {
       /* nothing to do — it just shows again next time */
     }
   };
+
+  const installHere = async () => {
+    track('get_app_click', { target: 'desktop_bar', os, direct: Boolean(getInstallPrompt()) });
+    if (!getInstallPrompt()) {
+      window.location.href = '/download';
+      return;
+    }
+    const ok = await showInstallPrompt();
+    track(ok ? 'desktop_install_accepted' : 'desktop_install_dismissed');
+    if (ok) setMode(null);
+  };
+
+  if (mode === 'desktop' && os) {
+    // Below the header row on a computer, so it covers no pill; a narrow
+    // window falls back to the phone bar's spot at the very top.
+    return (
+      <div className="fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-[5.75rem]">
+        <div className="glass-strong flex w-full max-w-lg items-center gap-3 rounded-full py-2 pl-4 pr-2 shadow-lift">
+          <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-cream-100">
+            Install Mehfil on your {MACHINE[os]} — its own window, free.
+          </span>
+          <button
+            type="button"
+            onClick={() => void installHere()}
+            className="shrink-0 rounded-full bg-cream-50 px-3.5 py-1.5 text-[0.75rem] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.97]"
+          >
+            Install
+          </button>
+          <button
+            onClick={dismiss}
+            aria-label="Not now"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-cream-400 transition hover:text-cream-100"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">

@@ -2,78 +2,118 @@
 
 import { useEffect, useState } from 'react';
 import { track } from '@/lib/firebase';
+import { MACHINE, OS_LABEL, osOrder, type DesktopOs, type InstallWay } from '@/lib/deviceOs';
 import {
   captureInstallPrompt,
-  getInstallPrompt,
+  desktopOs,
+  installWay,
   isStandalone,
   onInstallPromptChange,
   showInstallPrompt,
 } from '@/lib/installPrompt';
 
 /**
- * "Install on this computer" — Mehfil as a desktop app on Windows and Mac, for
- * free, through the browser's own install (the site is a PWA: its own window,
- * a Start menu / Applications entry, a Dock or taskbar icon, and it opens
- * without the browser around it). One click where the browser offers the
- * prompt (Chrome, Edge, Brave); the menu path where it does not; and a plain
- * "you already have it" when this IS the installed window.
+ * "Install on this computer" — Mehfil as a desktop app on Mac, Windows and
+ * Linux, for free, through the browser's own install (the site is a PWA: its
+ * own window, a Start menu / Applications entry, a Dock or taskbar icon, and it
+ * opens without the browser around it).
+ *
+ * The visitor's own system leads: a Mac sees Mac first, Linux sees Linux first,
+ * and the other two sit behind it as tabs. On the machine in hand it is one
+ * click where the browser offers the prompt (Chrome, Edge, Brave), the menu
+ * path where it does not, and a plain "you already have it" when this IS the
+ * installed window. Nothing at all on a phone, where the desktop app is not a
+ * thing that can happen.
  */
-type Way = 'prompt' | 'menu' | 'safari' | 'firefox' | 'installed' | 'phone';
+type Way = InstallWay | 'installed';
+
+const BROWSERS: Record<DesktopOs, string> = {
+  mac: 'Chrome, Edge, Brave or Safari',
+  windows: 'Chrome, Edge or Brave',
+  linux: 'Chrome, Chromium, Edge or Brave',
+};
+
+const OPENS_FROM: Record<DesktopOs, string> = {
+  mac: 'Launchpad or the Dock',
+  windows: 'the Start menu or taskbar',
+  linux: 'your app launcher',
+};
 
 export default function InstallDesktop() {
-  const [way, setWay] = useState<Way | null>(null);
+  const [os, setOs] = useState<DesktopOs | null | undefined>(undefined);
+  const [picked, setPicked] = useState<DesktopOs | null>(null);
+  const [way, setWay] = useState<Way>('menu');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     captureInstallPrompt();
-    const decide = () => {
-      const ua = navigator.userAgent;
-      const phone =
-        /Android|iPhone|iPad|iPod/i.test(ua) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      if (phone) return setWay('phone');
-      if (isStandalone()) return setWay('installed');
-      if (getInstallPrompt()) return setWay('prompt');
-      if (/Firefox/i.test(ua)) return setWay('firefox');
-      if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua)) return setWay('safari');
-      setWay('menu');
-    };
+    const mine = desktopOs();
+    setOs(mine);
+    setPicked(mine ?? 'mac');
+    const decide = () => setWay(isStandalone() ? 'installed' : installWay());
     decide();
     return onInstallPromptChange(decide);
   }, []);
 
-  // Which install route the visitor was shown (prompt button vs menu / Safari /
-  // Firefox text, or "already installed"), once per visit to the page.
+  // Which install route the visitor was shown, once per visit to the page.
   useEffect(() => {
-    if (way && way !== 'phone') track('desktop_install_shown', { way });
-  }, [way]);
+    if (os) track('desktop_install_shown', { way, os });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [os]);
 
-  if (!way || way === 'phone') return null;
+  // Unknown yet, or a phone: the card is not for this device.
+  if (!os || !picked) return null;
 
   const install = async () => {
     setBusy(true);
-    track('get_app_click', { target: 'desktop_pwa' });
+    track('get_app_click', { target: 'desktop_pwa', os });
     const ok = await showInstallPrompt();
     setBusy(false);
     track(ok ? 'desktop_install_accepted' : 'desktop_install_dismissed');
     if (ok) setWay('installed');
   };
 
-  const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
+  const here = picked === os; // the tab for the machine in hand
+  const label = MACHINE[picked];
 
   return (
     <section className="card-3d">
       <div className="glass-strong rounded-2xl p-6 text-center sm:p-8">
         <p className="font-display text-[1.5rem] leading-snug text-cream-50">
-          {way === 'installed' ? 'Mehfil is installed on this computer' : 'Mehfil on your computer'}
+          {way === 'installed' && here ? `Mehfil is installed on this ${label}` : `Mehfil on your ${label}`}
         </p>
         <p className="mx-auto mt-2 max-w-sm text-[0.8125rem] leading-relaxed text-cream-400">
-          {way === 'installed'
-            ? `Open it from ${isMac ? 'Launchpad or the Dock' : 'the Start menu or taskbar'} like any other app.`
-            : 'Windows and Mac. Its own window, its own icon, opens without the browser. Free.'}
+          {way === 'installed' && here
+            ? `Open it from ${OPENS_FROM[picked]} like any other app.`
+            : 'Its own window, its own icon, opens without the browser. Free.'}
         </p>
 
-        {way === 'prompt' && (
+        {/* The three systems, this one first. */}
+        <div className="mt-5 flex flex-wrap justify-center gap-2" role="tablist" aria-label="Operating system">
+          {osOrder(os).map((o) => (
+            <button
+              key={o}
+              type="button"
+              role="tab"
+              aria-selected={o === picked}
+              onClick={() => setPicked(o)}
+              className={`pill ${o === picked ? '!bg-cream-50 !text-ink-900' : ''}`}
+            >
+              {OS_LABEL[o]}
+              {o === os && <span className="text-[0.6875rem] opacity-70">this computer</span>}
+            </button>
+          ))}
+        </div>
+
+        {!here && (
+          <p className="mx-auto mt-5 max-w-md text-[0.8125rem] leading-relaxed text-cream-200">
+            Open <strong className="font-medium text-cream-50">mehfilmusic.vercel.app</strong> in {BROWSERS[picked]} on
+            your {label} and press <em>Install</em> there. There is no file to carry across; the install happens
+            on the machine it is for.
+          </p>
+        )}
+
+        {here && way === 'prompt' && (
           <button
             type="button"
             onClick={() => void install()}
@@ -84,11 +124,11 @@ export default function InstallDesktop() {
               <path d="M12 4v11m0 0 4-4m-4 4-4-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M5 19h14" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
-            {busy ? 'Installing…' : 'Install on this computer'}
+            {busy ? 'Installing…' : `Install on this ${label}`}
           </button>
         )}
 
-        {way === 'menu' && (
+        {here && way === 'menu' && (
           <p className="mx-auto mt-5 max-w-md text-[0.8125rem] leading-relaxed text-cream-200">
             In this browser, install from its menu: in <strong className="font-medium text-cream-50">Chrome</strong> open the
             ⋮ menu → <em>Cast, save and share</em> → <em>Install Mehfil</em>; in{' '}
@@ -97,17 +137,23 @@ export default function InstallDesktop() {
           </p>
         )}
 
-        {way === 'safari' && (
+        {here && way === 'safari' && (
           <p className="mx-auto mt-5 max-w-md text-[0.8125rem] leading-relaxed text-cream-200">
-            In Safari on a Mac (macOS Sonoma or newer): open the <strong className="font-medium text-cream-50">File</strong>{' '}
-            menu → <em>Add to Dock…</em>. Mehfil then opens from the Dock as its own app.
+            {picked === 'mac' ? (
+              <>
+                In Safari (macOS Sonoma or newer): open the <strong className="font-medium text-cream-50">File</strong>{' '}
+                menu → <em>Add to Dock…</em>. Mehfil then opens from the Dock as its own app.
+              </>
+            ) : (
+              <>This browser cannot install sites as apps here. Open this page in {BROWSERS[picked]} and press Install.</>
+            )}
           </p>
         )}
 
-        {way === 'firefox' && (
+        {here && way === 'firefox' && (
           <p className="mx-auto mt-5 max-w-md text-[0.8125rem] leading-relaxed text-cream-200">
-            Firefox cannot install sites as apps. Open this page once in Chrome, Edge or Safari and the install
-            button appears there; the site itself works fine in Firefox.
+            Firefox cannot install sites as apps. Open this page once in {BROWSERS[picked]} and the install button
+            appears there; the site itself works fine in Firefox.
           </p>
         )}
       </div>

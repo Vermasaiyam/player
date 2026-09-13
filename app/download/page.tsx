@@ -1,3 +1,4 @@
+import DeviceOnly from '@/components/DeviceOnly';
 import InstallDesktop from '@/components/InstallDesktop';
 import PageShell, { Points, Section, Steps } from '@/components/PageShell';
 import { APP_EXTRAS } from '@/lib/appExtras';
@@ -33,11 +34,11 @@ const INSTALL = [
 const DESKTOP = [
   {
     title: 'Install from the browser',
-    body: 'Open mehfilmusic.vercel.app in Chrome, Edge or Safari on your computer and press Install. There is no file to download and nothing to unzip.',
+    body: 'Open mehfilmusic.vercel.app in Chrome, Edge, Brave or Safari on your Mac, Windows or Linux computer and press Install. There is no file to download and nothing to unzip.',
   },
   {
     title: 'It gets its own window and icon',
-    body: 'Mehfil appears in the Start menu or Applications, pinned to the taskbar or Dock if you like, and opens without the browser around it. Music keeps playing while you work in other windows.',
+    body: 'Mehfil appears in the Start menu, Applications or your app launcher, pinned to the taskbar or Dock if you like, and opens without the browser around it. Music keeps playing while you work in other windows.',
   },
   {
     title: 'Sign in once, if you want',
@@ -49,12 +50,12 @@ export default function Page() {
   return (
     <PageShell
       slug={SLUG}
-      eyebrow="Android, Windows and Mac"
+      eyebrow="Android, Mac, Windows and Linux"
       heading="Get Mehfil"
       lede="On a phone, the Android app does the six things a browser is simply not allowed to do. On a computer, Mehfil installs as its own app straight from the browser. Both free, and the website keeps working if you would rather not install anything."
     >
-      {/* Desktop first for a visitor on a desktop; the component renders
-          nothing on a phone, where the Android card below is the whole page. */}
+      {/* Desktop first for a visitor on a desktop; the card renders nothing on
+          a phone, where the Android card below is the whole page. */}
       <InstallDesktop />
 
       {APK_URL ? (
@@ -142,7 +143,9 @@ export default function Page() {
         </Section>
       )}
 
-      <Section title="On a Windows or Mac computer" id="desktop">
+      {/* Only on a computer — desktop install steps are noise on a phone. */}
+      <DeviceOnly kind="desktop">
+      <Section title="On a Mac, Windows or Linux computer" id="desktop">
         <Steps items={DESKTOP} />
         <p>
           This is the website installed as an app — the same way Chrome, Edge and Safari
@@ -152,6 +155,7 @@ export default function Page() {
           listening, which a browser is not permitted to do.
         </p>
       </Section>
+      </DeviceOnly>
 
       <Section title="What it does not do" id="limits">
         <p>

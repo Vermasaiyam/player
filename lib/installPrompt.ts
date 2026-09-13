@@ -1,6 +1,7 @@
 'use client';
 
 import { track } from '@/lib/firebase';
+import { desktopOsFrom, installWayFrom, type DesktopOs, type InstallWay } from '@/lib/deviceOs';
 
 /**
  * The browser's own "install this site as an app" offer, caught and kept.
@@ -85,4 +86,16 @@ export function isStandalone(): boolean {
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
+}
+
+/** This machine's desktop OS, or null on a phone or tablet. */
+export function desktopOs(): DesktopOs | null {
+  if (typeof navigator === 'undefined') return null;
+  return desktopOsFrom(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+}
+
+/** How this browser installs the site right now (prompt in hand, or a menu path). */
+export function installWay(): InstallWay {
+  if (typeof navigator === 'undefined') return 'menu';
+  return installWayFrom(navigator.userAgent, Boolean(kept));
 }
