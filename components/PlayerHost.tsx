@@ -209,6 +209,32 @@ export default function PlayerHost() {
     };
   }, []);
 
+  /**
+   * LEAVING VIDEO MODE LEAVES FULLSCREEN WITH IT.
+   *
+   * "Just listen", the desktop bar's toggle and the v/f keys all only flipped
+   * `videoMode`. The browser stayed fullscreen on the stage, which out of video
+   * mode collapses to the parked shell — so the screen went black with the
+   * picture stranded small in a corner, which reads as the button having
+   * failed rather than as having left.
+   *
+   * HERE, NOT ON THE BUTTON THAT WAS REPORTED: four separate controls leave
+   * video mode and every one of them routes through this single state change.
+   * The landscape-phone "Exit full screen" door already called `exitLandscape`
+   * by hand, which is why that one path looked fine.
+   *
+   * In this component rather than in `toggleVideoMode`, because the store is
+   * deliberately free of DOM calls. The stage div is rendered in BOTH modes
+   * (see the return below — it is `aria-hidden`, never unmounted, so the iframe
+   * is never re-parented), so the ref is still live here and the check can name
+   * the exact element instead of exiting whatever happens to be fullscreen.
+   */
+  useEffect(() => {
+    if (!videoMode && stage.current && fullscreenElement() === stage.current) {
+      void exitLandscape();
+    }
+  }, [videoMode]);
+
   const immersive = videoMode && ((sideways && !escaped) || isFullscreen);
 
   /**
