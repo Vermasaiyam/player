@@ -11,8 +11,6 @@ import { Close, Play, Plus, Search, Spinner } from '@/components/icons';
 import { addRecentSearch, removeRecentSearch } from '@/lib/searchHistory';
 import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
-import DailyMixes from '@/components/DailyMixes';
-import RecommendedPlaylists from '@/components/RecommendedPlaylists';
 import { thumbUrl, songTitleKey, artistNames } from '@/lib/format';
 import { searchSaavnClient, searchSaavnListsClient } from '@/lib/saavnSearchClient';
 import type { SaavnListHit } from '@/lib/saavnLists';
@@ -313,15 +311,6 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
               </span>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Nothing typed yet: the auto-made playlists fill the search, so it is
-          a place to browse and not just an empty box. */}
-      {!query.trim() && (
-        <div className="px-1">
-          <DailyMixes />
-          <RecommendedPlaylists limit={6} />
         </div>
       )}
 
