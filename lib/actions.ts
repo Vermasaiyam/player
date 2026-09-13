@@ -9,7 +9,8 @@ import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
 import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
-import { dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp } from '@/lib/dailyMix';
+import { dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
+import type { Genre } from '@/lib/tasteGenres';
 import { POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { readPlayLog } from '@/lib/playLog';
 import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
@@ -2942,19 +2943,7 @@ export async function dailyMixEntry(artist: string): Promise<SavedList | null> {
   if (saved) return saved;
   let hits = await artistSongsClient(name);
   if (!hits.length) hits = await searchSaavnClient(name);
-  const seen = new Set<string>();
-  const songs: OwnTrack[] = [];
-  for (const h of hits) {
-    const k = songTitleKey(h.title);
-    if (!k || seen.has(k)) continue;
-    seen.add(k);
-    songs.push({
-      title: h.title,
-      ...(h.artist ? { artist: h.artist } : {}),
-      ...(h.image ? { art: h.image } : {}),
-      ...(h.seconds ? { seconds: h.seconds } : {}),
-    });
-  }
+  const songs = hitsToSongs(hits);
   if (songs.length < 2) return null; // one song is not a mix
   const tracks = dailyMixOrder(songs, name, dayStamp());
   return {
@@ -2967,36 +2956,106 @@ export async function dailyMixEntry(artist: string): Promise<SavedList | null> {
   };
 }
 
-/**
- * Keep a Daily Mix WITHOUT playing it — the plain Save button on a tile or on
- * the mix's playlist screen. Added to the library as-is (not counted as a
- * play); a mix already there is left alone. False when there was nothing.
- */
-export async function saveDailyMix(artist: string): Promise<boolean> {
-  const entry = await dailyMixEntry(artist);
-  if (!entry) return false;
-  const added = usePlayer.getState().importLists([entry]);
-  if (added) logEvent('daily_mix_save', { count: entry.count });
-  return true;
+/** JioSaavn hits → own-list songs, one per song name, in order. */
+function hitsToSongs(hits: { title: string; artist?: string; image?: string; seconds?: number }[]): OwnTrack[] {
+  const seen = new Set<string>();
+  const out: OwnTrack[] = [];
+  for (const h of hits) {
+    const k = songTitleKey(h.title);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push({
+      title: h.title,
+      ...(h.artist ? { artist: h.artist } : {}),
+      ...(h.image ? { art: h.image } : {}),
+      ...(h.seconds ? { seconds: h.seconds } : {}),
+    });
+  }
+  return out;
 }
 
 /**
- * Open a Daily Mix in the playlist detail screen — its cover, its songs, Play
- * and Shuffle — WITHOUT saving it yet. Pressing Play, Shuffle or a song there
- * goes through openSaved → openOwnList → rememberList, which is the moment the
- * mix lands in "Your playlists" (and syncs). Looking is free; listening keeps
- * it. Resolves false when there was nothing to open.
+ * A Recommended playlist as a playlist — "Best of Punjabi": that genre's lead
+ * artists searched side by side and interleaved, so the list is not one
+ * artist's catalogue but the genre's. The library's copy when already saved,
+ * else a fresh, UNSAVED entry. Null when there is nothing to play.
  */
-export async function openDailyMix(artist: string): Promise<boolean> {
-  const entry = await dailyMixEntry(artist);
-  if (!entry) return false;
+export async function recPlaylistEntry(genre: Genre): Promise<SavedList | null> {
+  const id = recPlaylistId(genre.id);
+  const saved = usePlayer.getState().library.find((l) => l.list === id);
+  if (saved) return saved;
+  const lists = await Promise.all(genre.artists.slice(0, 5).map((a) => searchSaavnClient(a)));
+  // Round-robin across the artists so the top of the list is mixed.
+  const interleaved: (typeof lists)[number] = [];
+  for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) interleaved.push(l[i]);
+  const tracks = hitsToSongs(interleaved).slice(0, 30);
+  if (tracks.length < 2) return null;
+  return {
+    list: id,
+    title: recPlaylistTitle(genre.label),
+    count: tracks.length,
+    savedAt: Date.now(),
+    source: 'own',
+    tracks,
+  };
+}
+
+/**
+ * Open an auto-made playlist (a Daily Mix or a Recommended playlist) in the
+ * playlist detail screen — its cover, its songs, Play and Shuffle — WITHOUT
+ * saving it yet. Pressing Play, Shuffle or a song there goes through openSaved
+ * → openOwnList → rememberList, which is the moment it lands in "Your
+ * playlists" (and syncs). Looking is free; listening keeps it.
+ */
+export function openAutoList(entry: SavedList): void {
   usePlayer.getState().set({
     detailDraft: entry,
     detailKey: entry.list,
     libraryOpen: false,
     artistView: null,
   });
-  logEvent('daily_mix_open', { count: entry.count, saved: usePlayer.getState().library.some((l) => l.list === entry.list) });
+  logEvent('auto_list_open', {
+    kind: entry.list.startsWith('mehfil:rec:') ? 'rec' : 'mix',
+    count: entry.count,
+    saved: usePlayer.getState().library.some((l) => l.list === entry.list),
+  });
+}
+
+/**
+ * Keep an auto-made playlist WITHOUT playing it — the plain Save button on a
+ * tile or on its playlist screen. Added as-is (not counted as a play); one
+ * already there is left alone.
+ */
+export function saveAutoList(entry: SavedList): void {
+  const added = usePlayer.getState().importLists([entry]);
+  if (added) logEvent('auto_list_save', { kind: entry.list.startsWith('mehfil:rec:') ? 'rec' : 'mix', count: entry.count });
+}
+
+export async function openDailyMix(artist: string): Promise<boolean> {
+  const entry = await dailyMixEntry(artist);
+  if (!entry) return false;
+  openAutoList(entry);
+  return true;
+}
+
+export async function saveDailyMix(artist: string): Promise<boolean> {
+  const entry = await dailyMixEntry(artist);
+  if (!entry) return false;
+  saveAutoList(entry);
+  return true;
+}
+
+export async function openRecPlaylist(genre: Genre): Promise<boolean> {
+  const entry = await recPlaylistEntry(genre);
+  if (!entry) return false;
+  openAutoList(entry);
+  return true;
+}
+
+export async function saveRecPlaylist(genre: Genre): Promise<boolean> {
+  const entry = await recPlaylistEntry(genre);
+  if (!entry) return false;
+  saveAutoList(entry);
   return true;
 }
 

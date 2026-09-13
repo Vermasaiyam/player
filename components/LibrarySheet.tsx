@@ -20,6 +20,8 @@ import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
 import ArtistRow from '@/components/ArtistRow';
 import TasteShelf from '@/components/TasteShelf';
+import DailyMixes from '@/components/DailyMixes';
+import RecommendedPlaylists from '@/components/RecommendedPlaylists';
 import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { listShareUrl, performShare } from '@/lib/shareClient';
@@ -302,6 +304,8 @@ export default function LibrarySheet() {
       {/* Recommendations fill the library/search sheet too — so it's never a
           dead end. The shelf hides itself when it has nothing. */}
       <div className="px-1 pb-2">
+        <DailyMixes />
+        <RecommendedPlaylists />
         <TasteShelf />
       </div>
     </Sheet>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dailyMixId, dailyMixOrder, dailyMixTitle, isDailyMix } from './dailyMix.ts';
+import { dailyMixId, dailyMixOrder, dailyMixTitle, isDailyMix, isRecPlaylist, recGenreOrder, recPlaylistId, recPlaylistTitle } from './dailyMix.ts';
 
 test('a mix id is stable, readable, and never collides on an empty slug', () => {
   assert.equal(dailyMixId('Arijit Singh'), 'mehfil:mix:arijit-singh');
@@ -23,4 +23,14 @@ test('the order holds for a day, changes the next, and keeps every song', () => 
   assert.notDeepEqual(today, dailyMixOrder(songs, 'Arijit Singh', 20_001));
   // Two artists on the same day do not share an order either.
   assert.notDeepEqual(today, dailyMixOrder(songs, 'Diljit Dosanjh', 20_000));
+});
+
+test('recommended playlists: their own ids, picked genres first', () => {
+  assert.equal(recPlaylistId('punjabi'), 'mehfil:rec:punjabi');
+  assert.ok(isRecPlaylist('mehfil:rec:punjabi'));
+  assert.ok(!isRecPlaylist(dailyMixId('Punjabi')));
+  assert.equal(recPlaylistTitle('Punjabi'), 'Best of Punjabi');
+  const all = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.deepEqual(recGenreOrder(['c', 'zzz'], all).map((g) => g.id), ['c', 'a', 'b']);
+  assert.deepEqual(recGenreOrder([], all).map((g) => g.id), ['a', 'b', 'c']);
 });

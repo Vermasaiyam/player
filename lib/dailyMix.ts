@@ -71,3 +71,29 @@ export function dailyMixOrder<T>(tracks: T[], artist: string, day: number): T[] 
   }
   return out;
 }
+
+/**
+ * Recommended playlists — the OTHER auto-made kind, one per genre ("Best of
+ * Punjabi"), built from that genre's artists. A different section from the
+ * per-artist Daily Mixes; same open / save / sync rules, own id prefix.
+ */
+export const REC_PREFIX = 'mehfil:rec:';
+
+export function recPlaylistId(genreId: string): string {
+  return REC_PREFIX + genreId;
+}
+
+export function isRecPlaylist(list: string): boolean {
+  return list.startsWith(REC_PREFIX);
+}
+
+export function recPlaylistTitle(genreLabel: string): string {
+  return `Best of ${genreLabel.trim()}`;
+}
+
+/** Genres with the listener's picked ones first, then the rest in seed order. */
+export function recGenreOrder<T extends { id: string }>(picked: string[], all: T[]): T[] {
+  const first = picked.map((id) => all.find((g) => g.id === id)).filter((g): g is T => Boolean(g));
+  const rest = all.filter((g) => !picked.includes(g.id));
+  return [...first, ...rest];
+}
