@@ -38,6 +38,35 @@
     @apply bg-gold-500/30 text-cream-50;
   }
 
+  /* The desktop APP (installed, its own window): hairline scrollbars on every
+     column and panel, the way Spotify's read — Windows' 17px grey bars cut the
+     dark surface in two. A browser tab keeps the browser's own. */
+  @media (display-mode: standalone) and (min-width: 1024px) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(247, 243, 234, 0.16) transparent;
+    }
+    *:hover {
+      scrollbar-color: rgba(247, 243, 234, 0.28) transparent;
+    }
+    /* Safari (Add to Dock) has no scrollbar-width yet; it reads these. */
+    *::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    *::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    *::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: rgba(247, 243, 234, 0.16);
+    }
+    *::-webkit-scrollbar-thumb:hover {
+      background: rgba(247, 243, 234, 0.28);
+    }
+  }
+
   :focus-visible {
     @apply outline-none ring-2 ring-gold-400/70 ring-offset-2 ring-offset-ink-900;
   }

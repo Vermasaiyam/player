@@ -121,7 +121,7 @@ export default function LibrarySheet() {
       </div>
 
       <div className="px-1">
-        <Stats />
+        <Stats narrow={desktop} />
       </div>
 
       {/* Artists to explore — habits first, then taste, then a genre fallback,

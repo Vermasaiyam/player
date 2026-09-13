@@ -41,7 +41,7 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="flex items-center gap-3">
-      <span className={`w-11 shrink-0 text-right tabular-nums text-cream-400 ${label}`}>
+      <span className={`min-w-11 shrink-0 text-right tabular-nums text-cream-400 ${label}`}>
         {fmtTime(shown)}
       </span>
       <input
@@ -73,7 +73,7 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
         onPointerCancel={() => setScrub(null)}
         onBlur={() => setScrub(null)}
       />
-      <span className={`w-11 shrink-0 tabular-nums text-cream-400 ${label}`}>
+      <span className={`min-w-11 shrink-0 tabular-nums text-cream-400 ${label}`}>
         {known ? fmtTime(duration) : '--:--'}
       </span>
     </div>

@@ -106,7 +106,7 @@ export default function Page() {
       </a>
       <Backdrop />
       <Announcer />
-      <div className="contents desk:col-span-2 desk:block wide:col-span-3">
+      <div className="contents desk:col-span-2 desk:block desk:pb-3 wide:col-span-3">
         <TopBar />
       </div>
 

@@ -17,7 +17,9 @@ import type { InsightsStats } from '@/lib/insights';
  * Hidden until there is something to show: a row of zeroes on a first visit is
  * an empty dashboard, not a welcome.
  */
-export default function Stats() {
+/** `narrow`: two columns whatever the window width — for the desktop app's
+ *  300px library column, where four cards squeezed the words to letters. */
+export default function Stats({ narrow = false }: { narrow?: boolean } = {}) {
   const library = usePlayer((s) => s.library);
   const user = usePlayer((s) => s.user);
   const set = usePlayer((s) => s.set);
@@ -65,7 +67,7 @@ export default function Stats() {
 
   return (
     <section className="animate-fade-up mt-8" aria-label="Your listening">
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <dl className={`grid grid-cols-2 gap-2 ${narrow ? '' : 'sm:grid-cols-4'}`}>
         {cells.map(([label, value]) => (
           <div key={label} className="glass min-w-0 rounded-2xl px-2.5 py-3 text-center">
             {/*
