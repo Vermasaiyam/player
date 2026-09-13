@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, GENRES } from '@/lib/tasteGenres';
-import { thumbUrl } from '@/lib/format';
+import { artistNames, thumbUrl } from '@/lib/format';
 import { artistCandidates, type ArtistCircle } from '@/lib/artistCircles';
 
 /**
@@ -49,10 +49,12 @@ export function artistSources(
   songs: Parameters<typeof recentSongs>[0],
   taste: { genres: string[]; artists: string[] } | null,
 ) {
+  // A song's credit is often several names ("Anirudh Ravichander, Singer
+  // Prabha"); each becomes its own artist, or a Daily Mix tile would carry the
+  // whole credit and a search for it would find nothing.
   const played: ArtistCircle[] = [];
   for (const e of recentSongs(songs)) {
-    const a = e.a?.trim();
-    if (a) played.push({ name: a, art: e.u || thumbUrl(e.v) });
+    for (const name of artistNames(e.a)) played.push({ name, art: e.u || thumbUrl(e.v) });
   }
   return {
     recent: recentArtists.filter((r) => r.name.trim()),
