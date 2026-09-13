@@ -192,6 +192,11 @@ export default function Page() {
           </a>
           . A correction goes up rather than an argument.
         </p>
+        <p>
+          Mehfil is run by Saiyam Verma, an individual in Meerut, India — not a company.
+          Anything on this page, including a request to see or delete what is held about
+          you, goes to that same address and is answered by a person.
+        </p>
       </Section>
 
       <Section title="Getting your data out, or gone" id="remove">

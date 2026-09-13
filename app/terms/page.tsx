@@ -163,7 +163,7 @@ export default function Page() {
           >
             vermasaiyam9@gmail.com
           </a>
-          . Mehfil is run by an individual, not a company.
+          . Mehfil is run by Saiyam Verma, an individual in Meerut, India, not a company.
         </p>
         <p className="mt-6 text-[0.75rem] text-cream-600">Last updated: {UPDATED}</p>
       </Section>

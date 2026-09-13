@@ -120,8 +120,8 @@ export default function Footer() {
             Saiyam Verma
           </p>
           <p className="mt-1.5 max-w-[24rem] text-[0.75rem] leading-relaxed text-cream-600">
-            Built Mehfil. Open to collaborating, or to a conversation about any of it —
-            write to{' '}
+            Built Mehfil, from Meerut, India. Open to collaborating, or to a conversation
+            about any of it — write to{' '}
             <a
               href="mailto:vermasaiyam9@gmail.com"
               className="text-cream-400 underline decoration-white/20 underline-offset-4 hover:text-cream-200"
