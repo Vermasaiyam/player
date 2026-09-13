@@ -78,6 +78,13 @@ export const CONTENT_PAGES: ContentPage[] = [
     description:
       'No database of what you listen to, nothing sold, no advertising. What stays on your device, what leaves it, who sees it — and what has not been audited.',
   },
+  {
+    slug: '/terms',
+    nav: 'Terms',
+    title: 'Terms of use',
+    description:
+      'What you can expect from Mehfil and what it expects from you: free personal use, no guarantees, and where the music it plays actually comes from.',
+  },
 ];
 
 /** The page at `slug`, or undefined. */

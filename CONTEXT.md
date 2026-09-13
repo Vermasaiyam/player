@@ -442,3 +442,9 @@ Full setup instructions live in [README.md](README.md).
   Inter and Instrument Serif together, for the six glyphs of महफ़िल. It still
   loads, just off the critical path, and `display: swap` means the wordmark
   paints immediately in the platform's own Devanagari font first.
+- `/terms` is a content page like any other: registered in `lib/pages.ts`, which
+  is what puts it in the sitemap, the footer and the cross-links — there is no
+  second list to update. It is written the same way as `/privacy`: plain
+  language, no borrowed boilerplate, and no promise a free one-person project
+  cannot keep. Mehfil hosts no music and says so there; if that ever stops being
+  true, or it starts charging, change the page in the same commit.
