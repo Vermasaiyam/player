@@ -448,3 +448,13 @@ Full setup instructions live in [README.md](README.md).
   language, no borrowed boilerplate, and no promise a free one-person project
   cannot keep. Mehfil hosts no music and says so there; if that ever stops being
   true, or it starts charging, change the page in the same commit.
+- The Android CTA lives in `components/AppCta.tsx`, not in `GetAppPrompt`.
+  GetAppPrompt's Android branch only appeared when Chrome fired
+  `beforeinstallprompt` — which it does at its own discretion, and not at all
+  once the PWA is installed — so the offer was invisible to most Android
+  visitors. GetAppPrompt still swallows that event (killing Chrome's own
+  mini-infobar, which would offer to install the *website*) and still owns the
+  iOS Add-to-Home-Screen nudge. **Both share one dismiss key**, so a single "not
+  now" silences both; keep it that way if either moves. The bar is `sm:hidden`,
+  hides once a queue exists (the MiniPlayer owns the bottom then), and sits at
+  `z-30` so it stays UNDER the sheets rather than floating over an open dialog.

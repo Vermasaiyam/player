@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { track } from '@/lib/firebase';
 import { captureInstallPrompt } from '@/lib/installPrompt';
 
 /**
@@ -25,7 +24,8 @@ import { captureInstallPrompt } from '@/lib/installPrompt';
 const APK_URL = process.env.NEXT_PUBLIC_APK_URL;
 const DISMISS_KEY = 'mehfil.getapp.dismissed';
 
-type Mode = 'android' | 'ios';
+/** Only iOS is offered from here now — see the Android note in the effect. */
+type Mode = 'ios';
 
 export default function GetAppPrompt() {
   const [mode, setMode] = useState<Mode | null>(null);
@@ -53,12 +53,19 @@ export default function GetAppPrompt() {
       (navigator as Navigator & { standalone?: boolean }).standalone === true ||
       window.matchMedia('(display-mode: standalone)').matches;
 
-    // Android + a published APK → steer to the real app, swallowing the PWA prompt.
+    /**
+     * Android: swallow Chrome's own install offer, and OFFER NOTHING HERE.
+     *
+     * `preventDefault` still kills the mini-infobar, which would otherwise
+     * invite people to install the WEBSITE now that a real app exists. What it
+     * no longer does is decide whether the Android CTA appears — that event
+     * fires at Chrome's discretion and not at all once the PWA is installed, so
+     * gating on it hid the offer from most of the phones it was meant for.
+     * <AppCta/> makes that offer instead, from the bottom of the home screen,
+     * and shares this component's dismiss key so one "not now" covers both.
+     */
     if (isAndroid && APK_URL) {
-      const onPrompt = (e: Event) => {
-        e.preventDefault();
-        setMode('android');
-      };
+      const onPrompt = (e: Event) => e.preventDefault();
       window.addEventListener('beforeinstallprompt', onPrompt);
       return () => window.removeEventListener('beforeinstallprompt', onPrompt);
     }
@@ -84,35 +91,15 @@ export default function GetAppPrompt() {
   return (
     <div className="fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
       <div className="glass-strong flex w-full max-w-md items-center gap-3 rounded-full py-2 pl-4 pr-2 shadow-lift">
-        {mode === 'android' ? (
-          <>
-            <span className="flex-1 text-[0.8125rem] text-cream-100">
-              Get the real Mehfil app
-            </span>
-            <a
-              href={APK_URL}
-              onClick={() => {
-                // The web→app conversion event: pair with the app's own
-                // first_open (auto) to see how many site visitors got the app.
-                track('get_app_click', { target: 'apk' });
-                dismiss();
-              }}
-              className="rounded-full bg-cream-50 px-4 py-1.5 text-[0.8125rem] font-semibold text-ink-900 transition hover:bg-white active:scale-[0.98]"
-            >
-              Install
-            </a>
-          </>
-        ) : (
-          <span className="flex flex-1 items-center gap-1 text-[0.8125rem] text-cream-100">
-            Add Mehfil to your Home Screen — tap
-            {/* the iOS Share glyph, so the instruction points at the real button */}
-            <svg viewBox="0 0 24 24" className="mx-0.5 inline h-4 w-4 shrink-0" fill="none" stroke="currentColor" aria-label="Share">
-              <path d="M12 15V4m0 0 3.5 3.5M12 4 8.5 7.5" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M7 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18.5 11H17" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            then “Add to Home Screen”.
-          </span>
-        )}
+        <span className="flex flex-1 items-center gap-1 text-[0.8125rem] text-cream-100">
+          Add Mehfil to your Home Screen — tap
+          {/* the iOS Share glyph, so the instruction points at the real button */}
+          <svg viewBox="0 0 24 24" className="mx-0.5 inline h-4 w-4 shrink-0" fill="none" stroke="currentColor" aria-label="Share">
+            <path d="M12 15V4m0 0 3.5 3.5M12 4 8.5 7.5" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M7 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18.5 11H17" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          then “Add to Home Screen”.
+        </span>
         <button
           onClick={dismiss}
           aria-label="Not now"

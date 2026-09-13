@@ -19,6 +19,7 @@ import FaqSchema from '@/components/FaqSchema';
 import Feedback from '@/components/Feedback';
 import Footer from '@/components/Footer';
 import AppDownload from '@/components/AppDownload';
+import AppCta from '@/components/AppCta';
 
 /**
  * The sixteen panels below arrive as their own chunks rather than inside this
@@ -165,6 +166,9 @@ export default function Page() {
       <ShareSheet />
       <MiniPlayer />
       <Toasts />
+      {/* The sticky Android CTA — phone only, and only before a queue
+          exists. See components/AppCta.tsx for why it is not in GetAppPrompt. */}
+      <AppCta />
       <Lyrics />
       <Crossfade />
       <DebugLog />
