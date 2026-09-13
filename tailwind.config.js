@@ -3,6 +3,13 @@ module.exports = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // The desktop APP only — the site installed as a PWA (its own window, no
+      // browser around it). A wide browser tab keeps the ordinary page.
+      screens: {
+        desk: { raw: '(display-mode: standalone) and (min-width: 1024px)' },
+        wide: { raw: '(display-mode: standalone) and (min-width: 1280px)' },
+        wide2: { raw: '(display-mode: standalone) and (min-width: 1536px)' },
+      },
       colors: {
         ink: {
           900: '#07070A',

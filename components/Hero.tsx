@@ -24,7 +24,7 @@ export default function Hero() {
   const hasTracks = usePlayer((s) => s.tracks.length > 0);
 
   return (
-    <div className="mx-auto w-full max-w-xl animate-fade-up px-6 text-center lg:max-w-3xl">
+    <div className="mx-auto w-full max-w-xl animate-fade-up px-6 text-center desk:max-w-3xl">
       {/*
         NOTE: there is no "A listening room" eyebrow above the wordmark any
         more. Between it, the wordmark, the Latin "Mehfil", a greeting, a quote

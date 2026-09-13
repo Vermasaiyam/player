@@ -107,7 +107,7 @@ export default function TopBar() {
         {trackCount > 0 && (
           <button
             type="button"
-            className="pill lg:hidden"
+            className="pill desk:hidden"
             aria-pressed={homeOpen}
             {...labelled(homeOpen ? 'Back to the song' : 'Home, without stopping the music')}
             // Also leave theater mode: the whole home/shelves area is gated behind
@@ -125,7 +125,7 @@ export default function TopBar() {
 
         <button
           type="button"
-          className="pill lg:hidden"
+          className="pill desk:hidden"
           aria-expanded={libraryOpen}
           // The word beside the icon is `hidden sm:inline`, so on a phone this
           // is an icon and nothing else — with no name at all for a screen

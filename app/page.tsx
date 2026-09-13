@@ -88,7 +88,7 @@ export default function Page() {
   useEffect(warmPanels, []);
 
   return (
-    <main className="relative flex min-h-[100dvh] flex-col lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-2 lg:px-2 xl:grid-cols-[300px_minmax(0,1fr)_360px] 2xl:grid-cols-[330px_minmax(0,1fr)_400px]">
+    <main className="relative flex min-h-[100dvh] flex-col desk:grid desk:grid-cols-[300px_minmax(0,1fr)] desk:grid-rows-[auto_1fr] desk:items-start desk:gap-x-2 desk:px-2 wide:grid-cols-[300px_minmax(0,1fr)_360px] wide2:grid-cols-[330px_minmax(0,1fr)_400px]">
       {/*
         The first thing a keyboard reaches, and invisible until it does. Without
         it, getting to the player means tabbing through the clock, the tour, the
@@ -106,18 +106,18 @@ export default function Page() {
       </a>
       <Backdrop />
       <Announcer />
-      <div className="contents lg:col-span-2 lg:block xl:col-span-3">
+      <div className="contents desk:col-span-2 desk:block wide:col-span-3">
         <TopBar />
       </div>
 
       {/* Left column: the library, in place. On a phone this wrapper is
           `contents` and the sheet inside positions itself. */}
-      <aside className="contents lg:glass lg:sticky lg:top-2 lg:block lg:h-[calc(100dvh-1rem-5.75rem)] lg:min-h-0 lg:overflow-hidden lg:rounded-2xl">
+      <aside className="contents desk:glass desk:sticky desk:top-2 desk:block desk:h-[calc(100dvh-1rem-5.75rem)] desk:min-h-0 desk:overflow-hidden desk:rounded-2xl">
         <LibrarySheet />
       </aside>
 
       {/* Middle column. */}
-      <div className="contents lg:block lg:min-w-0 lg:pb-[6.5rem]">
+      <div className="contents desk:block desk:min-w-0 desk:pb-[6.5rem]">
       {/* After the header, so theater mode reads top to bottom: page header,
           video, then the rest of the page. In listening mode this sits parked
           off-screen, where its position in the order does not matter. */}
@@ -141,7 +141,7 @@ export default function Page() {
           // Focusable only as a skip-link target: a screen reader lands here and
           // reads on from the song, rather than starting again at the top.
           tabIndex={-1}
-          className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 outline-none sm:py-12 lg:min-h-0 lg:items-start lg:py-6"
+          className="relative z-10 flex min-h-[calc(100dvh-140px)] flex-1 items-center justify-center py-8 outline-none sm:py-12 desk:min-h-0 desk:items-start desk:py-6"
         >
           {/* On a wide screen the song lives in the right column, so the
               middle always shows the shelves — Spotify's home. */}
@@ -184,7 +184,7 @@ export default function Page() {
 
       {/* Right column: the playing song — artwork, controls, its list. Only
           on a wide screen; a phone shows it in the middle instead. */}
-      <aside className="hidden xl:sticky xl:top-2 xl:block xl:h-[calc(100dvh-1rem-5.75rem)] xl:min-h-0 xl:overflow-y-auto xl:overflow-x-hidden xl:rounded-2xl xl:glass xl:py-5">
+      <aside className="hidden wide:sticky wide:top-2 wide:block wide:h-[calc(100dvh-1rem-5.75rem)] wide:min-h-0 wide:overflow-y-auto wide:overflow-x-hidden wide:rounded-2xl wide:glass wide:py-5">
         {wide && hasTracks && !videoMode && (
           <>
             <NowPlaying />
