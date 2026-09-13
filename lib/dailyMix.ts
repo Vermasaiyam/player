@@ -97,3 +97,17 @@ export function recGenreOrder<T extends { id: string }>(picked: string[], all: T
   const rest = all.filter((g) => !picked.includes(g.id));
   return [...first, ...rest];
 }
+
+/**
+ * One cover artist per genre, no two the same: the first of a genre's artists
+ * not already fronting an earlier genre — Bollywood and Romance both lead with
+ * Arijit Singh, and two tiles wearing one face read as a duplicate.
+ */
+export function coverArtists<T extends { artists: string[] }>(genres: T[]): string[] {
+  const used = new Set<string>();
+  return genres.map((g) => {
+    const pick = g.artists.find((a) => !used.has(a.toLowerCase())) ?? g.artists[0] ?? '';
+    used.add(pick.toLowerCase());
+    return pick;
+  });
+}

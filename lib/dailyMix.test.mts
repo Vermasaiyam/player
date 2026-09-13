@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dailyMixId, dailyMixOrder, dailyMixTitle, isDailyMix, isRecPlaylist, recGenreOrder, recPlaylistId, recPlaylistTitle } from './dailyMix.ts';
+import { coverArtists, dailyMixId, dailyMixOrder, dailyMixTitle, isDailyMix, isRecPlaylist, recGenreOrder, recPlaylistId, recPlaylistTitle } from './dailyMix.ts';
 
 test('a mix id is stable, readable, and never collides on an empty slug', () => {
   assert.equal(dailyMixId('Arijit Singh'), 'mehfil:mix:arijit-singh');
@@ -33,4 +33,13 @@ test('recommended playlists: their own ids, picked genres first', () => {
   const all = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   assert.deepEqual(recGenreOrder(['c', 'zzz'], all).map((g) => g.id), ['c', 'a', 'b']);
   assert.deepEqual(recGenreOrder([], all).map((g) => g.id), ['a', 'b', 'c']);
+});
+
+test('each genre fronts a different artist for its cover', () => {
+  const picks = coverArtists([
+    { artists: ['Arijit Singh', 'Pritam'] },
+    { artists: ['Arijit Singh', 'Atif Aslam'] },
+    { artists: ['Arijit Singh'] }, // nothing else left — keeps its own lead
+  ]);
+  assert.deepEqual(picks, ['Arijit Singh', 'Atif Aslam', 'Arijit Singh']);
 });
