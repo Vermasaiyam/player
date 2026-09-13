@@ -66,10 +66,10 @@ export const CONTENT_PAGES: ContentPage[] = [
   },
   {
     slug: '/download',
-    nav: 'Android app',
-    title: 'Mehfil for Android — playlists that play offline',
+    nav: 'Get the app',
+    title: 'Get Mehfil — Android, Windows and Mac',
     description:
-      'Download a whole playlist, play it with no signal, and every song survives a locked screen. Free, and the website works without installing anything.',
+      'The Android app downloads whole playlists and survives a locked screen; on Windows and Mac it installs as an app from the browser. All free.',
   },
   {
     slug: '/privacy',

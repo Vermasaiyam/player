@@ -1,3 +1,4 @@
+import InstallDesktop from '@/components/InstallDesktop';
 import PageShell, { Points, Section, Steps } from '@/components/PageShell';
 import { APP_EXTRAS } from '@/lib/appExtras';
 import { pageMeta } from '@/lib/pages';
@@ -29,14 +30,33 @@ const INSTALL = [
   },
 ];
 
+const DESKTOP = [
+  {
+    title: 'Install from the browser',
+    body: 'Open mehfilmusic.vercel.app in Chrome, Edge or Safari on your computer and press Install. There is no file to download and nothing to unzip.',
+  },
+  {
+    title: 'It gets its own window and icon',
+    body: 'Mehfil appears in the Start menu or Applications, pinned to the taskbar or Dock if you like, and opens without the browser around it. Music keeps playing while you work in other windows.',
+  },
+  {
+    title: 'Sign in once, if you want',
+    body: 'Your saved playlists follow you from the phone app or the website. Remove it like any other app.',
+  },
+];
+
 export default function Page() {
   return (
     <PageShell
       slug={SLUG}
-      eyebrow="For your phone"
-      heading="Mehfil for Android"
-      lede="Everything the website does, plus the six things a browser is simply not allowed to do. Free, and the website keeps working if you would rather not install anything."
+      eyebrow="Android, Windows and Mac"
+      heading="Get Mehfil"
+      lede="On a phone, the Android app does the six things a browser is simply not allowed to do. On a computer, Mehfil installs as its own app straight from the browser. Both free, and the website keeps working if you would rather not install anything."
     >
+      {/* Desktop first for a visitor on a desktop; the component renders
+          nothing on a phone, where the Android card below is the whole page. */}
+      <InstallDesktop />
+
       {APK_URL ? (
         <section className="card-3d">
           <div className="glass-strong rounded-2xl p-6 text-center sm:p-8">
@@ -121,6 +141,17 @@ export default function Page() {
           </p>
         </Section>
       )}
+
+      <Section title="On a Windows or Mac computer" id="desktop">
+        <Steps items={DESKTOP} />
+        <p>
+          This is the website installed as an app — the same way Chrome, Edge and Safari
+          install any site that is built for it — so there is no separate download, no
+          installer to trust, and it updates itself whenever the site does. Everything the
+          website plays, it plays; what it cannot do is download songs for offline
+          listening, which a browser is not permitted to do.
+        </p>
+      </Section>
 
       <Section title="What it does not do" id="limits">
         <p>

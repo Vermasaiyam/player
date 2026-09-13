@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { track } from '@/lib/firebase';
+import { captureInstallPrompt } from '@/lib/installPrompt';
 
 /**
  * Steer "install" to the right thing for the phone in hand.
@@ -17,8 +18,9 @@ import { track } from '@/lib/firebase';
  * CONTEXT.md). Safari only — other iOS browsers are WebKit too but cannot add to
  * the Home Screen — and only when not already installed.
  *
- * Desktop is left alone: an APK is useless there, and the manifest stays
- * installable from the browser menu for a web-only user who wants the window.
+ * Desktop is left alone here: an APK is useless there. The Download page
+ * offers the browser's own install instead (see InstallDesktop) — the event is
+ * caught from this component because it is on every page.
  */
 const APK_URL = process.env.NEXT_PUBLIC_APK_URL;
 const DISMISS_KEY = 'mehfil.getapp.dismissed';
@@ -29,6 +31,9 @@ export default function GetAppPrompt() {
   const [mode, setMode] = useState<Mode | null>(null);
 
   useEffect(() => {
+    // Keep the browser's install offer for the Download page's desktop button
+    // — it fires once, early, on whichever page was opened first.
+    captureInstallPrompt();
     let dismissed = false;
     try {
       dismissed = localStorage.getItem(DISMISS_KEY) === '1';
