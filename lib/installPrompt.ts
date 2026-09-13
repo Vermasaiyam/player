@@ -1,5 +1,7 @@
 'use client';
 
+import { track } from '@/lib/firebase';
+
 /**
  * The browser's own "install this site as an app" offer, caught and kept.
  *
@@ -34,11 +36,19 @@ export function captureInstallPrompt(): void {
     // desktop (it is small and honest there).
     kept = e as InstallPromptEvent;
     notify();
+    // The browser judged this device installable — the top of the desktop funnel.
+    track('desktop_install_offered');
   });
   window.addEventListener('appinstalled', () => {
     kept = null;
     notify();
+    // Fires for OUR button and for the address-bar icon / browser menu alike.
+    track('desktop_installed');
   });
+  // Every launch of the installed window: how many people actually use it.
+  if (isStandalone() && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    track('desktop_app_open');
+  }
 }
 
 export function getInstallPrompt(): InstallPromptEvent | null {

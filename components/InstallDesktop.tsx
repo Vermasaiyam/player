@@ -42,13 +42,20 @@ export default function InstallDesktop() {
     return onInstallPromptChange(decide);
   }, []);
 
+  // Which install route the visitor was shown (prompt button vs menu / Safari /
+  // Firefox text, or "already installed"), once per visit to the page.
+  useEffect(() => {
+    if (way && way !== 'phone') track('desktop_install_shown', { way });
+  }, [way]);
+
   if (!way || way === 'phone') return null;
 
   const install = async () => {
     setBusy(true);
+    track('get_app_click', { target: 'desktop_pwa' });
     const ok = await showInstallPrompt();
     setBusy(false);
-    track('get_app_click', { target: 'desktop_pwa', accepted: ok });
+    track(ok ? 'desktop_install_accepted' : 'desktop_install_dismissed');
     if (ok) setWay('installed');
   };
 
