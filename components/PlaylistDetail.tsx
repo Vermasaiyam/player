@@ -7,7 +7,7 @@ import { openSaved, openSong } from '@/lib/actions';
 import { isOwnList } from '@/lib/ownLists';
 import { thumbUrl } from '@/lib/format';
 import { caps } from '@/lib/device';
-import { Pause, Play, Share, Shuffle } from '@/components/icons';
+import { Check, Pause, Play, Plus, Share, Shuffle } from '@/components/icons';
 import { PanelSongRow, PlaylistCover, songsForList, type PanelSong } from '@/components/HomeShelves';
 import { labelled } from '@/lib/labelled';
 
@@ -38,7 +38,10 @@ export default function PlaylistDetail() {
   const draft = usePlayer((s) => s.detailDraft);
   const open = key !== null;
   // The library's copy, else the unsaved draft opened to look at (a Daily Mix).
-  const list = library.find((l) => l.list === key) ?? (draft && draft.list === key ? draft : undefined);
+  const kept = library.find((l) => l.list === key);
+  const list = kept ?? (draft && draft.list === key ? draft : undefined);
+  // A draft has a plain Save button too — keeping a mix without playing it.
+  const draftShown = !!list && !kept;
   // "This list is the one playing." Usually the key matches — but a mix (or a
   // list synced from another device) can carry a slightly different key format
   // (RDMM vs RD, etc.), so also treat it as active when the live queue's title
@@ -240,6 +243,17 @@ export default function PlaylistDetail() {
               >
                 <Share />
               </button>
+              {(draftShown || (draft && draft.list === key)) && (
+                <button
+                  type="button"
+                  disabled={!draftShown}
+                  onClick={() => list && usePlayer.getState().importLists([list])}
+                  {...labelled(draftShown ? 'Save to your playlists' : 'Saved to your playlists')}
+                  className={`icon-btn h-11 w-11 text-[1.25rem] ${draftShown ? 'text-cream-200' : 'text-gold-400'}`}
+                >
+                  {draftShown ? <Plus /> : <Check />}
+                </button>
+              )}
             </div>
 
             {/* Songs */}

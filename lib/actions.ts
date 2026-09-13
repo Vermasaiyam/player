@@ -2968,6 +2968,19 @@ export async function dailyMixEntry(artist: string): Promise<SavedList | null> {
 }
 
 /**
+ * Keep a Daily Mix WITHOUT playing it — the plain Save button on a tile or on
+ * the mix's playlist screen. Added to the library as-is (not counted as a
+ * play); a mix already there is left alone. False when there was nothing.
+ */
+export async function saveDailyMix(artist: string): Promise<boolean> {
+  const entry = await dailyMixEntry(artist);
+  if (!entry) return false;
+  const added = usePlayer.getState().importLists([entry]);
+  if (added) logEvent('daily_mix_save', { count: entry.count });
+  return true;
+}
+
+/**
  * Open a Daily Mix in the playlist detail screen — its cover, its songs, Play
  * and Shuffle — WITHOUT saving it yet. Pressing Play, Shuffle or a song there
  * goes through openSaved → openOwnList → rememberList, which is the moment the
