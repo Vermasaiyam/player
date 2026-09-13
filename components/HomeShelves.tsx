@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { likedSongs, MIXES_ID, recentSongs, usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { ON_REPEAT_ID, openSong, playRecommended, recommendedList } from '@/lib/actions';
 import { readSongs } from '@/lib/songIndex';
 import { readPlayLog } from '@/lib/playLog';
 import { RECAP_MIN_SONGS } from '@/lib/insights';
 import { Heart, List, More, Pause, Play, Plus, Share, Shuffle } from '@/components/icons';
+import MenuPanel from '@/components/MenuPanel';
 import { RowMenu } from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
 
@@ -464,6 +465,7 @@ export function PanelSongRow({
   onPlay: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
   const appendTracks = usePlayer((s) => s.appendTracks);
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const set = usePlayer((s) => s.set);
@@ -477,22 +479,6 @@ export function PanelSongRow({
     ...(song.art ? { art: song.art } : {}),
   };
   const close = () => setMenuOpen(false);
-
-  // A user scroll closes the menu — otherwise it floats away from its row as
-  // the list moves. Listen for the GESTURE (wheel/touch), not the `scroll`
-  // event: opening a menu near the bottom auto-scrolls it into view, and a
-  // plain `scroll` listener would fire on that and close the menu the instant
-  // it opened — which is exactly why the last row's menu would not open.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = () => setMenuOpen(false);
-    window.addEventListener('wheel', close, true);
-    window.addEventListener('touchmove', close, true);
-    return () => {
-      window.removeEventListener('wheel', close, true);
-      window.removeEventListener('touchmove', close, true);
-    };
-  }, [menuOpen]);
 
   return (
     <li className="group relative">
@@ -534,6 +520,7 @@ export function PanelSongRow({
       </button>
 
       <button
+        ref={menuBtn}
         type="button"
         onClick={() => setMenuOpen((v) => !v)}
         {...labelled(`More options for ${song.title}`)}
@@ -542,11 +529,12 @@ export function PanelSongRow({
         <More className="text-[0.9rem]" />
       </button>
 
-      {menuOpen && (
-        <>
-          {/* Click-away catcher. */}
-          <button type="button" aria-hidden className="fixed inset-0 z-40 cursor-default" onClick={close} tabIndex={-1} />
-          <div className="absolute right-2 top-11 z-50 w-52 overflow-hidden rounded-xl bg-ink-800 py-1 shadow-xl ring-1 ring-white/10">
+      <MenuPanel
+        anchorRef={menuBtn}
+        open={menuOpen}
+        onClose={close}
+        label={`Options for ${song.title}`}
+      >
             <MenuRow
               icon={<List className="text-[0.8125rem]" />}
               label="Add to queue"
@@ -579,9 +567,7 @@ export function PanelSongRow({
                 close();
               }}
             />
-          </div>
-        </>
-      )}
+      </MenuPanel>
     </li>
   );
 }

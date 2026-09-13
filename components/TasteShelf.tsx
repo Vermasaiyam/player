@@ -7,6 +7,7 @@ import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
 import { Heart, List, More, Plus, Share } from '@/components/icons';
+import MenuPanel from '@/components/MenuPanel';
 import { labelled } from '@/lib/labelled';
 import { songTitleKey } from '@/lib/format';
 import type { Track } from '@/store/player';
@@ -200,21 +201,10 @@ function SeedShelf({
  */
 export function RowMenu({ track }: { track: Track }) {
   const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
   const appendTracks = usePlayer((s) => s.appendTracks);
   const set = usePlayer((s) => s.set);
   const close = () => setOpen(false);
-
-  // A user scroll/gesture closes the menu (it would otherwise float off its row).
-  useEffect(() => {
-    if (!open) return;
-    const c = () => setOpen(false);
-    window.addEventListener('wheel', c, true);
-    window.addEventListener('touchmove', c, true);
-    return () => {
-      window.removeEventListener('wheel', c, true);
-      window.removeEventListener('touchmove', c, true);
-    };
-  }, [open]);
 
   const asOwnTrack = () => ({
     ...(track.id ? { id: track.id } : {}),
@@ -243,6 +233,7 @@ export function RowMenu({ track }: { track: Track }) {
   return (
     <span className="relative mr-1">
       <button
+        ref={btn}
         type="button"
         onClick={() => setOpen((v) => !v)}
         {...labelled(`More options for ${track.title}`)}
@@ -250,17 +241,12 @@ export function RowMenu({ track }: { track: Track }) {
       >
         <More className="text-[0.9rem]" />
       </button>
-      {open && (
-        <>
-          <button type="button" aria-hidden className="fixed inset-0 z-40 cursor-default" onClick={close} tabIndex={-1} />
-          <div className="absolute right-0 top-10 z-50 w-52 overflow-hidden rounded-xl bg-ink-800 py-1 shadow-xl ring-1 ring-white/10">
-            <MenuRow icon={<List className="text-[0.8125rem]" />} label="Add to queue" onClick={() => { appendTracks([track]); close(); }} />
-            <MenuRow icon={<Heart className="text-[0.8125rem]" />} label="Add to liked" onClick={() => { void addToLiked(); close(); }} />
-            <MenuRow icon={<Plus className="text-[0.8125rem]" />} label="Add to playlist" onClick={() => { void addToPlaylist(); close(); }} />
-            <MenuRow icon={<Share className="text-[0.8125rem]" />} label="Share" onClick={() => { set({ shareOpen: 'song', shareSong: asOwnTrack() }); close(); }} />
-          </div>
-        </>
-      )}
+      <MenuPanel anchorRef={btn} open={open} onClose={close} label={`Options for ${track.title}`}>
+        <MenuRow icon={<List className="text-[0.8125rem]" />} label="Add to queue" onClick={() => { appendTracks([track]); close(); }} />
+        <MenuRow icon={<Heart className="text-[0.8125rem]" />} label="Add to liked" onClick={() => { void addToLiked(); close(); }} />
+        <MenuRow icon={<Plus className="text-[0.8125rem]" />} label="Add to playlist" onClick={() => { void addToPlaylist(); close(); }} />
+        <MenuRow icon={<Share className="text-[0.8125rem]" />} label="Share" onClick={() => { set({ shareOpen: 'song', shareSong: asOwnTrack() }); close(); }} />
+      </MenuPanel>
     </span>
   );
 }
