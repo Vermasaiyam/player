@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, GENRES } from '@/lib/tasteGenres';
 import { thumbUrl } from '@/lib/format';
-import { dedupeArtists, type ArtistCircle } from '@/lib/artistCircles';
+import { artistCandidates, type ArtistCircle } from '@/lib/artistCircles';
 
 /**
  * A circular artist avatar — the song cover when known, else a letter tile — so
@@ -43,6 +43,26 @@ export function ArtistCover({ img, label, size }: { img?: string; label: string;
  * Tapping one opens that artist's songs. Hides while empty so it never leaves a
  * dead gap.
  */
+/** The raw candidate lists for artistCandidates, from the store's state. */
+export function artistSources(
+  recentArtists: ArtistCircle[],
+  songs: Parameters<typeof recentSongs>[0],
+  taste: { genres: string[]; artists: string[] } | null,
+) {
+  const played: ArtistCircle[] = [];
+  for (const e of recentSongs(songs)) {
+    const a = e.a?.trim();
+    if (a) played.push({ name: a, art: e.u || thumbUrl(e.v) });
+  }
+  return {
+    recent: recentArtists.filter((r) => r.name.trim()),
+    played,
+    tasteArtists: taste?.artists ?? [],
+    tasteGenreArtists: (taste?.genres ?? []).flatMap((id) => genreById(id)?.artists ?? []),
+    genreLeads: GENRES.filter((g) => g.artists.length).map((g) => g.artists[0]),
+  };
+}
+
 export default function ArtistRow() {
   const songs = usePlayer((s) => s.songs);
   const taste = usePlayer((s) => s.taste);
@@ -51,22 +71,12 @@ export default function ArtistRow() {
 
   // Candidates in priority order — artists just searched/opened first (so a
   // fresh search shows at once), then habits (with a cover), taste, genre
-  // artists, then one artist per genre as a never-empty fallback; dedupeArtists
-  // keeps the first of each name (so a played/recent cover beats an art-less seed).
-  const artists = useMemo(() => {
-    const cands: ArtistCircle[] = [];
-    for (const r of recentArtists) if (r.name.trim()) cands.push({ name: r.name, art: r.art });
-    for (const e of recentSongs(songs)) {
-      const a = e.a?.trim();
-      if (a) cands.push({ name: a, art: e.u || thumbUrl(e.v) });
-    }
-    for (const a of taste?.artists ?? []) cands.push({ name: a });
-    for (const id of taste?.genres ?? []) {
-      for (const a of genreById(id)?.artists ?? []) cands.push({ name: a });
-    }
-    for (const g of GENRES) if (g.artists.length) cands.push({ name: g.artists[0] });
-    return dedupeArtists(cands, 12);
-  }, [songs, taste, recentArtists]);
+  // artists, then one artist per genre as a never-empty fallback. The same
+  // waterfall makes the Daily Mixes (artistCandidates).
+  const artists = useMemo(
+    () => artistCandidates(artistSources(recentArtists, songs, taste), 12),
+    [songs, taste, recentArtists],
+  );
   if (!artists.length) return null;
 
   return (

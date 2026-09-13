@@ -23,3 +23,34 @@ export function dedupeArtists(cands: ArtistCircle[], limit: number): ArtistCircl
   }
   return out;
 }
+
+/**
+ * The artist waterfall behind "Artists for you" AND the Daily Mixes — one
+ * order, so the mixes are made of the same artists the row shows:
+ *   1. artists just searched / opened, then artists this device plays (with a
+ *      song cover) — even a single play counts;
+ *   2. the onboarding taste artists, then the picked genres' artists;
+ *   3. one lead artist per genre, so a brand-new listener is never left empty.
+ * Mirrors the app's PlayerController.artistCircles.
+ */
+export function artistCandidates(
+  src: {
+    recent: ArtistCircle[];
+    played: ArtistCircle[];
+    tasteArtists: string[];
+    tasteGenreArtists: string[];
+    genreLeads: string[];
+  },
+  limit: number,
+): ArtistCircle[] {
+  return dedupeArtists(
+    [
+      ...src.recent,
+      ...src.played,
+      ...src.tasteArtists.map((name) => ({ name })),
+      ...src.tasteGenreArtists.map((name) => ({ name })),
+      ...src.genreLeads.map((name) => ({ name })),
+    ],
+    limit,
+  );
+}

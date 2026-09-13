@@ -1,4 +1,4 @@
-import { shuffleSignature, usePlayer, type SavedList, type Track } from '@/store/player';
+import { shuffleSignature, usePlayer, type OwnTrack, type SavedList, type Track } from '@/store/player';
 import { recycleShuffle, shuffleExhausted } from '@/lib/shuffle';
 import { fetchMeta } from '@/lib/meta';
 import { importSharedFromUrl } from '@/lib/playlistBundle';
@@ -8,7 +8,8 @@ import { track as logEvent, markOpen } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
-import { searchSaavnClient } from '@/lib/saavnSearchClient';
+import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
+import { dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp } from '@/lib/dailyMix';
 import { POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { readPlayLog } from '@/lib/playLog';
 import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
@@ -2921,6 +2922,49 @@ export function playTasteTracks(tracks: Track[], startIndex = 0, title = 'Made f
   // The new song plays now; a prepared manual queue keeps following it.
   usePlayer.getState().injectManualQueue();
   kickVirtualPlayback(at);
+}
+
+/**
+ * Play one Daily Mix — and KEEP it. The artist's catalogue, in today's order,
+ * is saved as an own playlist under a stable id (lib/dailyMix) before it plays,
+ * so a mix someone listens to lands in "Your playlists", syncs to the account,
+ * and reopens without a search. Playing it again refreshes the songs to
+ * today's order (name, pin and place in the library survive — rememberList
+ * merges). The queue carries the list's id, so its songs are never swept into
+ * "Mixes". Resolves false when the artist has nothing to play.
+ */
+export async function playDailyMix(artist: string): Promise<boolean> {
+  const name = artist.trim();
+  if (!name) return false;
+  let hits = await artistSongsClient(name);
+  if (!hits.length) hits = await searchSaavnClient(name);
+  const seen = new Set<string>();
+  const songs: OwnTrack[] = [];
+  for (const h of hits) {
+    const k = songTitleKey(h.title);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    songs.push({
+      title: h.title,
+      ...(h.artist ? { artist: h.artist } : {}),
+      ...(h.image ? { art: h.image } : {}),
+      ...(h.seconds ? { seconds: h.seconds } : {}),
+    });
+  }
+  if (songs.length < 2) return false; // one song is not a mix
+  const tracks = dailyMixOrder(songs, name, dayStamp());
+  const entry: SavedList = {
+    list: dailyMixId(name),
+    title: dailyMixTitle(name),
+    count: tracks.length,
+    savedAt: Date.now(),
+    source: 'own',
+    tracks,
+  };
+  usePlayer.getState().set({ unlocked: true });
+  await openOwnList(entry, true); // remembers it in the library, then plays
+  logEvent('daily_mix_play', { count: tracks.length });
+  return true;
 }
 
 export function playRecommended(startIndex = 0, shuffle = false): boolean {

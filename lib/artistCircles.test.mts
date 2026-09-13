@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeArtists } from './artistCircles.ts';
+import { artistCandidates, dedupeArtists } from './artistCircles.ts';
 
 test('keeps first of each name; a played cover beats a later art-less seed', () => {
   const out = dedupeArtists(
@@ -21,4 +21,29 @@ test('drops empty names and caps at the limit in priority order', () => {
   assert.equal(out.length, 12);
   assert.equal(out[0].name, 'A0');
   assert.equal(out[11].name, 'A11');
+});
+
+test('candidates: habits first, then taste, then genre leads — never empty', () => {
+  const out = artistCandidates(
+    {
+      recent: [{ name: 'Divine' }],
+      played: [{ name: 'Arijit Singh', art: 'a.jpg' }],
+      tasteArtists: ['Arijit Singh', 'Shreya Ghoshal'],
+      tasteGenreArtists: ['Diljit Dosanjh'],
+      genreLeads: ['Taylor Swift', 'Kumar Sanu'],
+    },
+    4,
+  );
+  assert.deepEqual(out, [
+    { name: 'Divine' },
+    { name: 'Arijit Singh', art: 'a.jpg' },
+    { name: 'Shreya Ghoshal' },
+    { name: 'Diljit Dosanjh' },
+  ]);
+  // A brand-new listener: nothing but the genre leads, and still a full set.
+  const fresh = artistCandidates(
+    { recent: [], played: [], tasteArtists: [], tasteGenreArtists: [], genreLeads: ['A', 'B', 'C'] },
+    6,
+  );
+  assert.deepEqual(fresh.map((a) => a.name), ['A', 'B', 'C']);
 });
