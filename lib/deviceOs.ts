@@ -3,12 +3,13 @@
  * shared by the install bar, the Download page and the desktop card, so all
  * three agree about what "this device" is.
  */
-export type DesktopOs = 'mac' | 'windows' | 'linux';
+export type DesktopOs = 'mac' | 'windows' | 'linux' | 'unix';
 
 export const OS_LABEL: Record<DesktopOs, string> = {
   mac: 'Mac',
   windows: 'Windows',
   linux: 'Linux',
+  unix: 'Unix',
 };
 
 /** The machine, in a sentence: "on your Mac", "on your Windows PC". */
@@ -16,11 +17,12 @@ export const MACHINE: Record<DesktopOs, string> = {
   mac: 'Mac',
   windows: 'Windows PC',
   linux: 'Linux machine',
+  unix: 'Unix machine',
 };
 
 /** Every desktop OS, with [first] moved to the front — the visitor's own machine leads. */
 export function osOrder(first: DesktopOs | null): DesktopOs[] {
-  const all: DesktopOs[] = ['mac', 'windows', 'linux'];
+  const all: DesktopOs[] = ['mac', 'windows', 'linux', 'unix'];
   return first ? [first, ...all.filter((o) => o !== first)] : all;
 }
 
@@ -35,7 +37,23 @@ export function desktopOsFrom(ua: string, platform: string, maxTouchPoints: numb
     return maxTouchPoints > 1 ? null : 'mac';
   }
   if (/Win/i.test(platform) || /Windows/i.test(ua)) return 'windows';
-  if (/Linux|X11|CrOS/i.test(platform) || /Linux|X11|CrOS/i.test(ua)) return 'linux';
+
+  /**
+   * THE UNIXES GO BEFORE THE LINUX TEST, NOT AFTER.
+   *
+   * Every BSD ships X11 in its user agent, so the `X11` branch below would
+   * happily call a FreeBSD box "Linux" if it were reached first. Solaris and
+   * AIX are worse off still: they match nothing at all, so they used to fall
+   * through to `null` — and null means "this is a phone" to every caller, which
+   * left a real desktop with no install offer on the page.
+   */
+  const both = `${platform} ${ua}`;
+  if (/FreeBSD|OpenBSD|NetBSD|DragonFly|SunOS|Solaris|AIX|HP-?UX|Irix/i.test(both)) {
+    return 'unix';
+  }
+  // ChromeOS stays under Linux on purpose: it installs sites exactly the way
+  // desktop Chrome does, which is all this label is used to decide.
+  if (/Linux|X11|CrOS|Ubuntu|Fedora|Debian/i.test(both)) return 'linux';
   return null;
 }
 
@@ -52,4 +70,26 @@ export function installWayFrom(ua: string, hasPrompt: boolean): InstallWay {
   if (/Firefox/i.test(ua)) return 'firefox';
   if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR|Brave/i.test(ua)) return 'safari';
   return 'menu';
+}
+
+/** The device in hand, for deciding which install to lead with. */
+export type DeviceKind = 'android' | 'ios' | 'desktop' | 'other';
+
+/**
+ * Which install this device can actually accept.
+ *
+ * `other` is a real answer, not a shrug: the classifier refuses to guess, and
+ * DeviceOnly decides what to show such a visitor (the Android section, which is
+ * what the page assumed for everyone before it could tell). Keeping that
+ * decision at the point of use means this never has to lie about a device.
+ *
+ * iPadOS 13+ sends a desktop Mac user agent on purpose, so the touch-point
+ * count is the only thing separating an iPad from a MacBook — and an iPad shown
+ * the APK is the worst version of this page, since iOS cannot sideload at all.
+ */
+export function deviceKindFrom(ua: string, platform: string, maxTouchPoints: number): DeviceKind {
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(platform) && maxTouchPoints > 1)) return 'ios';
+  if (desktopOsFrom(ua, platform, maxTouchPoints)) return 'desktop';
+  return 'other';
 }

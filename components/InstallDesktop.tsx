@@ -31,12 +31,16 @@ const BROWSERS: Record<DesktopOs, string> = {
   mac: 'Chrome, Edge, Brave or Safari',
   windows: 'Chrome, Edge or Brave',
   linux: 'Chrome, Chromium, Edge or Brave',
+  // BSD, Solaris and friends run the same Chromium builds; Firefox cannot
+  // install a site as an app on any platform, so it is left out everywhere.
+  unix: 'Chrome, Chromium or Brave',
 };
 
 const OPENS_FROM: Record<DesktopOs, string> = {
   mac: 'Launchpad or the Dock',
   windows: 'the Start menu or taskbar',
   linux: 'your app launcher',
+  unix: 'your app launcher',
 };
 
 export default function InstallDesktop() {
