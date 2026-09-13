@@ -1,7 +1,14 @@
 'use client';
 
 import { track } from '@/lib/firebase';
-import { desktopOsFrom, installWayFrom, type DesktopOs, type InstallWay } from '@/lib/deviceOs';
+import {
+  desktopOsFrom,
+  deviceKindFrom,
+  installWayFrom,
+  type DesktopOs,
+  type DeviceKind,
+  type InstallWay,
+} from '@/lib/deviceOs';
 
 /**
  * The browser's own "install this site as an app" offer, caught and kept.
@@ -86,6 +93,12 @@ export function isStandalone(): boolean {
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
+}
+
+/** Android, iOS, a computer, or something we cannot place. */
+export function deviceKind(): DeviceKind {
+  if (typeof navigator === 'undefined') return 'other';
+  return deviceKindFrom(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
 }
 
 /** This machine's desktop OS, or null on a phone or tablet. */
