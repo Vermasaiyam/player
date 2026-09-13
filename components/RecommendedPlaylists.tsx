@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { usePlayer } from '@/store/player';
+import { usePhone } from '@/lib/useDesktop';
 import { GENRES } from '@/lib/tasteGenres';
 import { fnv1a, recGenreOrder, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { openRecPlaylist, saveRecPlaylist } from '@/lib/actions';
@@ -18,6 +19,7 @@ import AutoPlaylistRow, { type AutoTile } from '@/components/AutoPlaylistRow';
 export default function RecommendedPlaylists({ limit = 8, vertical = false }: { limit?: number; vertical?: boolean }) {
   const taste = usePlayer((s) => s.taste);
   const library = usePlayer((s) => s.library);
+  const phone = usePhone();
 
   const genres = useMemo(() => recGenreOrder(taste?.genres ?? [], GENRES).slice(0, limit), [taste, limit]);
   const tiles = useMemo<AutoTile[]>(
@@ -41,6 +43,9 @@ export default function RecommendedPlaylists({ limit = 8, vertical = false }: { 
       savedKeys={savedKeys}
       wide
       vertical={vertical}
+      // On a phone the stacked grid shows five, then "N more" — a wide window
+      // has room for the whole set.
+      collapsedCount={vertical && phone ? 5 : undefined}
       onOpen={async (t) => {
         const g = byKey(t.key);
         return g ? openRecPlaylist(g) : false;

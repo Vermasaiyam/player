@@ -39,3 +39,8 @@ export function useDesktop(): boolean {
 export function useWide(): boolean {
   return useMedia(WIDE_QUERY);
 }
+
+/** A phone-width window (under Tailwind's `sm`, 640px) — whatever it is running in. */
+export function usePhone(): boolean {
+  return useMedia('(max-width: 639px)');
+}

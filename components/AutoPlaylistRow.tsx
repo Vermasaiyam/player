@@ -30,6 +30,7 @@ export default function AutoPlaylistRow({
   onSave,
   wide = false,
   vertical = false,
+  collapsedCount,
 }: {
   title: string;
   tiles: AutoTile[];
@@ -41,9 +42,18 @@ export default function AutoPlaylistRow({
   /** A two-column grid that scrolls with the page instead of a sideways row
    *  (the home's Recommended playlists). */
   vertical?: boolean;
+  /** Vertical only: show this many, then an "N more" tile that unfolds the
+   *  rest, with a "Show less" to fold them back. */
+  collapsedCount?: number;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   if (!tiles.length) return null;
+
+  // Folded: the first few and an "N more" tile in the next cell.
+  const folding = vertical && collapsedCount !== undefined && tiles.length > collapsedCount;
+  const shown = folding && !expanded ? tiles.slice(0, collapsedCount) : tiles;
+  const hidden = tiles.length - shown.length;
 
   const run = async (tile: AutoTile, fn: (t: AutoTile) => Promise<unknown>) => {
     if (busy) return;
@@ -64,7 +74,7 @@ export default function AutoPlaylistRow({
         {title}
       </h2>
       <div className={vertical ? 'grid grid-cols-2 gap-3 sm:grid-cols-3' : 'flex gap-3 overflow-x-auto pb-1 no-scrollbar'}>
-        {tiles.map((tile) => {
+        {shown.map((tile) => {
           const mine = savedKeys.has(tile.key);
           const working = busy === tile.key;
           return (
@@ -127,7 +137,34 @@ export default function AutoPlaylistRow({
             </div>
           );
         })}
+        {folding && !expanded && (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            aria-label={`Show ${hidden} more`}
+            className={`${w} min-w-0 text-left`}
+          >
+            <span
+              className={`grid ${h} ${w} place-items-center rounded-xl border border-dashed border-white/15 bg-white/[0.04] text-center transition hover:bg-white/[0.08]`}
+            >
+              <span>
+                <span className="block text-2xl font-black text-cream-50">+{hidden}</span>
+                <span className="block text-[0.71875rem] font-medium uppercase tracking-[0.14em] text-cream-400">more</span>
+              </span>
+            </span>
+            <span className="mt-1.5 block truncate px-0.5 text-[0.8125rem] font-medium text-cream-100">
+              {hidden} more {hidden === 1 ? 'playlist' : 'playlists'}
+            </span>
+          </button>
+        )}
       </div>
+      {folding && expanded && (
+        <div className="mt-3 flex justify-center">
+          <button type="button" onClick={() => setExpanded(false)} className="pill">
+            Show less
+          </button>
+        </div>
+      )}
     </section>
   );
 }
