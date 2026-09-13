@@ -35,8 +35,10 @@ export default function PlaylistDetail() {
   const toggleShuffle = usePlayer((s) => s.toggleShuffle);
   const user = usePlayer((s) => s.user);
 
+  const draft = usePlayer((s) => s.detailDraft);
   const open = key !== null;
-  const list = library.find((l) => l.list === key);
+  // The library's copy, else the unsaved draft opened to look at (a Daily Mix).
+  const list = library.find((l) => l.list === key) ?? (draft && draft.list === key ? draft : undefined);
   // "This list is the one playing." Usually the key matches — but a mix (or a
   // list synced from another device) can carry a slightly different key format
   // (RDMM vs RD, etc.), so also treat it as active when the live queue's title

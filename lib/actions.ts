@@ -2650,7 +2650,11 @@ export function openSong(song: { id: string; title: string; list: string }): voi
     return;
   }
 
-  const entry = state.library.find((l) => l.list === song.list);
+  // The library's copy — or the unsaved list open in the detail screen (a Daily
+  // Mix being looked at): playing one of its songs is what saves it.
+  const entry =
+    state.library.find((l) => l.list === song.list) ??
+    (state.detailDraft?.list === song.list ? state.detailDraft : undefined);
   if (!entry) {
     // Its playlist is no longer kept. Play the song by itself rather than doing
     // nothing, which is the one outcome nobody wants from a search — and only
@@ -2925,17 +2929,17 @@ export function playTasteTracks(tracks: Track[], startIndex = 0, title = 'Made f
 }
 
 /**
- * Play one Daily Mix — and KEEP it. The artist's catalogue, in today's order,
- * is saved as an own playlist under a stable id (lib/dailyMix) before it plays,
- * so a mix someone listens to lands in "Your playlists", syncs to the account,
- * and reopens without a search. Playing it again refreshes the songs to
- * today's order (name, pin and place in the library survive — rememberList
- * merges). The queue carries the list's id, so its songs are never swept into
- * "Mixes". Resolves false when the artist has nothing to play.
+ * A Daily Mix as a playlist: the artist's catalogue in today's order
+ * (lib/dailyMix), under the mix's stable id. The library's copy when the mix
+ * is already saved — that one is the listener's, with their edits — else a
+ * fresh, UNSAVED entry. Null when the artist has fewer than two songs.
  */
-export async function playDailyMix(artist: string): Promise<boolean> {
+export async function dailyMixEntry(artist: string): Promise<SavedList | null> {
   const name = artist.trim();
-  if (!name) return false;
+  if (!name) return null;
+  const id = dailyMixId(name);
+  const saved = usePlayer.getState().library.find((l) => l.list === id);
+  if (saved) return saved;
   let hits = await artistSongsClient(name);
   if (!hits.length) hits = await searchSaavnClient(name);
   const seen = new Set<string>();
@@ -2951,19 +2955,35 @@ export async function playDailyMix(artist: string): Promise<boolean> {
       ...(h.seconds ? { seconds: h.seconds } : {}),
     });
   }
-  if (songs.length < 2) return false; // one song is not a mix
+  if (songs.length < 2) return null; // one song is not a mix
   const tracks = dailyMixOrder(songs, name, dayStamp());
-  const entry: SavedList = {
-    list: dailyMixId(name),
+  return {
+    list: id,
     title: dailyMixTitle(name),
     count: tracks.length,
     savedAt: Date.now(),
     source: 'own',
     tracks,
   };
-  usePlayer.getState().set({ unlocked: true });
-  await openOwnList(entry, true); // remembers it in the library, then plays
-  logEvent('daily_mix_play', { count: tracks.length });
+}
+
+/**
+ * Open a Daily Mix in the playlist detail screen — its cover, its songs, Play
+ * and Shuffle — WITHOUT saving it yet. Pressing Play, Shuffle or a song there
+ * goes through openSaved → openOwnList → rememberList, which is the moment the
+ * mix lands in "Your playlists" (and syncs). Looking is free; listening keeps
+ * it. Resolves false when there was nothing to open.
+ */
+export async function openDailyMix(artist: string): Promise<boolean> {
+  const entry = await dailyMixEntry(artist);
+  if (!entry) return false;
+  usePlayer.getState().set({
+    detailDraft: entry,
+    detailKey: entry.list,
+    libraryOpen: false,
+    artistView: null,
+  });
+  logEvent('daily_mix_open', { count: entry.count, saved: usePlayer.getState().library.some((l) => l.list === entry.list) });
   return true;
 }
 

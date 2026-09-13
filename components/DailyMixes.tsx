@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { artistCandidates } from '@/lib/artistCircles';
 import { dailyMixId } from '@/lib/dailyMix';
-import { playDailyMix } from '@/lib/actions';
+import { openDailyMix } from '@/lib/actions';
 import { artistSources } from '@/components/ArtistRow';
 
 /**
@@ -15,9 +15,10 @@ import { artistSources } from '@/components/ArtistRow';
  * Tiles cost nothing (cover = a song you played, or a monogram); the songs are
  * fetched when a mix is tapped, in a day-stable order (lib/dailyMix).
  *
- * TAPPING ONE SAVES IT: the mix becomes an own playlist in "Your playlists"
- * (see playDailyMix), marked here with a tick so the row says which mixes are
- * already yours.
+ * TAPPING ONE OPENS IT — the playlist detail screen, songs and all, like any
+ * playlist. Listening is what SAVES it: Play, Shuffle or a song from there
+ * makes the mix an own playlist in "Your playlists" (see openDailyMix), marked
+ * here with a tick so the row says which mixes are already yours.
  */
 export default function DailyMixes() {
   const songs = usePlayer((s) => s.songs);
@@ -34,11 +35,11 @@ export default function DailyMixes() {
 
   const saved = new Set(library.map((l) => l.list));
 
-  const play = async (artist: string) => {
+  const open = async (artist: string) => {
     if (busy) return;
     setBusy(artist);
     try {
-      await playDailyMix(artist);
+      await openDailyMix(artist);
     } finally {
       setBusy(null);
     }
@@ -56,9 +57,9 @@ export default function DailyMixes() {
             <button
               key={mix.name}
               type="button"
-              onClick={() => void play(mix.name)}
+              onClick={() => void open(mix.name)}
               disabled={busy === mix.name}
-              aria-label={`Play Daily Mix ${i + 1}, ${mix.name}${mine ? ' (in your playlists)' : ''}`}
+              aria-label={`Open Daily Mix ${i + 1}, ${mix.name}${mine ? ' (in your playlists)' : ''}`}
               className="group w-36 shrink-0 text-left disabled:opacity-70"
             >
               <span className="relative block h-36 w-36 overflow-hidden rounded-xl bg-white/[0.06]">

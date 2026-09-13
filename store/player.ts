@@ -345,6 +345,10 @@ type State = {
   setCanvasEnabled: (on: boolean) => void;
   /** The library key of the playlist whose full detail screen is open, or null. */
   detailKey: string | null;
+  /** A playlist shown in the detail screen that is NOT (yet) in the library —
+   *  a Daily Mix someone opened to look at. Playing it is what saves it.
+   *  Session-only, never persisted. */
+  detailDraft: SavedList | null;
   /** The artist whose songs overlay is open, or null. Session-only (like
    *  detailKey) — never persisted. */
   artistView: string | null;
@@ -670,6 +674,7 @@ export const usePlayer = create<State & Actions>()(
       crossfadeSeconds: 6,
       canvasEnabled: true,
       detailKey: null,
+      detailDraft: null,
       artistView: null,
       artistsOf: null,
       connectorSeed: null,
