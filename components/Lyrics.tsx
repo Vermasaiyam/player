@@ -121,7 +121,6 @@ export default function Lyrics() {
         artist: track.artist,
         cover,
         lines: pickedLines(),
-        color: tone,
       });
       const payload = { title: title ?? 'Mehfil', text: `${shareText()}\nListen on Mehfil`, url: songShareUrl(track.id) };
       if (card) await shareCardImage(card.blob, payload, 'lyrics');
