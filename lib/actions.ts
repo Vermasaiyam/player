@@ -10,7 +10,7 @@ import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/l
 import { songTitleKey } from '@/lib/format';
 import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
 import { dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
-import type { Genre } from '@/lib/tasteGenres';
+import { genreQueries, type Genre } from '@/lib/tasteGenres';
 import { POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { readPlayLog } from '@/lib/playLog';
 import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
@@ -2975,17 +2975,20 @@ function hitsToSongs(hits: { title: string; artist?: string; image?: string; sec
 }
 
 /**
- * A Recommended playlist as a playlist — "Best of Punjabi": that genre's lead
- * artists searched side by side and interleaved, so the list is not one
- * artist's catalogue but the genre's. The library's copy when already saved,
+ * A Recommended playlist as a playlist — "Best of Punjabi": the genre's own
+ * search terms run side by side and interleaved, so the list is the genre's,
+ * not one artist's catalogue. The library's copy when already saved,
  * else a fresh, UNSAVED entry. Null when there is nothing to play.
  */
 export async function recPlaylistEntry(genre: Genre): Promise<SavedList | null> {
   const id = recPlaylistId(genre.id);
   const saved = usePlayer.getState().library.find((l) => l.list === id);
   if (saved) return saved;
-  const lists = await Promise.all(genre.artists.slice(0, 5).map((a) => searchSaavnClient(a)));
-  // Round-robin across the artists so the top of the list is mixed.
+  // The genre's OWN search terms (bhajan, qawwali, 90s hits…), not its artists'
+  // names: an artist search returns their popular film songs, which is how
+  // "Best of Devotional" filled with Bollywood romance.
+  const lists = await Promise.all(genreQueries(genre).map((q) => searchSaavnClient(q)));
+  // Round-robin across the searches so the top of the list is mixed.
   const interleaved: (typeof lists)[number] = [];
   for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) interleaved.push(l[i]);
   const tracks = hitsToSongs(interleaved).slice(0, 30);

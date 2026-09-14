@@ -41,3 +41,44 @@ export const GENRES: Genre[] = [
 export const POPULAR_SEEDS = ['trending', 'top hits', 'Arijit Singh', 'Diljit Dosanjh', 'party'];
 
 export const genreById = (id: string): Genre | undefined => GENRES.find((g) => g.id === id);
+
+/**
+ * The searches a genre's "Best of" playlist is built from. A bare artist name
+ * returns that artist's most POPULAR songs — Kailash Kher's and Hariharan's are
+ * film romances — so "Best of Devotional" came back full of Bollywood love songs.
+ * These are the genre's own words on JioSaavn (bhajan, qawwali, 90s hits…), with
+ * an artist only where the name IS the genre. Same list in both apps.
+ */
+export const GENRE_QUERIES: Record<string, string[]> = {
+  bollywood: ['bollywood hits', 'latest hindi songs', 'hindi top 50', 'bollywood dance hits', 'Arijit Singh hits'],
+  punjabi: ['punjabi hits', 'new punjabi songs', 'punjabi party songs', 'Diljit Dosanjh hits', 'AP Dhillon'],
+  romance: ['romantic hindi songs', 'hindi love songs', 'bollywood romantic hits', 'Arijit Singh romantic', 'romantic duets hindi'],
+  pop: ['top pop hits', 'english pop songs', 'billboard hits', 'Taylor Swift', 'The Weeknd'],
+  hiphop: ['desi hip hop', 'hindi rap songs', 'Divine rap', 'Seedhe Maut', 'gully rap'],
+  nineties: ['90s hindi hits', '90s bollywood romantic', 'Kumar Sanu hits', 'Alka Yagnik Udit Narayan', '90s evergreen hindi'],
+  indie: ['indie hindi songs', 'Prateek Kuhad', 'Anuv Jain', 'indian indie pop', 'The Local Train'],
+  devotional: ['bhajan', 'aarti', 'Hanuman Chalisa', 'Krishna bhajan', 'Shiv bhajan'],
+  sufi: ['sufi songs', 'qawwali', 'Nusrat Fateh Ali Khan qawwali', 'Rahat Fateh Ali Khan sufi', 'Abida Parveen'],
+  dance: ['party songs hindi', 'edm hits', 'bollywood party songs', 'dance hits', 'Nucleya'],
+  rock: ['rock hits', 'hindi rock songs', 'Coldplay', 'Linkin Park', 'indian rock bands'],
+  kpop: ['kpop hits', 'BTS', 'BLACKPINK', 'TWICE', 'Stray Kids'],
+  latin: ['latin hits', 'reggaeton', 'Bad Bunny', 'Shakira', 'Karol G'],
+  rnb: ['rnb hits', 'soul songs', 'The Weeknd', 'SZA', 'Usher'],
+  tamil: ['tamil hits', 'new tamil songs', 'Anirudh Ravichander hits', 'A.R. Rahman tamil', 'Sid Sriram tamil'],
+  telugu: ['telugu hits', 'new telugu songs', 'Devi Sri Prasad hits', 'Thaman hits', 'telugu melodies'],
+  kannada: ['kannada hits', 'new kannada songs', 'Vijay Prakash kannada', 'kannada melodies', 'Sanjith Hegde'],
+  malayalam: ['malayalam hits', 'new malayalam songs', 'Sushin Shyam', 'malayalam melodies', 'Vineeth Sreenivasan'],
+  bengali: ['bengali hits', 'bangla gaan', 'Anupam Roy', 'rabindra sangeet', 'bengali romantic songs'],
+  marathi: ['marathi hits', 'new marathi songs', 'Ajay-Atul marathi', 'marathi lavani', 'Avadhoot Gupte'],
+  bhojpuri: ['bhojpuri hits', 'new bhojpuri songs', 'Pawan Singh hits', 'Khesari Lal Yadav', 'bhojpuri dj songs'],
+  ghazal: ['ghazal', 'Jagjit Singh ghazal', 'Ghulam Ali ghazal', 'Pankaj Udhas ghazal', 'Mehdi Hassan'],
+  lofi: ['lofi hindi', 'chill hindi songs', 'slowed reverb hindi', 'Prateek Kuhad', 'lofi chill'],
+  workout: ['workout songs', 'gym motivation hindi', 'Eminem', 'gym songs punjabi', 'high energy edm'],
+  classical: ['hindustani classical', 'carnatic music', 'Zakir Hussain tabla', 'Ravi Shankar sitar', 'indian classical instrumental'],
+};
+
+/** What to search for a genre's playlist: its own terms, else its lead artists. */
+export function genreQueries(g: Genre): string[] {
+  return GENRE_QUERIES[g.id] ?? g.artists.slice(0, 5);
+}
+
