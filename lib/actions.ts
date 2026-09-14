@@ -9,7 +9,7 @@ import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
 import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
-import { dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
+import { creditedTo, dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { genreQueries, type Genre } from '@/lib/tasteGenres';
 import { POPULAR_SEEDS } from '@/lib/tasteGenres';
 import { readPlayLog } from '@/lib/playLog';
@@ -3000,11 +3000,20 @@ export async function recPlaylistEntry(genre: Genre): Promise<SavedList | null> 
   // The genre's OWN search terms (bhajan, qawwali, 90s hits…), not its artists'
   // names: an artist search returns their popular film songs, which is how
   // "Best of Devotional" filled with Bollywood romance.
-  const lists = await Promise.all(genreQueries(genre).map((q) => searchSaavnClient(q)));
-  // Round-robin across the searches so the top of the list is mixed.
-  const interleaved: (typeof lists)[number] = [];
-  for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) interleaved.push(l[i]);
-  const tracks = hitsToSongs(interleaved).slice(0, 30);
+  const gather = async (queries: string[]) => {
+    const lists = (await Promise.all(queries.map((q) => searchSaavnClient(q)))).map((hits, i) =>
+      creditedTo(hits, queries[i], (h) => h.artist),
+    );
+    // Round-robin across the searches so the top of the list is mixed.
+    const interleaved: (typeof lists)[number] = [];
+    for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) interleaved.push(l[i]);
+    return hitsToSongs(interleaved).slice(0, 30);
+  };
+  let tracks = await gather(genreQueries(genre));
+  // Nothing came back — usually a blip rather than an empty catalogue. Ask again
+  // by the genre's artists before giving up, so one bad moment does not leave a
+  // tile that refuses to open.
+  if (tracks.length < 2 && genre.artists.length) tracks = await gather(genre.artists.slice(0, 5));
   if (tracks.length < 2) return null;
   return {
     list: id,

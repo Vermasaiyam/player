@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { coverArtists, dailyMixId, dailyMixOrder, dailyMixTitle, isDailyMix, isRecPlaylist, recGenreOrder, recPlaylistId, recPlaylistTitle } from './dailyMix.ts';
+import { coverArtists, creditedTo, dailyMixId, dailyMixOrder, dailyMixTitle, isDailyMix, isRecPlaylist, recGenreOrder, recPlaylistId, recPlaylistTitle } from './dailyMix.ts';
 
 test('a mix id is stable, readable, and never collides on an empty slug', () => {
   assert.equal(dailyMixId('Arijit Singh'), 'mehfil:mix:arijit-singh');
@@ -42,4 +42,18 @@ test('each genre fronts a different artist for its cover', () => {
     { artists: ['Arijit Singh'] }, // nothing else left — keeps its own lead
   ]);
   assert.deepEqual(picks, ['Arijit Singh', 'Atif Aslam', 'Arijit Singh']);
+});
+
+test('an artist seed keeps that artist\'s songs; a phrase seed keeps everything', () => {
+  const hits = [
+    { t: 'BTS', a: 'Harkirat Sangha' },
+    { t: 'Dynamite', a: 'BTS' },
+    { t: 'Butter', a: 'BTS' },
+  ];
+  const artist = (h: { a: string }) => h.a;
+  assert.deepEqual(creditedTo(hits, 'BTS', artist).map((h) => h.t), ['Dynamite', 'Butter']);
+  // A phrase matches no credit — keep the search as it came.
+  assert.equal(creditedTo(hits, 'bhajan', artist).length, 3);
+  // An artist nobody in the list is credited to — keep them rather than nothing.
+  assert.equal(creditedTo(hits, 'Adele', artist).length, 3);
 });

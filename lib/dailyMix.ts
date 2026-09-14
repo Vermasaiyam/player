@@ -111,3 +111,19 @@ export function coverArtists<T extends { artists: string[] }>(genres: T[]): stri
     return pick;
   });
 }
+
+/**
+ * The hits actually CREDITED to [seed], when the seed names an artist and at
+ * least one hit is theirs; otherwise the hits unchanged, because the seed was a
+ * phrase ("bhajan", "90s hindi hits") that no artist field will match.
+ *
+ * A catalogue search matches titles as well as credits, so asking for "BTS"
+ * returns a song merely called "BTS" by somebody else, and "Twice" returns
+ * Christina Aguilera. Fine for a song search; wrong for "Best of K-Pop".
+ */
+export function creditedTo<T>(hits: T[], seed: string, artistOf: (h: T) => string | undefined): T[] {
+  const want = seed.trim().toLowerCase();
+  if (!want) return hits;
+  const mine = hits.filter((h) => (artistOf(h) ?? '').toLowerCase().includes(want));
+  return mine.length ? mine : hits;
+}
