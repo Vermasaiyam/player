@@ -206,9 +206,11 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
     remember();
     return playTasteTracks([hitToTrack(h)], 0, h.title);
   };
-  /** Open an album/playlist hit the way a library entry opens: SAVE it to the
-   *  library (resolved like a pasted JioSaavn link), then show its detail view
-   *  — the songs, ready to play from there. */
+  /** Open an album/playlist hit the way a library entry opens: KEEP it in the
+   *  library (resolved like a pasted link), then show its detail view — the
+   *  songs, ready to play from there. Opening is browsing, so it does not pin:
+   *  a list somebody merely looked at must not jump over the ones they put
+   *  first. The save button beside it is the one that pins. */
   const openList = async (l: SaavnListHit) => {
     if (openingList) return;
     remember();
@@ -222,10 +224,11 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
     setQuery('');
     set({ libraryOpen: false, detailKey: l.url.trim() });
   };
-  /** Keep an album/playlist for later, without playing it. */
+  /** Keep an album/playlist for later, without playing it — the deliberate
+   *  choice, so this one pins it to the top. */
   const saveList = async (l: SaavnListHit) => {
     remember();
-    const err = await saveImportLink(l.url, l.title);
+    const err = await saveImportLink(l.url, l.title, true);
     toast(err ?? `Saved “${l.title}” to your library.`, err ? 'bad' : 'ok');
   };
   /** A YouTube search hit as a playable track — its videoId plays directly. */

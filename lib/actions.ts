@@ -2403,7 +2403,18 @@ export async function loadImport(
  * playlists the listener chose. The queue that is playing is not touched.
  * Returns an error sentence, or null when saved.
  */
-export async function saveImportLink(url: string, title?: string): Promise<string | null> {
+export async function saveImportLink(
+  url: string,
+  title?: string,
+  /**
+   * Pin it to the top of the library. OFF by default: keeping a list is not the
+   * same as putting it first, and the commoner call — opening something to look
+   * at it — must not reorder a library somebody arranged themselves. The save
+   * button asks for it; browsing does not. Never UNPINS: a list already pinned
+   * stays pinned when it is opened again (see rememberList).
+   */
+  pin = false,
+): Promise<string | null> {
   const input = url.trim();
   const parsed = parseSource(input);
   if (!parsed) return 'That does not look like a playlist link.';
@@ -2420,13 +2431,15 @@ export async function saveImportLink(url: string, title?: string): Promise<strin
     art: data.art ?? null,
     tracks: data.tracks,
   });
-  usePlayer.getState().saveToLibrary({
+  const entry = {
     list: input,
     title: title ?? data.title,
     count: data.tracks.length,
     savedAt: Date.now(),
-    source: 'import',
-  });
+    source: 'import' as const,
+  };
+  if (pin) usePlayer.getState().saveToLibrary(entry);
+  else usePlayer.getState().rememberList(entry);
   logEvent('playlist_save', { count: data.tracks.length });
   return null;
 }
