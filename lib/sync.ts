@@ -633,10 +633,17 @@ export async function fetchCombinedInsights(): Promise<{
   if (!firebaseEnabled || !id) return null;
   try {
     const { mod, db } = await firestore();
+    // The SERVER's answer when it can be had. A plain read falls back to this
+    // browser's cache without saying so — and the cache includes this browser's
+    // own unsent writes, so a device cut off from Firestore would show an
+    // account total the account never received. Server first; the cache only
+    // when the server is unreachable (still a fair offline view).
+    const userRef = mod.doc(db, 'users', id);
+    const devRef = mod.collection(db, 'users', id, 'devices');
     const [userSnap, devSnap] = await Promise.all([
-      mod.getDoc(mod.doc(db, 'users', id)),
-      mod.getDocs(mod.collection(db, 'users', id, 'devices')),
-    ]);
+      mod.getDocFromServer(userRef),
+      mod.getDocsFromServer(devRef),
+    ]).catch(() => Promise.all([mod.getDoc(userRef), mod.getDocs(devRef)]));
     const baseline = (userSnap.data()?.baseline ?? null) as Baseline | null;
     const docs = devSnap.docs.map((d) => d.data() as DeviceDoc);
     // No baseline yet (the first push on any device writes it) — fall back to the

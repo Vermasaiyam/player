@@ -29,7 +29,7 @@ import { addSeconds, addSong } from '@/lib/stats';
 import { readPlayLog, recordPlay } from '@/lib/playLog';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
-import { clearLocalAfterSignOut, fetchCombinedInsights, maybeDailySync, pullSongs, pullTaste, syncOnLeave, syncOnSignIn } from '@/lib/sync';
+import { clearLocalAfterSignOut, fetchCombinedInsights, maybeDailySync, pullSongs, pullTaste, pushDeviceStats, pushSongs, syncOnLeave, syncOnSignIn } from '@/lib/sync';
 import { MOUNT_ID, PLAYER_STATE } from '@/lib/yt';
 import Artwork from '@/components/Artwork';
 import { enterLandscape, exitLandscape, fullscreenElement } from '@/lib/fullscreen';
@@ -156,7 +156,18 @@ export default function PlayerHost() {
   useEffect(() => {
     if (!playing) return;
     logEvent('listening', {});
-    const id = window.setInterval(() => logEvent('listening', {}), 5 * 60 * 1000);
+    // Every 30 minutes of play, this device's listening (and history/likes)
+    // also goes up to the account — so a long session, or a browser whose data
+    // is about to be cleared, is never more than half an hour behind. Both
+    // pushers skip themselves when nothing changed. Mirrors the app.
+    let ticks = 0;
+    const id = window.setInterval(() => {
+      logEvent('listening', {});
+      if (++ticks % 6 === 0) {
+        void pushDeviceStats();
+        void pushSongs();
+      }
+    }, 5 * 60 * 1000);
     return () => window.clearInterval(id);
   }, [playing]);
 
