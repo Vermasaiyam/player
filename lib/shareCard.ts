@@ -431,3 +431,80 @@ function exportCanvas(canvas: HTMLCanvasElement): Promise<{ blob: Blob; url: str
     }
   });
 }
+
+/**
+ * A lyrics card — the cover and the song up top, the chosen lines big and
+ * bold on the artwork's colour, the Mehfil mark below. What "Share lyrics"
+ * sends as an image. Mirrors the app's card (340 wide there, 320 here, like
+ * every other card on this page).
+ */
+export async function renderLyricsCard(spec: {
+  title: string;
+  artist?: string;
+  cover: string | null;
+  lines: string[];
+  color: string;
+}): Promise<{ blob: Blob; url: string } | null> {
+  const [cover, logo] = await Promise.all([loadImage(spec.cover), loadPlain(LOGO)]);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  // Measure first: the card is as tall as its lines need.
+  ctx.font = `800 ${19 * S}px ui-sans-serif, system-ui, sans-serif`;
+  const maxW = (W - PAD * 2) * S;
+  const wrapped: string[] = [];
+  for (const raw of spec.lines) {
+    let line = '';
+    for (const word of raw.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > maxW && line) {
+        wrapped.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    if (line) wrapped.push(line);
+  }
+  const lineH = 25 * S;
+  const top = (PAD + 52 + 18) * S;
+  const height = top + wrapped.length * lineH + (14 + 16 + PAD) * S;
+  canvas.width = W * S;
+  canvas.height = height;
+
+  ctx.fillStyle = spec.color;
+  roundRect(ctx, 0, 0, canvas.width, canvas.height, 16 * S);
+  ctx.fill();
+
+  drawCover(ctx, cover, PAD * S, PAD * S, 52 * S);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 ${14 * S}px ui-sans-serif, system-ui, sans-serif`;
+  ctx.textBaseline = 'top';
+  ctx.fillText(ellipsize(ctx, spec.title, (W - PAD * 2 - 64) * S), (PAD + 64) * S, (PAD + 8) * S);
+  if (spec.artist) {
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = `500 ${12 * S}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.fillText(ellipsize(ctx, spec.artist, (W - PAD * 2 - 64) * S), (PAD + 64) * S, (PAD + 30) * S);
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${19 * S}px ui-sans-serif, system-ui, sans-serif`;
+  wrapped.forEach((l, i) => ctx.fillText(l, PAD * S, top + i * lineH));
+
+  const fy = top + wrapped.length * lineH + 14 * S;
+  if (logo) {
+    ctx.save();
+    roundRect(ctx, PAD * S, fy, 14 * S, 14 * S, 3 * S);
+    ctx.clip();
+    ctx.drawImage(logo, PAD * S, fy, 14 * S, 14 * S);
+    ctx.restore();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = `700 ${12 * S}px ui-sans-serif, system-ui, sans-serif`;
+  ctx.fillText('Mehfil', (PAD + 20) * S, fy);
+
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
+  if (!blob) return null;
+  return { blob, url: canvas.toDataURL('image/png') };
+}

@@ -17,6 +17,8 @@ export default function Sheet({
   tourTarget,
   managesScroll = false,
   inline = false,
+  tone,
+  headerRight,
 }: {
   open: boolean;
   onClose: () => void;
@@ -36,6 +38,10 @@ export default function Sheet({
    * The library sidebar on a wide screen.
    */
   inline?: boolean;
+  /** A CSS colour for the whole panel (the lyrics take the artwork's). */
+  tone?: string;
+  /** A control beside the close button (the lyrics' share). */
+  headerRight?: React.ReactNode;
 }) {
   const closeBtn = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -63,10 +69,18 @@ export default function Sheet({
 
   if (inline) {
     return (
-      <section aria-label={title} data-tour={tourTarget} className="flex h-full min-h-0 flex-col">
-        <header className="px-4 pb-3 pt-4">
-          <h2 className="font-display text-[1.25rem] leading-tight text-cream-50">{title}</h2>
-          {subtitle && <p className="mt-0.5 truncate text-[0.6875rem] text-cream-600">{subtitle}</p>}
+      <section
+        aria-label={title}
+        data-tour={tourTarget}
+        className="flex h-full min-h-0 flex-col"
+        style={tone ? { background: tone } : undefined}
+      >
+        <header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-[1.25rem] leading-tight text-cream-50">{title}</h2>
+            {subtitle && <p className="mt-0.5 truncate text-[0.6875rem] text-cream-600">{subtitle}</p>}
+          </div>
+          {headerRight}
         </header>
         <div className="h-px shrink-0 hairline" />
         <div
@@ -102,12 +116,15 @@ export default function Sheet({
           rounded-t-[28px] shadow-lift transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
           sm:bottom-3 sm:left-auto sm:right-3 sm:top-3 sm:max-h-none sm:w-[382px] sm:rounded-[24px]
           ${open ? 'translate-y-0 sm:translate-x-0' : 'translate-y-full sm:translate-y-0 sm:translate-x-[110%]'}`}
+        style={tone ? { background: tone } : undefined}
       >
         <header className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
           <div className="min-w-0">
             <h2 className="font-display text-[1.375rem] leading-tight text-cream-50">{title}</h2>
             {subtitle && <p className="mt-1 truncate text-[0.71875rem] text-cream-600">{subtitle}</p>}
           </div>
+          <div className="flex shrink-0 items-center gap-1">
+          {headerRight}
           <button
             ref={closeBtn}
             type="button"
@@ -118,6 +135,7 @@ export default function Sheet({
           >
             <Close />
           </button>
+          </div>
         </header>
 
         <div className="h-px shrink-0 hairline" />

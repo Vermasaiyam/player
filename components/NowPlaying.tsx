@@ -17,6 +17,7 @@ import {
 } from '@/components/icons';
 import Artwork from '@/components/Artwork';
 import Settings from '@/components/Settings';
+import LyricsCard from '@/components/LyricsCard';
 import {
   BufferingBadge,
   ProgressRow,
@@ -262,6 +263,10 @@ export default function NowPlaying() {
         </button>
         <SleepButton />
       </div>
+
+      {/* The lyrics card — the line being sung and the next few, on the
+          artwork's colour; tap to open the full lyrics, SHARE to pick lines. */}
+      <LyricsCard />
 
       <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-3">
         <p className="max-w-[190px] truncate text-[0.71875rem] text-cream-600">

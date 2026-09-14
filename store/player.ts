@@ -328,6 +328,8 @@ type State = {
   queueOpen: boolean;
   libraryOpen: boolean;
   lyricsOpen: boolean;
+  /** Open the lyrics panel straight into Select Lyrics (the card's SHARE). Session-only. */
+  lyricsSelect: boolean;
   /** Epoch ms at which the sleep timer will pause playback, or null if off.
    *  Session-only (not persisted) — a timer shouldn't survive a reload. */
   sleepUntil: number | null;
@@ -670,6 +672,7 @@ export const usePlayer = create<State & Actions>()(
       queueOpen: false,
       libraryOpen: false,
       lyricsOpen: false,
+      lyricsSelect: false,
       sleepUntil: null,
       crossfadeSeconds: 6,
       canvasEnabled: true,
