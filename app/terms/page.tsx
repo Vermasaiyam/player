@@ -82,9 +82,9 @@ export default function Page() {
       <Section title="Where the music comes from" id="music">
         <p className="text-[0.8125rem] leading-relaxed text-cream-200/75">
           Mehfil hosts no music. It has no catalogue of its own, stores no audio library
-          and sells no licences. What you hear is played from third-party services — a
-          YouTube embed on the website, and on Android a stream resolved on your own
-          device. When you use Mehfil you are also using those services, and their terms
+          and sells no licences. What you hear is played from third-party music and
+          video services — their player on the website, and on Android a stream resolved
+          on your own device. When you use Mehfil you are also using those services, and their terms
           apply to that use alongside these.
         </p>
         <p className="mt-4 text-[0.8125rem] leading-relaxed text-cream-200/75">

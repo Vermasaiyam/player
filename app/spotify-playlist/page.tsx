@@ -1,7 +1,7 @@
 import PageShell, { Section, Steps, Supports } from '@/components/PageShell';
 import { pageMeta } from '@/lib/pages';
 
-const SLUG = '/spotify-to-youtube';
+const SLUG = '/spotify-playlist';
 
 export const metadata = pageMeta(SLUG);
 
@@ -47,7 +47,7 @@ const ROWS = [
     note: 'Mehfil looks for music by its title and artist. It will not find an episode.',
   },
   {
-    what: 'Apple Music, JioSaavn, Gaana, Deezer',
+    what: 'Apple Music, Gaana, Deezer',
     yes: true,
     note: 'The same three steps. Paste a link from any of them.',
   },
@@ -57,8 +57,8 @@ export default function Page() {
   return (
     <PageShell
       slug={SLUG}
-      eyebrow="Spotify to YouTube"
-      heading="Play a Spotify playlist on YouTube, free"
+      eyebrow="Spotify playlists"
+      heading="Play a Spotify playlist, free"
       lede="Paste the link and Mehfil plays your Spotify playlist in order on one quiet screen. No Spotify account, no Premium, and nothing to install."
     >
       <Section title="Three steps" id="steps">

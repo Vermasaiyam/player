@@ -11,7 +11,7 @@ import type { SaavnListHit } from '@/lib/saavnLists';
 const cache = new Map<string, SaavnSearchHit[]>();
 
 export async function searchSaavnClient(query: string): Promise<SaavnSearchHit[]> {
-  return fetchHits('/api/saavn-search', query, cache);
+  return fetchHits('/api/search', query, cache);
 }
 
 const artistCache = new Map<string, SaavnSearchHit[]>();
@@ -23,7 +23,7 @@ const artistCache = new Map<string, SaavnSearchHit[]>();
  */
 export async function artistSongsClient(name: string, page = 0): Promise<SaavnSearchHit[]> {
   // Cache per page — the artist screen loads more as you scroll.
-  return fetchHits('/api/saavn-artist', name, artistCache, page);
+  return fetchHits('/api/artist', name, artistCache, page);
 }
 
 const listCache = new Map<string, SaavnListHit[]>();
@@ -33,7 +33,7 @@ const listCache = new Map<string, SaavnListHit[]>();
  * album), each with the jiosaavn.com URL the link import opens. Empty on failure.
  */
 export async function searchSaavnListsClient(query: string): Promise<SaavnListHit[]> {
-  return fetchHits('/api/saavn-search', query, listCache, 0, '&kind=lists');
+  return fetchHits('/api/search', query, listCache, 0, '&kind=lists');
 }
 
 async function fetchHits<T>(

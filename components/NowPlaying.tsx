@@ -513,18 +513,6 @@ function MoreMenu({
               Share playlist
             </button>
           )}
-          {track.id && (
-            <a
-              href={`https://www.youtube.com/watch?v=${track.id}${listId ? `&list=${listId}` : ''}`}
-              target="_blank"
-              rel="noreferrer noopener"
-              className={row}
-              onClick={() => setOpen(false)}
-            >
-              <External className="text-[0.9375rem] text-gold-400" />
-              Open on YouTube
-            </a>
-          )}
           <a
             href={`https://open.spotify.com/search/${query}`}
             target="_blank"

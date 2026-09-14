@@ -14,7 +14,7 @@ import { SITE_TAGLINE } from '@/lib/site';
  * card that says "Mehfil".
  */
 
-export const alt = 'Mehfil — play any YouTube or Spotify playlist, distraction-free';
+export const alt = 'Mehfil — play any playlist, distraction-free';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -102,11 +102,11 @@ export default function OpengraphImage() {
             color: 'rgba(247,243,234,0.55)',
           }}
         >
-          <span>YouTube</span>
-          <span style={{ color: 'rgba(212,175,97,0.7)' }}>·</span>
-          <span>YouTube Music</span>
-          <span style={{ color: 'rgba(212,175,97,0.7)' }}>·</span>
           <span>Spotify</span>
+          <span style={{ color: 'rgba(212,175,97,0.7)' }}>·</span>
+          <span>Apple Music</span>
+          <span style={{ color: 'rgba(212,175,97,0.7)' }}>·</span>
+          <span>and more</span>
         </div>
       </div>
     ),

@@ -53,9 +53,8 @@ export default function Page() {
     >
       <Section title="What you do" id="what">
         <p>
-          Paste a link. A YouTube or YouTube Music playlist, a YouTube Mix, or a
-          playlist, album or single song from Spotify, Apple Music, JioSaavn, Gaana or
-          Deezer. Press play. It runs from the first song to the last.
+          Paste a link. A playlist, album, mix or single song from Spotify, Apple Music,
+          Gaana, Deezer or any of the big music and video services. Press play. It runs from the first song to the last.
         </p>
         <p>
           That is the whole interaction. There is no library to build first, no
@@ -70,8 +69,8 @@ export default function Page() {
 
       <Section title="One playlist, every service" id="source">
         <p>
-          Paste a link from YouTube or YouTube Music, or from Spotify, Apple Music,
-          JioSaavn, Gaana or Deezer, and Mehfil plays that playlist for you, in order,
+          Paste a link from Spotify, Apple Music, Gaana, Deezer or any of the big music and
+          video services, and Mehfil plays that playlist for you, in order,
           all the way through. You do not need an account anywhere and you never sign in
           to any of them.
         </p>

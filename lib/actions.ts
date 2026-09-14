@@ -414,7 +414,7 @@ async function loadRest(listId: string): Promise<void> {
 
   const limit = trackLimit(Boolean(usePlayer.getState().user));
   const data = await apiFetch<{ tracks?: ListedTrack[]; error?: string }>(
-    `/api/ytlist?list=${encodeURIComponent(listId)}&limit=${limit}`,
+    `/api/list?list=${encodeURIComponent(listId)}&limit=${limit}`,
   );
   const full = data?.tracks ?? [];
 
@@ -2112,7 +2112,7 @@ async function loadMix(
   window.history.replaceState(null, '', `${window.location.pathname}?list=${listId}&v=${seed}`);
 
   const data = await apiFetch<{ title?: string; tracks?: ListedTrack[]; error?: string }>(
-    `/api/ytmix?list=${encodeURIComponent(listId)}&v=${encodeURIComponent(seed)}`,
+    `/api/mix?list=${encodeURIComponent(listId)}&v=${encodeURIComponent(seed)}`,
   );
 
   if (!data?.tracks?.length) {
@@ -2490,8 +2490,8 @@ export async function addToQueue(input: string): Promise<{ ok: boolean; added?: 
     }
     const data = await apiFetch<{ tracks?: { id: string; title: string }[]; error?: string }>(
       mix
-        ? `/api/ytmix?list=${encodeURIComponent(list)}&v=${encodeURIComponent(seed!)}`
-        : `/api/ytlist?list=${encodeURIComponent(list)}`,
+        ? `/api/mix?list=${encodeURIComponent(list)}&v=${encodeURIComponent(seed!)}`
+        : `/api/list?list=${encodeURIComponent(list)}`,
     );
     if (!data?.tracks?.length) {
       return { ok: false, error: data?.error ?? (mix ? 'Could not read that mix.' : 'Could not read that playlist.') };

@@ -44,9 +44,9 @@ export type ContentPage = {
 
 export const CONTENT_PAGES: ContentPage[] = [
   {
-    slug: '/spotify-to-youtube',
-    nav: 'Spotify to YouTube',
-    title: 'Play a Spotify playlist on YouTube, free',
+    slug: '/spotify-playlist',
+    nav: 'Spotify playlists',
+    title: 'Play a Spotify playlist, free',
     description:
       'Paste a Spotify playlist link and it plays in order on one quiet screen — no Spotify account, no Premium, nothing to install. Apple Music too.',
   },

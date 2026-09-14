@@ -128,7 +128,7 @@ function SpeedSection() {
     setNote(
       Math.abs(landed - wanted) < 0.001
         ? null
-        : `Snapped to ${formatRate(landed)}x — YouTube's embedded player accepts ${formatRate(min)}x to ${formatRate(max)}x.`,
+        : `Snapped to ${formatRate(landed)}x — the video player accepts ${formatRate(min)}x to ${formatRate(max)}x.`,
     );
     setDraft('');
   }

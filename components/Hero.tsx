@@ -48,7 +48,7 @@ export default function Hero() {
           महफ़िल
         </span>
         <span className="sr-only">
-          Mehfil — play any YouTube, Spotify, Apple Music, JioSaavn, Gaana or Deezer playlist without distractions
+          Mehfil — play any playlist, from Spotify, Apple Music and more, without distractions
         </span>
       </h1>
       <p className="mt-3 text-[0.6875rem] font-medium uppercase tracking-[0.48em] text-cream-400">
@@ -79,8 +79,8 @@ export default function Hero() {
           it does, and what it takes. Sharing moved to the footer — offering to
           share an empty room, before a note has played, was asking too early. */}
       <p className="mx-auto mt-3.5 max-w-sm text-balance text-[0.75rem] leading-relaxed text-cream-600">
-        Any playlist, album or track — YouTube, Spotify, Apple Music, JioSaavn, Gaana or
-        Deezer. It plays start to finish, with nothing asking to be clicked.
+        Any playlist, album or track — paste its link, from Spotify, Apple Music, Gaana, Deezer
+        and more. It plays start to finish, with nothing asking to be clicked.
       </p>
 
       {error && (

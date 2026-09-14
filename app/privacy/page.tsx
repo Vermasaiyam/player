@@ -45,12 +45,12 @@ const LOCAL = [
 
 const LEAVES = [
   {
-    title: 'YouTube, for the music',
-    body: 'Playback is a youtube-nocookie embed — Google’s privacy-enhanced player, which holds back the usual advertising cookies. Google still receives the request, your IP address and which video. There is no way to play a YouTube video without YouTube knowing.',
+    title: 'Third-party services, for the music',
+    body: 'Mehfil hosts no music. Audio and video are played from third-party music and video services, and the video player is theirs, in its privacy-enhanced form where one exists. Those services still receive the request, your IP address and which song. There is no way to play their media without them knowing.',
   },
   {
     title: 'Artwork and audio, straight from the source',
-    body: 'Cover art — and for some songs the audio itself — loads directly from Google, Spotify, Apple, JioSaavn, Gaana or Deezer. Those requests come from your browser, so those companies see your IP address and what you loaded.',
+    body: 'Cover art — and for some songs the audio itself — loads directly from the services behind the music — Spotify, Apple, Gaana, Deezer and the audio and video providers. Those requests come from your browser, so those companies see your IP address and what you loaded.',
   },
   {
     title: 'Our server, for the boring parts',
@@ -125,8 +125,8 @@ export default function Page() {
         <p>
           The distinction worth understanding: the things Mehfil routes through its own
           server hide you from the service behind them, and the things your browser
-          loads directly do not. Playing music from YouTube means YouTube sees you. No
-          player can honestly claim otherwise.
+          loads directly do not. Playing music from a third-party service means that service
+          sees you. No player can honestly claim otherwise.
         </p>
       </Section>
 
@@ -146,7 +146,7 @@ export default function Page() {
           fingerprinting.
         </p>
         <p>
-          It also does not read your Spotify, Apple Music or YouTube account. Mehfil has
+          It also does not read your Spotify, Apple Music or any other account. Mehfil has
           no permission on any of them and never asks you to sign in to one — it reads
           the public playlist you paste, and nothing else.
         </p>

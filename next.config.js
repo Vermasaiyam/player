@@ -184,6 +184,12 @@ const nextConfig = {
     NEXT_PUBLIC_DEPLOY_SHA: DEPLOY_SHA,
   },
 
+  async redirects() {
+    // The page used to be named for where the music was played; the address
+    // moved with the name. Old links and search results still land.
+    return [{ source: '/spotify-to-youtube', destination: '/spotify-playlist', permanent: true }];
+  },
+
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

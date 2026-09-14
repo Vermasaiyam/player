@@ -125,7 +125,7 @@ export default function PageShell({
         </nav>
         <p className="mt-8 text-center text-[0.6875rem] leading-relaxed text-cream-600/80">
           {SITE_NAME} plays playlists you already have. It is not connected to, or endorsed
-          by, YouTube or Spotify.{' '}
+          by, any music service.{' '}
           <a
             href="https://github.com/Vermasaiyam/player"
             target="_blank"

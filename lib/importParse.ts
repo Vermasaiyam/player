@@ -49,7 +49,7 @@ const MAX_INPUT = 2048;
 export const PLATFORM_NAME: Record<Platform, string> = {
   spotify: 'Spotify',
   apple: 'Apple Music',
-  saavn: 'JioSaavn',
+  saavn: 'Playlist',
   gaana: 'Gaana',
   deezer: 'Deezer',
 };

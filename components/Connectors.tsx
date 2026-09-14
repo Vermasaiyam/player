@@ -71,7 +71,7 @@ export default function Connectors() {
     if (!channelPath(query)) {
       setFound(null);
       setError(
-        'That is not a YouTube channel link. Open your channel on YouTube and copy the address — it looks like youtube.com/@yourname.',
+        'That is not a channel link. Open your channel page and copy its address — it ends in /@yourname.',
       );
       return;
     }
@@ -80,7 +80,7 @@ export default function Connectors() {
     setError(null);
 
     const data = await apiFetch<{ channel?: string; playlists?: Found[]; more?: boolean; error?: string }>(
-      `/api/ytchannel?channel=${encodeURIComponent(query)}`,
+      `/api/channel?channel=${encodeURIComponent(query)}`,
     );
     setBusy(false);
 
@@ -91,7 +91,7 @@ export default function Connectors() {
       // from this side, so the message covers both rather than guessing.
       setError(
         data?.error ??
-          'Could not read that channel. It may have no public playlists, or YouTube may be unreachable just now. Private playlists and Liked Songs can never be read here.',
+          'Could not read that channel. It may have no public playlists, or the service may be unreachable just now. Private playlists and Liked Songs can never be read here.',
       );
       return;
     }
@@ -154,10 +154,10 @@ export default function Connectors() {
             setValue(e.target.value);
             setError(null);
           }}
-          placeholder="youtube.com/@yourname"
+          placeholder="your channel link"
           spellCheck={false}
           autoComplete="off"
-          {...labelled('Your YouTube channel link')}
+          {...labelled('Your channel link')}
           className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[0.8125rem] text-cream-100 placeholder:text-cream-600 focus:border-gold-400/40 focus:outline-none"
         />
         <button type="submit" disabled={busy} className="pill shrink-0 !py-2 !text-[0.71875rem]">
@@ -167,8 +167,8 @@ export default function Connectors() {
       </form>
 
       <p className="mt-2 text-[0.6875rem] leading-relaxed text-cream-600">
-        Open your channel on YouTube and copy the address. Public playlists come across — Liked Songs and
-        private playlists stay on YouTube, because only you can see those.
+        Open your channel page and copy the address. Public playlists come across — Liked Songs and
+        private playlists stay where they are, because only you can see those.
       </p>
 
       {error && <p className="mt-2 text-[0.75rem] leading-relaxed text-rose-300/90">{error}</p>}

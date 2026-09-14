@@ -152,7 +152,7 @@ export default function LibrarySheet() {
       {/* Above the library rather than below: its whole purpose is to fill an
           empty library, and somebody arriving with nothing saved should not
           have to scroll past the emptiness to find it. */}
-      <Section label="Bring your YouTube playlists">
+      <Section label="Bring your playlists across">
         <Connectors />
       </Section>
 
@@ -312,7 +312,7 @@ export default function LibrarySheet() {
   );
 }
 
-const SOURCE: Record<string, string> = { mix: 'Mix', youtube: 'YouTube', own: 'Yours' };
+const SOURCE: Record<string, string> = { mix: 'Mix', youtube: 'Playlist', own: 'Yours' };
 
 /**
  * Which service a saved list came from. An import is stored as the link itself,

@@ -84,14 +84,14 @@ export const metadata: Metadata = {
    * shortcut.
    */
   keywords: [
-    'youtube playlist player',
+    'playlist player',
     'distraction free music player',
-    'spotify playlist to youtube',
-    'youtube music playlist player',
+    'spotify playlist player',
+    'music playlist player',
     'play playlist without the feed',
     'continuous playlist player',
     'synced lyrics player',
-    'background youtube playback',
+    'background music playback',
   ],
 
   authors: [{ name: 'Saiyam Verma', url: 'https://github.com/Vermasaiyam' }],
@@ -198,8 +198,8 @@ const structuredData = {
       // boolean above alone is routinely ignored.
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
       featureList: [
-        'Play any public YouTube or YouTube Music playlist',
-        'Bring across a playlist, album or song from Spotify, Apple Music, JioSaavn, Gaana or Deezer',
+        'Play any public playlist from its link',
+        'Bring across a playlist, album or song from Spotify, Apple Music, Gaana or Deezer',
         'Lyrics that follow along with the music',
         'Watch the video, and change the speed or picture quality',
         'Keeps playing on your lock screen and in the background',
@@ -245,11 +245,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} ${devanagari.variable}`}>
       <head>
-        {/* Playback and artwork both come from Google hosts — warm them early. */}
-        <link rel="preconnect" href="https://www.youtube-nocookie.com" />
-        <link rel="preconnect" href="https://i.ytimg.com" />
-        <link rel="dns-prefetch" href="https://www.youtube.com" />
-
         {/*
           The deploy stamp and the commit it was built from, machine-readable.
           A meta tag rather than visible text because its only reader is

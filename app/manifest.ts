@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Mehfil — playlists, uninterrupted',
     short_name: 'Mehfil',
-    description: 'Play any public YouTube playlist in a quiet, distraction-free room.',
+    description: 'Play any playlist in a quiet, distraction-free room.',
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',
