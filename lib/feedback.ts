@@ -64,6 +64,22 @@ export type SendResult = { ok: true } | { ok: false; error: string };
  * rules rejection, and validated AGAIN in `firestore.rules`, because anything
  * checked only in a browser is not checked.
  */
+function lastSentAt(): number {
+  try {
+    return Number(localStorage.getItem(LAST_SENT) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function rememberSent() {
+  try {
+    localStorage.setItem(LAST_SENT, String(Date.now()));
+  } catch {
+    /* no memory of it — the next message is allowed sooner, which is harmless */
+  }
+}
+
 export async function sendFeedback(input: {
   message: string;
   rating: number | null;
@@ -83,8 +99,12 @@ export async function sendFeedback(input: {
     return { ok: false, error: 'Messages are switched off in this copy of Mehfil.' };
   }
 
-  const since = Date.now() - Number(localStorage.getItem(LAST_SENT) ?? 0);
-  if (since < COOLDOWN_MS) {
+  // The send-again cooldown. Reading storage can THROW — a browser with site
+  // data blocked, a private window, an in-app browser — and this is the last
+  // step before the message goes, so a throw here would look like the Send
+  // button doing nothing at all. No memory of a last send simply means this one
+  // may go.
+  if (Date.now() - lastSentAt() < COOLDOWN_MS) {
     return { ok: false, error: 'That has been sent. Give it a minute before the next one.' };
   }
 
@@ -106,7 +126,7 @@ export async function sendFeedback(input: {
       // The server's clock. A phone's is whatever the phone says it is.
       at: mod.serverTimestamp(),
     });
-    localStorage.setItem(LAST_SENT, String(Date.now()));
+    rememberSent();
     return { ok: true };
   } catch {
     return { ok: false, error: 'Could not send that. Check your connection and try again.' };
