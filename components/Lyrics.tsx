@@ -9,7 +9,7 @@ import { copy, shareCardImage, songShareUrl } from '@/lib/shareClient';
 import { thumbUrl } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { labelled } from '@/lib/labelled';
-import { Share, Spinner } from '@/components/icons';
+import { Heart, Share, Spinner } from '@/components/icons';
 import Sheet from '@/components/Sheet';
 
 /**
@@ -34,6 +34,7 @@ export default function Lyrics() {
   const position = usePlayer((s) => s.position);
   const seek = usePlayer((s) => s.seek);
   const set = usePlayer((s) => s.set);
+  const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
 
   const [state, setState] = useState<'idle' | 'loading' | 'done'>('idle');
   const [lyrics, setLyrics] = useState<LyricsResult | null>(null);
@@ -45,6 +46,7 @@ export default function Lyrics() {
 
   const track = tracks[index];
   const title = track?.title;
+  const liked = usePlayer((st) => Boolean(track?.id && (st.songs[track.id]?.l ?? 0) > 0));
   const cover = track?.art ?? (track?.id ? thumbUrl(track.id) : listArt) ?? null;
   const tone = useArtAccent(cover);
 
@@ -157,20 +159,35 @@ export default function Lyrics() {
       subtitle={subtitle}
       tone={tone}
       headerRight={
-        hasLines ? (
-          <button
-            type="button"
-            onClick={() => {
-              setSelecting((v) => !v);
-              setPicked([]);
-            }}
-            aria-pressed={selecting}
-            {...labelled(selecting ? 'Stop selecting' : 'Share lyrics')}
-            className={`icon-btn h-9 w-9 text-[1rem] ${selecting ? 'text-cream-50' : ''}`}
-          >
-            <Share />
-          </button>
-        ) : null
+        <div className="flex items-center gap-1">
+          {/* LIKE, where the song is: reading the words is exactly when someone
+              decides they love it, and the only heart was behind a close. */}
+          {track?.id && (
+            <button
+              type="button"
+              onClick={() => toggleLikeSong(track)}
+              aria-pressed={liked}
+              {...labelled(liked ? 'Remove from liked' : 'Add to liked')}
+              className={`icon-btn h-9 w-9 text-[1rem] ${liked ? 'text-gold-400' : ''}`}
+            >
+              <Heart className={liked ? 'fill-current' : ''} />
+            </button>
+          )}
+          {hasLines && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelecting((v) => !v);
+                setPicked([]);
+              }}
+              aria-pressed={selecting}
+              {...labelled(selecting ? 'Stop selecting' : 'Share lyrics')}
+              className={`icon-btn h-9 w-9 text-[1rem] ${selecting ? 'text-cream-50' : ''}`}
+            >
+              <Share />
+            </button>
+          )}
+        </div>
       }
     >
       <div className="px-2 pb-4">
@@ -184,7 +201,9 @@ export default function Lyrics() {
           <p className="py-10 text-center text-[0.8125rem] text-cream-50/60">Looking for lyrics…</p>
         )}
 
-        {state === 'done' && !lyrics && (
+        {/* Nothing found — including an entry that came back with only blank
+            lines, which reads to a listener exactly like nothing found. */}
+        {state === 'done' && !hasLines && (
           <p className="py-10 text-center text-[0.8125rem] leading-relaxed text-cream-50/60">
             No lyrics found for this song.
             <br />
