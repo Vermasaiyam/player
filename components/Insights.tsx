@@ -185,7 +185,7 @@ export default function Insights() {
 
           {data.plays?.hasData && (
             <>
-              <PatternCard p={data.plays} />
+              <PatternCard p={data.plays} allTimeSeconds={data.allTimeSeconds} />
               {data.plays.topSongs.length > 0 && (
                 <Section title="Top songs" range={label}>
                   {data.plays.topSongs.slice(0, 10).map((s, i) => (
@@ -266,11 +266,22 @@ export default function Insights() {
   );
 }
 
-function PatternCard({ p }: { p: PlayStats }) {
+/**
+ * `allTimeSeconds` is the MEASURED listening total — the big number at the top
+ * of this sheet. Everything in this card is an ESTIMATE, worked out from the
+ * gaps between plays (see insights.ts), so on a short history it can overshoot
+ * the measured total and the card then contradicted the number right above it
+ * ("you have listened for 22 min" over "your biggest day: 26 min"). Nothing
+ * here can be longer than everything ever listened to.
+ */
+function PatternCard({ p, allTimeSeconds }: { p: PlayStats; allTimeSeconds: number }) {
+  const capMin = Math.floor(allTimeSeconds / 60);
+  const dayMin = Math.min(p.longestDayMinutes, capMin);
+  const sessionMin = Math.min(p.longestSessionMin, capMin);
   const chips: [string, string][] = [
     [String(p.plays), 'plays'],
     [String(p.sessions), p.sessions === 1 ? 'session' : 'sessions'],
-    ...(p.longestSessionMin > 0 ? ([[`${p.longestSessionMin}m`, 'longest']] as [string, string][]) : []),
+    ...(sessionMin > 0 ? ([[`${sessionMin}m`, 'longest']] as [string, string][]) : []),
     ...(p.discoveries > 0 ? ([[String(p.discoveries), 'new songs']] as [string, string][]) : []),
   ];
   return (
@@ -278,15 +289,15 @@ function PatternCard({ p }: { p: PlayStats }) {
       <p className="text-[0.9rem] font-semibold text-cream-50">
         You listen most on {DAYS[p.favoriteWeekday]}s, around {hourLabel(p.favoriteHour)}.
       </p>
-      {p.longestDayMs > 0 && (
+      {p.longestDayMs > 0 && dayMin > 0 && (
         <p className="mt-1.5 text-[0.8125rem] font-semibold text-cream-200">
-          📅 Your biggest day: {dayLabel(p.longestDayMs)} · {p.longestDayMinutes} min of music
+          📅 Your biggest day: {dayLabel(p.longestDayMs)} · {dayMin} min of music
         </p>
       )}
-      {p.topByMinutes[0] && p.topByMinutes[0].seconds >= 60 && (
+      {p.topByMinutes[0] && p.topByMinutes[0].seconds >= 60 && capMin > 0 && (
         <p className="mt-1.5 truncate text-[0.8125rem] font-semibold text-cream-200">
           🎧 Most time on one song: “{p.topByMinutes[0].title ?? 'a song'}” ·{' '}
-          {Math.round(p.topByMinutes[0].seconds / 60)} min
+          {Math.min(Math.round(p.topByMinutes[0].seconds / 60), capMin)} min
         </p>
       )}
       {p.currentStreak > 0 && (
