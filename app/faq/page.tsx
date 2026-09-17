@@ -35,15 +35,6 @@ export default function Page() {
           >
             vermasaiyam9@gmail.com
           </a>
-          , or open an issue on{' '}
-          <a
-            href="https://github.com/Vermasaiyam/player/issues"
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-cream-300 underline decoration-white/20 underline-offset-4 hover:text-cream-100"
-          >
-            GitHub
-          </a>
           . If a playlist link will not open, sending the link itself is the single most
           useful thing — most of these answers exist because someone did.
         </p>

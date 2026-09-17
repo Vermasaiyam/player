@@ -94,16 +94,9 @@ export default function Page() {
           devices — that is the only thing an account does.
         </p>
         <p>
-          The whole thing is{' '}
-          <a
-            href="https://github.com/Vermasaiyam/player"
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-cream-300 underline decoration-white/20 underline-offset-4 hover:text-cream-100"
-          >
-            open source under the MIT licence
-          </a>
-          , so none of the above has to be taken on trust.
+          None of this has to be taken on trust, either. Open your browser&rsquo;s
+          developer tools, watch the Network tab while you use Mehfil, and you can see
+          for yourself exactly what it sends and what it does not.
         </p>
       </Section>
     </PageShell>

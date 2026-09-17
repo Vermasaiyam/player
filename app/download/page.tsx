@@ -200,16 +200,18 @@ export default function Page() {
               </strong>{' '}
               A Play Store listing costs a one-off developer fee, and until that is paid
               the app is distributed as a file — which is why your phone shows a warning.
-              The app is built from{' '}
+              Every build is published openly, with its version and date, on{' '}
               <a
-                href="https://github.com/Vermasaiyam/mehfil-app"
+                href="https://github.com/Vermasaiyam/mehfil-releases/releases"
                 target="_blank"
                 rel="noreferrer noopener"
                 className="text-cream-300 underline decoration-white/20 underline-offset-4 hover:text-cream-100"
               >
-                this public source
+                this public release page
               </a>
-              , so the warning is about how it reached you, not what is in it.
+              , which is where the button above downloads from and where the app looks
+              when it updates itself. The warning is about how the file reached you, not
+              what is in it.
             </p>
           </Section>
         </DeviceOnly>

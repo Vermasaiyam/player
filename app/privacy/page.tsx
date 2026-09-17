@@ -166,21 +166,14 @@ export default function Page() {
           it takes two minutes, and it does not require trusting this page at all.
         </p>
         <p>
-          <strong className="font-medium text-cream-100">Read the source.</strong> The
-          whole thing is{' '}
-          <a
-            href="https://github.com/Vermasaiyam/player"
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-cream-300 underline decoration-white/20 underline-offset-4 hover:text-cream-100"
-          >
-            public under the MIT licence
-          </a>
-          . Every claim on this page corresponds to code you can read — the analytics
-          events are in <code className="text-cream-300">lib/firebase.ts</code>, what
-          syncs is in <code className="text-cream-300">lib/sync.ts</code>, and the rate
-          limiter that touches IP addresses is in{' '}
-          <code className="text-cream-300">lib/ratelimit.ts</code>.
+          <strong className="font-medium text-cream-100">
+            What you cannot do is read the code.
+          </strong>{' '}
+          Mehfil&rsquo;s source is not public, so you cannot check any of this by
+          reading it. Saying otherwise would ask for exactly the trust this section is
+          trying not to need. The network tab is the stronger check in any case: it
+          shows what actually leaves your device, which is what matters, rather than
+          what some code claims it does.
         </p>
         <p>
           If you check and find something on this page that is wrong, write to{' '}

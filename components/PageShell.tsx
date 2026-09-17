@@ -125,16 +125,7 @@ export default function PageShell({
         </nav>
         <p className="mt-8 text-center text-[0.6875rem] leading-relaxed text-cream-600/80">
           {SITE_NAME} plays playlists you already have. It is not connected to, or endorsed
-          by, any music service.{' '}
-          <a
-            href="https://github.com/Vermasaiyam/player"
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-cream-400 underline decoration-white/20 underline-offset-4 hover:text-cream-200"
-          >
-            Source
-          </a>
-          {' · MIT'}
+          by, any music service.
         </p>
       </footer>
     </div>
