@@ -276,18 +276,31 @@ export default function NowPlaying() {
 
         <div className="flex items-center gap-2">
           {/* Like, out of the old icon row and onto a labelled pill — the one
-              action worth a visible word, the way the app now shows it. */}
-          {track.id && (
-            <button
-              type="button"
-              onClick={() => toggleLikeSong(track)}
-              aria-pressed={liked}
-              className={`pill !py-1.5 !text-[0.71875rem] ${liked ? 'text-gold-400' : ''}`}
-            >
-              <Heart className={liked ? 'fill-current text-gold-400' : 'text-gold-400'} />
-              {liked ? 'Liked' : 'Like'}
-            </button>
-          )}
+              action worth a visible word, the way the app now shows it.
+              NO `track.id &&` GUARD: a song from the catalogue has no video id
+              until something resolves one, and this hid the heart outright for
+              exactly those songs. Likes are keyed by name when there is no id
+              (lib/ownLists songKey), so there is nothing left to guard. */}
+          <button
+            type="button"
+            onClick={() => toggleLikeSong(track)}
+            aria-pressed={liked}
+            className={`pill !py-1.5 !text-[0.71875rem] ${liked ? 'text-gold-400' : ''}`}
+          >
+            <Heart className={liked ? 'fill-current text-gold-400' : 'text-gold-400'} />
+            {liked ? 'Liked' : 'Like'}
+          </button>
+          {/* Share, on the surface rather than three taps into a menu — the one
+              thing people came to the song screen to do that they could not
+              find. The menu keeps "Share playlist", which is a different thing. */}
+          <button
+            type="button"
+            onClick={() => set({ shareOpen: 'song' })}
+            className="pill !py-1.5 !text-[0.71875rem]"
+          >
+            <Share className="text-[0.9375rem] text-gold-400" />
+            Share
+          </button>
           {/* Everything else, once a row of unlabelled icons, now a menu whose
               rows say what they do — no guessing what a glyph means. */}
           <MoreMenu track={track} listId={listId} saved={saved} query={query} />
@@ -494,18 +507,8 @@ function MoreMenu({
               {saved ? 'Saved to library' : 'Save to library'}
             </button>
           )}
-          {/* Share the song, or — when a real list is playing — the playlist. */}
-          <button
-            type="button"
-            className={row}
-            onClick={() => {
-              set({ shareOpen: 'song' });
-              setOpen(false);
-            }}
-          >
-            <Share className="text-[0.9375rem] text-gold-400" />
-            Share song
-          </button>
+          {/* Sharing the SONG is a pill on the player itself now; what is left
+              here is the playlist, which has nowhere else to live. */}
           {trackCount > 1 && (
             <button
               type="button"

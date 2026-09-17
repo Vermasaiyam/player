@@ -1804,6 +1804,24 @@ export function restoreSession(): void {
     return;
   }
 
+  /**
+   * A shared SONG that had no video id to name it by (`?song=<title>&by=<who>`).
+   * Most of the catalogue is like this until something resolves a match, and
+   * those shares used to arrive as a link to the front page — see songShareUrl.
+   * It is played by name, exactly as picking it out of a search is.
+   */
+  const sharedSong = params.get('song')?.trim();
+  if (sharedSong) {
+    const by = params.get('by')?.trim().slice(0, 120);
+    const title = sharedSong.slice(0, 200);
+    playTasteTracks(
+      [{ title, ...(by ? { artist: by } : {}), query: trackQuery(title, by), saavn: true }],
+      0,
+      title,
+    );
+    return;
+  }
+
   const saved = usePlayer.getState();
 
   /**

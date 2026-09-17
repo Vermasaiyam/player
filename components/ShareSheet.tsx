@@ -224,7 +224,7 @@ export default function ShareSheet() {
       else if (kind === 'app') u = shareUrlFor('app');
       else if (kind === 'artist')
         u = `${SITE_URL}/?artist=${encodeURIComponent(shareArtist?.name ?? '')}`;
-      else if (kind === 'song') u = songShareUrl(song?.id);
+      else if (kind === 'song') u = songShareUrl(song?.id, song?.title, song?.artist);
       else if (shareList) u = listShareUrl(shareList) ?? shareUrlFor('playlist');
       else if (kind) u = shareUrlFor('playlist');
       if (live) setLink(u);

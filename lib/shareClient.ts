@@ -78,10 +78,27 @@ export function shareUrlFor(kind: 'playlist' | 'song' | 'app'): string {
   return `${origin}${here.pathname}${here.search}`;
 }
 
-/** The link that opens ONE specific song (`/?v=<id>`), for a row's share. */
-export function songShareUrl(id?: string): string {
+/**
+ * The link that opens ONE specific song.
+ *
+ * `/?v=<id>` where the song has a video id — but a song from the catalogue has
+ * none until something resolves one, and for those this used to hand back the
+ * bare address of the site. "Pyar Kiya To Darna Kya … — playing on Mehfil" with
+ * a link to the front page is not a share of that song, and it is precisely the
+ * older songs, the ones worth sharing, that YouTube never matched.
+ *
+ * So a song without an id travels by NAME: `/?song=<title>&by=<artist>`, which
+ * Mehfil resolves on arrival exactly as picking it out of a search does. It
+ * names the song and nothing else — where the audio comes from stays our
+ * business, the same rule every other share link here follows.
+ */
+export function songShareUrl(id?: string, title?: string, artist?: string): string {
   const origin = canonicalOrigin();
-  return id ? `${origin}/?v=${encodeURIComponent(id)}` : `${origin}/`;
+  if (id) return `${origin}/?v=${encodeURIComponent(id)}`;
+  const name = title?.trim();
+  if (!name) return `${origin}/`;
+  const by = artist?.trim();
+  return `${origin}/?song=${encodeURIComponent(name)}${by ? `&by=${encodeURIComponent(by)}` : ''}`;
 }
 
 /** Clipboard, with the old execCommand way behind it. Returns whether it worked. */
