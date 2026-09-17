@@ -36,6 +36,7 @@ import { enterLandscape, exitLandscape, fullscreenElement } from '@/lib/fullscre
 import { VideoTapLayer } from '@/components/VideoTapLayer';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 import { tasteWizardEnabled } from '@/lib/firstRun';
+import { songKey } from '@/lib/ownLists';
 
 /**
  * Mount point plus every side effect around playback: progress ticks, load
@@ -1063,6 +1064,29 @@ export default function PlayerHost() {
       if (state.textScale === last) return;
       last = state.textScale;
       apply(last);
+    });
+  }, []);
+
+  /**
+   * "Recently played", written from the store rather than from the player's
+   * PLAYING event.
+   *
+   * That event fires when sound starts, which for a playlist the embed advances
+   * on its own can be before the queue index has caught up — so the song read
+   * at that moment was the PREVIOUS one, and the song that actually started
+   * never got a PLAYING of its own to be recorded by. It simply never reached
+   * history, which is exactly the "a song finished and it isn't in my history"
+   * report. Whatever is playing NOW is what gets written, however it got there.
+   */
+  useEffect(() => {
+    let last = '';
+    return usePlayer.subscribe((state) => {
+      if (!state.playing) return;
+      const t = state.tracks[state.index];
+      const key = t && songKey(t);
+      if (!key || key === last) return;
+      last = key;
+      state.recordPlay(t);
     });
   }, []);
 

@@ -257,8 +257,6 @@ function streamUrl(videoId: string): string {
  */
 let resumeStreak = 0;
 let playingSince = 0;
-/** The last song id written to play history, so a resume/seek does not rewrite it. */
-let lastRecordedId = '';
 /**
  * Consecutive resume attempts that never produced sound. A pause that keeps
  * coming back means something else owns the sound — see resumePolicy.ts.
@@ -980,13 +978,11 @@ function onStateChange(player: YT.Player, state: number): void {
     applyRate(player);
     captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
-    // Record the play once per track — feeds "Recently played". De-duped in the
-    // store, but the id guard keeps a resume/seek from rewriting it each time.
-    const nowPlaying = s.tracks[s.index];
-    if (nowPlaying?.id && nowPlaying.id !== lastRecordedId) {
-      lastRecordedId = nowPlaying.id;
-      s.recordPlay(nowPlaying);
-    }
+    // "Recently played" is NOT written here — see the history subscription in
+    // PlayerHost. This event fires the moment the player reports sound, which
+    // for a playlist the embed advances by itself can be BEFORE the queue index
+    // has caught up: the song read here would be the previous one, and the song
+    // that actually started never got its own PLAYING to be recorded by.
   } else if (state === PLAYER_STATE.PAUSED) {
     /**
      * A PAUSE NOBODY HERE ASKED FOR IS STILL THE LISTENER'S PAUSE.
