@@ -243,7 +243,7 @@ export function RowMenu({ track }: { track: Track }) {
         <More className="text-[0.9rem]" />
       </button>
       <MenuPanel anchorRef={btn} open={open} onClose={close} label={`Options for ${track.title}`}>
-        <MenuRow icon={<List className="text-[0.8125rem]" />} label="Add to queue" onClick={() => { appendTracks([track]); close(); }} />
+        <MenuRow icon={<List className="text-[0.8125rem]" />} label="Add to queue" onClick={() => { appendTracks([track], true); close(); }} />
         <MenuRow icon={<Heart className="text-[0.8125rem]" />} label="Add to liked" onClick={() => { void addToLiked(); close(); }} />
         <MenuRow icon={<Plus className="text-[0.8125rem]" />} label="Add to playlist" onClick={() => { void addToPlaylist(); close(); }} />
         <MenuRow icon={<Share className="text-[0.8125rem]" />} label="Share" onClick={() => { set({ shareOpen: 'song', shareSong: asOwnTrack() }); close(); }} />

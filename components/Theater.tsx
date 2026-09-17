@@ -104,7 +104,7 @@ export function TheaterHeader({
           type="button"
           className={`pill !py-1.5 !text-[0.71875rem] ${liked ? 'text-gold-400' : ''}`}
           onClick={() => track && toggleLikeSong(track)}
-          disabled={!track?.id}
+          disabled={!track}
           aria-pressed={liked}
           {...labelled(liked ? 'Unlike' : 'Like')}
         >

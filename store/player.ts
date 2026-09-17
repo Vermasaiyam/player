@@ -421,7 +421,11 @@ type Actions = {
   /** Reorders the queue. `from` and `to` are indices in `tracks`. */
   moveTrack: (from: number, to: number) => void;
   /** Appends songs to the queue. Returns how many were actually new. */
-  appendTracks: (tracks: Track[]) => number;
+  /**
+   * Add songs to the queue, right after the current one. `manual` is a song
+   * the listener asked for by name from a menu — see the implementation.
+   */
+  appendTracks: (tracks: Track[], manual?: boolean) => number;
   /**
    * Re-insert the still-pending manual queue right after the current song —
    * called after a NEW context replaces the queue, so an "Add to queue" list
@@ -829,13 +833,21 @@ export const usePlayer = create<State & Actions>()(
         }
       },
 
-      appendTracks: (incoming) => {
+      appendTracks: (incoming, manual = false) => {
         if (!incoming.length) return 0;
         const { tracks, detachQueue } = get();
 
         /**
          * A song already in the queue is not added twice — merging two
          * playlists that overlap should not produce a queue full of pairs.
+         *
+         * EXCEPT for a `manual` add: one song, chosen by name from a menu.
+         * "Add to queue" on a song further down the playlist you are playing
+         * means play it NEXT, and this filter used to drop it silently while
+         * the menu still closed as though it had worked — the "add to queue
+         * does nothing for some songs" report. A pasted link is not manual: it
+         * can carry a whole playlist, and it reports its count, so the
+         * listener is told when everything in it was already here.
          *
          * `sameSong` rather than a key, and the difference is the whole reason
          * anyone merges. A song met in a YouTube list knows its video id; the
@@ -849,7 +861,7 @@ export const usePlayer = create<State & Actions>()(
          * title alone, because a cover shares it, and swallowing a cover as a
          * duplicate of the song it covers is its own bug.
          */
-        const kept = tracks.slice();
+        const kept = manual ? [] : tracks.slice();
         const fresh = incoming.filter((t) => {
           if (kept.some((have) => sameSong(have, t))) return false;
           kept.push(t);

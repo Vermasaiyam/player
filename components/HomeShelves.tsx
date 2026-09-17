@@ -540,7 +540,7 @@ export function PanelSongRow({
               icon={<List className="text-[0.8125rem]" />}
               label="Add to queue"
               onClick={() => {
-                if (song.id) appendTracks([track]);
+                appendTracks([track], true);
                 close();
               }}
             />
@@ -548,7 +548,7 @@ export function PanelSongRow({
               icon={<Heart className={`text-[0.8125rem] ${liked ? 'fill-current text-gold-400' : ''}`} />}
               label={liked ? 'Remove from liked' : 'Add to liked'}
               onClick={() => {
-                if (song.id) toggleLikeSong(track);
+                toggleLikeSong(track);
                 close();
               }}
             />
