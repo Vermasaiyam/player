@@ -448,6 +448,20 @@ Full setup instructions live in [README.md](README.md).
   language, no borrowed boilerplate, and no promise a free one-person project
   cannot keep. Mehfil hosts no music and says so there; if that ever stops being
   true, or it starts charging, change the page in the same commit.
+- **The desktop app is the manifest, and the manifest is not the website.** A
+  browser tab never reads `app/manifest.ts`; every field there is what the OS
+  shows once Mehfil is INSTALLED. `name` is one word because that is a label
+  under an icon, not a headline — the tagline lives in `description`, which is
+  what the install dialog reads. `id` is set so a future `start_url` change does
+  not install a second copy beside the first; `launch_handler: focus-existing`
+  keeps it to one window; `handle_links` opens Mehfil's links in Mehfil.
+  `components/DesktopTitle.tsx` names that window after the playing song, gated
+  on `isStandalone()` so the served page title — the one search reads — never
+  changes. The interaction polish (no selecting controls, no dragging artwork
+  out, no rubber-banding) is inside the existing
+  `@media (display-mode: standalone) and (min-width: 1024px)` block in
+  `app/globals.css`. Anything added for the desktop app belongs behind one of
+  those three gates, or it is a change to the website.
 - The Android CTA lives in `components/AppCta.tsx`, not in `GetAppPrompt`.
   GetAppPrompt's Android branch only appeared when Chrome fired
   `beforeinstallprompt` — which it does at its own discretion, and not at all
