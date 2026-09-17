@@ -388,8 +388,23 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                           </span>
                         )}
                       </span>
-                      <span className="mt-1.5 line-clamp-2 block text-[0.75rem] leading-snug text-cream-50">{l.title}</span>
-                      <span className="mt-0.5 block truncate text-[0.6875rem] text-cream-600">
+                      {/* NO `block` HERE. `line-clamp-2` works by setting
+                          `display: -webkit-box`, and Tailwind emits `.block`
+                          AFTER `.line-clamp-*` in the stylesheet — so the two
+                          together silently cancel the clamp, and a mashup
+                          album called "Ada / Shake It / Saiyyan / …" ran to
+                          nine lines and pushed the whole row down the page.
+                          The full name is on the element for a hover. */}
+                      <span
+                        title={l.title}
+                        className="mt-1.5 line-clamp-2 text-[0.75rem] leading-snug text-cream-50"
+                      >
+                        {l.title}
+                      </span>
+                      <span
+                        title={l.subtitle ?? undefined}
+                        className="mt-0.5 block truncate text-[0.6875rem] text-cream-600"
+                      >
                         {l.kind === 'album' ? 'Album' : 'Playlist'}
                         {l.subtitle ? ` · ${l.subtitle}` : ''}
                       </span>
