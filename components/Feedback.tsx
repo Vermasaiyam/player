@@ -5,6 +5,7 @@ import { usePlayer } from '@/store/player';
 import { MAX_MESSAGE, fetchFeedback, isAdmin, sendFeedback, type Feedback } from '@/lib/feedback';
 import { fetchErrors, type ErrorRecord } from '@/lib/errors';
 import { firebaseEnabled, track as logEvent } from '@/lib/firebase';
+import { markReviewDone } from '@/lib/reviewPrompt';
 import { toast } from '@/lib/toast';
 import { labelled } from '@/lib/labelled';
 
@@ -66,6 +67,8 @@ export default function Feedback() {
     setMessage('');
     setRating(null);
     setSent(true);
+    // They have said their piece — the review prompt never asks again.
+    markReviewDone();
     logEvent('feedback_sent', { rated: rating !== null, signed_in: Boolean(user) });
     toast('Sent — thank you, it is read');
   }

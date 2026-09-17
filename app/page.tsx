@@ -17,6 +17,7 @@ import Announcer from '@/components/Announcer';
 import Faq from '@/components/Faq';
 import FaqSchema from '@/components/FaqSchema';
 import Feedback from '@/components/Feedback';
+import ReviewPrompt from '@/components/ReviewPrompt';
 import Footer from '@/components/Footer';
 import AppDownload from '@/components/AppDownload';
 import AppCta from '@/components/AppCta';
@@ -163,6 +164,10 @@ export default function Page() {
           <NowPlayingShelf full />
         </div>
       )}
+
+      {/* Asked once something has played, and it takes them to the form at the
+          foot of the page that nobody scrolls to. See lib/reviewPrompt. */}
+      <ReviewPrompt />
 
       <div className="relative z-10 flex flex-col items-center gap-2 px-5 pb-10 text-center">
         <NetworkNote />
