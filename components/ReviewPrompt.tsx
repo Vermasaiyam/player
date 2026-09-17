@@ -36,15 +36,16 @@ export default function ReviewPrompt() {
   if (!show) return null;
 
   return (
-    <div className="relative z-10 px-5 pt-3">
-      <div className="glass flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-4 py-3">
-        <p className="min-w-0 flex-1 text-[0.78125rem] leading-relaxed text-cream-200">
-          Enjoying Mehfil? A word about it goes further than you would think.
-        </p>
+    // A pill the width of what it says, centred under the song — not a bar
+    // across the whole window. On a desktop window that stretched to a metre of
+    // empty glass with the question at one end and the buttons at the other.
+    <div className="relative z-10 flex justify-center px-5 pt-3">
+      <div className="glass flex max-w-full items-center gap-3 rounded-full py-2 pl-4 pr-2">
+        <p className="text-[0.78125rem] text-cream-200">Enjoying Mehfil?</p>
         <button
           type="button"
           onClick={() => setShow(false)}
-          className="text-[0.71875rem] text-cream-600 transition hover:text-cream-300"
+          className="shrink-0 text-[0.71875rem] text-cream-600 transition hover:text-cream-300"
         >
           Not now
         </button>
@@ -57,7 +58,7 @@ export default function ReviewPrompt() {
             window.setTimeout(() => document.getElementById('feedback-message')?.focus(), 600);
           }}
           {...labelled('Write what you think of Mehfil')}
-          className="pill !py-1.5 !text-[0.71875rem] text-gold-400"
+          className="pill shrink-0 !py-1.5 !text-[0.71875rem] text-gold-400"
         >
           ★ Rate it
         </button>
