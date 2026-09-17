@@ -343,6 +343,13 @@ section above the footer. It goes to Firestore's `feedback` collection and
 nowhere else, with no page URL, no device details and no identity beyond the
 account name when there is one.
 
+**Nobody scrolls that far, so they are asked.** `components/ReviewPrompt.tsx`
+puts one line under the player — once a song has actually been counted, never
+before — that takes them to the form. `lib/reviewPrompt.ts` owns when: a day
+after the first pass, then three, a week, a fortnight, a month, until they send
+something, at which point it stops for good. The app runs the same rule in
+`lib/services/review_prompt.dart`.
+
 **Reading it back is a Firestore rule, not a UI check.** `admin/{uid}` is a
 document only the console can create; its existence is the permission.
 `lib/feedback.ts:isAdmin` asks the same question the rules ask, purely so an

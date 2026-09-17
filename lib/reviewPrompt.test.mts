@@ -5,7 +5,6 @@ import {
   decodeReviewState,
   shouldAskForReview,
   NEVER_ASKED,
-  REVIEW_MAX_ASKS,
   type ReviewState,
 } from './reviewPrompt.ts';
 
@@ -23,21 +22,24 @@ test('nobody is asked before they have heard anything', () => {
   assert.equal(shouldAskForReview(1, NEVER_ASKED, NOW), true);
 });
 
-test('an ask is not repeated for a week', () => {
+test('not twice in a day — but it does come back the next one', () => {
   const after = afterAsking(NEVER_ASKED, NOW);
-  assert.equal(shouldAskForReview(5, after, NOW + DAY), false);
-  assert.equal(shouldAskForReview(5, after, NOW + 8 * DAY), true);
+  assert.equal(shouldAskForReview(5, after, NOW + DAY / 2), false);
+  assert.equal(shouldAskForReview(5, after, NOW + DAY), true);
 });
 
-test('three passes is an answer', () => {
+test('a pass is not a refusal: it keeps coming back, more slowly', () => {
   let state: ReviewState = NEVER_ASKED;
   let t = NOW;
-  for (let i = 0; i < REVIEW_MAX_ASKS; i++) {
-    assert.equal(shouldAskForReview(5, state, t), true);
+  const gaps: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    assert.equal(shouldAskForReview(5, state, t), true, `ask ${i + 1} should still be made`);
+    const was = t;
     state = afterAsking(state, t);
-    t += 8 * DAY;
+    t = state.next; // the earliest the next one can come
+    gaps.push((t - was) / DAY);
   }
-  assert.equal(shouldAskForReview(5, state, t), false);
+  assert.deepEqual(gaps, [1, 3, 7, 14, 30, 30, 30, 30]); // grows, then holds
 });
 
 test('somebody who has written never hears about it again', () => {

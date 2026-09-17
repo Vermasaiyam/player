@@ -6,8 +6,12 @@
  * happens — which is the fastest way to a one-star. So the ask waits until
  * Mehfil has actually played something for them.
  *
- * It is asked at most `REVIEW_MAX_ASKS` times, a week apart, and never again
- * once they have sent something. "Not now" is a real answer and is remembered.
+ * A pass is not a refusal. Somebody who clicks "Not now" today is usually just
+ * busy today, so the ask comes back another day — as the Play Store's own
+ * prompt does — and keeps coming back until they have actually said something,
+ * at which point it stops for good. What it does NOT do is ask twice in one
+ * day, or keep asking at the same rate forever: the wait grows each time, so a
+ * no becomes rarer instead of louder.
  *
  * The form itself already exists at the foot of the page, which is exactly the
  * problem this solves: nobody scrolls that far. The prompt is the doorway.
@@ -20,7 +24,7 @@ export type ReviewState = {
   asks: number;
   /**
    * The earliest time to ask again (ms since the epoch) — set on every ask, so
-   * a prompt that was ignored does not come back this week.
+   * a prompt that was passed on does not come back the same day.
    */
   next: number;
   /** They sent feedback, so there is nothing left to ask for. */
@@ -29,11 +33,19 @@ export type ReviewState = {
 
 export const REVIEW_KEY = 'mehfil.review.v1';
 
-/** Beyond this we stop asking. Somebody who has passed three times has answered. */
-export const REVIEW_MAX_ASKS = 3;
+/**
+ * How long before the ask comes back, by the number of times it has been made:
+ * a day after the first pass, then longer each time, holding at a month. There
+ * is no last one — while there is no review there is still something to ask for
+ * — but by then it is a reminder once a month, which nobody is bothered by.
+ */
+export const REVIEW_GAP_DAYS = [1, 3, 7, 14, 30];
 
-/** A week between asks. */
-export const REVIEW_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+/** The wait after the `asks`th ask. */
+export function reviewGapMs(asks: number): number {
+  const i = Math.min(Math.max(asks, 1), REVIEW_GAP_DAYS.length) - 1;
+  return REVIEW_GAP_DAYS[i] * 24 * 60 * 60 * 1000;
+}
 
 /** Songs that must have played before the ask is fair. One is enough. */
 export const REVIEW_MIN_SONGS = 1;
@@ -43,14 +55,14 @@ export const NEVER_ASKED: ReviewState = { asks: 0, next: 0, done: false };
 /** The whole decision, as a function of what is known. */
 export function shouldAskForReview(songs: number, state: ReviewState, now: number): boolean {
   if (state.done) return false;
-  if (state.asks >= REVIEW_MAX_ASKS) return false;
   if (now < state.next) return false;
   return songs >= REVIEW_MIN_SONGS;
 }
 
 /** The state to store once the ask has been shown. */
 export function afterAsking(state: ReviewState, now: number): ReviewState {
-  return { asks: state.asks + 1, next: now + REVIEW_SNOOZE_MS, done: state.done };
+  const asks = state.asks + 1;
+  return { asks, next: now + reviewGapMs(asks), done: state.done };
 }
 
 export function decodeReviewState(raw: string | null): ReviewState {
