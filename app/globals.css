@@ -65,6 +65,31 @@
     *::-webkit-scrollbar-thumb:hover {
       background: rgba(247, 243, 234, 0.28);
     }
+
+    /* A CONTROL IS NOT A PARAGRAPH.
+       In an app, dragging across a button does not paint it blue and dragging a
+       cover does not tear a ghost of the image off with it — that is a web page
+       showing through. Only controls and labels; anything anybody might
+       actually want to copy (a song title in a list, the lyrics, a shared
+       link) is text, and stays selectable. */
+    button,
+    [role='button'],
+    nav,
+    label {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    img {
+      -webkit-user-drag: none;
+    }
+
+    /* The window is the end of the scroll. Rubber-banding the whole app when a
+       panel reaches its bottom is the other thing that gives a page away. */
+    html,
+    body {
+      overscroll-behavior: none;
+    }
   }
 
   :focus-visible {

@@ -18,6 +18,7 @@ import Faq from '@/components/Faq';
 import FaqSchema from '@/components/FaqSchema';
 import Feedback from '@/components/Feedback';
 import ReviewPrompt from '@/components/ReviewPrompt';
+import DesktopTitle from '@/components/DesktopTitle';
 import Footer from '@/components/Footer';
 import AppDownload from '@/components/AppDownload';
 import AppCta from '@/components/AppCta';
@@ -107,6 +108,8 @@ export default function Page() {
       </a>
       <Backdrop />
       <Announcer />
+      {/* Names the WINDOW after the song — installed app only, see the file. */}
+      <DesktopTitle />
       <div className="contents desk:col-span-2 desk:block desk:pb-3 wide:col-span-3">
         <TopBar />
       </div>
