@@ -6,7 +6,7 @@ import type { PlayEvent } from '@/lib/insights';
 import type { Station } from '@/lib/firebase';
 import { track } from '@/lib/firebase';
 import { prefetchQueries, resolveQuery, trackQuery } from '@/lib/resolveClient';
-import { OWN_TRACK_MAX, addToOwn, newOwnList, removeFromOwn, sameSong } from '@/lib/ownLists';
+import { OWN_TRACK_MAX, addToOwn, newOwnList, removeFromOwn, sameSong, songEntryKey } from '@/lib/ownLists';
 import { readSongs } from '@/lib/songIndex';
 import { shufflePick as shuffleNext } from '@/lib/shuffle';
 import {
@@ -1290,9 +1290,11 @@ export const usePlayer = create<State & Actions>()(
         }),
 
       recordPlay: (track) => {
-        const id = track.id;
-        if (!id) return;
         const cur = get().songs;
+        // By video id where the track has one, by NAME where it doesn't: a
+        // catalogue song used to stop here and never reach history at all.
+        const id = songEntryKey(cur, track);
+        if (!id) return;
         const existing = cur[id];
         const entry: SongEntry = {
           v: id,
@@ -1327,9 +1329,11 @@ export const usePlayer = create<State & Actions>()(
       },
 
       toggleLikeSong: (track) => {
-        const id = track.id;
-        if (!id) return false;
         const cur = get().songs;
+        // Keyed like a play is — so the heart works on a catalogue song that
+        // has no video id yet, instead of silently doing nothing.
+        const id = songEntryKey(cur, track);
+        if (!id) return false;
         const existing = cur[id];
         const nowLiked = (existing?.l ?? 0) <= 0; // liked only when currently positive
         const entry: SongEntry = {

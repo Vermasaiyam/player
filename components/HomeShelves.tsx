@@ -10,6 +10,7 @@ import { Heart, List, More, Pause, Play, Plus, Share, Shuffle } from '@/componen
 import MenuPanel from '@/components/MenuPanel';
 import { RowMenu } from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
+import { isLikedSong, songArt, songTrack } from '@/lib/ownLists';
 
 /** A song as the expand panel needs it, however the list stores them. */
 export type PanelSong = { id: string; title: string; artist?: string; art?: string };
@@ -469,7 +470,7 @@ export function PanelSongRow({
   const appendTracks = usePlayer((s) => s.appendTracks);
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const set = usePlayer((s) => s.set);
-  const liked = usePlayer((s) => (song.id ? (s.songs[song.id]?.l ?? 0) > 0 : false));
+  const liked = usePlayer((s) => isLikedSong(s.songs, song));
   const art = song.art || (song.id ? `https://i.ytimg.com/vi/${song.id}/mqdefault.jpg` : null);
 
   const track = {
@@ -614,7 +615,7 @@ function SongCard({
   /** When set (the Recently played shelf), a ✕ removes the song from history. */
   onRemove?: () => void;
 }) {
-  const art = song.u || `https://i.ytimg.com/vi/${song.v}/mqdefault.jpg`;
+  const art = songArt(song);
   return (
     /*
       A wrapper rather than one big button, because the card carries actions
@@ -626,7 +627,7 @@ function SongCard({
       type="button"
       // The playing song toggles play/pause; any other starts from here (which
       // opens its own playlist, so the songs around it play on in sequence).
-      onClick={() => (active ? onToggle() : openSong({ id: song.v, title: song.t, list: '' }))}
+      onClick={() => (active ? onToggle() : openSong({ ...songTrack(song), list: '' }))}
       aria-current={active ? 'true' : undefined}
       className="w-full text-left"
     >
@@ -666,7 +667,7 @@ function SongCard({
       over the cover art.
     */}
     <span className="absolute right-1.5 top-1.5 grid place-items-center rounded-full bg-ink-900/70 text-cream-100 backdrop-blur-sm">
-      <RowMenu track={{ id: song.v, title: song.t, ...(song.a ? { artist: song.a } : {}), ...(song.u ? { art: song.u } : {}) }} />
+      <RowMenu track={songTrack(song)} />
     </span>
     {onRemove && (
       <button

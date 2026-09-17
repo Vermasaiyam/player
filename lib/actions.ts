@@ -2648,9 +2648,15 @@ export function saveCurrentList(): void {
  * on it when the tracks appear. Loading the song on its own instead would play
  * it, and silently throw away the playlist it came from.
  */
-let wanted: { id: string; title: string } | null = null;
+let wanted: { id?: string; title: string } | null = null;
 
-export function openSong(song: { id: string; title: string; list: string }): void {
+export function openSong(song: {
+  /** Absent for a song stored under its NAME — nothing to hand a player. */
+  id?: string;
+  title: string;
+  artist?: string;
+  list: string;
+}): void {
   const state = usePlayer.getState();
   state.set({ unlocked: true });
 
@@ -2671,9 +2677,16 @@ export function openSong(song: { id: string; title: string; list: string }): voi
     (state.detailDraft?.list === song.list ? state.detailDraft : undefined);
   if (!entry) {
     // Its playlist is no longer kept. Play the song by itself rather than doing
-    // nothing, which is the one outcome nobody wants from a search — and only
-    // when there is a video to play; a title alone is not playable.
+    // nothing, which is the one outcome nobody wants from a search. With no
+    // video id — a song filed under its name — it plays by name, the way a
+    // catalogue song or an unresolved import does.
     if (song.id) loadList(song.id, true);
+    else
+      playTasteTracks(
+        [{ title: song.title, ...(song.artist ? { artist: song.artist } : {}), query: trackQuery(song.title, song.artist), saavn: true }],
+        0,
+        song.title,
+      );
     state.set({ libraryOpen: false });
     return;
   }

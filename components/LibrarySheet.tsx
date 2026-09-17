@@ -27,6 +27,7 @@ import { labelled } from '@/lib/labelled';
 import { listShareUrl, performShare } from '@/lib/shareClient';
 import { shareText } from '@/lib/share';
 import { shareQuote } from '@/lib/quotes';
+import { songArt, songTrack } from '@/lib/ownLists';
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'],
@@ -242,9 +243,9 @@ export default function LibrarySheet() {
               liked
               active={s.v === currentId}
               isPlaying={isPlaying}
-              onPlay={() => openSong({ id: s.v, title: s.t, list: '' })}
+              onPlay={() => openSong({ ...songTrack(s), list: '' })}
               onToggle={toggle}
-              onToggleLike={() => toggleLikeSong({ id: s.v, title: s.t, artist: s.a, art: s.u })}
+              onToggleLike={() => toggleLikeSong(songTrack(s))}
             />
           ))}
         </Section>
@@ -259,9 +260,9 @@ export default function LibrarySheet() {
               liked={(s.l ?? 0) > 0}
               active={s.v === currentId}
               isPlaying={isPlaying}
-              onPlay={() => openSong({ id: s.v, title: s.t, list: '' })}
+              onPlay={() => openSong({ ...songTrack(s), list: '' })}
               onToggle={toggle}
-              onToggleLike={() => toggleLikeSong({ id: s.v, title: s.t, artist: s.a, art: s.u })}
+              onToggleLike={() => toggleLikeSong(songTrack(s))}
             />
           ))}
         </Section>
@@ -567,7 +568,7 @@ function SongRow({
   onToggle?: () => void;
   onToggleLike: () => void;
 }) {
-  const art = song.u || `https://i.ytimg.com/vi/${song.v}/mqdefault.jpg`;
+  const art = songArt(song);
   return (
     <div
       className={`group flex items-center gap-2 rounded-2xl p-2 transition ${
@@ -608,14 +609,7 @@ function SongRow({
       >
         <Heart className={liked ? 'fill-current' : ''} />
       </button>
-      <RowMenu
-        track={{
-          id: song.v,
-          title: song.t,
-          ...(song.a ? { artist: song.a } : {}),
-          ...(song.u ? { art: song.u } : {}),
-        }}
-      />
+      <RowMenu track={songTrack(song)} />
     </div>
   );
 }

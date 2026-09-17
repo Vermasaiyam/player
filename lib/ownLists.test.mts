@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addToOwn, newOwnList, ownHas, removeFromOwn, sameSong, OWN_TRACK_MAX } from './ownLists.ts';
+import {
+  addToOwn,
+  isLikedSong,
+  isNameKey,
+  newOwnList,
+  ownHas,
+  removeFromOwn,
+  sameSong,
+  songArt,
+  songEntryKey,
+  songKey,
+  songTrack,
+  OWN_TRACK_MAX,
+} from './ownLists.ts';
 
 /**
  * The same song arriving twice is the whole difficulty with a playlist you
@@ -106,4 +119,49 @@ test('a queue merge dedupes by song, not by whichever key each side happens to h
   // A queue entry may have no title at all yet. That is not a match for
   // everything.
   assert.equal(sameSong({ id: 'abc' }, { title: 'Tum Se Hi' }), false);
+});
+
+/**
+ * A catalogue song has no video id until something resolves one, and on the
+ * phone that search is often refused outright. Both the play and the like used
+ * to be dropped on the floor — the "it isn't in my history / the heart does
+ * nothing" report. They file under the song's name instead.
+ */
+test('a song with no id still has a key, and it is never a video id', () => {
+  assert.equal(songKey({ id: 'abc' }), 'abc');
+  assert.equal(songKey({ title: 'Kesariya', artist: 'Arijit Singh' }), 'q:kesariya|arijit singh');
+  assert.equal(songKey({ title: '  Kesariya!  ' }), 'q:kesariya');
+  assert.equal(songKey({}), null); // nothing to file it under
+  assert.equal(isNameKey('q:kesariya'), true);
+  assert.equal(isNameKey('dQw4w9WgXcQ'), false);
+});
+
+test('one song, one entry — whichever way it arrives', () => {
+  const named = { title: 'Kesariya', artist: 'Arijit Singh' };
+  const withId = { id: 'abc', ...named };
+
+  // Liked before an id was known, then played once one resolved.
+  const stored = { 'q:kesariya|arijit singh': { t: 'Kesariya', a: 'Arijit Singh', l: 1 } };
+  assert.equal(songEntryKey(stored, withId), 'q:kesariya|arijit singh');
+
+  // And the other way round: played with an id, met again without one.
+  const byId = { abc: { t: 'Kesariya', a: 'Arijit Singh', l: 1 } };
+  assert.equal(songEntryKey(byId, named), 'abc');
+  assert.equal(isLikedSong(byId, named), true);
+
+  // Two songs that share a title are still two songs.
+  assert.equal(songEntryKey(byId, { title: 'Kesariya', artist: 'Someone Else' }), 'q:kesariya|someone else');
+  assert.equal(isLikedSong(byId, { title: 'Kesariya', artist: 'Someone Else' }), false);
+});
+
+test('a stored song is playable, and a name key never reaches the player', () => {
+  assert.deepEqual(songTrack({ v: 'abc', t: 'Kesariya', a: 'Arijit Singh' }), {
+    id: 'abc',
+    title: 'Kesariya',
+    artist: 'Arijit Singh',
+  });
+  assert.deepEqual(songTrack({ v: 'q:kesariya', t: 'Kesariya' }), { title: 'Kesariya' });
+  assert.equal(songArt({ v: 'abc' }), 'https://i.ytimg.com/vi/abc/mqdefault.jpg');
+  assert.equal(songArt({ v: 'q:kesariya' }), ''); // not a video — no thumbnail to ask for
+  assert.equal(songArt({ v: 'q:kesariya', u: 'https://art' }), 'https://art');
 });

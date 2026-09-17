@@ -66,6 +66,125 @@ export function sameSong(
   return !!aa && !!ba && aa === ba;
 }
 
+/**
+ * WHERE A SONG'S HISTORY/LIKE ENTRY LIVES.
+ *
+ * A YouTube video id when one is known — but a like and a play are the
+ * LISTENER'S, not YouTube's. A song met in the catalogue (a shelf, an artist
+ * page, radio, a taste pick) has no video id until something plays it and the
+ * matcher finds one, and the phone app often never gets one at all: its
+ * YouTube search runs on the device and is routinely refused. Those songs used
+ * to have no key, so the heart did nothing and the play was never written to
+ * history — the intermittent "like doesn't work / it isn't in my history"
+ * report, on both. They file under their NAME instead.
+ *
+ * The `q:` prefix keeps a name key apart from a video id (11 characters, never
+ * a colon), so a name key is never handed to the player or to a thumbnail URL
+ * — see `isNameKey`. Null only when the song has no title either.
+ *
+ * The app's `songKey` in lib/services/own_lists.dart is the same function; both
+ * write to the same synced document, so they must agree on the key.
+ */
+export function songKey(t: { id?: string; title?: string; artist?: string }): string | null {
+  if (t.id) return t.id;
+  return nameKey(t.title, t.artist);
+}
+
+/** `songKey`'s name half, for a stored entry with no track around it. */
+export function nameKey(title?: string, artist?: string): string | null {
+  const t = bare(title ?? '');
+  if (!t) return null;
+  const a = bare(artist ?? '');
+  return a ? `q:${t}|${a}` : `q:${t}`;
+}
+
+/** True for a key that is a NAME, not a video id — do not play or fetch it. */
+export function isNameKey(key?: string): boolean {
+  return !!key && key.startsWith('q:');
+}
+
+/**
+ * A stored song (history / liked) as something playable.
+ *
+ * A NAME key is not a video id, so it is dropped rather than passed on: the
+ * track then plays by name, exactly as an unresolved import does. Handing
+ * `q:…` to the player would ask YouTube for a video that cannot exist.
+ */
+export function songTrack(e: { v: string; t: string; a?: string; u?: string }): {
+  id?: string;
+  title: string;
+  artist?: string;
+  art?: string;
+} {
+  return {
+    ...(isNameKey(e.v) ? {} : { id: e.v }),
+    title: e.t,
+    ...(e.a ? { artist: e.a } : {}),
+    ...(e.u ? { art: e.u } : {}),
+  };
+}
+
+/** A stored song's cover — never a thumbnail URL built from a NAME key. */
+export function songArt(e: { v: string; u?: string }): string {
+  if (e.u) return e.u;
+  return isNameKey(e.v) ? '' : `https://i.ytimg.com/vi/${e.v}/mqdefault.jpg`;
+}
+
+/**
+ * Which stored entry this track is, given what is already stored.
+ *
+ * The same song arrives with an id on one play and without on the next — the
+ * match that supplies one resolves sometimes and is refused other times. So
+ * when nothing is filed under the key this play produced, an existing entry
+ * for the same song under the OTHER kind of key is used, or one song would sit
+ * in history twice with the like on only one of them.
+ */
+export function songEntryKey(
+  songs: Record<string, { t?: string; a?: string }>,
+  track: { id?: string; title?: string; artist?: string },
+): string | null {
+  const key = songKey(track);
+  if (!key || songs[key]) return key;
+  const name = nameKey(track.title, track.artist);
+  if (!name) return key;
+  if (track.id) return songs[name] ? name : key;
+  // No id this time: the same song may be filed under one a luckier play
+  // resolved. Only reached when its name key has no entry, and only for a
+  // track with no id of its own to tell two recordings apart.
+  return nameIndex(songs).get(name) ?? key;
+}
+
+/**
+ * name key → the key that song's entry actually lives under, built once per
+ * `songs` object. `isLikedSong` runs inside a store selector, so it is called
+ * for every heart on the page on every tick; scanning the store there would
+ * be a real cost. The store replaces `songs` whenever it changes, so keying
+ * the cache on the object identity is enough to keep it honest.
+ */
+const indexes = new WeakMap<object, Map<string, string>>();
+
+function nameIndex(songs: Record<string, { t?: string; a?: string }>): Map<string, string> {
+  const cached = indexes.get(songs);
+  if (cached) return cached;
+  const m = new Map<string, string>();
+  for (const [k, e] of Object.entries(songs)) {
+    const n = nameKey(e.t, e.a);
+    if (n && !m.has(n)) m.set(n, k);
+  }
+  indexes.set(songs, m);
+  return m;
+}
+
+/** True when the song this track names is liked, by either kind of key. */
+export function isLikedSong(
+  songs: Record<string, { t?: string; a?: string; l?: number }>,
+  track: { id?: string; title?: string; artist?: string } | null | undefined,
+): boolean {
+  if (!track) return false;
+  const key = songEntryKey(songs, track);
+  return !!key && (songs[key]?.l ?? 0) > 0;
+}
+
 /** A key stable enough for a Firestore document id and unique per list. */
 export function newOwnId(now = Date.now(), rand = Math.random()): string {
   return `own:${now.toString(36)}${rand.toString(36).slice(2, 7)}`;

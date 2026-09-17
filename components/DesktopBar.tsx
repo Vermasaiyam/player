@@ -7,6 +7,7 @@ import { labelled } from '@/lib/labelled';
 import Artwork from '@/components/Artwork';
 import { ProgressRow, TransportRow, VolumeControl } from '@/components/Transport';
 import { Heart, List, Lyrics as LyricsIcon, Screen } from '@/components/icons';
+import { isLikedSong } from '@/lib/ownLists';
 
 /**
  * The player bar along the bottom of the desktop layout — Spotify's: the
@@ -19,7 +20,7 @@ export default function DesktopBar() {
   const desktop = useDesktop();
   const track = usePlayer((s) => s.tracks[s.index]);
   const listArt = usePlayer((s) => s.listArt);
-  const liked = usePlayer((s) => Boolean(track?.id && (s.songs[track.id]?.l ?? 0) > 0));
+  const liked = usePlayer((s) => isLikedSong(s.songs, track));
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const lyricsOpen = usePlayer((s) => s.lyricsOpen);
   const queueOpen = usePlayer((s) => s.queueOpen);

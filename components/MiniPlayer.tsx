@@ -8,6 +8,7 @@ import Artwork from '@/components/Artwork';
 import { fmtTime } from '@/lib/format';
 import { Heart, Next, Pause, Play } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
+import { isLikedSong } from '@/lib/ownLists';
 
 /**
  * The bar that arrives when the real transport scrolls away.
@@ -38,7 +39,7 @@ export default function MiniPlayer() {
   const next = usePlayer((s) => s.next);
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const likeTrack = tracks[index];
-  const liked = usePlayer((s) => Boolean(likeTrack?.id && (s.songs[likeTrack.id]?.l ?? 0) > 0));
+  const liked = usePlayer((s) => isLikedSong(s.songs, likeTrack));
 
   const [away, setAway] = useState(false);
   const track = tracks[index];

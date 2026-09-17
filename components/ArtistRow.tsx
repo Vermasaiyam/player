@@ -6,6 +6,7 @@ import { genreById, GENRES } from '@/lib/tasteGenres';
 import { artistNames, thumbUrl } from '@/lib/format';
 import { artistCandidates, type ArtistCircle } from '@/lib/artistCircles';
 import { useArtistArt } from '@/lib/artistArt';
+import { songArt } from '@/lib/ownLists';
 
 /**
  * A circular artist avatar — the song cover when known, else a letter tile — so
@@ -55,7 +56,7 @@ export function artistSources(
   // whole credit and a search for it would find nothing.
   const played: ArtistCircle[] = [];
   for (const e of recentSongs(songs)) {
-    for (const name of artistNames(e.a)) played.push({ name, art: e.u || thumbUrl(e.v) });
+    for (const name of artistNames(e.a)) played.push({ name, art: songArt(e) });
   }
   return {
     recent: recentArtists.filter((r) => r.name.trim()),

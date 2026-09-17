@@ -26,6 +26,7 @@ import {
   VolumeControl,
 } from '@/components/Transport';
 import { labelled } from '@/lib/labelled';
+import { isLikedSong } from '@/lib/ownLists';
 
 /**
  * Theater chrome. These are rendered as the first and last rows of
@@ -54,7 +55,7 @@ export function TheaterHeader({
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
   const set = usePlayer((s) => s.set);
   const track = tracks[index];
-  const liked = usePlayer((s) => Boolean(track?.id && (s.songs[track.id]?.l ?? 0) > 0));
+  const liked = usePlayer((s) => isLikedSong(s.songs, track));
 
   return (
     // min-w-0 on the grid item itself, not just the text wrapper below: a

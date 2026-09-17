@@ -11,6 +11,7 @@ import MenuPanel from '@/components/MenuPanel';
 import { labelled } from '@/lib/labelled';
 import { songTitleKey } from '@/lib/format';
 import type { Track } from '@/store/player';
+import { isLikedSong } from '@/lib/ownLists';
 
 /**
  * Personalized home carousels. With a saved taste it's "Made for you" — songs
@@ -154,7 +155,7 @@ function SeedShelf({
       </h2>
       <ol className="space-y-0.5">
         {tracks.map((t, i) => {
-          const liked = Boolean(t.id && (songs[t.id]?.l ?? 0) > 0);
+          const liked = isLikedSong(songs, t);
           return (
             <li
               key={`${t.title}-${i}`}

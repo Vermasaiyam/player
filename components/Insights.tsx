@@ -7,6 +7,7 @@ import { usePlayer } from '@/store/player';
 import { readStats } from '@/lib/stats';
 import { readPlayLog } from '@/lib/playLog';
 import { fetchCombinedInsights } from '@/lib/sync';
+import { songTrack } from '@/lib/ownLists';
 import {
   computeInsights,
   humanTime,
@@ -371,7 +372,7 @@ function SongRow({
     <div className="flex items-center gap-3 py-1.5">
       <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg">
         <Artwork
-          track={{ id: s.v, title: s.t ?? '', art: s.u } as never}
+          track={songTrack({ ...s, t: s.t ?? '' }) as never}
           listArt={listArt}
           className="h-full w-full object-cover"
           width={44}

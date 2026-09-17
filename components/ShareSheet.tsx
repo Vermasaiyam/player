@@ -10,7 +10,7 @@ import { shareCardImage, shareUrlFor, songShareUrl, listShareUrl, copy } from '@
 import { shareText, shortTitle } from '@/lib/share';
 import { shareQuote } from '@/lib/quotes';
 import { thumbUrl } from '@/lib/format';
-import { isOwnList } from '@/lib/ownLists';
+import { isOwnList, songArt, songTrack } from '@/lib/ownLists';
 import { songsForList } from '@/components/HomeShelves';
 import { buildShareAllUrl } from '@/lib/playlistBundle';
 import { SITE_URL } from '@/lib/site';
@@ -56,12 +56,7 @@ export default function ShareSheet() {
       count: liked.length,
       savedAt: Date.now(),
       source: 'own',
-      tracks: liked.map((e) => ({
-        id: e.v,
-        title: e.t,
-        ...(e.a ? { artist: e.a } : {}),
-        ...(e.u ? { art: e.u } : {}),
-      })),
+      tracks: liked.map(songTrack),
     }),
     [liked],
   );
@@ -147,8 +142,8 @@ export default function ShareSheet() {
                 kind: 'playlists' as const,
                 title: 'Liked Songs',
                 subtitle: `${liked.length} ${liked.length === 1 ? 'song' : 'songs'} on Mehfil`,
-                cover: liked[0] ? (liked[0].u ?? thumbUrl(liked[0].v)) : null,
-                songs: liked.slice(0, 4).map((e) => ({ id: e.v, title: e.t, artist: e.a })),
+                cover: liked[0] ? songArt(liked[0]) || null : null,
+                songs: liked.slice(0, 4).map(songTrack),
                 footer: `${liked.length} ${liked.length === 1 ? 'song' : 'songs'}`,
               }
         : kind === 'artist'

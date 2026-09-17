@@ -11,6 +11,7 @@ import { toast } from '@/lib/toast';
 import { labelled } from '@/lib/labelled';
 import { Heart, Share, Spinner } from '@/components/icons';
 import Sheet from '@/components/Sheet';
+import { isLikedSong } from '@/lib/ownLists';
 
 /**
  * LYRICS, THE WAY SPOTIFY DOES THEM — painted in the artwork's own colour.
@@ -46,7 +47,7 @@ export default function Lyrics() {
 
   const track = tracks[index];
   const title = track?.title;
-  const liked = usePlayer((st) => Boolean(track?.id && (st.songs[track.id]?.l ?? 0) > 0));
+  const liked = usePlayer((st) => isLikedSong(st.songs, track));
   const cover = track?.art ?? (track?.id ? thumbUrl(track.id) : listArt) ?? null;
   const tone = useArtAccent(cover);
 

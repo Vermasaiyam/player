@@ -13,6 +13,7 @@ import { RowMenu } from '@/components/TasteShelf';
 import { Close, Heart, Play, Search, Share, Shuffle } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import type { Track } from '@/store/player';
+import { isLikedSong } from '@/lib/ownLists';
 
 /**
  * An artist's songs, Spotify-style: a circular header, Play + Shuffle, then the
@@ -323,7 +324,7 @@ export default function ArtistDetail() {
                 </p>
               ) : (
                 visible.map((t, i) => {
-                  const liked = Boolean(t.id && (songs[t.id]?.l ?? 0) > 0);
+                  const liked = isLikedSong(songs, t);
                   const active =
                     (!!t.id && t.id === curId) ||
                     (curKey !== '' && songTitleKey(t.title ?? '') === curKey);
