@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { toast } from '@/lib/toast';
+import { UPDATE_READY_EVENT } from '@/components/UpdateReady';
 import { usePlayer } from '@/store/player';
 import {
   audioEngineAvailable,
@@ -1835,13 +1835,46 @@ function registerServiceWorker() {
          * reopen, and it is the new version. `controller` distinguishes an update
          * from the very first install, which needs no announcement.
          */
+        const announce = () => window.dispatchEvent(new Event(UPDATE_READY_EVENT));
+
+        // Already waiting when this page loaded — a previous visit installed it
+        // and nothing has reloaded since. No `updatefound` will fire for that.
+        if (reg.waiting && navigator.serviceWorker.controller) announce();
+
         reg.addEventListener('updatefound', () => {
           const next = reg.installing;
           if (!next || !navigator.serviceWorker.controller) return;
           next.addEventListener('statechange', () => {
-            if (next.state === 'installed') toast('Mehfil has an update — reload to get it');
+            if (next.state === 'installed') announce();
           });
         });
+
+        /**
+         * ASK, RATHER THAN WAIT TO BE TOLD.
+         *
+         * `updatefound` only fires once the browser re-fetches /sw.js, and it
+         * does that on navigation and about once a day. A tab left open for a
+         * week never navigates, so the one case this whole thing exists for —
+         * a window that has been open far longer than the site has stood still
+         * — was the case it could not see. So we check ourselves.
+         *
+         * On regaining focus, since that is when someone is about to use it,
+         * and on a slow timer for a window that simply stays open. Throttled
+         * together, because `update()` is a real network request and a tab
+         * switched to twenty times an hour should not make twenty of them.
+         */
+        const EVERY = 30 * 60 * 1000;
+        let last = Date.now();
+        const check = () => {
+          if (document.visibilityState !== 'visible') return;
+          if (Date.now() - last < EVERY) return;
+          last = Date.now();
+          void reg.update().catch(() => {
+            /* offline, or the check failed — the next one will do */
+          });
+        };
+        document.addEventListener('visibilitychange', check);
+        setInterval(check, EVERY);
       })
       .catch(() => {
         /* unsupported, or blocked by the user's settings — the app is unaffected */

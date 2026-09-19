@@ -9,6 +9,7 @@ import Hero from '@/components/Hero';
 import NowPlaying from '@/components/NowPlaying';
 import NowPlayingShelf from '@/components/NowPlayingShelf';
 import Toasts from '@/components/Toasts';
+import UpdateReady from '@/components/UpdateReady';
 import MiniPlayer from '@/components/MiniPlayer';
 import NetworkNote from '@/components/NetworkNote';
 import Crossfade from '@/components/Crossfade';
@@ -224,6 +225,9 @@ export default function Page() {
       <MiniPlayer />
       <DesktopBar />
       <Toasts />
+      {/* Waits at the foot of the page when a newer build is installed and
+          ready — see components/UpdateReady.tsx for why it waits. */}
+      <UpdateReady />
       {/* The sticky Android CTA — phone only, and only before a queue
           exists. See components/AppCta.tsx for why it is not in GetAppPrompt. */}
       <AppCta />
