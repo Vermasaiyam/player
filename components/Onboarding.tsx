@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { GENRES, genreById } from '@/lib/tasteGenres';
+import { GENRES, genreById, tasteForEditing } from '@/lib/tasteGenres';
 import { pushTaste } from '@/lib/sync';
 
 /**
@@ -35,6 +35,34 @@ export default function Onboarding() {
     }
     return out;
   }, [genres]);
+
+  /**
+   * REOPENED TO EDIT → START FROM WHAT IS ALREADY SAVED.
+   *
+   * Settings offers this as "Update your taste", but it opened with nothing
+   * ticked: updating one genre meant remembering and re-ticking every other,
+   * and pressing Done on the empty picker replaced a full taste with an empty
+   * one. First run is unaffected — there is nothing saved, so it opens empty
+   * exactly as before.
+   *
+   * AN EFFECT, NOT A useState INITIALISER, because this component never
+   * unmounts — it returns null while closed, so the initialisers run once for
+   * the whole page and never again. That is also why `step` is reset here: it
+   * kept whatever the last visit ended on, so reopening could land straight on
+   * the artists screen with no genres in sight.
+   *
+   * The saved taste is read from the store inside the effect rather than
+   * subscribed to, so editing is seeded once at open and a sync arriving
+   * mid-edit cannot overwrite what is being ticked.
+   */
+  useEffect(() => {
+    if (!open) return;
+    const saved = usePlayer.getState().taste;
+    const seed = tasteForEditing(saved?.genres ?? [], saved?.artists ?? []);
+    setGenres(seed.genres);
+    setArtists(seed.artists);
+    setStep(0);
+  }, [open]);
 
   if (!open) return null;
 

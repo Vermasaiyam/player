@@ -82,3 +82,48 @@ export function genreQueries(g: Genre): string[] {
   return GENRE_QUERIES[g.id] ?? g.artists.slice(0, 5);
 }
 
+
+/**
+ * THE WIZARD'S STARTING SELECTION WHEN IT IS REOPENED TO EDIT.
+ *
+ * "Update your taste" used to open on an empty picker, so the only way to keep
+ * what you already had was to remember it and tick it all again — and a stray
+ * Done wiped it. Editing should start from what is already true, so reopening
+ * and pressing through changes nothing.
+ *
+ * Two filters, because the saved taste can outlive the seed list above:
+ *   • a genre id that no longer exists is dropped — nothing would render it,
+ *     and it would be written straight back on Done;
+ *   • an artist no longer offered by any KEPT genre is dropped, because the
+ *     wizard already prunes exactly those on Next. Pre-ticking one would show a
+ *     selection that silently disappears a screen later.
+ *
+ * Order is preserved so the picker looks the way the listener left it.
+ * Mirrored in the app's lib/data/taste_genres.dart — keep the two in step.
+ */
+export function tasteForEditing(
+  genres: string[],
+  artists: string[],
+): { genres: string[]; artists: string[] } {
+  const keptGenres: string[] = [];
+  const seenGenre = new Set<string>();
+  for (const id of genres) {
+    if (genreById(id) && !seenGenre.has(id)) {
+      seenGenre.add(id);
+      keptGenres.push(id);
+    }
+  }
+  const offered = new Set<string>();
+  for (const id of keptGenres) {
+    for (const a of genreById(id)?.artists ?? []) offered.add(a);
+  }
+  const keptArtists: string[] = [];
+  const seenArtist = new Set<string>();
+  for (const a of artists) {
+    if (offered.has(a) && !seenArtist.has(a)) {
+      seenArtist.add(a);
+      keptArtists.push(a);
+    }
+  }
+  return { genres: keptGenres, artists: keptArtists };
+}
