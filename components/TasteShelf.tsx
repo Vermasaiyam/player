@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
-import { genreById, POPULAR_SEEDS } from '@/lib/tasteGenres';
+import { genreById, popularSeedsFor } from '@/lib/tasteGenres';
+import { market } from '@/lib/market';
 import { searchSaavnClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
@@ -30,13 +31,13 @@ export default function TasteShelf() {
     if (taste?.genres.length) {
       const out: string[] = [];
       for (const id of taste.genres) {
-        const a = genreById(id)?.artists?.[0];
+        const a = genreById(id, market())?.artists?.[0];
         if (a) out.push(a);
         if (out.length >= 5) break;
       }
       if (out.length) return { seeds: out, title: 'Made for you' };
     }
-    return { seeds: POPULAR_SEEDS.slice(0, 3), title: 'Popular right now' };
+    return { seeds: popularSeedsFor(market()).slice(0, 3), title: 'Popular right now' };
   }, [taste]);
 
   // The most-played artists (distinct songs per artist, >=2), for implicit rows.
@@ -134,7 +135,7 @@ function SeedShelf({
       let out = merge(lists);
       // Nothing came back for the taste seeds — fall back to popular so the
       // shelf still appears (only the main shelf; see fallbackPopular).
-      const popular = POPULAR_SEEDS.slice(0, 3);
+      const popular = popularSeedsFor(market()).slice(0, 3);
       if (out.length === 0 && fallbackPopular && key !== popular.join(',')) {
         const pop = await Promise.all(popular.map((q) => searchSaavnClient(q)));
         if (id !== reqId.current) return;

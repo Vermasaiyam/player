@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { GENRES, genreById, tasteForEditing } from '@/lib/tasteGenres';
+import { genreById, genresFor, tasteForEditing } from '@/lib/tasteGenres';
+import { market } from '@/lib/market';
 import { pushTaste } from '@/lib/sync';
 
 /**
@@ -26,7 +27,7 @@ export default function Onboarding() {
     const seen = new Set<string>();
     const out: string[] = [];
     for (const id of genres) {
-      for (const a of genreById(id)?.artists ?? []) {
+      for (const a of genreById(id, market())?.artists ?? []) {
         if (!seen.has(a)) {
           seen.add(a);
           out.push(a);
@@ -119,7 +120,7 @@ export default function Onboarding() {
         <div className="mt-4 flex-1 overflow-y-auto">
           <div className="flex flex-wrap gap-2.5 pb-4">
             {onGenres
-              ? GENRES.map((g) => (
+              ? genresFor(market()).map((g) => (
                   <Chip
                     key={g.id}
                     label={`${g.emoji}  ${g.label}`}

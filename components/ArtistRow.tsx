@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
-import { genreById, GENRES } from '@/lib/tasteGenres';
+import { genreById, genresFor } from '@/lib/tasteGenres';
+import { market } from '@/lib/market';
 import { artistNames, thumbUrl } from '@/lib/format';
 import { artistCandidates, type ArtistCircle } from '@/lib/artistCircles';
 import { useArtistArt } from '@/lib/artistArt';
@@ -62,8 +63,8 @@ export function artistSources(
     recent: recentArtists.filter((r) => r.name.trim()),
     played,
     tasteArtists: taste?.artists ?? [],
-    tasteGenreArtists: (taste?.genres ?? []).flatMap((id) => genreById(id)?.artists ?? []),
-    genreLeads: GENRES.filter((g) => g.artists.length).map((g) => g.artists[0]),
+    tasteGenreArtists: (taste?.genres ?? []).flatMap((id) => genreById(id, market())?.artists ?? []),
+    genreLeads: genresFor(market()).filter((g) => g.artists.length).map((g) => g.artists[0]),
   };
 }
 

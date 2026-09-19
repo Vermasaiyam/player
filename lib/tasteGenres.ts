@@ -7,6 +7,10 @@
  * which JioSaavn carries). Kept in step with the app's copy
  * (lib/data/taste_genres.dart).
  */
+// Type only: a value import would couple the seed data to the browser and
+// stop it loading under plain `node --test`.
+import type { Market } from './market';
+
 export type Genre = { id: string; label: string; emoji: string; artists: string[] };
 
 export const GENRES: Genre[] = [
@@ -40,7 +44,67 @@ export const GENRES: Genre[] = [
 /** Seeds for the "Popular right now" fallback shown when the wizard is skipped. */
 export const POPULAR_SEEDS = ['trending', 'top hits', 'Arijit Singh', 'Diljit Dosanjh', 'party'];
 
-export const genreById = (id: string): Genre | undefined => GENRES.find((g) => g.id === id);
+/**
+ * THE SAME PICKER, LED BY GLOBAL MUSIC — for a listener outside South Asia.
+ *
+ * Which is not a translation of the list above: it is the same genres in a
+ * different order, and, for the genres whose artists were Indian by default,
+ * a different twelve. "Hip-Hop" offering Divine and Raftaar is right in Pune
+ * and wrong in Ohio; "Lo-fi" and "Workout" were the same story. The Indian
+ * genres stay in the list, further down, because most of the people opening
+ * Mehfil abroad are looking for exactly those.
+ *
+ * SEEDS ARE ARTIST NAMES, NEVER DESCRIPTIONS. JioSaavn's search is weighted
+ * to India: "top english songs" returns Kiya Kiya, "pop hits" returns Popat
+ * Bole. An artist's name returns that artist. Every name below was checked
+ * against the live catalogue for that reason — the ones that came back as
+ * something else entirely (Drake → a Punjabi song called Drake, Queen →
+ * a Haryanvi one, Erik Satie → a Tamil one) are deliberately not here.
+ *
+ * Mirrored in the app's lib/data/taste_genres.dart.
+ */
+const GLOBAL_ORDER = [
+  'pop', 'hiphop', 'rnb', 'rock', 'dance', 'indie', 'lofi', 'kpop', 'latin', 'workout',
+  'romance', 'nineties', 'classical', 'bollywood', 'punjabi', 'sufi', 'devotional', 'ghazal',
+  'tamil', 'telugu', 'kannada', 'malayalam', 'bengali', 'marathi', 'bhojpuri',
+];
+
+const GLOBAL_ARTISTS: Record<string, string[]> = {
+  hiphop: ['Kendrick Lamar', 'Travis Scott', 'J. Cole', 'Eminem', 'Nicki Minaj', '21 Savage', 'Doja Cat', 'Tyler, The Creator', 'Cardi B', 'Metro Boomin', 'Kanye West', 'A$AP Rocky'],
+  rock: ['Coldplay', 'Linkin Park', 'Imagine Dragons', 'Arctic Monkeys', 'Foo Fighters', 'Red Hot Chili Peppers', 'The Killers', 'OneRepublic', 'Maroon 5', 'Green Day', 'Metallica', 'AC/DC'],
+  dance: ['Calvin Harris', 'David Guetta', 'Avicii', 'Marshmello', 'Alan Walker', 'Tiesto', 'Kygo', 'Martin Garrix', 'Swedish House Mafia', 'Zedd', 'Skrillex', 'DJ Snake'],
+  indie: ['Arctic Monkeys', 'Hozier', 'The 1975', 'Phoebe Bridgers', 'Glass Animals', 'Mac DeMarco', 'Cage The Elephant', 'Lord Huron', 'Bon Iver', 'Tame Impala', 'Florence + The Machine', 'Beabadoobee'],
+  lofi: ['Clairo', 'Rex Orange County', 'Cigarettes After Sex', 'Lauv', 'Powfu', 'Beabadoobee', 'Mac DeMarco', 'Daniel Caesar', 'Jeremy Zucker', 'Chelsea Cutler', 'Still Woozy', 'Lord Huron'],
+  romance: ['Ed Sheeran', 'Adele', 'John Legend', 'Sam Smith', 'Lana Del Rey', 'Shawn Mendes', 'Lewis Capaldi', 'Bruno Mars', 'Christina Perri', 'James Arthur', 'Jason Mraz', 'Alicia Keys'],
+  nineties: ['Backstreet Boys', 'Spice Girls', 'Mariah Carey', 'Whitney Houston', 'Michael Jackson', 'Celine Dion', 'Bryan Adams', 'Savage Garden', 'Ace of Base', 'Aqua', 'Britney Spears', 'Bon Jovi'],
+  workout: ['Eminem', 'Imagine Dragons', 'The Weeknd', 'Dua Lipa', 'David Guetta', 'Kanye West', 'Travis Scott', 'Linkin Park', 'AC/DC', 'Metallica', 'Marshmello', 'Foo Fighters'],
+  classical: ['Ludovico Einaudi', 'Olafur Arnalds', 'Max Richter', 'Hans Zimmer', 'Yiruma', 'Ennio Morricone', 'John Williams', 'Joe Hisaishi', 'Nils Frahm', 'Ludwig van Beethoven', 'Johann Sebastian Bach', 'Lindsey Stirling'],
+};
+
+/** The "Popular right now" fallback, for a listener outside South Asia. */
+export const POPULAR_SEEDS_GLOBAL = ['Taylor Swift', 'The Weeknd', 'Ed Sheeran', 'Dua Lipa', 'Billie Eilish'];
+
+/**
+ * The picker as this market should see it: same genres, its own order, and the
+ * global artist lists where there is one. Pure, so the ordering is testable;
+ * anything that is not in GLOBAL_ORDER keeps its place at the end rather than
+ * vanishing, so adding a genre can never drop it from half the world.
+ */
+export function genresFor(m: Market): Genre[] {
+  if (m === 'in') return GENRES;
+  const rank = new Map(GLOBAL_ORDER.map((id, i) => [id, i]));
+  return GENRES.map((g) => (GLOBAL_ARTISTS[g.id] ? { ...g, artists: GLOBAL_ARTISTS[g.id] } : g)).sort(
+    (a, b) => (rank.get(a.id) ?? GLOBAL_ORDER.length) - (rank.get(b.id) ?? GLOBAL_ORDER.length),
+  );
+}
+
+export function popularSeedsFor(m: Market): string[] {
+  return m === 'global' ? POPULAR_SEEDS_GLOBAL : POPULAR_SEEDS;
+}
+
+/** A genre as this market shows it — its label, and ITS twelve artists. */
+export const genreById = (id: string, m: Market): Genre | undefined =>
+  genresFor(m).find((g) => g.id === id);
 
 /**
  * The searches a genre's "Best of" playlist is built from. A bare artist name
@@ -77,8 +141,16 @@ export const GENRE_QUERIES: Record<string, string[]> = {
   classical: ['hindustani classical', 'carnatic music', 'Zakir Hussain tabla', 'Ravi Shankar sitar', 'indian classical instrumental'],
 };
 
-/** What to search for a genre's playlist: its own terms, else its lead artists. */
-export function genreQueries(g: Genre): string[] {
+/**
+ * What to search for a genre's playlist: its own terms, else its lead artists.
+ *
+ * A genre carrying a global artist list uses THOSE, not the terms above: the
+ * terms are the genre's own words on JioSaavn ("bollywood hits", "gully rap"),
+ * which is right for a listener in India and would hand an American a Hindi
+ * playlist under an English heading.
+ */
+export function genreQueries(g: Genre, m: Market): string[] {
+  if (m === 'global' && GLOBAL_ARTISTS[g.id]) return g.artists.slice(0, 5);
   return GENRE_QUERIES[g.id] ?? g.artists.slice(0, 5);
 }
 
@@ -108,14 +180,19 @@ export function tasteForEditing(
   const keptGenres: string[] = [];
   const seenGenre = new Set<string>();
   for (const id of genres) {
-    if (genreById(id) && !seenGenre.has(id)) {
+    if (GENRES.some((g) => g.id === id) && !seenGenre.has(id)) {
       seenGenre.add(id);
       keptGenres.push(id);
     }
   }
+  // Against EVERY market's artists, not just this one's. A taste picked in
+  // Delhi and edited in Toronto must come back ticked as it was left — the
+  // global list for a genre is a different twelve, and validating against only
+  // that would quietly delete the artists they actually chose.
   const offered = new Set<string>();
   for (const id of keptGenres) {
-    for (const a of genreById(id)?.artists ?? []) offered.add(a);
+    for (const a of GENRES.find((g) => g.id === id)?.artists ?? []) offered.add(a);
+    for (const a of GLOBAL_ARTISTS[id] ?? []) offered.add(a);
   }
   const keptArtists: string[] = [];
   const seenArtist = new Set<string>();

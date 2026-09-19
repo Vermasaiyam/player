@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GENRES, GENRE_QUERIES, genreQueries, tasteForEditing } from './tasteGenres.ts';
+import {
+  GENRES,
+  GENRE_QUERIES,
+  genreQueries,
+  genresFor,
+  popularSeedsFor,
+  tasteForEditing,
+} from './tasteGenres.ts';
 
 test('every genre has its own search terms for its "Best of" playlist', () => {
   for (const g of GENRES) {
@@ -58,4 +65,62 @@ test('what the wizard saves survives a round trip unchanged', () => {
   const twice = tasteForEditing(once.genres, once.artists);
   assert.deepEqual(twice, once);
   assert.deepEqual(once.genres, genres);
+});
+
+/**
+ * The global picker is the same genres in another order — never a shorter
+ * list. Somebody in Toronto looking for Bollywood must still find it.
+ */
+test('every genre survives the trip abroad, in a different order', () => {
+  const here = genresFor('in');
+  const away = genresFor('global');
+  assert.equal(here, GENRES, 'the Indian order is the list itself, untouched');
+  assert.deepEqual(
+    [...away.map((g) => g.id)].sort(),
+    [...here.map((g) => g.id)].sort(),
+    'same genres, both markets',
+  );
+  assert.equal(away[0].id, 'pop', 'global leads with global pop');
+  assert.ok(away.some((g) => g.id === 'bollywood'), 'Bollywood is still offered');
+  assert.ok(away.findIndex((g) => g.id === 'bollywood') > 5, 'just not first');
+});
+
+test('the genres whose artists were Indian get global ones', () => {
+  const away = new Map(genresFor('global').map((g) => [g.id, g.artists]));
+  assert.ok(away.get('hiphop')?.includes('Kendrick Lamar'));
+  assert.ok(!away.get('hiphop')?.includes('Divine'));
+  // A genre that was already global is left alone.
+  assert.deepEqual(away.get('kpop'), GENRES.find((g) => g.id === 'kpop')?.artists);
+  // And the Indian list is untouched by any of it.
+  assert.ok(GENRES.find((g) => g.id === 'hiphop')?.artists.includes('Divine'));
+});
+
+/**
+ * JioSaavn's search is weighted to India: "top english songs" returns Kiya
+ * Kiya, "pop hits" returns Popat Bole. So a global seed has to be somebody's
+ * NAME — a description searches as a Hindi phrase.
+ */
+test('global seeds are artist names, never descriptions', () => {
+  const described = /\b(hits|songs|top|trending|party|best|new|latest)\b/i;
+  for (const seed of popularSeedsFor('global')) {
+    assert.ok(!described.test(seed), `"${seed}" reads as a search, not an artist`);
+  }
+  for (const g of genresFor('global')) {
+    if (GENRES.find((x) => x.id === g.id)?.artists === g.artists) continue; // unchanged genre
+    for (const q of genreQueries(g, 'global')) {
+      assert.ok(g.artists.includes(q), `${g.id} should search its own artists, got "${q}"`);
+    }
+  }
+});
+
+test('an Indian genre keeps its own words in both markets', () => {
+  const devotional = genresFor('global').find((g) => g.id === 'devotional')!;
+  assert.deepEqual(genreQueries(devotional, 'global'), GENRE_QUERIES.devotional);
+});
+
+test('a taste picked in one market still edits in the other', () => {
+  // Picked in Delhi (Divine, from the Indian hip-hop list), reopened in Toronto
+  // where that list is Kendrick Lamar's. It must come back ticked, not dropped.
+  const seed = tasteForEditing(['hiphop'], ['Divine', 'Kendrick Lamar']);
+  assert.deepEqual(seed.artists, ['Divine', 'Kendrick Lamar']);
 });

@@ -11,7 +11,8 @@ import { songTitleKey } from '@/lib/format';
 import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
 import { creditedTo, dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { genreQueries, type Genre } from '@/lib/tasteGenres';
-import { POPULAR_SEEDS } from '@/lib/tasteGenres';
+import { popularSeedsFor } from '@/lib/tasteGenres';
+import { market } from '@/lib/market';
 import { readPlayLog } from '@/lib/playLog';
 import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
 import { recommendTracks } from '@/lib/recommend';
@@ -2897,7 +2898,7 @@ export async function playRadio(): Promise<boolean> {
     if (a && !seeds.includes(a)) seeds.push(a);
     if (seeds.length >= 4) break;
   }
-  if (!seeds.length) seeds.push(...POPULAR_SEEDS.slice(0, 3));
+  if (!seeds.length) seeds.push(...popularSeedsFor(market()).slice(0, 3));
 
   const lists = await Promise.all(seeds.slice(0, 4).map((q) => searchSaavnClient(q)));
   const seen = new Set<string>();
@@ -3036,7 +3037,7 @@ export async function recPlaylistEntry(genre: Genre): Promise<SavedList | null> 
     for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) interleaved.push(l[i]);
     return hitsToSongs(interleaved).slice(0, 30);
   };
-  let tracks = await gather(genreQueries(genre));
+  let tracks = await gather(genreQueries(genre, market()));
   // Nothing came back — usually a blip rather than an empty catalogue. Ask again
   // by the genre's artists before giving up, so one bad moment does not leave a
   // tile that refuses to open.

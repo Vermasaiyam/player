@@ -3,7 +3,8 @@
 import { useMemo } from 'react';
 import { usePlayer } from '@/store/player';
 import { usePhone } from '@/lib/useDesktop';
-import { GENRES } from '@/lib/tasteGenres';
+import { genresFor } from '@/lib/tasteGenres';
+import { market } from '@/lib/market';
 import { coverArtists, fnv1a, recGenreOrder, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { openRecPlaylist, saveRecPlaylist } from '@/lib/actions';
 import { useArtistArt } from '@/lib/artistArt';
@@ -22,7 +23,7 @@ export default function RecommendedPlaylists({ limit = 8, vertical = false }: { 
   const library = usePlayer((s) => s.library);
   const phone = usePhone();
 
-  const genres = useMemo(() => recGenreOrder(taste?.genres ?? [], GENRES).slice(0, limit), [taste, limit]);
+  const genres = useMemo(() => recGenreOrder(taste?.genres ?? [], genresFor(market())).slice(0, limit), [taste, limit]);
   // A cover per genre — a lead artist's, no two genres sharing one — filled
   // in after the row shows.
   const leads = useMemo(() => coverArtists(genres), [genres]);
