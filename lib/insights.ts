@@ -262,6 +262,12 @@ export type DeviceDoc = {
   platform?: string;
   /** App version (app: semver; web: short deploy SHA) — for rollout visibility. */
   version?: string;
+  /**
+   * The app's build number (the CI run number, monotonic). Written by the app
+   * only; it is how the website tells an out-of-date install from a current
+   * one — see lib/appRelease.
+   */
+  build?: string;
 };
 
 export type Baseline = {
