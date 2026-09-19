@@ -44,6 +44,45 @@ export function loadIframeApi(): Promise<typeof YT> {
 const LIST_ID = /^[A-Za-z0-9_-]{12,64}$/;
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
+/**
+ * A WORD IS NOT AN ID.
+ *
+ * An id is characters from `[A-Za-z0-9_-]` and so is "Mockingbird" — eleven of
+ * them, exactly a video id's length. Typing that in the box opened it as a
+ * video: no such video, so the track became a nameless placeholder and the
+ * play chain went looking for something else entirely, naming one song on
+ * screen while another played. Every eleven-letter word did it, and a
+ * twelve-letter one became a playlist id.
+ *
+ * A real id is random base64url: it nearly always carries a digit, a dash, an
+ * underscore or capitals in the middle of it. All lower case, ALL CAPS and
+ * Capitalised are how people spell words, not how YouTube spells ids. The id
+ * that slips through this net is the rare one that reads exactly like a word,
+ * and it is searched for instead — which finds the song anyway.
+ *
+ * Only for a BARE token somebody typed. An id lifted out of a real YouTube URL
+ * is an id whatever it spells, and is not put through this.
+ */
+function looksLikeWord(raw: string): boolean {
+  if (!/^[A-Za-z]+$/.test(raw)) return false;
+  const lower = raw.toLowerCase();
+  return (
+    raw === lower ||
+    raw === raw.toUpperCase() ||
+    raw === raw[0].toUpperCase() + lower.slice(1)
+  );
+}
+
+/** A bare token the listener typed, read as an id only if it is not a word. */
+export function isBareVideoId(raw: string): boolean {
+  return VIDEO_ID.test(raw) && !looksLikeWord(raw);
+}
+
+/** The same, for a bare playlist id (12–64 characters). */
+export function isBareListId(raw: string): boolean {
+  return LIST_ID.test(raw) && !VIDEO_ID.test(raw) && !looksLikeWord(raw);
+}
+
 /** Longer than any real link; anything past it is not a link we can use. */
 const MAX_INPUT = 2048;
 
@@ -82,8 +121,9 @@ export function parsePlaylistId(input: string): string | null {
   const raw = input.trim().slice(0, MAX_INPUT);
   if (!raw) return null;
 
-  // A bare id, but never an 11-char video id — those are a different thing.
-  if (LIST_ID.test(raw) && !VIDEO_ID.test(raw)) return asListId(raw);
+  // A bare id, but never an 11-char video id — those are a different thing —
+  // and never a word somebody typed (see looksLikeWord).
+  if (isBareListId(raw)) return asListId(raw);
 
   try {
     const url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
@@ -143,7 +183,7 @@ export function mixSeed(listId: string, fromUrl: string | null): string | null {
 /** Video-only URLs are accepted too: we play them as a one-track list. */
 export function parseVideoId(input: string): string | null {
   const raw = input.trim().slice(0, MAX_INPUT);
-  if (VIDEO_ID.test(raw)) return raw;
+  if (isBareVideoId(raw)) return raw;
 
   try {
     const url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);

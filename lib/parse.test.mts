@@ -64,6 +64,30 @@ test('parseVideoId handles watch urls, short links and bare ids', () => {
   assert.equal(parseVideoId('https://www.youtube.com/shorts/tooshort'), null);
 });
 
+/**
+ * The bug: "Mockingbird" is eleven characters of [A-Za-z0-9_-], so searching
+ * for it was read as a video id. No such video, so the track became a nameless
+ * placeholder and something else played while the screen said Mockingbird.
+ */
+test('a word somebody typed is a search, not an id', () => {
+  assert.equal(parseVideoId('Mockingbird'), null); // the reported one
+  assert.equal(parseVideoId('Nightingale'), null);
+  assert.equal(parseVideoId('heartbreaks'), null);
+  assert.equal(parseVideoId('CELEBRATION'), null);
+  // Twelve letters is a playlist id's length, and just as much a word.
+  assert.equal(parsePlaylistId('Shubhaarambh'), null);
+  // Real ids still open as ids.
+  assert.equal(parseVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(parseVideoId('_OBlgSz8sSM'), '_OBlgSz8sSM');
+  assert.equal(parseVideoId('abcDefGhiJk'), 'abcDefGhiJk'); // capitals inside
+  assert.equal(
+    parsePlaylistId('PLbpi6ZahtOH6Blmm5DDpk2XCoZRRJUXCG'),
+    'PLbpi6ZahtOH6Blmm5DDpk2XCoZRRJUXCG',
+  );
+  // And an id inside a real URL is an id whatever it spells.
+  assert.equal(parseVideoId('https://youtu.be/Mockingbird'), 'Mockingbird');
+});
+
 test('unwrapSelfLink turns a Mehfil share link back into its source', () => {
   // The exact WhatsApp-shared shape: our host + an ?im= Spotify playlist.
   assert.equal(
@@ -138,12 +162,13 @@ test('junk, scripts and other schemes all parse to nothing', () => {
     assert.equal(parseVideoId(junk), null, `video: ${junk.slice(0, 40)}`);
   }
 
-  // 'constructor' happens to be 11 characters of the video-id alphabet, so it
-  // IS a well-formed bare id and is accepted as one — YouTube then reports an
-  // unplayable video and the queue skips it. Documented so the next person does
-  // not read this as a hole: the danger of such a name is being used as an
-  // object KEY, which is why the maps it reaches have a null prototype.
-  assert.equal(parseVideoId('constructor'), 'constructor');
+  // 'constructor' is 11 characters of the video-id alphabet, so it used to be
+  // accepted as a bare id; it is a lower-case word, so it is now a search (see
+  // looksLikeWord — the same change that stopped "Mockingbird" playing
+  // something else). The separate danger of such a name is being used as an
+  // object KEY, which is why the maps it reaches have a null prototype; that
+  // is unaffected either way.
+  assert.equal(parseVideoId('constructor'), null);
   assert.equal(parsePlaylistId('constructor'), null, 'still too short for a list id');
 });
 
