@@ -475,7 +475,25 @@ Full setup instructions live in [README.md](README.md).
   once the PWA is installed — so the offer was invisible to most Android
   visitors. GetAppPrompt still swallows that event (killing Chrome's own
   mini-infobar, which would offer to install the *website*) and still owns the
-  iOS Add-to-Home-Screen nudge. **Both share one dismiss key**, so a single "not
-  now" silences both; keep it that way if either moves. The bar is `sm:hidden`,
-  hides once a queue exists (the MiniPlayer owns the bottom then), and sits at
-  `z-30` so it stays UNDER the sheets rather than floating over an open dialog.
+  iOS Add-to-Home-Screen nudge. The bar is `sm:hidden`, hides once a queue
+  exists (the MiniPlayer owns the bottom then), and sits at `z-30` so it stays
+  UNDER the sheets rather than floating over an open dialog. Its "not now" is
+  **sessionStorage**, so the offer comes back on the next visit — it used to be
+  a permanent localStorage key shared with GetAppPrompt, which silenced it for
+  good on phones that never did install anything. GetAppPrompt keeps that
+  permanent key for its own iOS/desktop bars.
+- **What the bar offers depends on what is installed** — `lib/appRelease.ts`.
+  A page cannot see what is on a phone (`getInstalledRelatedApps` needs Digital
+  Asset Links, which this domain's redirect breaks, and never reports a version
+  anyway), so the app answers for itself: every signed-in device already writes
+  `platform`/`version`/`build` to `users/{uid}/devices/{deviceId}` for combined
+  Insights, and that is what gets read. No Android slot (or signed out) → offer
+  the app; a slot behind the published build → offer the **update**; up to date
+  → show nothing, instead of selling the app to people already running it.
+  Judged against the FURTHEST-AHEAD Android slot, and slots idle for 60 days
+  are ignored (uninstalled, or abandoned — either way, offer it again). The
+  published build comes from `/api/app-version`, which proxies the same
+  `latest.json` the app's own updater reads (GitHub sends release assets with
+  no CORS header, so the browser cannot fetch it directly); cached an hour.
+  The rules are unit-tested in `lib/appRelease.test.mts`; every failure path
+  falls back to the plain "get the app" offer.

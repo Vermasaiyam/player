@@ -76,8 +76,9 @@ export default function GetAppPrompt() {
      * no longer does is decide whether the Android CTA appears — that event
      * fires at Chrome's discretion and not at all once the PWA is installed, so
      * gating on it hid the offer from most of the phones it was meant for.
-     * <AppCta/> makes that offer instead, from the bottom of the home screen,
-     * and shares this component's dismiss key so one "not now" covers both.
+     * <AppCta/> makes that offer instead, from the bottom of the home screen.
+     * It keeps its own, visit-scoped dismissal — this key stays permanent, and
+     * the two bars never appear on the same device anyway.
      */
     if (isAndroid && APK_URL) {
       const onPrompt = (e: Event) => e.preventDefault();
