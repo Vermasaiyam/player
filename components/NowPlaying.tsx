@@ -47,6 +47,8 @@ export default function NowPlaying() {
   // Swipe across the cover to change songs (Spotify-style): the touch start, so
   // touchend can tell a horizontal fling (change song) from a tap or a scroll.
   const swipe = useRef<{ x: number; y: number } | null>(null);
+  // One sheet, two ways in: the More menu, and the line under the lyrics.
+  const [reporting, setReporting] = useState(false);
 
   // Only phones freeze a backgrounded tab — on a laptop the embed keeps playing
   // with another window in front, so the "won't background" note would be wrong
@@ -270,6 +272,22 @@ export default function NowPlaying() {
           artwork's colour; tap to open the full lyrics, SHARE to pick lines. */}
       <LyricsCard />
 
+      {/* THE SECOND WAY IN, AND THE ONE PEOPLE WILL FIND. Reporting a broken
+          song also lives in the More menu, but a listener whose song has no
+          sound is not going to go hunting through a menu — they are looking
+          straight at the player. So it sits here, under the lyrics: quiet
+          enough to ignore, present enough to notice. Same sheet either way. */}
+      <div className="mt-2.5 flex justify-center">
+        <button
+          type="button"
+          onClick={() => setReporting(true)}
+          className="rounded-full px-3 py-1 text-[0.6875rem] text-cream-600 underline decoration-white/15 underline-offset-4 transition hover:text-cream-300"
+        >
+          Something wrong with this song?
+        </button>
+      </div>
+      {reporting && <ReportProblem onClose={() => setReporting(false)} />}
+
       <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-3">
         <p className="max-w-[190px] truncate text-[0.71875rem] text-cream-600">
           {listTitle || (listId ? 'Playlist' : 'Single track')} · {index + 1}/{tracks.length}
@@ -304,7 +322,13 @@ export default function NowPlaying() {
           </button>
           {/* Everything else, once a row of unlabelled icons, now a menu whose
               rows say what they do — no guessing what a glyph means. */}
-          <MoreMenu track={track} listId={listId} saved={saved} query={query} />
+          <MoreMenu
+            track={track}
+            listId={listId}
+            saved={saved}
+            query={query}
+            onReport={() => setReporting(true)}
+          />
         </div>
       </div>
 
@@ -417,16 +441,18 @@ function MoreMenu({
   listId,
   saved,
   query,
+  onReport,
 }: {
   track: Track;
   listId: string | null;
   saved: boolean;
   query: string;
+  /** Opens the screen's one report sheet — the menu does not own it. */
+  onReport: () => void;
 }) {
   const set = usePlayer((s) => s.set);
   const trackCount = usePlayer((s) => s.tracks.length);
   const [open, setOpen] = useState(false);
-  const [reporting, setReporting] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -540,7 +566,7 @@ function MoreMenu({
             type="button"
             className={row}
             onClick={() => {
-              setReporting(true);
+              onReport();
               setOpen(false);
             }}
           >
@@ -551,7 +577,6 @@ function MoreMenu({
           </button>
         </div>
       )}
-      {reporting && <ReportProblem onClose={() => setReporting(false)} />}
     </div>
   );
 }
