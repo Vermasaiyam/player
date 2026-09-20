@@ -164,7 +164,14 @@ service cloud.firestore {
           && room().createdAt > request.time - duration.value(12, 'h');
       }
 
-      allow read: if request.auth != null;
+      /**
+       * `get`, NOT `read`, for the same reason as /shares: `read` includes
+       * list, so any signed-in account could page through every live jam and
+       * read its timeline — and then, through /members below, the names of the
+       * people in it. The code is only a secret while the rooms cannot be
+       * enumerated. Nothing lists jams; both clients address one by its code.
+       */
+      allow get: if request.auth != null;
 
       // Starting one: only ever your own, never in someone else's name, and it
       // begins stopped with nothing playing.
@@ -201,6 +208,9 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/jams/$(code)).data.host == request.auth.uid;
         }
 
+        // `read` here is deliberate and must stay: the members list is watched
+        // with a collection snapshot, which is a LIST. Reaching it still needs
+        // the room code, which is no longer enumerable (see `get` above).
         allow read: if request.auth != null;
         allow create: if request.auth != null
           && request.auth.uid == uid
@@ -228,14 +238,24 @@ service cloud.firestore {
     /**
      * SHARE BUNDLES — one short link that carries a whole library so someone can
      * copy every playlist at once (see lib/playlistBundle). The link IS the
-     * secret: a random code nobody can guess or list, exactly like a jam code, so
-     * anyone with it may READ. Only a signed-in account may CREATE one (guests
+     * secret: a random code nobody can guess, exactly like a jam code, so
+     * anyone with it may GET one. Only a signed-in account may CREATE one (guests
      * fall back to the self-contained long link), it is written once and never
      * changed, and the payload is a single capped string so it cannot be abused
      * to store arbitrary data. Nothing here identifies who made it.
      */
     match /shares/{code} {
-      allow read: if true;
+      /**
+       * `get`, NOT `read` — and the difference is the whole security of this
+       * collection. `read` is get AND list, so `allow read: if true` let anyone
+       * with no account at all fetch /shares and page through every code ever
+       * created, each one carrying somebody's whole library. The code stops
+       * being a secret the moment the list is readable.
+       *
+       * Nothing needs list: both clients only ever address a share by its code
+       * (`collection('shares').doc(code).get()`), so this costs nothing.
+       */
+      allow get: if true;
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['b', 'at'])
         && request.resource.data.b is string
