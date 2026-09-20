@@ -1,14 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  decodeEntities,
-  parseApple,
-  parseDeezer,
-  parseGaana,
-  parseSaavn,
-  parseSource,
-} from './importParse.ts';
+import { decodeEntities, parseApple, parseDeezer, parseGaana, parseSaavn, parseSource, selfShareLink } from './importParse.ts';
 import { findEntity } from './spotifyEntity.ts';
 import { mapApiTrack } from './spotifyApi.ts';
 
@@ -388,4 +381,40 @@ test('Deezer: a 200 carrying an error is still a failure', () => {
   // which read as a successful empty playlist.
   assert.equal(parseDeezer({ error: { type: 'DataException' } }, 'playlist'), null);
   assert.equal(parseDeezer({ tracks: { data: [] } }, 'playlist'), null);
+});
+
+/**
+ * Our own share links. Pasting one into the queue's merge box used to fail:
+ * it rewrites to no source, so it fell through every branch and came back as
+ * "could not read that link".
+ */
+test('a share link is recognised by its code or its bundle', () => {
+  // Verbatim from the report.
+  assert.deepEqual(selfShareLink('https://mehfilmusic.vercel.app/?s=ndi538cid'), {
+    code: 'ndi538cid',
+    bundle: null,
+  });
+  assert.deepEqual(selfShareLink('https://mehfil-mu.vercel.app/?s=ndi538cid'), {
+    code: 'ndi538cid',
+    bundle: null,
+  });
+  const inline = selfShareLink('https://mehfilmusic.vercel.app/?bundle=eyJ2IjoxfQ');
+  assert.equal(inline?.bundle, 'eyJ2IjoxfQ');
+  assert.equal(inline?.code, null);
+});
+
+test("another site's ?s= is not ours", () => {
+  // The guard that stops this claiming every short query parameter on the web.
+  assert.equal(selfShareLink('https://example.com/?s=hello'), null, 'wrong length');
+  assert.equal(selfShareLink('https://example.com/?s=NDI538CID'), null, 'wrong case');
+  assert.equal(selfShareLink('https://example.com/?s=ndi538ci0'), null, '0 is not in the alphabet');
+  assert.equal(selfShareLink('https://example.com/?s=ndi538cil'), null, 'l is not in the alphabet');
+  assert.equal(selfShareLink('https://open.spotify.com/playlist/abc?si=EXdiZRDJ'), null, 'si, not s');
+});
+
+test('a link with neither is left alone', () => {
+  assert.equal(selfShareLink('https://open.spotify.com/playlist/5jsCtcQpuA8G5Awq289f7p'), null);
+  assert.equal(selfShareLink('https://www.youtube.com/playlist?list=PL123'), null);
+  assert.equal(selfShareLink('not a url at all'), null);
+  assert.equal(selfShareLink(''), null);
 });

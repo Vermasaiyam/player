@@ -76,6 +76,43 @@ export const PLATFORM_NAME: Record<Platform, string> = {
  * anything that is not one of ours (a genuine YouTube link is left alone, since
  * loadList handles those directly).
  */
+/**
+ * A MEHFIL SHARE LINK — the one shape `unwrapSelfLink` cannot return.
+ *
+ * Every other self-link rewrites to a source URL, so unwrapping is a pure
+ * string swap. A share link does not: `?s=` is a nine-character code whose
+ * playlists live in the account, and `?bundle=` carries them encoded in the
+ * link itself. Both may hold SEVERAL lists. So they are recognised here and
+ * resolved by the caller, which can await.
+ *
+ * Missing this is what made pasting one of our own share links into the
+ * queue's merge box fail: it matched no source, fell through to a text search
+ * of the URL, and came back as an error.
+ *
+ * The code must be exactly the nine characters the generator emits (see
+ * SHARE_ALPHABET — no look-alikes). Anything looser would claim every other
+ * site's `?s=` parameter as ours.
+ *
+ * Kept in step with the app's playlistBundle.dart `shareCodeOf`/`isShareCode`.
+ */
+const SHARE_CODE_RE = /^[abcdefghijkmnpqrstuvwxyz23456789]{9}$/;
+
+export type SelfShare = { code: string | null; bundle: string | null };
+
+export function selfShareLink(input: string): SelfShare | null {
+  let url: URL;
+  try {
+    url = new URL(input.trim().slice(0, MAX_INPUT));
+  } catch {
+    return null;
+  }
+  const bundle = url.searchParams.get('bundle');
+  if (bundle) return { code: null, bundle };
+  const code = url.searchParams.get('s');
+  if (code && SHARE_CODE_RE.test(code)) return { code, bundle: null };
+  return null;
+}
+
 export function unwrapSelfLink(input: string): string | null {
   let url: URL;
   try {

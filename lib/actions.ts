@@ -1,7 +1,7 @@
 import { shuffleSignature, usePlayer, type OwnTrack, type SavedList, type Track } from '@/store/player';
 import { recycleShuffle, shuffleExhausted } from '@/lib/shuffle';
 import { fetchMeta } from '@/lib/meta';
-import { importSharedFromUrl } from '@/lib/playlistBundle';
+import { decodePlaylistBundle, fetchShareCode, importSharedFromUrl } from '@/lib/playlistBundle';
 import { caps, touchDevice } from '@/lib/device';
 import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent, markOpen } from '@/lib/firebase';
@@ -21,6 +21,7 @@ import {
   parseArtistLink,
   parseSource,
   spotifyShortLink,
+  selfShareLink,
   unwrapSelfLink,
   type Platform,
 } from '@/lib/importParse';
@@ -1497,6 +1498,9 @@ export function isImportableLink(value: string): boolean {
   if (!v) return false;
   const target = unwrapSelfLink(v) ?? v;
   return (
+    // One of our own share links carries playlists but rewrites to no source,
+    // so it has to be recognised on its own or the box text-searches the URL.
+    !!selfShareLink(target) ||
     !!spotifyShortLink(target) ||
     !!parseArtistLink(target) ||
     !!channelLink(target) ||
@@ -1560,6 +1564,18 @@ export async function openPastedLink(
     return openPastedLink(data.url);
   }
   const target = unwrapSelfLink(v) ?? v;
+  /**
+   * One of our own share links, pasted rather than arrived on. Handed to the
+   * SAME importer the address bar uses, so a pasted link and a followed link
+   * behave identically: every playlist it carries is saved, and a share of one
+   * source list then opens and plays. (Its address-bar tidy-up is a no-op here
+   * — the params it strips are not on the page we are standing on.)
+   */
+  const shared = selfShareLink(target);
+  if (shared) {
+    await importSharedFromUrl(shared.bundle, shared.code, openPastedLink);
+    return { ok: true };
+  }
   // An artist link (any platform) resolves to a name and opens the artist
   // screen — it has no track list to import.
   const artist = parseArtistLink(target);
@@ -2475,6 +2491,41 @@ export async function addToQueue(input: string): Promise<{ ok: boolean; added?: 
   // one of our own links merges what it points to.
   const raw = unwrapSelfLink(input.trim()) ?? input.trim();
   if (!raw) return { ok: false, error: 'Paste a link first.' };
+
+  /**
+   * ONE OF OUR OWN SHARE LINKS. It names playlists rather than a source, so
+   * there is nothing for `unwrapSelfLink` to rewrite it to — which is why
+   * pasting one here used to fall through every branch below and come back as
+   * "could not read that link".
+   *
+   * Merging it means merging what it holds: each list it carries is added in
+   * turn, a reopenable one through this same function (so a Spotify list in a
+   * share link imports exactly as the bare Spotify link would) and a built one
+   * from the songs travelling inside the link.
+   */
+  const shared = selfShareLink(raw);
+  if (shared) {
+    const b = shared.bundle ?? (shared.code ? await fetchShareCode(shared.code) : null);
+    const lists = b ? decodePlaylistBundle(b) : [];
+    if (!lists.length) return { ok: false, error: 'That share link could not be opened.' };
+    let added = 0;
+    const failed: string[] = [];
+    for (const l of lists) {
+      if (l.url) {
+        const res = await addToQueue(l.url);
+        if (res.ok) added += res.added ?? 0;
+        else failed.push(l.title);
+      } else if (l.tracks.length) {
+        added += usePlayer.getState().appendTracks(l.tracks);
+      }
+    }
+    // Every list failing is a failure; some failing still added something, and
+    // saying "0 added" would read as a bug rather than a partial import.
+    if (!added && failed.length) {
+      return { ok: false, error: 'That share link could not be opened.' };
+    }
+    return finishAdd(added);
+  }
   if (!usePlayer.getState().tracks.length) {
     return { ok: false, error: 'Nothing is playing yet — load a playlist first.' };
   }
