@@ -19,7 +19,7 @@
 
 import { firebaseApp, firebaseEnabled, track } from '@/lib/firebase';
 import { report as diagnosticsReport } from '@/lib/diagnostics';
-import { reportId, shapeReport, shouldSend, type ErrorDoc, type ErrorKind } from '@/lib/errorReport';
+import { fromExtension, reportId, shapeReport, shouldSend, type ErrorDoc, type ErrorKind } from '@/lib/errorReport';
 
 export type ErrorRecord = ErrorDoc & { id: string; at: number };
 
@@ -49,6 +49,9 @@ export function reportError(kind: ErrorKind, error: unknown): void {
       deploy: `${process.env.NEXT_PUBLIC_DEPLOY_TAG ?? 'local'} ${process.env.NEXT_PUBLIC_DEPLOY_SHA ?? ''}`.trim(),
       trace: diagnosticsReport().trace.slice(-40),
     });
+    // An extension's own crash is not this app's, and a chatty one would
+    // crowd out the reports that are. See fromExtension.
+    if (fromExtension(doc.stack)) return;
     if (!shouldSend(doc, seen)) return;
     track('exception', { description: doc.message.slice(0, 100), fatal: kind === 'boundary' });
     void (async () => {

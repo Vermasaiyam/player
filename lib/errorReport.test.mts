@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LIMITS, MAX_PER_SESSION, describe, reportId, shapeReport, shouldSend } from './errorReport.ts';
+import { LIMITS, MAX_PER_SESSION, describe, fromExtension, reportId, shapeReport, shouldSend } from './errorReport.ts';
 
 /**
  * A report is the one document a stranger's browser may write without an
@@ -97,4 +97,46 @@ test('issue and song are bounded like every other field', () => {
   });
   assert.ok(doc.issue.length <= LIMITS.issue);
   assert.ok(doc.song.length <= LIMITS.song);
+});
+
+/**
+ * Errors thrown by browser extensions. The first report this collection ever
+ * received was one: an extension's `executors/200.js` failing on a property
+ * called M_ID, stamped with our build and our user agent, which this codebase
+ * has never had a line of.
+ */
+test("an error entirely inside an extension is not ours", () => {
+  // Verbatim from the report.
+  const stack =
+    "TypeError: Cannot read properties of undefined (reading 'M_ID')\n" +
+    '    at Y (chrome-extension://eppiocemhmnlbhjplcgkofciiegomcon/executors/200.js:1:761)\n' +
+    '    at E (chrome-extension://eppiocemhmnlbhjplcgkofciiegomcon/executors/200.js:1:1442)';
+  assert.equal(fromExtension(stack), true);
+});
+
+test('every browser spelling of an extension counts', () => {
+  for (const scheme of ['chrome-extension', 'moz-extension', 'safari-web-extension']) {
+    assert.equal(fromExtension(`at x (${scheme}://abc/f.js:1:1)`), true, scheme);
+  }
+});
+
+test('an extension calling INTO our code is still our bug', () => {
+  // The rule is "none of it is ours", not "any of it is theirs" — otherwise one
+  // extension frame on top of a real fault would hide it.
+  const stack =
+    'TypeError: boom\n' +
+    '    at Y (chrome-extension://abc/executors/200.js:1:761)\n' +
+    '    at play (https://mehfilmusic.vercel.app/_next/static/chunks/main.js:2:9)';
+  assert.equal(fromExtension(stack), false);
+});
+
+test('our own errors are never dropped', () => {
+  assert.equal(
+    fromExtension('at play (https://mehfilmusic.vercel.app/_next/static/chunks/x.js:1:1)'),
+    false,
+  );
+  // No locations at all — a cross-origin script the browser will not describe.
+  // Unknown is not the same as not-ours, so it is kept.
+  assert.equal(fromExtension('Script error.'), false);
+  assert.equal(fromExtension(''), false);
 });

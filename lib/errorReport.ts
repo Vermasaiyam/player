@@ -174,6 +174,43 @@ function fnv1a(input: string): string {
 }
 
 /**
+ * IS THIS OUR FAULT, OR SOMETHING BOLTED ONTO THE PAGE?
+ *
+ * `window.onerror` and `unhandledrejection` fire for EVERYTHING that happens in
+ * the tab, and a content script injected by a browser extension runs in that
+ * same tab. So an extension throwing arrived here looking exactly like a Mehfil
+ * bug, stamped with our build and our user agent — the first one to land read
+ * "Cannot read properties of undefined (reading 'M_ID')" from a file called
+ * `executors/200.js` that this codebase has never contained.
+ *
+ * There is nothing to fix in those, and nothing to learn from them. Worse, a
+ * visitor with a chatty extension can file them all session, crowding out the
+ * reports that ARE ours — which is the only thing this collection is for.
+ *
+ * THE TEST IS "NONE OF IT IS OURS", NOT "ANY OF IT IS THEIRS". An extension
+ * frame sitting on top of a stack that reaches into our own bundle is still our
+ * bug — the extension merely called us. So this drops a report only when every
+ * located frame is an extension's. A stack with no locations at all (a
+ * cross-origin script, which the browser refuses to describe) is kept: unknown
+ * is not the same as not-ours.
+ */
+const FRAME_URL_RE = /\b([a-z-]+):\/\//gi;
+const EXTENSION_SCHEMES = new Set([
+  'chrome-extension',
+  'moz-extension',
+  'safari-web-extension',
+  'safari-extension',
+  'ms-browser-extension',
+  'extension',
+]);
+
+export function fromExtension(stack: string): boolean {
+  const schemes = [...stack.matchAll(FRAME_URL_RE)].map((m) => m[1].toLowerCase());
+  if (!schemes.length) return false; // nothing located — cannot attribute, so keep
+  return schemes.every((s) => EXTENSION_SCHEMES.has(s));
+}
+
+/**
  * Whether to send this report. Once per distinct (kind, message) a session, and
  * at most MAX_PER_SESSION overall — a render loop throwing every frame is one
  * report, not ten thousand writes. `seen` is the session's memory; mutated.
