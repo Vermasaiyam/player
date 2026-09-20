@@ -17,6 +17,7 @@ import {
 } from '@/components/icons';
 import Artwork from '@/components/Artwork';
 import Settings from '@/components/Settings';
+import ReportProblem from '@/components/ReportProblem';
 import LyricsCard from '@/components/LyricsCard';
 import {
   BufferingBadge,
@@ -425,6 +426,7 @@ function MoreMenu({
   const set = usePlayer((s) => s.set);
   const trackCount = usePlayer((s) => s.tracks.length);
   const [open, setOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -532,8 +534,24 @@ function MoreMenu({
             <External className="text-[0.9375rem] text-gold-400" />
             Find on Spotify
           </a>
+          {/* Last, and quiet: it is the row nobody wants to need, but when a
+              song will not play it is the only one that matters. */}
+          <button
+            type="button"
+            className={row}
+            onClick={() => {
+              setReporting(true);
+              setOpen(false);
+            }}
+          >
+            <span className="w-[0.9375rem] text-center text-[0.9375rem] text-gold-400" aria-hidden>
+              !
+            </span>
+            Report a problem
+          </button>
         </div>
       )}
+      {reporting && <ReportProblem onClose={() => setReporting(false)} />}
     </div>
   );
 }

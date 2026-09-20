@@ -99,9 +99,19 @@ service cloud.firestore {
     match /errors/{id} {
       allow read: if isAdmin();
       allow update, delete: if false;
+      /**
+       * `update` and `delete` stay false above, and that is what makes a
+       * listener-pressed report EXACTLY ONCE: its document id is derived from
+       * the report itself (see reportId in lib/errorReport.ts), so a double tap
+       * or a retry computes the same id and the second write arrives as an
+       * update — which this refuses. The database cannot hold the duplicate
+       * even if a client tries to write it.
+       */
       allow create: if
-        request.resource.data.keys().hasOnly(['kind', 'message', 'stack', 'url', 'ua', 'deploy', 'trace', 'at'])
-        && request.resource.data.kind in ['error', 'rejection', 'boundary']
+        request.resource.data.keys().hasOnly(['kind', 'message', 'stack', 'url', 'ua', 'deploy', 'trace', 'issue', 'song', 'at'])
+        && request.resource.data.kind in ['error', 'rejection', 'boundary', 'report']
+        && request.resource.data.issue is string && request.resource.data.issue.size() <= 20
+        && request.resource.data.song is string && request.resource.data.song.size() <= 300
         && request.resource.data.message is string && request.resource.data.message.size() <= 500
         && request.resource.data.stack is string && request.resource.data.stack.size() <= 4000
         && request.resource.data.url is string && request.resource.data.url.size() <= 200

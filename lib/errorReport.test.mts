@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LIMITS, MAX_PER_SESSION, describe, shapeReport, shouldSend } from './errorReport.ts';
+import { LIMITS, MAX_PER_SESSION, describe, reportId, shapeReport, shouldSend } from './errorReport.ts';
 
 /**
  * A report is the one document a stranger's browser may write without an
@@ -40,4 +40,61 @@ test('sends a distinct error once, and stops at the session cap', () => {
   assert.equal(shouldSend({ kind: 'rejection', message: 'same' }, seen), true);
   for (let i = 0; i < MAX_PER_SESSION; i++) shouldSend({ kind: 'error', message: `n${i}` }, seen);
   assert.equal(shouldSend({ kind: 'error', message: 'one more' }, seen), false);
+});
+
+/**
+ * A listener-pressed report. The one thing that must never happen is the same
+ * complaint landing twice — one fault reading as several is worse than no
+ * report at all — so the document id is derived rather than generated.
+ */
+test('the same report computes the same id', () => {
+  const base = { issue: 'audio', song: 'Kesariya — Arijit Singh', installId: 'abc', now: 1_700_000_000_000 };
+  assert.equal(reportId(base), reportId(base), 'a double tap is one document');
+  // A retry a few minutes later, inside the same hour, is still the same press.
+  assert.equal(reportId(base), reportId({ ...base, now: base.now + 5 * 60_000 }));
+});
+
+test('a different report computes a different id', () => {
+  const base = { issue: 'audio', song: 'Kesariya — Arijit Singh', installId: 'abc', now: 1_700_000_000_000 };
+  const ids = new Set([
+    reportId(base),
+    reportId({ ...base, issue: 'video' }),
+    reportId({ ...base, song: 'Something Else — Another' }),
+    reportId({ ...base, installId: 'xyz' }),
+    // Tomorrow is a new fact about the same song, and must be recordable.
+    reportId({ ...base, now: base.now + 26 * 3_600_000 }),
+  ]);
+  assert.equal(ids.size, 5, 'every one of those is a distinct report');
+});
+
+test('an id is the fixed width Firestore wants', () => {
+  const id = reportId({ issue: 'audio', song: 's', installId: 'i', now: 1 });
+  assert.match(id, /^[0-9a-f]{16}$/);
+});
+
+test('a report carries issue and song; an automatic one carries empty strings', () => {
+  const report = shapeReport({
+    kind: 'report', error: 'audio', url: 'https://x/y?s=secret', ua: 'UA',
+    deploy: 'prod-1 abc', trace: [], issue: 'audio', song: 'Kesariya — Arijit',
+  });
+  assert.equal(report.issue, 'audio');
+  assert.equal(report.song, 'Kesariya — Arijit');
+  assert.equal(report.url, '/y', 'the query is still dropped — it can carry a share link');
+
+  // The rules require both keys to be strings on EVERY document, so the
+  // automatic path must emit them too rather than leaving them undefined.
+  const auto = shapeReport({
+    kind: 'error', error: new Error('boom'), url: 'https://x/y', ua: 'UA', deploy: 'd', trace: [],
+  });
+  assert.equal(auto.issue, '');
+  assert.equal(auto.song, '');
+});
+
+test('issue and song are bounded like every other field', () => {
+  const doc = shapeReport({
+    kind: 'report', error: 'x', url: 'https://x/', ua: '', deploy: '', trace: [],
+    issue: 'a'.repeat(200), song: 'b'.repeat(900),
+  });
+  assert.ok(doc.issue.length <= LIMITS.issue);
+  assert.ok(doc.song.length <= LIMITS.song);
 });

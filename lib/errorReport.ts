@@ -16,7 +16,21 @@
  * NO IMPORTS: `npm test` runs this file type-stripped under `node --test`.
  */
 
-export type ErrorKind = 'error' | 'rejection' | 'boundary';
+export type ErrorKind = 'error' | 'rejection' | 'boundary' | 'report';
+
+/**
+ * What the listener said was wrong. Four buttons, because the point is that
+ * reporting costs one tap — a free-text box would be answered by almost nobody
+ * and would carry less than the trace does anyway.
+ */
+export type IssueKind = 'audio' | 'video' | 'wrong-song' | 'other';
+
+export const ISSUES: { id: IssueKind; label: string }[] = [
+  { id: 'audio', label: 'No sound or it keeps stopping' },
+  { id: 'video', label: 'The video will not play' },
+  { id: 'wrong-song', label: 'This is the wrong song' },
+  { id: 'other', label: 'Something else' },
+];
 
 export type ErrorDoc = {
   kind: ErrorKind;
@@ -29,6 +43,10 @@ export type ErrorDoc = {
   deploy: string;
   /** The playback flight recorder's tail, as JSON. */
   trace: string;
+  /** Only on a `report`: which of the four buttons was pressed. '' otherwise. */
+  issue: string;
+  /** Only on a `report`: the song it was pressed on. '' otherwise. */
+  song: string;
 };
 
 export const LIMITS = {
@@ -38,6 +56,8 @@ export const LIMITS = {
   ua: 300,
   deploy: 60,
   trace: 6000,
+  issue: 20,
+  song: 300,
 } as const;
 
 /** Reports one browser session may send. Enough for a real fault, not a loop. */
@@ -77,6 +97,8 @@ export function shapeReport(input: {
   ua: string;
   deploy: string;
   trace: unknown;
+  issue?: string;
+  song?: string;
 }): ErrorDoc {
   const { message, stack } = describe(input.error);
   let path = input.url;
@@ -102,7 +124,53 @@ export function shapeReport(input: {
     ua: cut(input.ua, LIMITS.ua),
     deploy: cut(input.deploy, LIMITS.deploy),
     trace,
+    issue: cut(input.issue ?? '', LIMITS.issue),
+    song: cut(input.song ?? '', LIMITS.song),
   };
+}
+
+/**
+ * THE SAME REPORT MUST NEVER LAND TWICE.
+ *
+ * A double tap, a retry after the network dropped, a page that re-sent on
+ * resume — all of them are one complaint, and a duplicate in the console is
+ * worse than useless because it makes one fault look like several.
+ *
+ * So a report's document id is DERIVED from what it is about rather than
+ * generated: the same listener, pressing the same button, on the same song, in
+ * the same hour, always computes the same id. Firestore's rules allow `create`
+ * and forbid `update`, so the second write is refused by the server — the
+ * database cannot hold the duplicate even if a client tries.
+ *
+ * The hour bucket is deliberate: reporting the same song again tomorrow is a
+ * new fact and should be recorded, while everything inside one sitting folds
+ * into a single document.
+ *
+ * Pure and synchronous (FNV-1a, not a crypto hash) because this runs on a
+ * button press and only has to be well-distributed, not unguessable.
+ */
+export function reportId(o: {
+  issue: string;
+  song: string;
+  /** Stable per browser/install, so two people reporting the same song differ. */
+  installId: string;
+  /** Milliseconds; bucketed to the hour inside. */
+  now: number;
+}): string {
+  const hour = Math.floor(o.now / 3_600_000);
+  const key = `report|${o.issue}|${o.song}|${o.installId}|${hour}`;
+  // Two rounds with different offsets, so the id is 16 hex chars rather than 8
+  // — enough that an accidental collision is not a thing anyone will meet.
+  return fnv1a(key) + fnv1a(`${key}|2`);
+}
+
+function fnv1a(input: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
 }
 
 /**

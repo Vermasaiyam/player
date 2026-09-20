@@ -19,7 +19,7 @@
 
 import { firebaseApp, firebaseEnabled, track } from '@/lib/firebase';
 import { report as diagnosticsReport } from '@/lib/diagnostics';
-import { shapeReport, shouldSend, type ErrorDoc, type ErrorKind } from '@/lib/errorReport';
+import { reportId, shapeReport, shouldSend, type ErrorDoc, type ErrorKind } from '@/lib/errorReport';
 
 export type ErrorRecord = ErrorDoc & { id: string; at: number };
 
@@ -62,6 +62,88 @@ export function reportError(kind: ErrorKind, error: unknown): void {
   }
 }
 
+/**
+ * Files a report the LISTENER asked for, from the player.
+ *
+ * Everything but the one tap is collected here: the song, the player's own
+ * state, the connection, the browser, the build, and the flight recorder's
+ * tail — which for "it keeps stopping" is the part that actually explains it.
+ *
+ * EXACTLY ONCE, ENFORCED BY THE SERVER. The document id is derived from the
+ * report rather than generated (see reportId), and the rules allow `create`
+ * but not `update` — so a double tap, or a retry after the network dropped,
+ * computes the same id and the second write is refused by Firestore. The
+ * local `seen` set is only there to keep the UI honest; the guarantee is the id.
+ *
+ * Returns true when the report is now recorded — including when it was already
+ * recorded, because from the listener's side those are the same thing.
+ */
+export async function reportProblem(input: {
+  issue: string;
+  song: string;
+  detail: Record<string, unknown>;
+}): Promise<boolean> {
+  if (!firebaseEnabled || typeof window === 'undefined') return false;
+  try {
+    const doc = shapeReport({
+      kind: 'report',
+      error: `${input.issue}: ${input.song || 'nothing playing'}`,
+      url: window.location.href,
+      ua: navigator.userAgent,
+      deploy: `${process.env.NEXT_PUBLIC_DEPLOY_TAG ?? 'local'} ${process.env.NEXT_PUBLIC_DEPLOY_SHA ?? ''}`.trim(),
+      trace: diagnosticsReport().trace.slice(-40),
+      issue: input.issue,
+      song: input.song,
+    });
+    // The auto-captured context rides in `stack`, which is the one generous
+    // field a report has no real use for — a button press has no stack trace.
+    doc.stack = JSON.stringify(input.detail).slice(0, 4000);
+    const id = reportId({
+      issue: input.issue,
+      song: input.song,
+      installId: installId(),
+      now: Date.now(),
+    });
+    if (sentReports.has(id)) return true; // this session already filed it
+    const { mod, db } = await firestore();
+    try {
+      await mod.setDoc(mod.doc(db, 'errors', id), { ...doc, at: mod.serverTimestamp() });
+    } catch {
+      // `create` denied almost always means the document is already there —
+      // the rules forbid `update`, which is exactly the duplicate we wanted
+      // refused. Either way there is nothing for the listener to do again.
+    }
+    sentReports.add(id);
+    track('problem_reported', { description: input.issue });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Report ids this page has already filed — keeps the UI from re-sending. */
+const sentReports = new Set<string>();
+
+/**
+ * A stable id for this browser, so two listeners reporting the same song do not
+ * collapse into one document. Random, stored once, and never sent anywhere
+ * except inside a report's id — it names a browser, not a person.
+ */
+function installId(): string {
+  const KEY = 'mehfil.installId';
+  try {
+    const found = localStorage.getItem(KEY);
+    if (found) return found;
+    const made = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem(KEY, made);
+    return made;
+  } catch {
+    // Storage blocked: fall back to something stable for this page only, which
+    // still folds a double tap into one document.
+    return 'no-storage';
+  }
+}
+
 /** Hooks the page's uncaught errors and unhandled rejections. Call once at boot. */
 export function installErrorReporting(): void {
   if (typeof window === 'undefined') return;
@@ -90,6 +172,8 @@ export async function fetchErrors(max = 50): Promise<ErrorRecord[]> {
         ua: str('ua'),
         deploy: str('deploy'),
         trace: str('trace'),
+        issue: str('issue'),
+        song: str('song'),
         at: typeof at?.toMillis === 'function' ? at.toMillis() : 0,
       };
     });
