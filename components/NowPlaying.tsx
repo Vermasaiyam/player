@@ -277,13 +277,15 @@ export default function NowPlaying() {
           sound is not going to go hunting through a menu — they are looking
           straight at the player. So it sits here, under the lyrics: quiet
           enough to ignore, present enough to notice. Same sheet either way. */}
-      <div className="mt-2.5 flex justify-center">
-        <button
-          type="button"
-          onClick={() => setReporting(true)}
-          className="rounded-full px-3 py-1 text-[0.6875rem] text-cream-600 underline decoration-white/15 underline-offset-4 transition hover:text-cream-300"
-        >
-          Something wrong with this song?
+      <div className="mt-3 flex justify-center">
+        {/* The SAME pill the Lyrics and Share buttons use. It was faint
+            underlined text, which over artwork this dark read as a caption
+            nobody could see — and a report nobody can find reports nothing. */}
+        <button type="button" onClick={() => setReporting(true)} className="pill !py-1.5 !text-[0.71875rem]">
+          <span className="text-[0.875rem] text-gold-400" aria-hidden>
+            ⚑
+          </span>
+          Report a problem
         </button>
       </div>
       {reporting && <ReportProblem onClose={() => setReporting(false)} />}
