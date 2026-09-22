@@ -6,6 +6,7 @@ import { artistCandidates } from '@/lib/artistCircles';
 import { dailyMixId, fnv1a } from '@/lib/dailyMix';
 import { openDailyMix, saveDailyMix } from '@/lib/actions';
 import { artistSources } from '@/components/ArtistRow';
+import { useMarket } from '@/lib/useMarket';
 import { useArtistArt } from '@/lib/artistArt';
 import AutoPlaylistRow, { type AutoTile } from '@/components/AutoPlaylistRow';
 
@@ -24,10 +25,11 @@ export default function DailyMixes() {
   const taste = usePlayer((s) => s.taste);
   const recentArtists = usePlayer((s) => s.recentArtists);
   const library = usePlayer((s) => s.library);
+  const m = useMarket();
 
   const artists = useMemo(
-    () => artistCandidates(artistSources(recentArtists, songs, taste), 6),
-    [songs, taste, recentArtists],
+    () => artistCandidates(artistSources(recentArtists, songs, taste, m), 6),
+    [songs, taste, recentArtists, m],
   );
   // A seed artist has no cover of its own — borrow one from a song of theirs.
   const covers = useArtistArt(artists.filter((a) => !a.art).map((a) => a.name));

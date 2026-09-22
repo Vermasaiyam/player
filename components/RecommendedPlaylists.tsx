@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { usePhone } from '@/lib/useDesktop';
 import { genresFor, genresFromArtists } from '@/lib/tasteGenres';
-import { market } from '@/lib/market';
+import { useMarket } from '@/lib/useMarket';
 import { coverArtists, fnv1a, recGenreOrder, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { openRecPlaylist, saveRecPlaylist } from '@/lib/actions';
 import { useArtistArt } from '@/lib/artistArt';
@@ -25,6 +25,7 @@ export default function RecommendedPlaylists({ limit = 8, vertical = false }: { 
   const library = usePlayer((s) => s.library);
   const songs = usePlayer((s) => s.songs);
   const phone = usePhone();
+  const m = useMarket();
 
   const genres = useMemo(() => {
     // Picked beats played: a genre they ticked is a statement, a genre their
@@ -32,8 +33,8 @@ export default function RecommendedPlaylists({ limit = 8, vertical = false }: { 
     // otherwise show a genre that is in both lists twice.
     const played = genresFromArtists(recentSongs(songs).map((e) => e.a ?? ''));
     const lead = [...new Set([...(taste?.genres ?? []), ...played])];
-    return recGenreOrder(lead, genresFor(market())).slice(0, limit);
-  }, [taste, songs, limit]);
+    return recGenreOrder(lead, genresFor(m)).slice(0, limit);
+  }, [taste, songs, limit, m]);
   // A cover per genre — a lead artist's, no two genres sharing one — filled
   // in after the row shows.
   const leads = useMemo(() => coverArtists(genres), [genres]);

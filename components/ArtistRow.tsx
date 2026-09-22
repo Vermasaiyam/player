@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, genresFor } from '@/lib/tasteGenres';
-import { market } from '@/lib/market';
+import type { Market } from '@/lib/market';
+import { useMarket } from '@/lib/useMarket';
 import { artistNames, thumbUrl } from '@/lib/format';
 import { artistCandidates, type ArtistCircle } from '@/lib/artistCircles';
 import { useArtistArt } from '@/lib/artistArt';
@@ -51,6 +52,9 @@ export function artistSources(
   recentArtists: ArtistCircle[],
   songs: Parameters<typeof recentSongs>[0],
   taste: { genres: string[]; artists: string[] } | null,
+  // Passed in, never read here: this runs during render, and `market()` gives a
+  // server a different answer than the browser. See lib/useMarket.
+  m: Market,
 ) {
   // A song's credit is often several names ("Anirudh Ravichander, Singer
   // Prabha"); each becomes its own artist, or a Daily Mix tile would carry the
@@ -63,8 +67,8 @@ export function artistSources(
     recent: recentArtists.filter((r) => r.name.trim()),
     played,
     tasteArtists: taste?.artists ?? [],
-    tasteGenreArtists: (taste?.genres ?? []).flatMap((id) => genreById(id, market())?.artists ?? []),
-    genreLeads: genresFor(market()).filter((g) => g.artists.length).map((g) => g.artists[0]),
+    tasteGenreArtists: (taste?.genres ?? []).flatMap((id) => genreById(id, m)?.artists ?? []),
+    genreLeads: genresFor(m).filter((g) => g.artists.length).map((g) => g.artists[0]),
   };
 }
 
@@ -73,14 +77,15 @@ export default function ArtistRow() {
   const taste = usePlayer((s) => s.taste);
   const recentArtists = usePlayer((s) => s.recentArtists);
   const set = usePlayer((s) => s.set);
+  const m = useMarket();
 
   // Candidates in priority order — artists just searched/opened first (so a
   // fresh search shows at once), then habits (with a cover), taste, genre
   // artists, then one artist per genre as a never-empty fallback. The same
   // waterfall makes the Daily Mixes (artistCandidates).
   const artists = useMemo(
-    () => artistCandidates(artistSources(recentArtists, songs, taste), 12),
-    [songs, taste, recentArtists],
+    () => artistCandidates(artistSources(recentArtists, songs, taste, m), 12),
+    [songs, taste, recentArtists, m],
   );
   // Seed artists (taste, genre leads) have no cover — borrow a song's.
   const covers = useArtistArt(artists.filter((a) => !a.art).map((a) => a.name));

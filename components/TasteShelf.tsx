@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, popularSeedsFor } from '@/lib/tasteGenres';
 import { catalogueLanguage, market } from '@/lib/market';
+import { useMarket } from '@/lib/useMarket';
 import { searchSaavnClient, trendingClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
@@ -27,6 +28,7 @@ import { isLikedSong } from '@/lib/ownLists';
 export default function TasteShelf() {
   const taste = usePlayer((s) => s.taste);
   const songs = usePlayer((s) => s.songs);
+  const m = useMarket();
 
   const { seeds, title, chart } = useMemo(() => {
     if (taste?.artists.length)
@@ -34,14 +36,14 @@ export default function TasteShelf() {
     if (taste?.genres.length) {
       const out: string[] = [];
       for (const id of taste.genres) {
-        const a = genreById(id, market())?.artists?.[0];
+        const a = genreById(id, m)?.artists?.[0];
         if (a) out.push(a);
         if (out.length >= 5) break;
       }
       if (out.length) return { seeds: out, title: 'Made for you', chart: false };
     }
-    return { seeds: popularSeedsFor(market()).slice(0, 3), title: 'Popular right now', chart: true };
-  }, [taste]);
+    return { seeds: popularSeedsFor(m).slice(0, 3), title: 'Popular right now', chart: true };
+  }, [taste, m]);
 
   // The most-played artists (distinct songs per artist, >=2), for implicit rows.
   const topArtists = useMemo(() => {
@@ -67,7 +69,7 @@ export default function TasteShelf() {
         fallbackPopular
         // Only the no-taste shelf is the chart. Once they have picked artists,
         // the row is about THEM, and a chart would be a different row.
-        {...(chart ? { language: catalogueLanguage(market()) } : {})}
+        {...(chart ? { language: catalogueLanguage(m) } : {})}
       />
       {topArtists.map((a) => (
         <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} />
