@@ -127,9 +127,18 @@ export default function GetAppPrompt() {
   if (mode === 'desktop' && os) {
     // Below the header row on a computer, so it covers no pill; a narrow
     // window falls back to the phone bar's spot at the very top.
+    //
+    // `pointer-events-none` on the full-width wrapper, `pointer-events-auto` on
+    // the card — the same pairing <Toasts/> uses, and for the same reason. The
+    // wrapper is `inset-x-0 top-0` and its box runs from the very top of the
+    // window down through that `pt-[5.75rem]`, so the strip it covers is mostly
+    // empty space either side of a `max-w-lg` card. Solid, that empty space
+    // swallowed every click in it — including the header's own Library, Queue
+    // and Jam pills, which sit inside the padding. The bar looked harmless and
+    // quietly disabled the top of the page for as long as it was up.
     return (
-      <div className="fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-[5.75rem]">
-        <div className="glass-strong flex w-full max-w-lg items-center gap-3 rounded-full py-2 pl-4 pr-2 shadow-lift">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-[5.75rem]">
+        <div className="glass-strong pointer-events-auto flex w-full max-w-lg items-center gap-3 rounded-full py-2 pl-4 pr-2 shadow-lift">
           <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-cream-100">
             Install Mehfil on your {MACHINE[os]} — its own window, free.
           </span>
@@ -155,8 +164,8 @@ export default function GetAppPrompt() {
   }
 
   return (
-    <div className="fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
-      <div className="glass-strong flex w-full max-w-md items-center gap-3 rounded-full py-2 pl-4 pr-2 shadow-lift">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <div className="glass-strong pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-full py-2 pl-4 pr-2 shadow-lift">
         <span className="flex flex-1 items-center gap-1 text-[0.8125rem] text-cream-100">
           Add Mehfil to your Home Screen — tap
           {/* the iOS Share glyph, so the instruction points at the real button */}

@@ -56,7 +56,7 @@ export default function UpdateReady() {
        * Lifted clear of the MiniPlayer (also z-40) while a queue is playing,
        * so the two never sit on top of each other.
        */
-      className={`fixed inset-x-0 z-30 flex justify-center px-3 ${
+      className={`pointer-events-none fixed inset-x-0 z-30 flex justify-center px-3 ${
         hasQueue
           ? 'bottom-[5.25rem] sm:bottom-[6rem]'
           : 'bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
@@ -66,7 +66,7 @@ export default function UpdateReady() {
       {/* `bg-ink-900/95` on top of the glass, the same treatment the MiniPlayer
           uses: this lands over the artist rows, and at the glass alone the
           artwork read straight through the words. */}
-      <div className="glass-strong flex w-full max-w-md items-center gap-3 rounded-2xl bg-ink-900/95 py-3 pl-4 pr-2 shadow-lift backdrop-blur-xl">
+      <div className="glass-strong pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-ink-900/95 py-3 pl-4 pr-2 shadow-lift backdrop-blur-xl">
         {/* A small gold mark, the same accent the player uses for "this is live". */}
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold-400/15 text-gold-400">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" aria-hidden>

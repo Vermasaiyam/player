@@ -109,12 +109,12 @@ export default function AppCta() {
        * so it dims with everything else while a sheet is open, and the
        * MiniPlayer (also z-40) keeps the bottom of the screen to itself.
        */
-      className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden"
       // The page below keeps scrolling under it; nothing reflows when it goes.
       role="complementary"
       aria-label={updating ? 'Update the Android app' : 'Get the Android app'}
     >
-      <div className="glass-strong flex items-center gap-3 rounded-full py-2 pl-4 pr-2 shadow-lift">
+      <div className="glass-strong pointer-events-auto flex items-center gap-3 rounded-full py-2 pl-4 pr-2 shadow-lift">
         <span className="flex-1 text-[0.8125rem] leading-tight text-cream-100">
           {updating ? 'A new version of the app' : 'Get the Android app'}
           <span className="block text-[0.6875rem] text-cream-400">
