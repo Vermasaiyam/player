@@ -358,6 +358,16 @@ catalogue, and the ones that came back as something else (Drake → a Punjabi so
 called Drake, Queen → a Haryanvi one, Erik Satie → a Tamil one) are deliberately
 absent. Check any new one the same way before adding it.
 
+**Listening outranks the market everywhere except the chart.** The rows that
+are about the listener take the region only as a starting point and hand it
+back as evidence arrives: Daily Mixes and "Artists for you" run one waterfall
+(played artists → taste → one lead artist per genre, `lib/artistCircles.ts`),
+and the Recommended playlists now run picked genres → **genres the plays
+imply** (`genresFromArtists`, matched against every market's artist lists so an
+American playing Divine still gets Hip-Hop) → the market's order. A picked
+genre still beats a played one: a tick is a statement, a play is evidence. The
+chart row is the deliberate exception — it is about the place, not the person.
+
 **"Popular right now" is the catalogue's own chart**, not a search —
 `trendingSaavn` in `lib/saavn.ts`, reached through `/api/search?kind=trending`
 with the language in `q` and cached six hours. `content.getTrending` takes

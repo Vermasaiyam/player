@@ -5,6 +5,7 @@ import {
   GENRE_QUERIES,
   genreQueries,
   genresFor,
+  genresFromArtists,
   popularSeedsFor,
   tasteForEditing,
 } from './tasteGenres.ts';
@@ -123,4 +124,29 @@ test('a taste picked in one market still edits in the other', () => {
   // where that list is Kendrick Lamar's. It must come back ticked, not dropped.
   const seed = tasteForEditing(['hiphop'], ['Divine', 'Kendrick Lamar']);
   assert.deepEqual(seed.artists, ['Divine', 'Kendrick Lamar']);
+});
+
+/**
+ * Somebody who skipped the wizard has picked nothing, so the only thing that
+ * can personalise their Recommended row is what they actually played.
+ */
+test('the genres somebody plays are read back from their artists', () => {
+  assert.deepEqual(genresFromArtists(['Kendrick Lamar']), ['hiphop']);
+  // Most-played genre first: two hip-hop artists outrank one rock one.
+  const ranked = genresFromArtists(['Coldplay', 'Kendrick Lamar', 'Travis Scott']);
+  assert.equal(ranked[0], 'hiphop');
+  assert.ok(ranked.includes('rock'));
+});
+
+test('an artist is matched in EVERY market, not just this one', () => {
+  // An American playing Divine is listening to hip-hop; the global hip-hop
+  // list has never heard of him.
+  assert.ok(genresFromArtists(['Divine']).includes('hiphop'));
+  assert.ok(genresFromArtists(['Arijit Singh']).includes('bollywood'));
+});
+
+test('listening to nobody implies nothing', () => {
+  assert.deepEqual(genresFromArtists([]), []);
+  assert.deepEqual(genresFromArtists(['', '   ']), []);
+  assert.deepEqual(genresFromArtists(['Somebody Nobody Has Heard Of']), []);
 });

@@ -142,6 +142,36 @@ export const GENRE_QUERIES: Record<string, string[]> = {
 };
 
 /**
+ * THE GENRES SOMEBODY'S LISTENING IMPLIES, most-played first.
+ *
+ * A listener who skipped the wizard has picked no genres, so the Recommended
+ * row could only ever show them the market's default order — Global Pop first,
+ * for somebody who has played nothing but hip-hop all week. This reads the
+ * artists they actually played back against the seed lists and ranks the
+ * genres those artists belong to.
+ *
+ * Matched against BOTH markets' artists, deliberately: an American playing
+ * Divine is listening to hip-hop, and the global hip-hop list has never heard
+ * of him. Ties keep the seed order, so the answer is stable from one render to
+ * the next.
+ *
+ * Evidence, not a statement — a genre the listener actually PICKED still leads
+ * (see the callers). Pure; the app's taste_genres.dart has the same function.
+ */
+export function genresFromArtists(played: string[]): string[] {
+  const want = new Set(played.map((a) => a.trim().toLowerCase()).filter(Boolean));
+  if (!want.size) return [];
+  const scored: { id: string; hits: number; at: number }[] = [];
+  GENRES.forEach((g, at) => {
+    const names = new Set([...g.artists, ...(GLOBAL_ARTISTS[g.id] ?? [])].map((a) => a.toLowerCase()));
+    let hits = 0;
+    for (const a of want) if (names.has(a)) hits++;
+    if (hits) scored.push({ id: g.id, hits, at });
+  });
+  return scored.sort((x, y) => y.hits - x.hits || x.at - y.at).map((g) => g.id);
+}
+
+/**
  * What to search for a genre's playlist: its own terms, else its lead artists.
  *
  * A genre carrying a global artist list uses THOSE, not the terms above: the
