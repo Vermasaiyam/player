@@ -1603,7 +1603,23 @@ export default function PlayerHost() {
              */
             // The landscape overrides buy back the vertical room the padding
             // and gaps take, which on a 390px-tall screen is most of it.
-            'relative z-40 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-3 overflow-hidden p-3 sm:gap-4 sm:p-5 landscape:max-lg:gap-1.5 landscape:max-lg:p-2'
+            /**
+             * `z-30`, the same rule the landscape shell above follows and for
+             * the same reason: above the page (content z-10, top bar z-20),
+             * BELOW the sheets at z-40.
+             *
+             * It was z-40 — the sheets' own layer — and equal z-indexes are
+             * settled by document order, which is why the library opened behind
+             * the video while the queue and the lyrics opened in front of it.
+             * Those two are rendered after <PlayerHost/>; the library cannot be,
+             * because it is the desktop layout's LEFT COLUMN and has to come
+             * before the middle one. It lost a tiebreak it should never have
+             * been entered into.
+             *
+             * Being genuinely below every sheet, rather than merely later in
+             * the document, is what makes that true for all of them at once.
+             */
+            'relative z-30 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-3 overflow-hidden p-3 sm:gap-4 sm:p-5 landscape:max-lg:gap-1.5 landscape:max-lg:p-2'
           : /**
              * FULL SIZE, INSIDE THE VIEWPORT, AND BEHIND THE BACKDROP.
              *
