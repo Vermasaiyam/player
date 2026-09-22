@@ -358,6 +358,15 @@ catalogue, and the ones that came back as something else (Drake → a Punjabi so
 called Drake, Queen → a Haryanvi one, Erik Satie → a Tamil one) are deliberately
 absent. Check any new one the same way before adding it.
 
+**"Popular right now" is the catalogue's own chart**, not a search —
+`trendingSaavn` in `lib/saavn.ts`, reached through `/api/search?kind=trending`
+with the language in `q` and cached six hours. `content.getTrending` takes
+`entity_language`, which is the only way to get a *current* English list: the
+ordinary search is India-weighted, so no wording works (see above). The rows
+come back in the same shape as a search result, so `rowsToHits` parses them.
+Empty chart → the market's artist seeds, exactly as before. Only the no-taste
+shelf is the chart; once somebody has picked artists that row is about them.
+
 `tasteForEditing` validates a saved taste against **every** market's artists, not
 the current one's — a taste picked in Delhi and edited in Toronto must come back
 ticked as it was left. Mirrored in the app's `lib/services/market.dart` and

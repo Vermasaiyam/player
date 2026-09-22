@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { marketFor } from './market.ts';
+import { catalogueLanguage, marketFor } from './market.ts';
 
 /**
  * Getting this wrong is not a small thing in either direction: a Bollywood
@@ -46,4 +46,10 @@ test('the region only speaks when there is no clock', () => {
 test('knowing nothing leaves Mehfil exactly as it was', () => {
   assert.equal(marketFor(null, null), 'in');
   assert.equal(marketFor(NaN, ''), 'in');
+});
+
+test('each market has one catalogue language for the chart', () => {
+  // One, not a list: a chart mixed out of five languages is nobody's chart.
+  assert.equal(catalogueLanguage('in'), 'hindi');
+  assert.equal(catalogueLanguage('global'), 'english');
 });

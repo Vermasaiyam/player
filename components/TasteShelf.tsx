@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, popularSeedsFor } from '@/lib/tasteGenres';
-import { market } from '@/lib/market';
-import { searchSaavnClient } from '@/lib/saavnSearchClient';
+import { catalogueLanguage, market } from '@/lib/market';
+import { searchSaavnClient, trendingClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
 import { Heart, List, More, Plus, Share } from '@/components/icons';
@@ -17,7 +17,9 @@ import { isLikedSong } from '@/lib/ownLists';
 /**
  * Personalized home carousels. With a saved taste it's "Made for you" — songs
  * from the picked artists/genres. Without one (skipped / never picked) it's
- * "Popular right now", so the home is never empty. Plus "Because you listened
+ * "Popular right now": the catalogue's own chart for this market's language,
+ * so the home is never empty and what fills it is actually current rather than
+ * five artist names frozen into the source. Plus "Because you listened
  * to {artist}" rows for the most-played artists (implicit taste). Songs are
  * fetched live from JioSaavn; each shelf hides while loading or when empty.
  * Rendered in Hero (outside HomeShelves) so it shows on a brand-new home.
@@ -26,8 +28,9 @@ export default function TasteShelf() {
   const taste = usePlayer((s) => s.taste);
   const songs = usePlayer((s) => s.songs);
 
-  const { seeds, title } = useMemo(() => {
-    if (taste?.artists.length) return { seeds: taste.artists.slice(0, 5), title: 'Made for you' };
+  const { seeds, title, chart } = useMemo(() => {
+    if (taste?.artists.length)
+      return { seeds: taste.artists.slice(0, 5), title: 'Made for you', chart: false };
     if (taste?.genres.length) {
       const out: string[] = [];
       for (const id of taste.genres) {
@@ -35,9 +38,9 @@ export default function TasteShelf() {
         if (a) out.push(a);
         if (out.length >= 5) break;
       }
-      if (out.length) return { seeds: out, title: 'Made for you' };
+      if (out.length) return { seeds: out, title: 'Made for you', chart: false };
     }
-    return { seeds: popularSeedsFor(market()).slice(0, 3), title: 'Popular right now' };
+    return { seeds: popularSeedsFor(market()).slice(0, 3), title: 'Popular right now', chart: true };
   }, [taste]);
 
   // The most-played artists (distinct songs per artist, >=2), for implicit rows.
@@ -58,7 +61,14 @@ export default function TasteShelf() {
 
   return (
     <div>
-      <SeedShelf title={title} seeds={seeds} fallbackPopular />
+      <SeedShelf
+        title={title}
+        seeds={seeds}
+        fallbackPopular
+        // Only the no-taste shelf is the chart. Once they have picked artists,
+        // the row is about THEM, and a chart would be a different row.
+        {...(chart ? { language: catalogueLanguage(market()) } : {})}
+      />
       {topArtists.map((a) => (
         <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} />
       ))}
@@ -70,6 +80,7 @@ function SeedShelf({
   title,
   seeds,
   fallbackPopular = false,
+  language,
 }: {
   title: string;
   seeds: string[];
@@ -77,6 +88,9 @@ function SeedShelf({
   // taste seeds return nothing, so the recommendations appear for EVERY online
   // listener (an "Because you listened" row does NOT — it just hides).
   fallbackPopular?: boolean;
+  // Set on the chart shelf: fill it from the catalogue's trending list for this
+  // language, and only search the seeds if that comes back empty.
+  language?: string;
 }) {
   const [tracks, setTracks] = useState<Track[]>([]);
   const reqId = useRef(0);
@@ -106,10 +120,10 @@ function SeedShelf({
   useEffect(() => {
     const id = ++reqId.current;
     setTracks([]);
-    const merge = (lists: Awaited<ReturnType<typeof searchSaavnClient>>[]): Track[] => {
+    const merge = (lists: Awaited<ReturnType<typeof searchSaavnClient>>[], perList = 4): Track[] => {
       const seen = new Set<string>();
       const out: Track[] = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < perList; i++) {
         for (const list of lists) {
           const h = list[i];
           if (!h) continue;
@@ -130,6 +144,17 @@ function SeedShelf({
       return out.slice(0, 18);
     };
     (async () => {
+      // The chart first, where there is one — one request, already in the right
+      // order, and it moves with the week.
+      if (language) {
+        const hits = await trendingClient(language);
+        if (id !== reqId.current) return;
+        const chart = merge([hits], 18);
+        if (chart.length) {
+          setTracks(chart);
+          return;
+        }
+      }
       const lists = await Promise.all(seeds.map((q) => searchSaavnClient(q)));
       if (id !== reqId.current) return;
       let out = merge(lists);
@@ -144,7 +169,7 @@ function SeedShelf({
       setTracks(out);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, language]);
 
   if (!tracks.length) return null;
 

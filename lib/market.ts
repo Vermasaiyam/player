@@ -96,3 +96,16 @@ export function market(): Market {
   }
   return cached;
 }
+
+/**
+ * The catalogue's own name for this market's language, for the endpoints that
+ * take one — JioSaavn's trending chart, above all.
+ *
+ * ONE language, not a list: this picks what leads a shelf for somebody who has
+ * told us nothing yet, and a chart mixed out of five languages is nobody's
+ * chart. Everything after the first listen is driven by what they played, not
+ * by this.
+ */
+export function catalogueLanguage(m: Market): string {
+  return m === 'global' ? 'english' : 'hindi';
+}

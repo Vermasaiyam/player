@@ -26,6 +26,17 @@ export async function artistSongsClient(name: string, page = 0): Promise<SaavnSe
   return fetchHits('/api/artist', name, artistCache, page);
 }
 
+const trendingCache = new Map<string, SaavnSearchHit[]>();
+
+/**
+ * The catalogue's own chart for a language — what "Popular right now" shows a
+ * listener who has told us nothing yet. The language goes in as the query; see
+ * the route. Empty on failure, and the caller falls back to artist seeds.
+ */
+export async function trendingClient(language: string): Promise<SaavnSearchHit[]> {
+  return fetchHits('/api/search', language, trendingCache, 0, '&kind=trending');
+}
+
 const listCache = new Map<string, SaavnListHit[]>();
 
 /**

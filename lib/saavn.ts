@@ -231,6 +231,42 @@ export async function searchSaavn(query: string, limit = 20): Promise<SaavnSearc
 }
 
 /**
+ * WHAT IS ACTUALLY TRENDING, in one language — JioSaavn's own chart.
+ *
+ * The "Popular right now" shelf used to be a search for the word "trending",
+ * which works in India (the catalogue answers to it) and fails everywhere else:
+ * "top english songs" returns Kiya Kiya, "pop hits" returns Popat Bole, because
+ * the search is weighted to India. This endpoint takes the language as a
+ * parameter, so the chart is real on both sides — and it MOVES, which a fixed
+ * list of five artist names never did.
+ *
+ * Same row shape as a search result, so it parses through rowsToHits. Empty on
+ * any failure; the caller falls back to the market's artist seeds.
+ */
+export async function trendingSaavn(language: string, limit = 20): Promise<SaavnSearchHit[]> {
+  const lang = language.trim().toLowerCase();
+  if (!/^[a-z]+$/.test(lang)) return [];
+  const url =
+    `https://www.jiosaavn.com/api.php?__call=content.getTrending&_format=json` +
+    `&_marker=0&api_version=4&ctx=web6dot0&entity_type=song&entity_language=${lang}`;
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      // Six hours: a chart that moves daily, without asking for it per visitor.
+      next: { revalidate: 21_600 },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    // A bare array here, not the { results } a search returns.
+    const body = (await res.json()) as unknown;
+    if (!Array.isArray(body)) return [];
+    return rowsToHits(body as Record<string, unknown>[]).slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Albums and playlists for a query — see lib/saavnLists. search.getResults is
  * songs only; autocomplete.get returns albums/playlists alongside, each with the
  * public URL the link import opens. Empty on any failure. Server-only.
