@@ -377,6 +377,21 @@ come back in the same shape as a search result, so `rowsToHits` parses them.
 Empty chart → the market's artist seeds, exactly as before. Only the no-taste
 shelf is the chart; once somebody has picked artists that row is about them.
 
+**Which chart** is `chartLanguageFor(locale, market)`: the device's own
+language when the catalogue carries it — a Tamil phone gets the Tamil chart in
+Chennai or in Toronto — else the market's, Hindi or English. `CHART_LANGUAGE`
+holds the sixteen Indian languages the source actually answers to, each one
+checked against the live endpoint; **there is no Spanish, Korean, Japanese,
+French, Arabic or Portuguese chart at the source**, so the rest of the world
+gets English rather than an empty shelf. `en` is deliberately not a key: most
+phones and browsers in India report en-US or en-GB, so English can only ever be
+the market default, never something a language code asks for. The names are
+fixed because they are the catalogue's own spelling — nothing about what plays
+is, every chart is fetched live, and a language that stops answering falls back
+to the market default. On the web it arrives through `useChartLanguage()`,
+`null` until the browser has said, so the shelf waits one frame instead of
+fetching the Hindi chart and then the Tamil one (see `lib/useMarket.ts`).
+
 `tasteForEditing` validates a saved taste against **every** market's artists, not
 the current one's — a taste picked in Delhi and edited in Toronto must come back
 ticked as it was left. Mirrored in the app's `lib/services/market.dart` and

@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, popularSeedsFor } from '@/lib/tasteGenres';
-import { catalogueLanguage, market } from '@/lib/market';
-import { useMarket } from '@/lib/useMarket';
+import { market } from '@/lib/market';
+import { useChartLanguage, useMarket } from '@/lib/useMarket';
 import { searchSaavnClient, trendingClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
@@ -29,6 +29,7 @@ export default function TasteShelf() {
   const taste = usePlayer((s) => s.taste);
   const songs = usePlayer((s) => s.songs);
   const m = useMarket();
+  const chartLang = useChartLanguage();
 
   const { seeds, title, chart } = useMemo(() => {
     if (taste?.artists.length)
@@ -69,7 +70,7 @@ export default function TasteShelf() {
         fallbackPopular
         // Only the no-taste shelf is the chart. Once they have picked artists,
         // the row is about THEM, and a chart would be a different row.
-        {...(chart ? { language: catalogueLanguage(m) } : {})}
+        {...(chart ? { language: chartLang } : {})}
       />
       {topArtists.map((a) => (
         <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} />
@@ -91,8 +92,10 @@ function SeedShelf({
   // listener (an "Because you listened" row does NOT — it just hides).
   fallbackPopular?: boolean;
   // Set on the chart shelf: fill it from the catalogue's trending list for this
-  // language, and only search the seeds if that comes back empty.
-  language?: string;
+  // language, and only search the seeds if that comes back empty. `null` is
+  // the chart shelf before the browser has said which language — wait, rather
+  // than fetch one chart and then another (see useChartLanguage).
+  language?: string | null;
 }) {
   const [tracks, setTracks] = useState<Track[]>([]);
   const reqId = useRef(0);
@@ -120,6 +123,7 @@ function SeedShelf({
   };
 
   useEffect(() => {
+    if (language === null) return; // the chart shelf, still waiting to be told
     const id = ++reqId.current;
     setTracks([]);
     const merge = (lists: Awaited<ReturnType<typeof searchSaavnClient>>[], perList = 4): Track[] => {

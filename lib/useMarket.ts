@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { market, type Market } from '@/lib/market';
+import { chartLanguage, market, type Market } from '@/lib/market';
 
 /**
  * THE MARKET, SAFE TO RENDER ON A SERVER.
@@ -28,4 +28,18 @@ export function useMarket(): Market {
   const [m, setM] = useState<Market>('in');
   useEffect(() => setM(market()), []);
   return m;
+}
+
+/**
+ * THE CHART'S LANGUAGE, on the same terms — `null` until the browser has said.
+ *
+ * Unlike the market there is no safe first guess here: rendering the Hindi
+ * chart and then swapping it for the Tamil one is two requests and a visible
+ * change of songs. `null` means "not decided yet", and the shelf that reads it
+ * waits one frame rather than fetching the wrong chart.
+ */
+export function useChartLanguage(): string | null {
+  const [lang, setLang] = useState<string | null>(null);
+  useEffect(() => setLang(chartLanguage()), []);
+  return lang;
 }

@@ -34,10 +34,48 @@ export type Market = 'in' | 'global';
 const SOUTH_ASIA_MIN = 240;
 const SOUTH_ASIA_MAX = 360;
 
-/** Languages that settle it whatever the clock says — see `marketFor`. */
-const SOUTH_ASIAN_LANGUAGES = new Set([
-  'hi', 'bn', 'ta', 'te', 'mr', 'gu', 'kn', 'ml', 'pa', 'ur', 'or', 'as', 'ne', 'si', 'sd', 'bho', 'kok', 'mai',
-]);
+/**
+ * THE CATALOGUE'S OWN LANGUAGES, by the language code a device asks in.
+ *
+ * Sixteen Indian languages, and that is the whole of it — checked one by one
+ * against the live chart endpoint. There is no Spanish chart, no Korean, no
+ * Japanese, French, Arabic or Portuguese: the source carries English and India,
+ * so everywhere else gets English rather than an empty shelf or a pretence.
+ *
+ * `en` is deliberately absent. An English phone in Chennai is still in India —
+ * most phones and browsers there report en-US or en-GB — so English is only
+ * ever the market default, never something a language code can ask for.
+ *
+ * The NAMES are fixed because they are the catalogue's own spelling; nothing
+ * about what plays is. Every chart is fetched live, and a language that stops
+ * answering simply falls back to the market default.
+ */
+const CHART_LANGUAGE: Record<string, string> = {
+  hi: 'hindi',
+  pa: 'punjabi',
+  ta: 'tamil',
+  te: 'telugu',
+  mr: 'marathi',
+  gu: 'gujarati',
+  bn: 'bengali',
+  kn: 'kannada',
+  ml: 'malayalam',
+  ur: 'urdu',
+  or: 'odia',
+  ory: 'odia',
+  as: 'assamese',
+  bho: 'bhojpuri',
+  raj: 'rajasthani',
+  bgc: 'haryanvi',
+};
+
+/**
+ * Languages that settle the MARKET whatever the clock says — see `marketFor`.
+ * Every language with a chart, plus the South Asian ones the catalogue does not
+ * carry (Nepali, Sinhala, Sindhi, Konkani, Maithili): somebody reading those
+ * still belongs on the Indian shelves, they just get the Hindi chart.
+ */
+const SOUTH_ASIAN_LANGUAGES = new Set([...Object.keys(CHART_LANGUAGE), 'ne', 'si', 'sd', 'kok', 'mai']);
 
 /** Regions, for the tie-break when there is no clock to read. */
 const SOUTH_ASIAN_REGIONS = new Set([
@@ -98,14 +136,29 @@ export function market(): Market {
 }
 
 /**
- * The catalogue's own name for this market's language, for the endpoints that
- * take one — JioSaavn's trending chart, above all.
+ * WHICH CHART TO SHOW SOMEBODY WHO HAS TOLD US NOTHING YET.
  *
- * ONE language, not a list: this picks what leads a shelf for somebody who has
- * told us nothing yet, and a chart mixed out of five languages is nobody's
- * chart. Everything after the first listen is driven by what they played, not
- * by this.
+ * The device's own language first: a phone set to Tamil gets the Tamil chart,
+ * in Chennai or in Toronto, because that is a person telling us what they
+ * listen to in the only way they have. Otherwise the market decides — Hindi
+ * across South Asia, English everywhere else.
+ *
+ * ONE language, not a blend: a chart mixed out of five languages is nobody's
+ * chart. And only until they have listened to something — after that the rows
+ * are built from what they actually played.
  */
-export function catalogueLanguage(m: Market): string {
+export function chartLanguageFor(locale: string | null, m: Market): string {
+  const tag = (locale ?? '').replace(/_/g, '-');
+  const own = CHART_LANGUAGE[(tag.split('-')[0] ?? '').toLowerCase()];
+  if (own) return own;
   return m === 'global' ? 'english' : 'hindi';
+}
+
+/** This browser's chart language. Never throws; falls back to the market's. */
+export function chartLanguage(): string {
+  try {
+    return chartLanguageFor(typeof navigator !== 'undefined' ? navigator.language : null, market());
+  } catch {
+    return market() === 'global' ? 'english' : 'hindi';
+  }
 }

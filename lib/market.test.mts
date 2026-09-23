@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { catalogueLanguage, marketFor } from './market.ts';
+import { chartLanguageFor, marketFor } from './market.ts';
 
 /**
  * Getting this wrong is not a small thing in either direction: a Bollywood
@@ -48,8 +48,34 @@ test('knowing nothing leaves Mehfil exactly as it was', () => {
   assert.equal(marketFor(NaN, ''), 'in');
 });
 
-test('each market has one catalogue language for the chart', () => {
-  // One, not a list: a chart mixed out of five languages is nobody's chart.
-  assert.equal(catalogueLanguage('in'), 'hindi');
-  assert.equal(catalogueLanguage('global'), 'english');
+test('the chart speaks the language the device is set to', () => {
+  // A Tamil phone gets the Tamil chart wherever it is — that is a person
+  // telling us what they listen to in the only way they have.
+  assert.equal(chartLanguageFor('ta-IN', 'in'), 'tamil');
+  assert.equal(chartLanguageFor('ta', 'global'), 'tamil');
+  assert.equal(chartLanguageFor('bn-IN', 'in'), 'bengali');
+  assert.equal(chartLanguageFor('pa-Guru-IN', 'in'), 'punjabi');
+  assert.equal(chartLanguageFor('ml_IN', 'in'), 'malayalam');
+});
+
+test('otherwise the market decides, and English never wins in India', () => {
+  // The one that matters: most phones and browsers in India report en-US or
+  // en-GB, so English as a language code must NOT be able to ask for the
+  // English chart. It is only ever the market default.
+  assert.equal(chartLanguageFor('en-US', 'in'), 'hindi');
+  assert.equal(chartLanguageFor('en-GB', 'in'), 'hindi');
+  assert.equal(chartLanguageFor('en-US', 'global'), 'english');
+  assert.equal(chartLanguageFor(null, 'in'), 'hindi');
+  assert.equal(chartLanguageFor('', 'global'), 'english');
+});
+
+test('a language the catalogue does not carry falls back, never breaks', () => {
+  // There is no Spanish, Korean or Japanese chart at the source — checked one
+  // by one — so those get the market's, not an empty shelf.
+  for (const tag of ['es-ES', 'ko-KR', 'ja-JP', 'fr-FR', 'ar-SA', 'pt-BR', 'zh-CN']) {
+    assert.equal(chartLanguageFor(tag, 'global'), 'english', tag);
+  }
+  // Nepali and Sinhala are South Asian but uncarried: Indian shelves, Hindi chart.
+  assert.equal(chartLanguageFor('ne-NP', 'in'), 'hindi');
+  assert.equal(chartLanguageFor('si-LK', 'in'), 'hindi');
 });
