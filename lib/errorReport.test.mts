@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LIMITS, MAX_PER_SESSION, describe, fromExtension, reportId, shapeReport, shouldSend } from './errorReport.ts';
+import { LIMITS, MAX_PER_SESSION, describe, fromExtension, isNoise, reportId, shapeReport, shouldSend } from './errorReport.ts';
 
 /**
  * A report is the one document a stranger's browser may write without an
@@ -139,4 +139,27 @@ test('our own errors are never dropped', () => {
   // Unknown is not the same as not-ours, so it is kept.
   assert.equal(fromExtension('Script error.'), false);
   assert.equal(fromExtension(''), false);
+});
+
+/**
+ * NOISE. 36 of the first 49 reports read back were failures with nothing in
+ * them to fix — and MAX_PER_SESSION means each one can cost a real report its
+ * place. The test that matters is the one below it: a real fault that happens
+ * to be stackless, or to mention one of these words, still gets through.
+ */
+test('drops the reports nothing can be done about', () => {
+  assert.equal(isNoise({ message: 'Script error.', stack: '' }), true);
+  assert.equal(
+    isNoise({ message: 'Installations: Could not process request. Application offline. (installations/app-offline).', stack: 'at x' }),
+    true,
+  );
+  assert.equal(isNoise({ message: "undefined is not an object (evaluating 'window.ethereum.selectedAddress = undefined')", stack: '' }), true);
+});
+
+test('keeps a real fault that merely looks quiet', () => {
+  // A described "Script error." is a real one the browser could name, and a
+  // bare network failure reads the same under analytics as under playback.
+  assert.equal(isNoise({ message: 'Script error.', stack: 'at play (https://m.app/main.js:2:9)' }), false);
+  assert.equal(isNoise({ message: 'Failed to fetch', stack: '' }), false);
+  assert.equal(isNoise({ message: 'Cannot read properties of undefined', stack: '' }), false);
 });

@@ -442,7 +442,11 @@ Crashlytics has no web SDK. Uncaught errors / rejections / boundary catches beco
 one bounded `errors` document each (kind, message, stack, path, UA, deploy stamp,
 the diagnostics trace tail) — write-only for the world, admin-read, de-duped and
 capped per session so a throwing loop is one write. The admin's Feedback section
-grows an "Errors" panel; an Analytics `exception` event fires too.
+grows an "Errors" panel; an Analytics `exception` event fires too. Two filters keep
+the collection worth reading: `fromExtension` (every located frame belongs to a
+browser extension) and `isNoise` (a stackless "Script error." from a cross-origin
+script, a Firebase Installations failure, a wallet extension's `window.ethereum`)
+— 36 of the first 49 reports were one of those.
 
 ## 7. Security
 

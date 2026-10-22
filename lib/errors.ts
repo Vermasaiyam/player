@@ -19,7 +19,7 @@
 
 import { firebaseApp, firebaseEnabled, track } from '@/lib/firebase';
 import { report as diagnosticsReport } from '@/lib/diagnostics';
-import { fromExtension, reportId, shapeReport, shouldSend, type ErrorDoc, type ErrorKind } from '@/lib/errorReport';
+import { fromExtension, isNoise, reportId, shapeReport, shouldSend, type ErrorDoc, type ErrorKind } from '@/lib/errorReport';
 
 export type ErrorRecord = ErrorDoc & { id: string; at: number };
 
@@ -52,6 +52,8 @@ export function reportError(kind: ErrorKind, error: unknown): void {
     // An extension's own crash is not this app's, and a chatty one would
     // crowd out the reports that are. See fromExtension.
     if (fromExtension(doc.stack)) return;
+    // Nor is a failure nobody can act on worth a document. See isNoise.
+    if (isNoise(doc)) return;
     if (!shouldSend(doc, seen)) return;
     track('exception', { description: doc.message.slice(0, 100), fatal: kind === 'boundary' });
     void (async () => {

@@ -211,6 +211,39 @@ export function fromExtension(stack: string): boolean {
 }
 
 /**
+ * NOISE: a real failure, but not one this codebase can do anything about.
+ *
+ * The first 49 reports read back were 36 of these, and the point of the
+ * collection is the other 13.
+ *
+ * - "Script error." with no stack at all is what the browser hands
+ *   `window.onerror` when a CROSS-ORIGIN script throws and it refuses to
+ *   describe it (HTML spec: the error is muted). Our own bundle is same-origin
+ *   and always described, so one of these is always someone else's script —
+ *   the YouTube iframe API, every time, on Safari. No message, no file, no
+ *   line: there is nothing in it to fix, now or ever.
+ * - `Installations:` is the Firebase Installations SDK failing to reach
+ *   Google, which only ever happens on a network that blocks it. It rejects
+ *   inside the SDK where no `catch` of ours can reach, and it costs the
+ *   listener nothing — analytics is fire-and-forget by design and the player
+ *   never waits on it.
+ * - A crypto wallet extension writes `window.ethereum` into every page it
+ *   meets; when that throws it is stackless, so `fromExtension` cannot see
+ *   whose it is, but the name says it.
+ *
+ * Deliberately NOT here: a bare "Failed to fetch". It reads the same whether
+ * the network died under analytics or under something that matters, and
+ * dropping the class to be rid of the former would hide the latter.
+ */
+export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
+  return (
+    (doc.message === 'Script error.' && doc.stack === '') ||
+    doc.message.startsWith('Installations:') ||
+    doc.message.includes('window.ethereum')
+  );
+}
+
+/**
  * Whether to send this report. Once per distinct (kind, message) a session, and
  * at most MAX_PER_SESSION overall — a render loop throwing every frame is one
  * report, not ten thousand writes. `seen` is the session's memory; mutated.
