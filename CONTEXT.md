@@ -153,8 +153,11 @@ Each of these looks reasonable and is wrong. Do not reintroduce them.
 
 ## 4. Playback control flow
 
-`components/PlayerHost.tsx` renders the mount point and runs a **500ms reconcile
-loop** that re-derives the truth from the player instead of trusting our own
+`components/PlayerHost.tsx` renders the mount point — as raw HTML inside a
+`display:contents` wrapper, so React never holds a reference to the div the
+IFrame API replaces with its iframe; React deleting a node YouTube had already
+replaced is what crashed the page to the error boundary mid-playlist on
+22 Oct 2026 — and runs a **500ms reconcile loop** that re-derives the truth from the player instead of trusting our own
 flags. It is the recovery mechanism for everything:
 
 - No embed, or an embed that never reported ready → `ensurePlayer()` rebuilds it

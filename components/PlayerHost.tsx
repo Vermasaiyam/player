@@ -1770,7 +1770,27 @@ export default function PlayerHost() {
               : ''
           }
         >
-          <div id={MOUNT_ID} />
+          {/*
+            THE IFRAME API REPLACES THE ELEMENT IT IS GIVEN, so the mount must
+            not be a node React is holding on to. React keeps a reference to
+            every DOM node it creates; when it later deletes this subtree it
+            calls `parent.removeChild(thatDiv)` — and the parent's child is now
+            YouTube's iframe, not the div. That throws NotFoundError from deep
+            inside React's commit phase, which takes the WHOLE PAGE to the error
+            boundary in the middle of a playlist (seen in production on 22 Oct
+            2026, after two hours of uninterrupted playback).
+
+            Written as HTML, the mount is invisible to React: React owns the
+            wrapper, the wrapper's contents are opaque to it, and deleting the
+            wrapper takes whatever YouTube left inside along with it. The string
+            is a constant — there is nothing here for an injection to reach.
+            `contents` keeps the wrapper out of layout, so the player still
+            sizes itself against the stage above rather than against a new box.
+          */}
+          <div
+            className="contents"
+            dangerouslySetInnerHTML={{ __html: `<div id="${MOUNT_ID}"></div>` }}
+          />
           {/*
             YOUTUBE'S OWN PLAY BUTTON AND WORDMARK, COVERED.
 
