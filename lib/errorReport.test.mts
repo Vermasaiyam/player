@@ -142,7 +142,7 @@ test('our own errors are never dropped', () => {
 });
 
 /**
- * NOISE. 36 of the first 49 reports read back were failures with nothing in
+ * NOISE. 29 of the first 49 reports read back were failures with nothing in
  * them to fix — and MAX_PER_SESSION means each one can cost a real report its
  * place. The test that matters is the one below it: a real fault that happens
  * to be stackless, or to mention one of these words, still gets through.

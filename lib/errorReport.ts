@@ -213,8 +213,8 @@ export function fromExtension(stack: string): boolean {
 /**
  * NOISE: a real failure, but not one this codebase can do anything about.
  *
- * The first 49 reports read back were 36 of these, and the point of the
- * collection is the other 13.
+ * The first 49 reports read back were 29 of these, and the point of the
+ * collection is the other 20.
  *
  * - "Script error." with no stack at all is what the browser hands
  *   `window.onerror` when a CROSS-ORIGIN script throws and it refuses to

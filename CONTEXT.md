@@ -446,7 +446,7 @@ grows an "Errors" panel; an Analytics `exception` event fires too. Two filters k
 the collection worth reading: `fromExtension` (every located frame belongs to a
 browser extension) and `isNoise` (a stackless "Script error." from a cross-origin
 script, a Firebase Installations failure, a wallet extension's `window.ethereum`)
-— 36 of the first 49 reports were one of those.
+— 29 of the first 49 reports were one of those.
 
 ## 7. Security
 
