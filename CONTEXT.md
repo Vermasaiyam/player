@@ -204,6 +204,18 @@ some break silently**:
 - **No audio comes from any of them.** Spotify's is DRM-protected and the rest are
   no different: each song is matched to a YouTube video instead.
 
+**Which recording plays** is `pickBest` in `lib/saavnMatch.ts`, mirrored line for
+line by the app's `JioSaavnService.pickBest` — the two scorers have to agree or
+the phone and the site play different audio. A hit must share a word of the
+title, and a hit that **names its artists and agrees with none of them is
+skipped**, not merely penalised: five of the first eight reports from the report
+button were a same-title recording by another band whose length happened to fit
+(Muse's *Hysteria* at 227 seconds against another band's 226, inside the
+tolerance). Refusing costs nothing — the caller falls back to YouTube, which has
+the real song — and ONE name in common is enough, because JioSaavn routinely
+credits fewer artists than an import knows about. `npm run accuracy` scores the
+whole corpus against the live catalogue; run it before touching any of this.
+
 Every upstream call is wrapped in `singleflight` (one shared fetch per key) and
 answered with cache headers so the CDN absorbs repeats.
 

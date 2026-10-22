@@ -215,11 +215,25 @@ export function pickBest(
           r.subtitle ||
           '',
       );
-      const waTokens = wa.split(' ').filter(Boolean);
+      // Words too short to identify anybody ("de", "la", "U2") cannot agree
+      // or disagree, so they are not evidence either way.
+      const waTokens = wa.split(' ').filter((t) => t.length > 2);
       if (ra) {
-        score += waTokens.some((t) => t.length > 2 && ra.includes(t))
-          ? 5
-          : -ARTIST_MISMATCH_PENALTY;
+        const agrees = waTokens.some((t) => ra.includes(t));
+        score += agrees ? 5 : -ARTIST_MISMATCH_PENALTY;
+        /**
+         * A HIT THAT NAMES ITS ARTISTS AND AGREES WITH NONE OF THEM IS A
+         * DIFFERENT RECORDING — not a worse one, a different one.
+         *
+         * Five of the first eight reports from the report button were this:
+         * another band's "Hysteria" at 226 seconds against Muse's at 227, so
+         * the length gate waved it through and a penalty still lost to a
+         * perfect title. Refusing costs nothing — the caller falls back to
+         * YouTube, which has the real song — and one name in common is still
+         * enough, because JioSaavn routinely credits fewer artists than an
+         * import knows about.
+         */
+        if (!agrees && waTokens.length) return;
       }
     }
 

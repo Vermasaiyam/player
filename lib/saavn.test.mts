@@ -108,6 +108,20 @@ test('a genuinely short song still wins when it is the only match', () => {
  * real result set that was picked wrongly, reduced to the hits that mattered.
  */
 
+test('another band with the same song title is not the song', () => {
+  // Five of the first eight reports from the report button were this one
+  // thing: another band's "Hysteria" runs 226 seconds against Muse's 227, so
+  // the length gate waved it through and only the artist could tell them
+  // apart. Refusing is safe — YouTube has the real one.
+  assert.equal(pickBest([song('Hysteria', 'Some Other Band')], 'Hysteria', 'Muse', 227), undefined);
+});
+
+test('one name in common is enough when the credits are longer', () => {
+  // The refusal above must not become "every credit must line up".
+  const best = pickBest([song('Feel Good Inc.', 'Gorillaz')], 'Feel Good Inc.', 'Gorillaz, De La Soul');
+  assert.equal(best?.title, 'Feel Good Inc.');
+});
+
 test('a cover does not stand in for an artist the catalogue lacks', () => {
   // Adele is not on JioSaavn. Every hit is a filler cover with her exact title,
   // and three of them are truncated files. Nothing is the right answer here —
