@@ -12,7 +12,7 @@ import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
 import { pickRadio } from '@/lib/radioPick';
 import { creditedTo, dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { genreQueries, type Genre } from '@/lib/tasteGenres';
-import { popularSeedsFor } from '@/lib/tasteGenres';
+import { genreById, genresFromArtists, popularSeedsFor } from '@/lib/tasteGenres';
 import { market } from '@/lib/market';
 import { readPlayLog } from '@/lib/playLog';
 import { artistFromVideoTitle, type PlayEvent } from '@/lib/insights';
@@ -3034,6 +3034,19 @@ export async function playRadio(): Promise<boolean> {
   // song explores THAT artist first, matching what the listener just chose,
   // rather than an unrelated top artist from their history.
   addSeeds(s.tracks[s.index]?.artist);
+  // …and the GENRE it belongs to, not only its own names: two other artists of
+  // that genre, drawn at RANDOM, so a searched song leads into its own kind of
+  // music — and into a different corner of it every time. This is what keeps a
+  // Bollywood search Bollywood instead of wandering off into whatever the
+  // listener happened to play last week.
+  for (const id of genresFromArtists(artistNames(s.tracks[s.index]?.artist)).slice(0, 2)) {
+    // A real draw, not sort-by-random: that one is biased and would keep
+    // handing back the artists at the top of the list.
+    const mates = [...(genreById(id, market())?.artists ?? [])];
+    for (let i = 0; i < 2 && mates.length; i++) {
+      addSeeds(mates.splice(Math.floor(Math.random() * mates.length), 1)[0]);
+    }
+  }
   const tally = new Map<string, number>();
   for (const e of Object.values(s.songs)) {
     const a = e.a?.trim();
@@ -3041,10 +3054,11 @@ export async function playRadio(): Promise<boolean> {
   }
   for (const [a] of [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3)) {
     addSeeds(a);
+    if (seeds.length >= 5) break;
   }
   for (const t of s.tracks) {
     addSeeds(t.artist);
-    if (seeds.length >= 4) break;
+    if (seeds.length >= 5) break;
   }
   if (!seeds.length) seeds.push(...popularSeedsFor(market()).slice(0, 3));
 
@@ -3052,14 +3066,14 @@ export async function playRadio(): Promise<boolean> {
   // a name search returns the same handful of mega-hits every time, which is
   // exactly the "same list plays again" report. The route falls back to the
   // plain search when an artist page can't be read, so this is never worse.
-  const lists = await Promise.all(seeds.slice(0, 4).map((q) => artistSongsClient(q)));
+  const lists = await Promise.all(seeds.slice(0, 5).map((q) => artistSongsClient(q)));
   // The songs played most recently — kept out of the radio, so it opens with
   // something new rather than what just finished.
   const recent = new Set(
     Object.values(s.songs)
       .filter((e) => e.p)
       .sort((x, y) => (y.p ?? 0) - (x.p ?? 0))
-      .slice(0, 40)
+      .slice(0, 80)
       .map((e) => songTitleKey(e.t ?? ''))
       .filter(Boolean),
   );
