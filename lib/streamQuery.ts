@@ -71,3 +71,17 @@ export function streamQuery(t: {
   const strict = trusted ? '' : '&strict=1';
   return `/api/stream?q=${encodeURIComponent(q)}${a}${d}${strict}&${v}`;
 }
+
+/**
+ * Does a `/api/stream` status mean the SONG cannot play through the audio
+ * engine, rather than that this moment was a bad one?
+ *
+ * 404 is "not in the catalogue" and 501 is "nothing here can extract it" —
+ * settled facts about the song, which is what makes them safe to act on from a
+ * prewarm (`prewarmNext` in lib/actions) instead of waiting for the engine to
+ * fail on the song at the gap between two tracks. A timeout, a 5xx or an
+ * offline moment says nothing about the song and must never cost it its engine.
+ */
+export function noAudioHere(status: number): boolean {
+  return status === 404 || status === 501;
+}

@@ -171,6 +171,15 @@ flags. It is the recovery mechanism for everything:
 `intent` is what the listener asked for; `playing` is what the player is doing.
 They drift apart constantly and the difference is the point.
 
+**The queue looks ahead** (`prewarmNext`, on every PLAYING). It resolves the
+next few searches — not just the first four of the list, which left every song
+from the fifth on paying a `/api/resolve` at the gap — and asks `/api/stream`
+about the next song now. A 404 or 501 (`noAudioHere`) means JioSaavn does not
+have it, so it joins `embedOnly` a whole song early and goes straight to the
+embed instead of being discovered there by the audio engine failing on it mid-
+gap. Shuffle picks its next song at random when it needs one, so only the
+searches are warmed then.
+
 ## 5. Data sources, none of them official APIs
 
 There is no YouTube or Spotify API key anywhere. Everything is read from public

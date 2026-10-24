@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { streamQuery } from './streamQuery.ts';
+import { noAudioHere, streamQuery } from './streamQuery.ts';
 
 test('an imported track sends its artist — that is a real credit', () => {
   const url = streamQuery({ videoId: 'abc', title: 'Kesariya', artist: 'Arijit Singh', imported: true });
@@ -51,4 +51,15 @@ test('a YouTube-sourced track asks the matcher to verify the exact video (strict
 test('an imported track keeps JioSaavn-first (no strict)', () => {
   const url = streamQuery({ videoId: 'abc', title: 'Kesariya', imported: true });
   assert.ok(!url.includes('strict='), url);
+});
+
+test('only a settled answer sends a song to the embed for good', () => {
+  // What the prewarm acts on: the song is not there to be played.
+  assert.equal(noAudioHere(404), true); // not in the catalogue
+  assert.equal(noAudioHere(501), true); // nothing configured to extract it
+  // A bad moment is not the song's fault — remembering these would cost a
+  // perfectly playable song its background playback for the whole session.
+  for (const status of [0, 200, 302, 429, 500, 502, 503, 504]) {
+    assert.equal(noAudioHere(status), false, `status ${status}`);
+  }
 });

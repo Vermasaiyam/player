@@ -47,7 +47,7 @@ import { unplayableAction } from '@/lib/backgroundSkip';
 import { jamFromUrl, readJamCode } from '@/lib/jam';
 import { findJam } from '@/lib/jamRoom';
 import { shouldResume } from '@/lib/resumePolicy';
-import { streamQuery } from '@/lib/streamQuery';
+import { noAudioHere, streamQuery } from '@/lib/streamQuery';
 import { SAFE_MODE } from '@/lib/safeMode';
 
 /**
@@ -195,6 +195,62 @@ function streamUrl(videoId: string): string {
     // credit instead of as an exact-YouTube play. See lib/streamQuery.
     saavn: t?.saavn,
   });
+}
+
+/** The song whose successor is already warmed — see [prewarmNext]. */
+let warmedAfter = '';
+
+/**
+ * WARM THE NEXT SONG WHILE THIS ONE IS STILL PLAYING.
+ *
+ * Two costs used to land in the gap between two songs, which is the one place
+ * nothing can cover them.
+ *
+ * A virtual queue pre-resolved its first four tracks and no more, so from the
+ * fifth song on every single one paid a `/api/resolve` search — the most
+ * expensive request the app makes — before it could begin.
+ *
+ * And a song JioSaavn does not have was discovered to be video-only only by
+ * the audio engine FAILING on it: a request, an error, an engine torn down and
+ * an embed built, all after the previous song had already finished. Asking
+ * `/api/stream` about it now gets the same answer a whole song earlier, so the
+ * track is handed to the embed from the start. Nothing downstream needs to
+ * know it was learned early: `refreshBackgroundNotice` and
+ * `handOffToBackground` read the same set either way.
+ */
+function prewarmNext(): void {
+  const s = usePlayer.getState();
+  const current = s.tracks[s.index]?.id ?? '';
+  if (!current || current === warmedAfter || s.mode !== 'virtual') return;
+  warmedAfter = current;
+
+  // One request for the next few searches. A resolved query is remembered for
+  // this session and the next visit, so warming in queue order is never wasted
+  // work even when the running order is shuffled.
+  prefetchQueries(s.tracks.slice(s.index + 1, s.index + 4).map((t) => t.query ?? '').filter(Boolean));
+
+  // Shuffle picks its next song at random at the moment it needs one, so there
+  // is no single track to ask about; queue order has one. Nor is there anything
+  // to ask on a laptop, where every song plays on the embed anyway.
+  if (s.shuffle || !audioEngineAvailable()) return;
+  const next = s.tracks[s.index + 1];
+  if (!next?.id || next.missing || embedOnly.has(next.id)) return;
+  // `manual` so the redirect is not followed: the answer is the status, and the
+  // bytes belong to the song, not to this question.
+  void fetch(streamUrl(next.id), { redirect: 'manual' })
+    .then((res) => {
+      // 404 is "not in the catalogue" and 501 is "nothing here can extract it".
+      // Both are settled facts about this song rather than a bad moment, which
+      // is what makes them safe to remember — a network failure is not one, and
+      // goes to the catch below instead.
+      if (noAudioHere(res.status)) {
+        embedOnly.add(next.id!);
+        record('player:prewarm-embed-only', { id: next.id });
+      }
+    })
+    .catch(() => {
+      /* warming a song must never be able to stop one playing */
+    });
 }
 
 /**
@@ -980,6 +1036,8 @@ function onStateChange(player: YT.Player, state: number): void {
     applyRate(player);
     captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
+    prewarmNext(); // this song is away; get the next one ready behind it
+
     // "Recently played" is NOT written here — see the history subscription in
     // PlayerHost. This event fires the moment the player reports sound, which
     // for a playlist the embed advances by itself can be BEFORE the queue index
