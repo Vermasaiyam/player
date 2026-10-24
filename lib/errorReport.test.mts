@@ -163,3 +163,31 @@ test('keeps a real fault that merely looks quiet', () => {
   assert.equal(isNoise({ message: 'Failed to fetch', stack: '' }), false);
   assert.equal(isNoise({ message: 'Cannot read properties of undefined', stack: '' }), false);
 });
+
+test('a fetch an extension cancelled is theirs, not ours', () => {
+  // Measured, twice, in the live error list: the extension's shim throws and
+  // our own frames sit underneath it because our code called the shim.
+  const stack = [
+    'TypeError: Failed to fetch',
+    '    at OnFj (chrome-extension://bkkbcggnhapdmkeljlodobbkopceiche/injectScriptAdjust.js:1:3271)',
+    '    at window.fetch (chrome-extension://bkkbcggnhapdmkeljlodobbkopceiche/injectScriptAdjust.js:1:5405)',
+    '    at c (https://mehfilmusic.vercel.app/_next/static/chunks/9671.js:1:5829)',
+  ].join('\n');
+  assert.equal(isNoise({ message: 'Failed to fetch', stack }), true);
+  // …and the same failure in OUR OWN code is still reported.
+  assert.equal(
+    isNoise({
+      message: 'Failed to fetch',
+      stack: 'at c (https://mehfilmusic.vercel.app/_next/static/chunks/9671.js:1:1)',
+    }),
+    false,
+  );
+});
+
+test("the Firestore SDK's own abort is not a bug report", () => {
+  assert.equal(
+    isNoise({ message: 'signal is aborted without reason', stack: 'AbortError: …' }),
+    true,
+  );
+  assert.equal(isNoise({ message: 'Failed to fetch', stack: '' }), false);
+});

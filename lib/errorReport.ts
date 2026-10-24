@@ -211,6 +211,23 @@ export function fromExtension(stack: string): boolean {
 }
 
 /**
+ * The frame that actually threw — the topmost located one — belongs to a
+ * browser extension.
+ *
+ * Narrower than [fromExtension] on purpose, and used for exactly one class of
+ * report: an extension that REPLACES a browser API (`window.fetch` is the
+ * usual one) is called by our code, so our frames sit underneath its own. The
+ * stack is mixed, which [fromExtension] correctly keeps — an extension frame
+ * over a real fault of ours must never hide it — but when the throw itself
+ * happened inside the shim AND the failure is the shim's own ("Failed to
+ * fetch"), there is nothing here to fix.
+ */
+export function threwInExtension(stack: string): boolean {
+  const schemes = [...stack.matchAll(FRAME_URL_RE)].map((m) => m[1].toLowerCase());
+  return schemes.length > 0 && EXTENSION_SCHEMES.has(schemes[0]);
+}
+
+/**
  * NOISE: a real failure, but not one this codebase can do anything about.
  *
  * The first 49 reports read back were 29 of these, and the point of the
@@ -239,7 +256,16 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
   return (
     (doc.message === 'Script error.' && doc.stack === '') ||
     doc.message.startsWith('Installations:') ||
-    doc.message.includes('window.ethereum')
+    doc.message.includes('window.ethereum') ||
+    // The Firestore SDK aborts its own WebChannel when a listener closes or
+    // the page goes away, and the rejection escapes as an AbortError with no
+    // reason. It is the SDK shutting down cleanly — measured on two builds,
+    // always inside the firebase chunk, never with anything of ours above it.
+    doc.message === 'signal is aborted without reason' ||
+    // A request another program cancelled: an extension's `window.fetch` shim
+    // threw inside itself, with our caller underneath. Measured twice in the
+    // live list, from injectScriptAdjust.js, against two different builds.
+    (doc.message === 'Failed to fetch' && threwInExtension(doc.stack))
   );
 }
 
