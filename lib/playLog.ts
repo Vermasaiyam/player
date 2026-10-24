@@ -38,3 +38,36 @@ export function recordPlay(v: string, t?: string, a?: string, now = Date.now()):
     /* storage full or disabled — Insights simply misses this play */
   }
 }
+
+/**
+ * How much of `v` was actually heard, written onto the play it belongs to.
+ * Called when the song stops being the current one, so an event that started
+ * as "this began playing" ends up saying whether it was listened to or walked
+ * out on. Only the newest matching play inside the last six hours is touched —
+ * a replay tomorrow is its own event. The twin of the app's PlayLog.noteHeard.
+ */
+export function noteHeard(
+  v: string,
+  heardMs: number,
+  lengthMs: number,
+  now = Date.now(),
+): void {
+  if (!v || heardMs <= 0 || typeof localStorage === 'undefined') return;
+  try {
+    const events = readPlayLog();
+    for (let i = events.length - 1; i >= 0; i--) {
+      const e = events[i];
+      if (e.v !== v) continue;
+      if (now - e.ts > 6 * 60 * 60 * 1000) return; // too old to be this play
+      // Keep the furthest point reached: a song left and resumed must not be
+      // demoted to the shorter of the two listens.
+      const best = Math.max(e.ms ?? 0, heardMs);
+      const len = lengthMs > 0 ? lengthMs : e.d;
+      events[i] = { ...e, ms: best, ...(len ? { d: len } : {}) };
+      localStorage.setItem(KEY, JSON.stringify(events));
+      return;
+    }
+  } catch {
+    /* storage full or disabled — this play keeps its unknown listen */
+  }
+}

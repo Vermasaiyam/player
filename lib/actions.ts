@@ -10,6 +10,12 @@ import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/l
 import { artistNames, songTitleKey } from '@/lib/format';
 import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
 import { pickRadio } from '@/lib/radioPick';
+import {
+  buildTasteProfile,
+  isCooled,
+  topTasteArtists,
+  type TasteProfile,
+} from '@/lib/tasteProfile';
 import { nextAudioAd, noteSongStarted, playAudioAd } from '@/lib/audioAd';
 import { cachedAdsConfig } from '@/lib/ads';
 import { creditedTo, dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
@@ -3087,8 +3093,35 @@ export function recommendedList() {
  * the queue that just ended), falling back to popular when there's no listening
  * yet. Returns false when nothing could be fetched (offline / a miss).
  */
+/**
+ * The listening profile — this browser's play log plus the account's combined
+ * cross-device one, and the liked songs. Everything that recommends music
+ * reads it, so a skip counts against an artist everywhere at once.
+ */
+export function tasteProfile(): TasteProfile {
+  const s = usePlayer.getState();
+  const seen = new Set<string>();
+  const events: PlayEvent[] = [];
+  for (const e of [...s.recEvents, ...readPlayLog()]) {
+    const k = `${e.v}|${e.ts}`;
+    if (e.v && e.ts > 0 && !seen.has(k)) {
+      seen.add(k);
+      events.push(e);
+    }
+  }
+  const likes = Object.values(s.songs).filter((song) => (song.l ?? 0) > 0);
+  return buildTasteProfile(events, {
+    namesOf: artistNames,
+    keyOf: songTitleKey,
+    likedArtists: likes.map((song) => song.a),
+    likedSongKeys: new Set(likes.map((song) => songTitleKey(song.t ?? '')).filter(Boolean)),
+    nowMs: Date.now(),
+  });
+}
+
 export async function playRadio(): Promise<boolean> {
   const s = usePlayer.getState();
+  const taste = tasteProfile();
   // Seeds come in two kinds, and the difference matters.
   //   deep — the artists of the song that just played. Read from their OWN
   //          catalogue (50 a page), because the listener asked for them and
@@ -3103,13 +3136,18 @@ export async function playRadio(): Promise<boolean> {
   // A credit is a LIST of names ("Pritam, Arijit Singh"), and an artist's
   // catalogue is found by EXACT name — the joined string matches nobody, so
   // seeding it raw quietly fell back to a plain song search. Split it.
+  // An artist this listener keeps skipping is never seeded: being in the
+  // history is not the same as being wanted.
   const add = (into: string[], credit?: string | null) => {
     for (const n of artistNames(credit)) {
+      if (isCooled(taste, n)) continue;
       if (!deep.includes(n) && !wide.includes(n)) into.push(n);
     }
   };
   const curArtist = s.tracks[s.index]?.artist;
-  add(deep, curArtist);
+  // The song they are on leads, cooled or not — they chose to play it, and a
+  // radio that refuses to follow the current song is just wrong.
+  for (const n of artistNames(curArtist)) if (!deep.includes(n)) deep.push(n);
   // Two other artists of the song's own genre, drawn at RANDOM, so a search
   // leads into its own kind of music — and a different corner of it each run.
   for (const id of genresFromArtists(artistNames(curArtist)).slice(0, 2)) {
@@ -3125,6 +3163,9 @@ export async function playRadio(): Promise<boolean> {
   // the listener has just chosen a song, the radio is about that song. Mixing
   // in last week's favourites is how a Bollywood search came back half Punjabi.
   if (deep.length + wide.length < 3) {
+    // The artists they actually listen to, best first — already discounted for
+    // skips and faded for age.
+    for (const a of topTasteArtists(taste, 3)) add(wide, a);
     const tally = new Map<string, number>();
     for (const e of Object.values(s.songs)) {
       const a = e.a?.trim();
@@ -3154,7 +3195,24 @@ export async function playRadio(): Promise<boolean> {
       .map((e) => songTitleKey(e.t ?? ''))
       .filter(Boolean),
   );
-  const tracks: Track[] = pickRadio(lists, (h) => songTitleKey(h.title), recent).map((h) => ({
+  // Who this listener already knows, so a quarter of the radio can go to
+  // someone they do not — a station that only replays familiar names stops
+  // being a recommendation.
+  const known = new Set(
+    [...taste.artists.entries()].filter(([, v]) => v > 0).map(([n]) => n.toLowerCase()),
+  );
+  const tracks: Track[] = pickRadio(
+    lists,
+    (h) => songTitleKey(h.title),
+    recent,
+    20,
+    Math.random,
+    {
+      skipped: taste.skippedSongs,
+      known,
+      artistOf: (h) => (artistNames(h.artist)[0] ?? '').toLowerCase(),
+    },
+  ).map((h) => ({
     title: h.title,
     ...(h.artist ? { artist: h.artist } : {}),
     ...(h.image ? { art: h.image } : {}),

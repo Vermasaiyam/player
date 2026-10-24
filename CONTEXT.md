@@ -540,6 +540,37 @@ listening stats never see one. An ad is not a song anybody played.
 the feedback inbox. `docs/ADS.md` is the version of all this written for
 whoever is actually selling the ads.
 
+## 6d. What the recommendations are built on
+
+Everything that recommends music — the auto-radio, "Because you listened to…",
+the Daily Mix row, the artist circles — used to count PLAYS, so a song skipped
+after three seconds weighed exactly as much as one played to the end.
+
+- `lib/tasteProfile.ts` turns the play log into a signed score per artist: a
+  real listen (30 s, or half the song) is positive, a song left at once is
+  negative, a like is worth more and never fades, and everything else decays
+  with a three-week half-life. Pure and dependency-free — `namesOf`/`keyOf`
+  are passed in, the way `pickRadio` takes `keyOf` — so `node --test` runs it
+  directly. `tasteProfile()` in `lib/actions.ts` wires in the real helpers,
+  this browser's log and the account's combined one.
+- `lib/playLog.ts` gained `noteHeard`, written by `PlayerHost` when the song
+  stops being the current one, so a logged play carries how much of it was
+  actually heard (`ms`/`d`) rather than just "it happened".
+- `pickRadio` keeps the station listenable: a song they walked out of never
+  comes back (never relaxed), the same artist never plays twice running, no
+  artist takes more than an even share, and one slot in four goes to an artist
+  they have never played. Each rule gives way in that order rather than
+  handing back a short radio.
+
+Note the asymmetry: the web only logs a play after thirty seconds, so it
+contributes listens and never skips. The negative signal comes from the app,
+and reaches here through the account's combined event log. The app mirrors all
+of this in `lib/services/taste_profile.dart` and `PlayerController.pickRadio`.
+
+There is no collaborative filtering and there cannot be — Mehfil has no
+cross-user listening data — so this is content-based ranking over one
+listener's own history.
+
 ## 7. Security
 
 - **CSP** with an allowlist in `next.config.js`, `frame-ancestors 'none'`, HSTS,

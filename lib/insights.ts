@@ -84,8 +84,22 @@ export const RANGE_LABEL: Record<InsightsRange, string> = {
 
 export type ArtistCount = { artist: string; songs: number };
 
-/** One play from the event log: ts ms, v id, t title, a artist. */
-export type PlayEvent = { ts: number; v: string; t?: string; a?: string };
+/**
+ * One play from the event log: ts ms, v id, t title, a artist, and — once the
+ * song stops being the current one — `ms` how much of it was actually heard
+ * and `d` how long it was. Without those last two a song skipped after three
+ * seconds and a song played to the end are the same event, which is what
+ * lib/tasteProfile exists to tell apart. Absent on an event written before
+ * this existed, or when the tab was closed mid-song.
+ */
+export type PlayEvent = {
+  ts: number;
+  v: string;
+  t?: string;
+  a?: string;
+  ms?: number;
+  d?: number;
+};
 export type PlayStat = {
   videoId: string;
   title?: string;

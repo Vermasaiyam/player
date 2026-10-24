@@ -26,7 +26,7 @@ import { initPerformance, track as logEvent } from '@/lib/firebase';
 import { installErrorReporting } from '@/lib/errors';
 import { thumbUrl } from '@/lib/format';
 import { addSeconds, addSong } from '@/lib/stats';
-import { readPlayLog, recordPlay } from '@/lib/playLog';
+import { noteHeard, readPlayLog, recordPlay } from '@/lib/playLog';
 import { indexPlaylist } from '@/lib/songIndex';
 import { watchAuth } from '@/lib/auth';
 import { clearLocalAfterSignOut, fetchCombinedInsights, maybeDailySync, pullSongs, pullTaste, pushDeviceStats, pushSongs, syncOnLeave, syncOnSignIn } from '@/lib/sync';
@@ -1110,6 +1110,31 @@ export default function PlayerHost() {
         const t = state.tracks[state.index];
         recordPlay(id, t?.title, t?.artist);
       }
+    });
+  }, []);
+
+  /**
+   * HOW MUCH OF IT WAS ACTUALLY HEARD, written onto the play when the song
+   * stops being the current one. A logged play is already a listen here (the
+   * thirty-second rule above), but "listened for thirty seconds" and
+   * "listened to the end" are not the same evidence, and lib/tasteProfile
+   * scores a measured listen higher than an unknown one. Furthest point, not
+   * last: seeking back to hear a bit again must not count as leaving early.
+   */
+  useEffect(() => {
+    let id = '';
+    let furthest = 0;
+    let length = 0;
+    return usePlayer.subscribe((state) => {
+      const now = state.tracks[state.index]?.id ?? '';
+      if (now !== id) {
+        if (id && furthest > 0) noteHeard(id, Math.round(furthest * 1000), Math.round(length * 1000));
+        id = now;
+        furthest = 0;
+        length = 0;
+      }
+      if (state.position > furthest) furthest = state.position;
+      if (state.duration > length) length = state.duration;
     });
   }, []);
 
