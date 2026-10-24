@@ -321,8 +321,12 @@ service cloud.firestore {
         && adsSection(request.resource.data.playerStrip)
         && adsSection(request.resource.data.searchEmpty)
         && adsSection(request.resource.data.announce)
-        && request.resource.data.audio is map
-        && request.resource.data.audio.size() <= 20;
+        // The spot between songs is a section like the others now: it holds a
+        // LIST of audio creatives, each with its own sound file, which the
+        // clients rotate one per break. Same shape check as every other
+        // section — a rules file cannot look inside the items, so both clients
+        // validate each one as they parse and drop anything that fails.
+        && adsSection(request.resource.data.audio);
     }
 
     // Anything not named above is closed. New collections must be opened

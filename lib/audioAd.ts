@@ -1,4 +1,12 @@
-import { audioAdDue, HOUSE_ADS, HOUSE_ADS_BY_ID, type AdsConfig, type AudioAdConfig, type AdItem } from '@/lib/adsConfig';
+import {
+  audioAdDue,
+  audioCreatives,
+  HOUSE_ADS,
+  HOUSE_ADS_BY_ID,
+  type AdsConfig,
+  type AudioAdConfig,
+  type AdItem,
+} from '@/lib/adsConfig';
 
 /**
  * The audio spot between songs, on the website.
@@ -12,6 +20,23 @@ import { audioAdDue, HOUSE_ADS, HOUSE_ADS_BY_ID, type AdsConfig, type AudioAdCon
 
 const BUILTIN_CLIP = '/ads/nirmaan_spot.m4a';
 const LOG_KEY = 'mehfil.ads.audio.log.v1';
+const IX_KEY = 'mehfil.ads.audio.ix.v1'; // which spot plays next
+
+/**
+ * Which spot plays this time, and move the pointer on. Kept in storage so the
+ * rotation survives a reload — otherwise every visit would open with the same
+ * spot and the later ones would hardly ever be heard.
+ */
+function takeAudioSlot(count: number): number {
+  if (count <= 1) return 0;
+  try {
+    const at = (Number(window.localStorage.getItem(IX_KEY)) || 0) % count;
+    window.localStorage.setItem(IX_KEY, String((at + 1) % count));
+    return at < 0 ? 0 : at;
+  } catch {
+    return 0; // storage disabled — always the first spot, still a spot
+  }
+}
 
 type Session = {
   songsThisSession: number;
@@ -90,16 +115,24 @@ export function nextAudioAd(cfg: AdsConfig, blocked: boolean): AudioAdSpec | nul
     blocked: blocked || !cfg.enabled || !a.web,
   });
   if (!due) return null;
+  // The spots, in rotation order. Turning every one of them off is a real
+  // answer: no sound plays, and the music simply goes on.
+  const spots = audioCreatives(cfg);
+  if (!spots.length) return null;
+  const spot = spots[takeAudioSlot(spots.length)];
   session.songsSinceAd = 0;
   session.lastAdAt = now;
   noteAdPlayed();
+  const house =
+    cfg.houseAds.map((id) => HOUSE_ADS_BY_ID[id]).filter(Boolean)[0] ?? HOUSE_ADS[0];
   return {
-    src: a.useBuiltin || !a.clipUrl ? BUILTIN_CLIP : a.clipUrl,
-    item: a.item.title || a.item.subtitle
-      ? a.item
-      // No card of its own: a built-in the admin actually kept, not whichever
-      // one happens to be first in the code.
-      : (cfg.houseAds.map((id) => HOUSE_ADS_BY_ID[id]).filter(Boolean)[0] ?? HOUSE_ADS[0]),
+    // No clip of its own means the bundled one: a card an admin wrote without
+    // uploading a file is still a usable spot, not silence.
+    src: spot.clipUrl || BUILTIN_CLIP,
+    // Nothing to show and nothing to say: fall back to a built-in the admin
+    // actually kept, not whichever one happens to be first in the code.
+    item:
+      spot.title || spot.subtitle || spot.cta || spot.kind !== 'builtin' ? spot : house,
     skipAfterSeconds: a.skipAfterSeconds,
     maxSeconds: a.maxSeconds,
   };

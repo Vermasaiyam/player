@@ -330,8 +330,12 @@ rules are not deployed from the app.
         && adsSection(request.resource.data.playerStrip)
         && adsSection(request.resource.data.searchEmpty)
         && adsSection(request.resource.data.announce)
-        && request.resource.data.audio is map
-        && request.resource.data.audio.size() <= 20;
+        // The spot between songs is a section like the others now: it holds a
+        // LIST of audio creatives, each with its own sound file, which the
+        // clients rotate one per break. Same shape check as every other
+        // section — a rules file cannot look inside the items, so both clients
+        // validate each one as they parse and drop anything that fails.
+        && adsSection(request.resource.data.audio);
     }
 ```
 
@@ -444,8 +448,31 @@ It never plays during a jam, during the first-run tour, or offline, and it is
 never recorded in the queue, in history, in On Repeat, or in listening stats —
 an ad can never pretend to be a song someone played.
 
-Like the other formats, you paste a link to the audio file. With no link it
-plays a built-in six-second NirmaanAI spot.
+### Your spots, and the built-in one
+
+You can have as many spots as you like, and they play **in turn** — one per
+break, then the next one at the next break, round and round. That is how
+Spotify and YouTube rotate their ads: nobody hears the same thirty seconds
+every time.
+
+- **Include the built-in NirmaanAI spot** — on by default. It is a six-second
+  clip that ships inside the app, so there is always something to play even
+  before you have uploaded anything. Leave it on and it simply takes its turn
+  alongside yours; turn it off and only your own spots play.
+- **Add a spot** — each one has its own **sound file** (an https link to an
+  mp3, m4a or ogg) and its own **card**: the picture, the words and the button
+  shown on screen while it plays. Leave the sound file blank and that spot
+  plays the built-in clip with your words over it — useful when you have the
+  wording before you have the recording.
+- Turn the built-in one off and add no spots of your own, and no ad plays at
+  all. That is a real setting, not a mistake: the music just carries on.
+
+The order in the list is the order they play in, with the built-in one first.
+The rotation carries on where it left off after the app is closed and
+reopened, so the later spots get heard as often as the first.
+
+Everything else on this page still applies to every spot: the brakes above,
+the https-only rule for links, and the word *Advertisement* on screen.
 
 ---
 

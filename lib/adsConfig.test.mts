@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  adLink, audioAdDue, creativesFor, emptyAdsConfig, hasWords, HOUSE_AD_IDS, HOUSE_ADS, parseAdItem, parseAdsConfig,
-  placementMatches, popupAllowed, safeLink,
+  adLink, audioAdDue, audioCreatives, creativesFor, emptyAdsConfig, hasWords, HOUSE_AD_IDS, HOUSE_ADS,
+  parseAdItem, parseAdsConfig, placementMatches, popupAllowed, safeLink,
 } from './adsConfig.ts';
+
+/** A config with the spot between songs on, and whatever else the case needs. */
+const withAudio = (audio: Record<string, unknown>) =>
+  parseAdsConfig({ enabled: true, audio: { enabled: true, ...audio } });
 
 test('no document, junk or missing fields → everything off', () => {
   for (const raw of [undefined, null, 'nope', 42, {}, { enabled: 'yes' }]) {
@@ -212,4 +216,75 @@ test('the button on a creative is a choice', () => {
   assert.equal(on.showCta, true);
   const off = parseAdItem({ kind: 'builtin', title: 'Hi', showCta: false })!;
   assert.equal(off.showCta, false);
+});
+
+
+test('the built-in NirmaanAI spot is there by default', () => {
+  const spots = audioCreatives(withAudio({}));
+  assert.equal(spots.length, 1);
+  assert.equal(spots[0].clipUrl, ''); // empty = the bundled clip
+  assert.equal(spots[0].title, HOUSE_ADS[0].title);
+});
+
+test('their own spots play in turn, after the built-in one', () => {
+  const spots = audioCreatives(
+    withAudio({
+      items: [
+        { kind: 'builtin', title: 'One', clipUrl: 'https://x.test/1.mp3' },
+        { kind: 'builtin', title: 'Two', clipUrl: 'https://x.test/2.mp3' },
+      ],
+    }),
+  );
+  assert.deepEqual(spots.map((s) => s.title), ['Want your own app?', 'One', 'Two']);
+  assert.deepEqual(spots.map((s) => s.clipUrl ?? ''), ['', 'https://x.test/1.mp3', 'https://x.test/2.mp3']);
+});
+
+test('the built-in one can be dropped, leaving only theirs', () => {
+  const spots = audioCreatives(
+    withAudio({
+      useBuiltin: false,
+      items: [{ kind: 'builtin', title: 'Mine', clipUrl: 'https://x.test/1.mp3' }],
+    }),
+  );
+  assert.deepEqual(spots.map((s) => s.title), ['Mine']);
+});
+
+test('no built-in and no spots of their own means no spot at all', () => {
+  assert.equal(audioCreatives(withAudio({ useBuiltin: false })).length, 0);
+});
+
+test('a spot with words but no file of its own plays the built-in clip', () => {
+  const spots = audioCreatives(
+    withAudio({ useBuiltin: false, items: [{ kind: 'builtin', title: 'Words only' }] }),
+  );
+  assert.equal(spots.length, 1);
+  assert.ok(!spots[0].clipUrl);
+});
+
+test('a sound file must be https, like every other link', () => {
+  const spots = audioCreatives(
+    withAudio({
+      useBuiltin: false,
+      items: [{ kind: 'builtin', title: 'Bad', clipUrl: 'javascript:alert(1)' }],
+    }),
+  );
+  assert.ok(!spots[0].clipUrl);
+});
+
+test('a document from before this folds its single clip in as one spot', () => {
+  const spots = audioCreatives(
+    withAudio({
+      useBuiltin: false,
+      clipUrl: 'https://x.test/old.mp3',
+      item: { kind: 'builtin', title: 'Old card' },
+    }),
+  );
+  assert.equal(spots.length, 1);
+  assert.equal(spots[0].title, 'Old card');
+  assert.equal(spots[0].clipUrl, 'https://x.test/old.mp3');
+});
+
+test('the sound file survives a parse', () => {
+  const item = parseAdItem({ kind: 'builtin', title: 'A', clipUrl: 'https://x.test/a.mp3' })!;
+  assert.equal(item.clipUrl, 'https://x.test/a.mp3');
 });

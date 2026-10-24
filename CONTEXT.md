@@ -515,6 +515,14 @@ An image or a video whose text fields are filled draws those words over the
 picture under a scrim (`overlay`), so nobody has to choose between their own
 artwork and the wording.
 
+The spot between songs is a LIST, not one clip: `audio.items` holds a creative
+per spot, each with its own sound (`AdItem.clipUrl`) and its own card, and
+`audio.useBuiltin` keeps the bundled `/ads/nirmaan_spot.m4a` in that rotation
+rather than instead of it. `audioCreatives(cfg)` resolves the order (built-in
+first, then theirs, with the old single-`clipUrl` document folded in as one
+spot) and `lib/audioAd.ts` walks it one per break, remembering where it got to
+in `mehfil.ads.audio.ix.v1`. Keeping none is a real answer: no spot plays.
+
 `lib/adsConfig.ts` is the whole brain and is pure — no Firebase, no React, no
 `window` — so `node --test` can run the frequency caps, the https-only link
 check and the audio-ad arithmetic directly. The Dart twin is

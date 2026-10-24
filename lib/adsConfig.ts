@@ -34,6 +34,13 @@ export type AdItem = {
   /** Whether the button is drawn at all. Off makes the whole creative the tap
    *  target and nothing else — some artwork wants no button on it. */
   showCta: boolean;
+  /**
+   * The SOUND, for a spot between songs: an https audio file. Empty on an
+   * audio creative means the bundled NirmaanAI clip, which is why "use the
+   * built-in" is a creative like any other and can sit in the rotation beside
+   * the admin's own.
+   */
+  clipUrl?: string;
 };
 
 /** Whether a creative has anything to say over its picture. */
@@ -140,9 +147,20 @@ export type AudioAdConfig = {
   notBeforeSongs: number;
   /** Skippable after this many seconds; 0 = not skippable (clip ≤ 15 s). */
   skipAfterSeconds: number;
-  /** The clip. Empty + useBuiltin = the bundled NirmaanAI spot. */
+  /**
+   * A single clip — the ONLY way to set a sound before an admin could add
+   * more than one. Still read, so a document written by the old screen keeps
+   * playing; `audioCreatives` folds it into the rotation.
+   */
   clipUrl: string;
+  /**
+   * Keep the bundled NirmaanAI spot in the rotation. On by default, so there
+   * is always something to play, and it sits alongside the admin's own clips
+   * rather than instead of them.
+   */
   useBuiltin: boolean;
+  /** The spots, rotated one per break: each its own sound and its own card. */
+  items: AdItem[];
   /** Longest a clip may run; the player stops it at this regardless. */
   maxSeconds: number;
   /** The card shown while it plays (title/subtitle/cta/link). */
@@ -272,7 +290,7 @@ export function emptyAdsConfig(): AdsConfig {
     audio: {
       enabled: false, app: true, web: true, everySongs: 0, everyMinutes: 0, minGapMinutes: 15,
       maxPerHour: 2, maxPerDay: 8, notBeforeSongs: 2, skipAfterSeconds: 5,
-      clipUrl: '', useBuiltin: true, maxSeconds: 30,
+      clipUrl: '', useBuiltin: true, maxSeconds: 30, items: [],
       item: { kind: 'builtin', url: '', title: '', subtitle: '', cta: '', link: '', overlay: true, showCta: true },
     },
   };
@@ -309,6 +327,35 @@ export function safeLink(raw: unknown): string {
   return u.protocol === 'https:' ? u.toString() : '';
 }
 
+/**
+ * THE SPOTS BETWEEN SONGS, in the order they rotate.
+ *
+ * The bundled NirmaanAI clip comes first whenever it is kept, so there is
+ * always something to play and an admin who has uploaded nothing still gets a
+ * working spot. Their own clips follow, and the player walks the list one per
+ * break — the way an ad server rotates creatives, rather than playing the same
+ * thirty seconds every time.
+ *
+ * A creative with no sound of its own plays the bundled clip, so a card
+ * without a file is still a usable spot rather than silence. The old
+ * single-clip document (`clipUrl` + `item`) folds in here as one creative.
+ * The twin of the app's AdsConfig.audioCreatives.
+ */
+export function audioCreatives(cfg: AdsConfig): AdItem[] {
+  const out: AdItem[] = [];
+  if (cfg.audio.useBuiltin) {
+    // The built-in spot wears whichever built-in card the admin kept, so the
+    // words on screen are the ones they chose.
+    const card = cfg.houseAds.map((id) => HOUSE_ADS_BY_ID[id]).filter(Boolean)[0] ?? HOUSE_ADS[0];
+    out.push({ ...card, clipUrl: '' });
+  }
+  out.push(...cfg.audio.items);
+  if (!cfg.audio.items.length && cfg.audio.clipUrl) {
+    out.push({ ...cfg.audio.item, clipUrl: cfg.audio.clipUrl });
+  }
+  return out;
+}
+
 /** One creative, or null when it could not be trusted — a bad entry is dropped,
  * never rendered half-built. */
 export function parseAdItem(raw: unknown): AdItem | null {
@@ -331,6 +378,7 @@ export function parseAdItem(raw: unknown): AdItem | null {
     link: safeLink(o.link),
     overlay: o.overlay !== false,
     showCta: o.showCta !== false,
+    ...(safeLink(o.clipUrl) ? { clipUrl: safeLink(o.clipUrl) } : {}),
   };
 }
 
@@ -438,6 +486,7 @@ export function parseAdsConfig(raw: unknown): AdsConfig {
       skipAfterSeconds: num(audio.skipAfterSeconds, 5, 0, 30),
       clipUrl: safeLink(audio.clipUrl),
       useBuiltin: audio.useBuiltin !== false,
+      items: parseItems(audio.items),
       maxSeconds: num(audio.maxSeconds, 30, 5, 30),
       item: parseAdItem(audio.item) ?? base.audio.item,
     },

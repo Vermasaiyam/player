@@ -56,7 +56,18 @@ function toDoc(c: AdsConfig): Doc {
     playerStrip: { ...c.playerStrip, items: items(c.playerStrip.items) },
     searchEmpty: { ...c.searchEmpty, items: items(c.searchEmpty.items) },
     announce: { ...c.announce, items: items(c.announce.items) },
-    audio: { ...c.audio, item: { ...c.audio.item } },
+    // A document written before an admin could add more than one spot keeps
+    // its single clip and card — as the first spot, so opening this screen
+    // and saving does not quietly drop it.
+    audio: {
+      ...c.audio,
+      item: { ...c.audio.item },
+      items: c.audio.items.length
+        ? items(c.audio.items)
+        : c.audio.clipUrl
+          ? [{ ...c.audio.item, clipUrl: c.audio.clipUrl }]
+          : [],
+    },
   };
 }
 
@@ -93,7 +104,7 @@ export default function AdsAdmin() {
   }, [admin, loaded]);
 
   const profanity = useMemo(() => {
-    const sections = ['banner', 'popup', 'corner', 'listCard', 'playerStrip', 'searchEmpty', 'announce'];
+    const sections = ['banner', 'popup', 'corner', 'listCard', 'playerStrip', 'searchEmpty', 'announce', 'audio'];
     for (const s of sections) {
       for (const item of (doc[s]?.items ?? []) as AdItem[]) {
         for (const key of ['title', 'subtitle', 'cta'] as const) {
@@ -117,6 +128,9 @@ export default function AdsAdmin() {
     setDoc((d) => ({ ...d, [section]: { ...d[section], [key]: value } }));
 
   const setItems = (section: string, items: AdItem[]) => set(section, 'items', items);
+
+  /** The audio spots as the editor holds them. */
+  const audioSpots: AdItem[] = (doc.audio?.items as AdItem[] | undefined) ?? [];
 
   async function save() {
     if (profanity) {
@@ -259,8 +273,42 @@ export default function AdsAdmin() {
             <Num label="Most per day (0 = no cap)" value={doc.audio.maxPerDay} min={0} max={100} onChange={(v) => set('audio', 'maxPerDay', v)} />
             <Num label="Not before the first K songs" value={doc.audio.notBeforeSongs} min={0} max={20} onChange={(v) => set('audio', 'notBeforeSongs', v)} />
             <Num label="Skippable after (seconds, 0 = not skippable)" value={doc.audio.skipAfterSeconds} min={0} max={30} onChange={(v) => set('audio', 'skipAfterSeconds', v)} />
-            <Toggle label="Use the built-in NirmaanAI clip" hint="Off = play the clip URL below." value={doc.audio.useBuiltin !== false} onChange={(v) => set('audio', 'useBuiltin', v)} />
-            <Text label="Clip URL (https, mp3/m4a/ogg)" value={String(doc.audio.clipUrl ?? '')} onChange={(v) => set('audio', 'clipUrl', v)} />
+            <Toggle
+              label="Include the built-in NirmaanAI spot"
+              hint="It plays in turn with your own spots below. Off = only yours."
+              value={doc.audio.useBuiltin !== false}
+              onChange={(v) => set('audio', 'useBuiltin', v)}
+            />
+            {/* As many spots as they like, each its own sound and its own card.
+                They play in turn, one per break, the way an ad server rotates
+                creatives rather than repeating the same thirty seconds. */}
+            <p className="mt-2 text-[12px] text-cream-500">
+              {audioSpots.length
+                ? `Spots (${audioSpots.length}/${MAX_ITEMS}) — they play in turn, one per break`
+                : 'No spots of your own — only the built-in NirmaanAI one plays.'}
+            </p>
+            {audioSpots.map((item, i) => (
+              <ItemEditor
+                key={i}
+                audio
+                item={item}
+                onChange={(next) => setItems('audio', audioSpots.map((x, j) => (j === i ? next : x)))}
+                onRemove={() => setItems('audio', audioSpots.filter((_, j) => j !== i))}
+              />
+            ))}
+            <button
+              type="button"
+              disabled={audioSpots.length >= MAX_ITEMS}
+              onClick={() =>
+                setItems('audio', [
+                  ...audioSpots,
+                  { kind: 'builtin', url: '', title: '', subtitle: '', cta: '', link: '', overlay: true, showCta: true, clipUrl: '' },
+                ])
+              }
+              className="mt-2 text-[13px] text-[#8b85ff] disabled:opacity-40"
+            >
+              + Add a spot
+            </button>
           </>
         )}
       </Card>
@@ -441,8 +489,14 @@ function Format({
 }
 
 function ItemEditor({
-  item, onChange, onRemove,
-}: { item: AdItem; onChange: (next: AdItem) => void; onRemove: () => void }) {
+  item, onChange, onRemove, audio = false,
+}: {
+  item: AdItem;
+  onChange: (next: AdItem) => void;
+  onRemove: () => void;
+  /** An audio spot: it has a sound file of its own, and a picture is optional. */
+  audio?: boolean;
+}) {
   const preview = parseAdItem(item) ?? {
     kind: 'builtin', url: '', title: item.title, subtitle: item.subtitle,
     cta: item.cta, link: '', overlay: item.overlay !== false,
@@ -459,6 +513,13 @@ function ItemEditor({
         />
         <button type="button" onClick={onRemove} className="text-[12px] text-red-300">Remove</button>
       </div>
+      {audio && (
+        <Text
+          label="Sound file (https, mp3/m4a/ogg — blank = the built-in NirmaanAI clip)"
+          value={item.clipUrl ?? ''}
+          onChange={(v) => onChange({ ...item, clipUrl: v })}
+        />
+      )}
       {item.kind !== 'builtin' && (
         <Text
           label={item.kind === 'video' ? 'Video URL (https, mp4/webm, ≤5 MB, ≤15 s)' : 'Image URL (https, png/jpg/webp, ≤1 MB)'}
