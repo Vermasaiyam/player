@@ -171,6 +171,18 @@ flags. It is the recovery mechanism for everything:
 `intent` is what the listener asked for; `playing` is what the player is doing.
 They drift apart constantly and the difference is the point.
 
+**A finished load asks what the listener wants NOW** (`startOnReady`). A source
+takes seconds to resolve and the transport stays live the whole time — a switch
+leaves `playing` true, so the button says pause and people press it. Both
+players used to start the song anyway when the source came up, because each
+replayed the autoplay it had set out with: the `<audio>` engine from its
+`canplay` (first load AND the network-blip retry), the embed from its `onReady`.
+That is the "the controls don't always work" report, on both players, and the
+same bug the app had. The engine now keeps `wantPlaying` — set by `load`, by
+`playVideo`, cleared by `pauseVideo`/`stopVideo` — and the embed re-reads
+`intent`. A paused retry still seeks back to where the listener was first, so
+their place survives and comes back on the next press.
+
 **The queue looks ahead** (`prewarmNext`, on every PLAYING). It resolves the
 next few searches — not just the first four of the list, which left every song
 from the fifth on paying a `/api/resolve` at the gap — and asks `/api/stream`

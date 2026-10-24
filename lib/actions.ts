@@ -704,7 +704,11 @@ async function createPlayer(initial: Initial): Promise<void> {
               /* seek before ready is retried by the reconcile loop */
             }
           }
-          if (initial.autoplay) player.playVideo();
+          // Ask what the listener wants NOW, not what this build set out to
+          // do. An embed takes seconds to come up on a slow line, the
+          // transport is live throughout, and a pause pressed in that window
+          // was undone the moment the player reported ready.
+          if (initial.autoplay && usePlayer.getState().intent === 'play') player.playVideo();
           syncPlaylist();
         },
         // Same rule for both: an abandoned embed reports on nothing anyone can

@@ -1,5 +1,6 @@
 import { PLAYER_STATE } from '@/lib/yt';
 import { reachedEnd } from '@/lib/trackEnd';
+import { startOnReady } from '@/lib/startOnReady';
 
 /**
  * A real-audio playback engine, shaped like the bit of the YouTube IFrame
@@ -68,6 +69,16 @@ export function createAudioEngine(opts: Options) {
    */
   let wantId = '';
   let started = false;
+  /**
+   * THE LISTENER'S LAST WORD, WHICH A FINISHED LOAD MUST NOT OVERRULE.
+   *
+   * A source resolves asynchronously and the transport stays live the whole
+   * time — `playing` is still true across a track switch, so the button says
+   * pause and pressing it means it. The load then landed on a `canplay` that
+   * replayed the autoplay it STARTED with, and the song played anyway. So the
+   * flag is read when the source is ready, not captured when it was asked for.
+   */
+  let wantPlaying = false;
   /**
    * ENDED must fire exactly once per track. The native `ended` event is the
    * normal trigger, but a streamed/redirected source behind a locked screen
@@ -283,7 +294,12 @@ export function createAudioEngine(opts: Options) {
             /* not seekable yet; playback just starts from the top of the retry */
           }
         }
-        void el.play().catch(() => {});
+        // Seek first, start second: a listener who paused mid-retry keeps
+        // their place and gets it back on the next press, instead of the
+        // track silently rewinding to zero.
+        if (startOnReady({ wantId, readyId: currentId, wantPlaying })) {
+          void el.play().catch(() => {});
+        }
       };
       el.addEventListener('canplay', onReady);
       return;
@@ -295,6 +311,7 @@ export function createAudioEngine(opts: Options) {
 
   const load = (id: string, autoplay: boolean) => {
     wantId = id;
+    wantPlaying = autoplay;
     currentId = id;
     started = false;
     endedFired = false;
@@ -318,8 +335,8 @@ export function createAudioEngine(opts: Options) {
     const onReady = () => {
       clearLoadTimer();
       el.removeEventListener('canplay', onReady);
-      if (wantId !== id) return; // a newer track was asked for meanwhile
-      if (autoplay) void el.play().catch(() => {});
+      if (!startOnReady({ wantId, readyId: id, wantPlaying })) return;
+      void el.play().catch(() => {});
     };
     el.addEventListener('canplay', onReady);
   };
@@ -333,10 +350,15 @@ export function createAudioEngine(opts: Options) {
 
     playVideo: () => {
       started = true;
+      wantPlaying = true;
       void el.play().catch(() => {});
     },
-    pauseVideo: () => el.pause(),
+    pauseVideo: () => {
+      wantPlaying = false;
+      el.pause();
+    },
     stopVideo: () => {
+      wantPlaying = false;
       settling = false;
       clearEndTimer();
       clearLoadTimer();
