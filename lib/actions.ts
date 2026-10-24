@@ -7,8 +7,9 @@ import { record, recordOurs, stateName } from '@/lib/diagnostics';
 import { track as logEvent, markOpen } from '@/lib/firebase';
 import { apiFetch } from '@/lib/responseCipher';
 import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/lib/resolveClient';
-import { songTitleKey } from '@/lib/format';
+import { artistNames, songTitleKey } from '@/lib/format';
 import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
+import { pickRadio } from '@/lib/radioPick';
 import { creditedTo, dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { genreQueries, type Genre } from '@/lib/tasteGenres';
 import { popularSeedsFor } from '@/lib/tasteGenres';
@@ -3023,48 +3024,55 @@ export function recommendedList() {
 export async function playRadio(): Promise<boolean> {
   const s = usePlayer.getState();
   const seeds: string[] = [];
+  // A credit is a LIST of names ("Pritam, Arijit Singh"), and an artist's
+  // catalogue is found by EXACT name — the joined string matches nobody, so
+  // seeding it raw quietly fell back to a plain song search. Split it.
+  const addSeeds = (credit?: string | null) => {
+    for (const n of artistNames(credit)) if (!seeds.includes(n)) seeds.push(n);
+  };
   // The song that just played leads the seeds — so a radio after a searched
   // song explores THAT artist first, matching what the listener just chose,
   // rather than an unrelated top artist from their history.
-  const curArtist = s.tracks[s.index]?.artist?.trim();
-  if (curArtist) seeds.push(curArtist);
+  addSeeds(s.tracks[s.index]?.artist);
   const tally = new Map<string, number>();
   for (const e of Object.values(s.songs)) {
     const a = e.a?.trim();
     if (a) tally.set(a, (tally.get(a) ?? 0) + 1);
   }
   for (const [a] of [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3)) {
-    if (!seeds.includes(a)) seeds.push(a);
+    addSeeds(a);
   }
   for (const t of s.tracks) {
-    const a = t.artist?.trim();
-    if (a && !seeds.includes(a)) seeds.push(a);
+    addSeeds(t.artist);
     if (seeds.length >= 4) break;
   }
   if (!seeds.length) seeds.push(...popularSeedsFor(market()).slice(0, 3));
 
-  const lists = await Promise.all(seeds.slice(0, 4).map((q) => searchSaavnClient(q)));
-  const seen = new Set<string>();
-  const tracks: Track[] = [];
-  for (let i = 0; i < 6; i++) {
-    for (const l of lists) {
-      const h = l[i];
-      if (!h) continue;
-      const k = songTitleKey(h.title); // one per song name across seeds
-      if (!k || seen.has(k)) continue;
-      seen.add(k);
-      tracks.push({
-        title: h.title,
-        ...(h.artist ? { artist: h.artist } : {}),
-        ...(h.image ? { art: h.image } : {}),
-        ...(h.seconds ? { seconds: h.seconds } : {}),
-        query: trackQuery(h.title, h.artist),
-        saavn: true, // a real JioSaavn credit — resolve JioSaavn-first, see streamQuery
-      });
-    }
-  }
+  // The artists' own catalogues (50 songs a page), not a search of their names:
+  // a name search returns the same handful of mega-hits every time, which is
+  // exactly the "same list plays again" report. The route falls back to the
+  // plain search when an artist page can't be read, so this is never worse.
+  const lists = await Promise.all(seeds.slice(0, 4).map((q) => artistSongsClient(q)));
+  // The songs played most recently — kept out of the radio, so it opens with
+  // something new rather than what just finished.
+  const recent = new Set(
+    Object.values(s.songs)
+      .filter((e) => e.p)
+      .sort((x, y) => (y.p ?? 0) - (x.p ?? 0))
+      .slice(0, 40)
+      .map((e) => songTitleKey(e.t ?? ''))
+      .filter(Boolean),
+  );
+  const tracks: Track[] = pickRadio(lists, (h) => songTitleKey(h.title), recent).map((h) => ({
+    title: h.title,
+    ...(h.artist ? { artist: h.artist } : {}),
+    ...(h.image ? { art: h.image } : {}),
+    ...(h.seconds ? { seconds: h.seconds } : {}),
+    query: trackQuery(h.title, h.artist),
+    saavn: true, // a real JioSaavn credit — resolve JioSaavn-first, see streamQuery
+  }));
   if (!tracks.length) return false;
-  playTasteTracks(tracks.slice(0, 20), 0, 'Radio');
+  playTasteTracks(tracks, 0, 'Radio');
   return true;
 }
 
