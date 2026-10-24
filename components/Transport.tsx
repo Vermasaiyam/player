@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { skipAudioAd } from '@/lib/actions';
 import { usePlayer } from '@/store/player';
 import { fmtTime } from '@/lib/format';
 import { Muted, Next, Pause, Play, Prev, Repeat, Shuffle, Volume } from '@/components/icons';
@@ -15,6 +16,7 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
   const seek = usePlayer((s) => s.seek);
+  const adPlaying = usePlayer((s) => s.adPlaying);
   const [scrub, setScrub] = useState<number | null>(null);
 
   /**
@@ -52,8 +54,9 @@ export function ProgressRow({ compact = false }: { compact?: boolean }) {
         max={max}
         step={1}
         value={value}
-        // Nothing to seek within until we know how long the track is.
-        disabled={!known}
+        // Nothing to seek within until we know how long the track is — and
+        // nothing to seek within while an audio spot plays either.
+        disabled={!known || adPlaying}
         {...labelled('Seek')}
         aria-valuetext={known ? `${fmtTime(value)} of ${fmtTime(duration)}` : 'Loading track length'}
         onChange={(e) => setScrub(Number(e.target.value))}
@@ -85,9 +88,35 @@ export function TransportRow({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
+  const adPlaying = usePlayer((s) => s.adPlaying);
+  const adSkippable = usePlayer((s) => s.adSkippable);
 
   const main = size === 'lg' ? 'h-[62px] w-[62px] text-[1.375rem]' : 'h-12 w-12 text-[1.0625rem]';
   const side = size === 'lg' ? 'h-11 w-11 text-[1.1875rem]' : 'h-10 w-10 text-[1rem]';
+
+  // A spot has nothing before or after it, so shuffle, previous, next and
+  // repeat are not disabled — they are not there. One play/pause, and Skip
+  // when the admin's seconds have passed, which is the shape every music app
+  // uses for this.
+  if (adPlaying) {
+    return (
+      <div className="flex items-center justify-center gap-3.5">
+        <button
+          type="button"
+          onClick={toggle}
+          {...labelled(playing ? 'Pause' : 'Play')}
+          className={`grid place-items-center rounded-full bg-cream-50 text-ink-900 shadow-lift transition duration-200 hover:scale-[1.04] hover:bg-white active:scale-95 ${main}`}
+        >
+          {playing ? <Pause /> : <Play className="ml-0.5" />}
+        </button>
+        {adSkippable && (
+          <button type="button" onClick={() => skipAudioAd()} className="pill !py-2">
+            Skip ad
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center justify-center gap-2 sm:gap-3.5">

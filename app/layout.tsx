@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Instrument_Serif, Tiro_Devanagari_Hindi } from 'next/font/google';
 import GetAppPrompt from '@/components/GetAppPrompt';
+import { AdAnnounce, AdBanner, AdCorner, AdPopup, AdsProvider } from '@/components/Ads';
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -274,8 +275,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <GetAppPrompt />
-        {children}
+        {/*
+          The NirmaanAI promos. The provider subscribes once and hands the
+          config down; every surface inside renders nothing at all while the
+          master switch is off, which is how it ships.
+        */}
+        <AdsProvider>
+          <AdAnnounce />
+          <AdBanner where="top" />
+          <GetAppPrompt />
+          {children}
+          <AdBanner where="bottom" />
+          <AdPopup />
+          <AdCorner />
+        </AdsProvider>
       </body>
     </html>
   );

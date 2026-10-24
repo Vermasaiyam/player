@@ -1,0 +1,215 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  adLink, audioAdDue, creativesFor, emptyAdsConfig, hasWords, HOUSE_AD_IDS, HOUSE_ADS, parseAdItem, parseAdsConfig,
+  placementMatches, popupAllowed, safeLink,
+} from './adsConfig.ts';
+
+test('no document, junk or missing fields → everything off', () => {
+  for (const raw of [undefined, null, 'nope', 42, {}, { enabled: 'yes' }]) {
+    const cfg = parseAdsConfig(raw);
+    assert.equal(cfg.enabled, false);
+    assert.equal(cfg.banner.enabled, false);
+    assert.deepEqual(creativesFor(cfg, 'banner'), []);
+  }
+});
+
+test('only https links survive', () => {
+  assert.equal(safeLink('https://nirmaan.ai/'), 'https://nirmaan.ai/');
+  for (const bad of ['javascript:alert(1)', 'http://nirmaan.ai', 'data:text/html,x', 'intent://x', '', 'nirmaan.ai']) {
+    assert.equal(safeLink(bad), '', bad);
+  }
+});
+
+test('an image with no usable url is dropped, not half-rendered', () => {
+  assert.equal(parseAdItem({ kind: 'image', url: 'javascript:x' }), null);
+  assert.equal(parseAdItem({ kind: 'video', url: '' }), null);
+  assert.equal(parseAdItem({ kind: 'builtin' })?.kind, 'builtin');
+  assert.equal(parseAdItem('nope'), null);
+});
+
+test('strings are clamped and lists capped', () => {
+  const long = 'x'.repeat(500);
+  const cfg = parseAdsConfig({
+    enabled: true,
+    banner: { enabled: true, items: Array.from({ length: 50 }, () => ({ kind: 'builtin', title: long })) },
+  });
+  assert.equal(cfg.banner.items.length, 20);
+  assert.equal(cfg.banner.items[0].title.length, 300);
+});
+
+test('a format with no items shows the house cards; master off shows nothing', () => {
+  const on = parseAdsConfig({ enabled: true, banner: { enabled: true } });
+  assert.deepEqual(creativesFor(on, 'banner'), HOUSE_ADS);
+  const off = parseAdsConfig({ enabled: false, banner: { enabled: true } });
+  assert.deepEqual(creativesFor(off, 'banner'), []);
+});
+
+test('links carry UTM and fall back to the global default', () => {
+  const cfg = parseAdsConfig({ enabled: true, defaultLink: 'https://nirmaan.ai/x', utmCampaign: 'diwali' });
+  const url = new URL(adLink(cfg, { ...HOUSE_ADS[0], link: '' }, 'popup'));
+  assert.equal(url.origin + url.pathname, 'https://nirmaan.ai/x');
+  assert.equal(url.searchParams.get('utm_source'), 'mehfil');
+  assert.equal(url.searchParams.get('utm_medium'), 'popup');
+  assert.equal(url.searchParams.get('utm_campaign'), 'diwali');
+});
+
+test('placement: nothing ticked means nowhere', () => {
+  assert.equal(placementMatches([], '/'), false);
+  assert.equal(placementMatches(['/'], '/'), true);
+  assert.equal(placementMatches(['/'], '/faq'), false);
+  assert.equal(placementMatches(['/faq'], '/faq/'), true);
+  assert.equal(placementMatches(['/playlist'], '/playlist/abc'), true);
+  assert.equal(placementMatches(['/playlist'], '/playlists'), false);
+});
+
+test('frequency caps', () => {
+  const hour = 3600_000;
+  const base = { everyHours: 6, shownThisSession: false, now: 100 * hour };
+  assert.equal(popupAllowed({ ...base, frequency: 'session', lastShownAt: 99 * hour }), true);
+  assert.equal(popupAllowed({ ...base, shownThisSession: true, frequency: 'session', lastShownAt: null }), false);
+  assert.equal(popupAllowed({ ...base, frequency: 'daily', lastShownAt: 99 * hour }), false);
+  assert.equal(popupAllowed({ ...base, frequency: 'daily', lastShownAt: 70 * hour }), true);
+  assert.equal(popupAllowed({ ...base, frequency: 'hours', lastShownAt: 95 * hour }), false);
+  assert.equal(popupAllowed({ ...base, frequency: 'hours', lastShownAt: 93 * hour }), true);
+});
+
+test('an empty config is inert', () => {
+  const cfg = emptyAdsConfig();
+  for (const f of ['banner', 'popup', 'corner'] as const) assert.deepEqual(creativesFor(cfg, f), []);
+});
+
+test('audio ad: off unless the admin said when', () => {
+  const cfg = parseAdsConfig({ enabled: true, audio: { enabled: true } }).audio;
+  const base = { cfg, songsThisSession: 50, songsSinceAd: 50, minutesSinceAd: 999, minutesSinceStart: 999, adsThisHour: 0, adsToday: 0 };
+  assert.equal(audioAdDue(base), false); // neither everySongs nor everyMinutes set
+  assert.equal(audioAdDue({ ...base, cfg: { ...cfg, everySongs: 3 } }), true);
+  assert.equal(audioAdDue({ ...base, cfg: { ...cfg, everyMinutes: 20 } }), true);
+});
+
+test('audio ad: every guard rail can say no', () => {
+  const cfg = parseAdsConfig({
+    enabled: true,
+    audio: { enabled: true, everySongs: 3, notBeforeSongs: 2, minGapMinutes: 15, maxPerHour: 2, maxPerDay: 8 },
+  }).audio;
+  const ok = { cfg, songsThisSession: 10, songsSinceAd: 3, minutesSinceAd: 20, minutesSinceStart: 20, adsThisHour: 0, adsToday: 0 };
+  assert.equal(audioAdDue(ok), true);
+  assert.equal(audioAdDue({ ...ok, songsThisSession: 1 }), false);  // first songs of a session
+  assert.equal(audioAdDue({ ...ok, songsSinceAd: 2 }), false);      // not enough songs yet
+  assert.equal(audioAdDue({ ...ok, minutesSinceAd: 5 }), false);    // minimum gap
+  assert.equal(audioAdDue({ ...ok, adsThisHour: 2 }), false);       // hourly cap
+  assert.equal(audioAdDue({ ...ok, adsToday: 8 }), false);          // daily cap
+  assert.equal(audioAdDue({ ...ok, blocked: true }), false);        // jam / offline / tour
+  assert.equal(audioAdDue({ ...ok, cfg: { ...cfg, enabled: false } }), false);
+});
+
+test('audio clip url must be https, and the card falls back to a builtin', () => {
+  const cfg = parseAdsConfig({ enabled: true, audio: { enabled: true, clipUrl: 'http://x/a.mp3', item: 'junk' } }).audio;
+  assert.equal(cfg.clipUrl, '');
+  assert.equal(cfg.item.kind, 'builtin');
+  assert.equal(cfg.maxSeconds, 30);
+});
+
+test('the new slot formats follow the master switch too', () => {
+  const on = parseAdsConfig({ enabled: true, playerStrip: { enabled: true }, announce: { enabled: true }, listCard: { enabled: true, everyRows: 999 } });
+  assert.deepEqual(creativesFor(on, 'playerStrip'), HOUSE_ADS);
+  assert.deepEqual(creativesFor(on, 'announce'), HOUSE_ADS);
+  assert.equal(on.listCard.everyRows, 50); // clamped
+  const off = parseAdsConfig({ enabled: false, playerStrip: { enabled: true } });
+  assert.deepEqual(creativesFor(off, 'playerStrip'), []);
+});
+
+test('a picture can carry the words too', () => {
+  const on = parseAdItem({
+    kind: 'image',
+    url: 'https://cdn.example.com/a.png',
+    title: 'Diwali sale',
+    cta: 'Shop',
+  })!;
+  assert.equal(on.overlay, true);
+  assert.equal(hasWords(on), true);
+
+  const off = parseAdItem({
+    kind: 'image',
+    url: 'https://cdn.example.com/a.png',
+    title: 'Diwali sale',
+    overlay: false,
+  })!;
+  assert.equal(off.overlay, false);
+
+  const bare = parseAdItem({ kind: 'image', url: 'https://cdn.example.com/a.png' })!;
+  assert.equal(hasWords(bare), false);
+});
+
+test('the built-in creatives are a choice, not a given', () => {
+  const on = { enabled: true, banner: { enabled: true, appScreens: ['home'] } };
+
+  // No `house` key at all = every default, which is what every existing
+  // document looks like. Nothing changes for them.
+  const all = parseAdsConfig(on);
+  assert.deepEqual(all.houseAds, HOUSE_AD_IDS);
+  assert.equal(creativesFor(all, 'banner').length, HOUSE_AD_IDS.length);
+  assert.ok(creativesFor(all, 'banner').some((i) => i.title === 'Coming soon'));
+
+  // Keep one.
+  const one = parseAdsConfig({ ...on, house: ['coming-soon'] });
+  assert.deepEqual(one.houseAds, ['coming-soon']);
+  assert.deepEqual(
+    creativesFor(one, 'banner').map((i) => i.title),
+    ['Coming soon'],
+  );
+
+  // Unknown ids are dropped and the order is ours, not the document's.
+  const odd = parseAdsConfig({ ...on, house: ['nope', 'coming-soon', 'own-app'] });
+  assert.deepEqual(odd.houseAds, ['own-app', 'coming-soon']);
+
+  // Keep none: a format with no pictures of its own shows nothing. A real
+  // choice, and it must not silently fall back to the house ads.
+  const none = parseAdsConfig({ ...on, house: [] });
+  assert.deepEqual(none.houseAds, []);
+  assert.deepEqual(creativesFor(none, 'banner'), []);
+
+  // ...but the format's own creatives are untouched by any of it.
+  const mine = parseAdsConfig({
+    ...on,
+    house: [],
+    banner: {
+      enabled: true,
+      appScreens: ['home'],
+      items: [{ kind: 'image', url: 'https://cdn.example.com/a.png' }],
+    },
+  });
+  assert.equal(creativesFor(mine, 'banner').length, 1);
+});
+
+test('a format can run on one platform only', () => {
+  const both = parseAdsConfig({
+    enabled: true,
+    banner: { enabled: true, webPages: ['/'] },
+  });
+  assert.equal(both.banner.app, true);
+  assert.equal(both.banner.web, true);
+  assert.ok(creativesFor(both, 'banner').length > 0);
+
+  // Turned on for the app only: the website shows nothing, however many
+  // pages are ticked.
+  const appOnly = parseAdsConfig({
+    enabled: true,
+    banner: { enabled: true, web: false, webPages: ['/'] },
+  });
+  assert.deepEqual(creativesFor(appOnly, 'banner'), []);
+
+  // Turned on for the website only: still shown here.
+  const webOnly = parseAdsConfig({
+    enabled: true,
+    banner: { enabled: true, app: false, webPages: ['/'] },
+  });
+  assert.ok(creativesFor(webOnly, 'banner').length > 0);
+});
+
+test('the button on a creative is a choice', () => {
+  const on = parseAdItem({ kind: 'builtin', title: 'Hi' })!;
+  assert.equal(on.showCta, true);
+  const off = parseAdItem({ kind: 'builtin', title: 'Hi', showCta: false })!;
+  assert.equal(off.showCta, false);
+});

@@ -1,0 +1,505 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { firebaseEnabled } from '@/lib/firebase';
+import { isAdmin } from '@/lib/feedback';
+import { usePlayer } from '@/store/player';
+import { containsProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
+import { cachedAdsConfig, saveAds, watchAds } from '@/lib/ads';
+import { AdCreative, AdsProvider } from '@/components/Ads';
+import {
+  emptyAdsConfig, HOUSE_AD_IDS, HOUSE_ADS_BY_ID, MAX_ITEMS, MAX_STRING, parseAdItem,
+  type AdItem, type AdsConfig,
+} from '@/lib/adsConfig';
+
+/**
+ * The NirmaanAI promos, edited here and nowhere else on the website.
+ *
+ * Everything a visitor can see is on this screen: the master switch, each
+ * format, which pages and which app screens it appears on, every creative,
+ * every link. The form writes one document, `config/ads`, which the website
+ * and the Android app both read — so a change here reaches both.
+ *
+ * Mirrors the app's screens/ads_admin_screen.dart field for field.
+ */
+
+const APP_SCREENS: Record<string, string> = {
+  home: 'Home',
+  search: 'Search',
+  library: 'Library',
+  playlist: 'Playlist / album',
+  account: 'Account',
+};
+
+const WEB_PAGES: Record<string, string> = {
+  '/': 'Home',
+  '/faq': 'FAQ',
+  '/how-it-works': 'How it works',
+  '/download': 'Download',
+  '/playlist': 'Playlist pages',
+};
+
+type Doc = Record<string, any>;
+
+/** The config as a plain document, so an edit keeps every field. */
+function toDoc(c: AdsConfig): Doc {
+  const items = (list: AdItem[]) => list.map((i) => ({ ...i }));
+  return {
+    enabled: c.enabled,
+    defaultLink: c.defaultLink,
+    utmCampaign: c.utmCampaign,
+    house: [...c.houseAds],
+    banner: { ...c.banner, items: items(c.banner.items) },
+    popup: { ...c.popup, items: items(c.popup.items) },
+    corner: { ...c.corner, items: items(c.corner.items) },
+    listCard: { ...c.listCard, items: items(c.listCard.items) },
+    playerStrip: { ...c.playerStrip, items: items(c.playerStrip.items) },
+    searchEmpty: { ...c.searchEmpty, items: items(c.searchEmpty.items) },
+    announce: { ...c.announce, items: items(c.announce.items) },
+    audio: { ...c.audio, item: { ...c.audio.item } },
+  };
+}
+
+export default function AdsAdmin() {
+  const user = usePlayer((s) => s.user);
+  const authReady = usePlayer((s) => s.authReady);
+  const [admin, setAdmin] = useState<boolean | null>(null);
+  const [doc, setDoc] = useState<Doc>(() => toDoc(emptyAdsConfig()));
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) return setAdmin(false);
+    let live = true;
+    void isAdmin(user.uid).then((yes) => live && setAdmin(yes));
+    return () => {
+      live = false;
+    };
+  }, [authReady, user]);
+
+  // Load the live document once, then stop listening: a form that rewrites
+  // itself under the person typing in it is worse than a stale one.
+  useEffect(() => {
+    if (!admin || loaded) return;
+    setDoc(toDoc(cachedAdsConfig()));
+    const stop = watchAds((cfg) => {
+      setDoc(toDoc(cfg));
+      setLoaded(true);
+      stop();
+    });
+    return stop;
+  }, [admin, loaded]);
+
+  const profanity = useMemo(() => {
+    const sections = ['banner', 'popup', 'corner', 'listCard', 'playerStrip', 'searchEmpty', 'announce'];
+    for (const s of sections) {
+      for (const item of (doc[s]?.items ?? []) as AdItem[]) {
+        for (const key of ['title', 'subtitle', 'cta'] as const) {
+          const v = String(item[key] ?? '');
+          if (v && containsProfanity(v)) return true;
+        }
+      }
+    }
+    for (const key of ['title', 'subtitle', 'cta'] as const) {
+      const v = String(doc.audio?.item?.[key] ?? '');
+      if (v && containsProfanity(v)) return true;
+    }
+    return false;
+  }, [doc]);
+
+  if (!firebaseEnabled) return <Shell>Accounts are off in this build.</Shell>;
+  if (!authReady || admin === null) return <Shell>Checking…</Shell>;
+  if (!admin) return <Shell>Not available.</Shell>;
+
+  const set = (section: string, key: string, value: unknown) =>
+    setDoc((d) => ({ ...d, [section]: { ...d[section], [key]: value } }));
+
+  const setItems = (section: string, items: AdItem[]) => set(section, 'items', items);
+
+  async function save() {
+    if (profanity) {
+      setNote(PROFANITY_MESSAGE);
+      return;
+    }
+    setSaving(true);
+    const ok = await saveAds(doc);
+    setSaving(false);
+    setNote(ok ? 'Saved.' : 'Could not save. Check your connection.');
+  }
+
+  return (
+    <Shell>
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <h1 className="font-display text-2xl text-cream-50">Ads</h1>
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          className="rounded-full bg-[#4F46E5] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+      {note && <p className="mb-4 text-[13px] text-cream-300">{note}</p>}
+
+      <Card>
+        <Toggle
+          label="Show ads"
+          hint="The master switch. Off means nothing appears anywhere, on the website or the phone."
+          value={doc.enabled === true}
+          onChange={(v) => setDoc((d) => ({ ...d, enabled: v }))}
+        />
+        <Text
+          label="Default link (https)"
+          value={String(doc.defaultLink ?? '')}
+          onChange={(v) => setDoc((d) => ({ ...d, defaultLink: v }))}
+        />
+        <Text
+          label="UTM campaign (optional)"
+          value={String(doc.utmCampaign ?? '')}
+          onChange={(v) => setDoc((d) => ({ ...d, utmCampaign: v }))}
+        />
+      </Card>
+
+      <Card>
+        <p className="text-[13px] font-semibold text-cream-100">Built-in creatives</p>
+        <p className="mb-2 mt-1 text-[12px] text-cream-500">
+          What a format shows when you have given it no pictures of your own.
+          Untick the ones you do not want. Untick them all and a format with no
+          pictures of its own shows nothing.
+        </p>
+        {HOUSE_AD_IDS.map((id) => {
+          const kept = (Array.isArray(doc.house) ? (doc.house as string[]) : HOUSE_AD_IDS);
+          const on = kept.includes(id);
+          return (
+            <label key={id} className="mt-2 flex items-start gap-2 text-[13px] text-cream-200">
+              <input
+                type="checkbox"
+                checked={on}
+                onChange={(e) => {
+                  const next = new Set(kept);
+                  if (e.target.checked) next.add(id);
+                  else next.delete(id);
+                  // Canonical order, always — the list is a selection, not an
+                  // ordering.
+                  setDoc((d) => ({ ...d, house: HOUSE_AD_IDS.filter((k) => next.has(k)) }));
+                }}
+                className="mt-0.5"
+              />
+              <span>
+                {HOUSE_ADS_BY_ID[id].title}
+                <span className="block text-[11.5px] text-cream-500">
+                  {HOUSE_ADS_BY_ID[id].subtitle}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+        <div className="mt-3 space-y-2">
+          {(Array.isArray(doc.house) ? (doc.house as string[]) : HOUSE_AD_IDS)
+            .filter((id) => HOUSE_ADS_BY_ID[id])
+            .map((id) => (
+              <AdCreative key={id} item={HOUSE_ADS_BY_ID[id]} format="preview" heightClass="h-[56px]" />
+            ))}
+        </div>
+      </Card>
+
+      <Format
+        name="banner"
+        title="Banner"
+        hint="A strip inside the page. 320×50 on a phone, 728×90 from 768 px up."
+        doc={doc}
+        set={set}
+        setItems={setItems}
+      >
+        <Ticks label="Website pages" options={WEB_PAGES} value={doc.banner.webPages ?? []} onChange={(v) => set('banner', 'webPages', v)} />
+        <Ticks label="App screens" options={APP_SCREENS} value={doc.banner.appScreens ?? []} onChange={(v) => set('banner', 'appScreens', v)} />
+        <Choice label="Position" value={doc.banner.position} options={{ top: 'Top', bottom: 'Bottom' }} onChange={(v) => set('banner', 'position', v)} />
+        <Num label="Rotate every (seconds)" value={doc.banner.rotateSeconds} min={3} max={60} onChange={(v) => set('banner', 'rotateSeconds', v)} />
+      </Format>
+
+      <Format name="popup" title="Opening popup" hint="A card when the site loads or the app opens. Recommended image 1080×1350." doc={doc} set={set} setItems={setItems}>
+        <Num label="Show after (seconds)" value={doc.popup.delaySeconds} min={0} max={30} onChange={(v) => set('popup', 'delaySeconds', v)} />
+        <Num label="Close button appears after (seconds)" value={doc.popup.closeAfterSeconds} min={0} max={5} onChange={(v) => set('popup', 'closeAfterSeconds', v)} />
+        <Choice label="How often" value={doc.popup.frequency} options={{ session: 'Once per session', daily: 'Once a day', hours: 'Every N hours' }} onChange={(v) => set('popup', 'frequency', v)} />
+        {doc.popup.frequency === 'hours' && (
+          <Num label="N hours" value={doc.popup.everyHours} min={1} max={168} onChange={(v) => set('popup', 'everyHours', v)} />
+        )}
+      </Format>
+
+      <Format name="corner" title="Corner reel" hint="A small floating 9:16 card. Recommended 540×960." doc={doc} set={set} setItems={setItems}>
+        <Choice label="Side" value={doc.corner.side} options={{ left: 'Bottom left', right: 'Bottom right' }} onChange={(v) => set('corner', 'side', v)} />
+      </Format>
+
+      <Format name="listCard" title="Sponsored row in lists" hint="A card between rows. Recommended 1200×400." doc={doc} set={set} setItems={setItems}>
+        <Ticks label="Website pages" options={WEB_PAGES} value={doc.listCard.webPages ?? []} onChange={(v) => set('listCard', 'webPages', v)} />
+        <Ticks label="App screens" options={APP_SCREENS} value={doc.listCard.appScreens ?? []} onChange={(v) => set('listCard', 'appScreens', v)} />
+        <Num label="After every N rows" value={doc.listCard.everyRows} min={2} max={50} onChange={(v) => set('listCard', 'everyRows', v)} />
+      </Format>
+
+      <Format name="playerStrip" title="Player strip" hint="A thin strip under the artwork. Recommended 1200×150." doc={doc} set={set} setItems={setItems} />
+      <Format name="searchEmpty" title="Search promo" hint="Shown before anything is typed in search. Recommended 1200×600." doc={doc} set={set} setItems={setItems} />
+      <Format name="announce" title="Announcement bar" hint="A dismissible strip across the top of the website." doc={doc} set={set} setItems={setItems} />
+
+      <Card>
+        <Toggle
+          label="Audio ad between songs"
+          hint="Plays only at a track boundary, never cutting a song. Audio mp3/m4a/ogg, up to 30 s and 1 MB."
+          value={doc.audio.enabled === true}
+          onChange={(v) => set('audio', 'enabled', v)}
+        />
+        {doc.audio.enabled && (
+          <>
+            <Num label="After every N songs (0 = off)" value={doc.audio.everySongs} min={0} max={50} onChange={(v) => set('audio', 'everySongs', v)} />
+            <Num label="Or after M minutes (0 = off)" value={doc.audio.everyMinutes} min={0} max={240} onChange={(v) => set('audio', 'everyMinutes', v)} />
+            <Num label="Minimum gap between ads (minutes)" value={doc.audio.minGapMinutes} min={0} max={240} onChange={(v) => set('audio', 'minGapMinutes', v)} />
+            <Num label="Most per hour (0 = no cap)" value={doc.audio.maxPerHour} min={0} max={20} onChange={(v) => set('audio', 'maxPerHour', v)} />
+            <Num label="Most per day (0 = no cap)" value={doc.audio.maxPerDay} min={0} max={100} onChange={(v) => set('audio', 'maxPerDay', v)} />
+            <Num label="Not before the first K songs" value={doc.audio.notBeforeSongs} min={0} max={20} onChange={(v) => set('audio', 'notBeforeSongs', v)} />
+            <Num label="Skippable after (seconds, 0 = not skippable)" value={doc.audio.skipAfterSeconds} min={0} max={30} onChange={(v) => set('audio', 'skipAfterSeconds', v)} />
+            <Toggle label="Use the built-in NirmaanAI clip" hint="Off = play the clip URL below." value={doc.audio.useBuiltin !== false} onChange={(v) => set('audio', 'useBuiltin', v)} />
+            <Text label="Clip URL (https, mp3/m4a/ogg)" value={String(doc.audio.clipUrl ?? '')} onChange={(v) => set('audio', 'clipUrl', v)} />
+          </>
+        )}
+      </Card>
+
+      <p className="mt-6 text-[12px] leading-5 text-cream-500">
+        Uploading files needs Firebase Storage, which this project does not have — paste an https link
+        to an image or video instead. Image png/jpg/webp up to 1 MB; video mp4/webm up to 5 MB and 15 s,
+        always muted.
+      </p>
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="mx-auto w-full max-w-3xl px-4 py-10">
+      <AdsProvider>{children}</AdsProvider>
+    </main>
+  );
+}
+
+/** A plain labelled checkbox — the admin screen's smallest control. */
+function Check({
+  label, value, onChange,
+}: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 py-1 text-[13px] text-cream-200">
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
+function Card({ children }: { children: React.ReactNode }) {
+  return <div className="glass mb-3 rounded-2xl p-4">{children}</div>;
+}
+
+function Toggle({
+  label, hint, value, onChange,
+}: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-3 py-2">
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4" />
+      <span>
+        <span className="block text-sm font-semibold text-cream-50">{label}</span>
+        {hint && <span className="block text-[12px] text-cream-500">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+function Text({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block py-2">
+      <span className="mb-1 block text-[12px] text-cream-500">{label}</span>
+      <input
+        value={value}
+        maxLength={MAX_STRING}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-cream-50 outline-none"
+      />
+    </label>
+  );
+}
+
+function Num({
+  label, value, min, max, onChange,
+}: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3 py-2">
+      <span className="text-[12px] text-cream-500">{`${label} (${min}–${max})`}</span>
+      <input
+        type="number"
+        value={Number(value ?? min)}
+        min={min}
+        max={max}
+        onChange={(e) => onChange(Math.min(max, Math.max(min, Number(e.target.value) || 0)))}
+        className="w-24 rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-sm text-cream-50 outline-none"
+      />
+    </label>
+  );
+}
+
+function Choice({
+  label, value, options, onChange,
+}: { label: string; value: string; options: Record<string, string>; onChange: (v: string) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3 py-2">
+      <span className="text-[12px] text-cream-500">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-sm text-cream-50"
+      >
+        {Object.entries(options).map(([k, v]) => (
+          <option key={k} value={k}>{v}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Ticks({
+  label, options, value, onChange,
+}: { label: string; options: Record<string, string>; value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <div className="py-2">
+      <p className="mb-1 text-[12px] text-cream-500">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {Object.entries(options).map(([k, v]) => {
+          const on = value.includes(k);
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onChange(on ? value.filter((x) => x !== k) : [...value, k])}
+              className={`rounded-full px-3 py-1 text-[12px] ${on ? 'bg-[#4F46E5] text-white' : 'bg-white/10 text-cream-300'}`}
+            >
+              {v}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Format({
+  name, title, hint, doc, set, setItems, children,
+}: {
+  name: string;
+  title: string;
+  hint: string;
+  doc: Doc;
+  set: (section: string, key: string, value: unknown) => void;
+  setItems: (section: string, items: AdItem[]) => void;
+  children?: React.ReactNode;
+}) {
+  const section = doc[name] ?? {};
+  const items: AdItem[] = section.items ?? [];
+  return (
+    <Card>
+      <Toggle label={title} hint={hint} value={section.enabled === true} onChange={(v) => set(name, 'enabled', v)} />
+      {section.enabled && (
+        <>
+          {/* Where it runs. Both to begin with; either can be turned off so a
+              format runs on the phone only, or the website only. */}
+          {name !== 'announce' && (
+            <div className="mb-1 flex gap-5">
+              <Check label="In the app" value={section.app !== false} onChange={(v) => set(name, 'app', v)} />
+              <Check label="On the website" value={section.web !== false} onChange={(v) => set(name, 'web', v)} />
+            </div>
+          )}
+          {children}
+          <p className="mt-2 text-[12px] text-cream-500">
+            {items.length ? `Creatives (${items.length}/${MAX_ITEMS})` : 'No creatives — the built-in NirmaanAI card is shown.'}
+          </p>
+          {items.map((item, i) => (
+            <ItemEditor
+              key={i}
+              item={item}
+              onChange={(next) => setItems(name, items.map((x, j) => (j === i ? next : x)))}
+              onRemove={() => setItems(name, items.filter((_, j) => j !== i))}
+            />
+          ))}
+          <button
+            type="button"
+            disabled={items.length >= MAX_ITEMS}
+            onClick={() => setItems(name, [...items, { kind: 'builtin', url: '', title: '', subtitle: '', cta: '', link: '', overlay: true, showCta: true }])}
+            className="mt-2 text-[13px] text-[#8b85ff] disabled:opacity-40"
+          >
+            + Add creative
+          </button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function ItemEditor({
+  item, onChange, onRemove,
+}: { item: AdItem; onChange: (next: AdItem) => void; onRemove: () => void }) {
+  const preview = parseAdItem(item) ?? {
+    kind: 'builtin', url: '', title: item.title, subtitle: item.subtitle,
+    cta: item.cta, link: '', overlay: item.overlay !== false,
+    showCta: item.showCta !== false,
+  };
+  return (
+    <div className="mt-3 rounded-xl border border-white/10 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <Choice
+          label="Type"
+          value={item.kind}
+          options={{ builtin: 'Built-in card', image: 'Image', video: 'Video (muted)' }}
+          onChange={(v) => onChange({ ...item, kind: v as AdItem['kind'] })}
+        />
+        <button type="button" onClick={onRemove} className="text-[12px] text-red-300">Remove</button>
+      </div>
+      {item.kind !== 'builtin' && (
+        <Text
+          label={item.kind === 'video' ? 'Video URL (https, mp4/webm, ≤5 MB, ≤15 s)' : 'Image URL (https, png/jpg/webp, ≤1 MB)'}
+          value={item.url}
+          onChange={(v) => onChange({ ...item, url: v })}
+        />
+      )}
+      <Text label="Title" value={item.title} onChange={(v) => onChange({ ...item, title: v })} />
+      <Text label="Subtitle" value={item.subtitle} onChange={(v) => onChange({ ...item, subtitle: v })} />
+      <Check
+        label="Show a button on the ad"
+        value={item.showCta !== false}
+        onChange={(v) => onChange({ ...item, showCta: v })}
+      />
+      {item.showCta !== false && (
+        <Text
+          label={'Button label (blank = "Get started")'}
+          value={item.cta}
+          onChange={(v) => onChange({ ...item, cta: v })}
+        />
+      )}
+      <Text label="Link (https, blank = default link)" value={item.link} onChange={(v) => onChange({ ...item, link: v })} />
+      {/* Your own picture AND the wording, rather than one or the other. */}
+      {item.kind !== 'builtin' && (
+        <label className="mt-3 flex items-start gap-2 text-[13px] text-cream-200">
+          <input
+            type="checkbox"
+            checked={item.overlay !== false}
+            onChange={(e) => onChange({ ...item, overlay: e.target.checked })}
+            className="mt-0.5"
+          />
+          <span>
+            Show the words over the picture
+            <span className="block text-[11.5px] text-cream-500">
+              Off = the picture on its own, for artwork that already has the message in it.
+            </span>
+          </span>
+        </label>
+      )}
+      <p className="mb-1 mt-3 text-[12px] text-cream-500">Preview</p>
+      <AdCreative item={preview} format="preview" heightClass="h-[72px]" />
+    </div>
+  );
+}

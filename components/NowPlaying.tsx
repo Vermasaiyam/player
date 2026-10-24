@@ -15,6 +15,7 @@ import {
   Share,
   Swap,
 } from '@/components/icons';
+import { AdNowPlaying, AdPlayerStrip } from '@/components/Ads';
 import Artwork from '@/components/Artwork';
 import Settings from '@/components/Settings';
 import ReportProblem from '@/components/ReportProblem';
@@ -67,6 +68,7 @@ export default function NowPlaying() {
   // as liked left the heart filled after an unlike, so the next tap re-liked the
   // song — which then synced up and "came back" after a sign out/in.
   const liked = usePlayer((s) => isLikedSong(s.songs, track));
+  const adPlaying = usePlayer((s) => s.adPlaying);
   if (!track) return null;
 
   const query = encodeURIComponent(`${track.title ?? ''} ${track.artist ?? ''}`.trim());
@@ -77,6 +79,10 @@ export default function NowPlaying() {
       data-nowplaying
       className="mx-auto w-full max-w-[560px] animate-fade-up px-5 text-center sm:px-6"
     >
+      {/* While a spot is sounding it IS what is playing, so the picture, the
+          words and the bar are the ad's. No next, no previous: there is
+          nothing on either side of it. */}
+      {adPlaying ? <AdNowPlaying /> : <>
       {/* ── artwork ─────────────────────────────────────────────────────── */}
       {/*
         THE 3D SCENE IS THE PICTURE ALONE. Everything drawn over it — the
@@ -180,6 +186,10 @@ export default function NowPlaying() {
         </button>
       </div>
 
+      {/* Admin-configurable promo strip under the artwork. Nothing at all
+          while the format is off, so the player is unchanged. */}
+      <AdPlayerStrip />
+
       {/* ── titles ──────────────────────────────────────────────────────── */}
       <div className="mt-10">
         {/*
@@ -243,9 +253,13 @@ export default function NowPlaying() {
         )}
       </div>
 
-      <div className="mt-7" data-tour="progress">
-        <ProgressRow />
-      </div>
+      </>}
+
+      {!adPlaying && (
+        <div className="mt-7" data-tour="progress">
+          <ProgressRow />
+        </div>
+      )}
 
       <div className="mt-6" data-tour="transport">
         <TransportRow />

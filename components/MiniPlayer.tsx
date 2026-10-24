@@ -5,6 +5,7 @@ import { useDesktop } from '@/lib/useDesktop';
 import { usePlayer } from '@/store/player';
 import { clearList } from '@/lib/actions';
 import Artwork from '@/components/Artwork';
+import { AdMiniRow } from '@/components/Ads';
 import { fmtTime } from '@/lib/format';
 import { Heart, Next, Pause, Play } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
@@ -28,6 +29,7 @@ export default function MiniPlayer() {
   const tracks = usePlayer((s) => s.tracks);
   const index = usePlayer((s) => s.index);
   const playing = usePlayer((s) => s.playing);
+  const adPlaying = usePlayer((s) => s.adPlaying);
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
   const listArt = usePlayer((s) => s.listArt);
@@ -261,6 +263,9 @@ export default function MiniPlayer() {
           already use makes this draggable, and a line that fills up but refuses
           to be moved reads as broken rather than as decoration.
         */}
+        {/* While a spot is sounding the bar shows the spot — its picture, its
+            words, its own line — with no like and no next. */}
+        {adPlaying ? <AdMiniRow /> : <>
         <div className="relative h-[2px] w-full bg-white/[0.06]">
           <div
             className="h-full bg-gold-400/70 transition-[width] duration-500 ease-linear"
@@ -346,6 +351,7 @@ export default function MiniPlayer() {
             </button>
           </div>
         </div>
+        </>}
       </div>
     </div>
     </>

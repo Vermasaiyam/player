@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { usePlayer } from '@/store/player';
 import { openSong, playTasteTracks, isImportableLink, openPastedLink, saveImportLink } from '@/lib/actions';
 import { rank } from '@/lib/fuzzy';
@@ -8,6 +8,7 @@ import { readSongs, type IndexedSong } from '@/lib/songIndex';
 import { cacheAll } from '@/lib/trackCache';
 import type { LyricsResult } from '@/lib/lyrics';
 import { Close, Play, Plus, Search, Spinner } from '@/components/icons';
+import { AdListCard, AdSearchEmpty } from '@/components/Ads';
 import { addRecentSearch, removeRecentSearch } from '@/lib/searchHistory';
 import { labelled } from '@/lib/labelled';
 import { ArtistCover } from '@/components/ArtistRow';
@@ -283,6 +284,10 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
         />
       </div>
 
+      {/* Admin-configurable promo for an empty search box. Nothing when the
+          format is off, so this page is unchanged. */}
+      {!query.trim() && <AdSearchEmpty />}
+
       {!query.trim() && recent.length > 0 && (
         <div className="mt-3">
           <div className="mb-2 flex items-center justify-between px-1">
@@ -478,10 +483,8 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
               </p>
               <ul className="space-y-0.5">
                 {saavn.map((h, i) => (
-                  <li
-                    key={`${h.title}-${i}`}
-                    className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
-                  >
+                  <Fragment key={`${h.title}-${i}`}>
+                  <li className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]">
                     <button
                       type="button"
                       onClick={() => playHit(h)}
@@ -506,6 +509,9 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                         a playlist, share — like a song anywhere else. */}
                     <RowMenu track={hitToTrack(h)} />
                   </li>
+                  {/* Every Nth row, if an admin turned the sponsored row on. */}
+                  <AdListCard row={i} />
+                  </Fragment>
                 ))}
               </ul>
             </>

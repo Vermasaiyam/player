@@ -489,8 +489,56 @@ capped per session so a throwing loop is one write. The admin's Feedback section
 grows an "Errors" panel; an Analytics `exception` event fires too. Two filters keep
 the collection worth reading: `fromExtension` (every located frame belongs to a
 browser extension) and `isNoise` (a stackless "Script error." from a cross-origin
-script, a Firebase Installations failure, a wallet extension's `window.ethereum`)
-— 29 of the first 49 reports were one of those.
+script, a Firebase Installations failure, a wallet extension's `window.ethereum`,
+an abort with no reason — the browser's own word for a cancelled fetch — and a
+`Failed to fetch` thrown *inside* an extension frame, which is the extension's
+network, not ours) — 29 of the first 49 reports were one of those.
+
+## 6c. Ads, and the switch that has to leave no trace
+
+`config/ads` in Firestore is the only place ads exist. Nothing about them is in
+the code: not a link, not an image, not which screen shows what. `lib/ads.ts`
+watches that one document, caches the last good copy in `localStorage` so a
+cold start is not a flash of nothing, and hands it to `AdsProvider`.
+
+**Off has to be free.** The master switch is off, and while it is, every one of
+the components in `components/Ads.tsx` returns `null` — not an empty `div`, not
+a zero-height box with margin. A page with ads off is byte-identical to the page
+before any of this existed, and the widget tests in the app assert exactly that
+(`test/ads_widget_test.dart`), because a promise that "it does nothing when off"
+is the kind that rots quietly.
+
+The built-in creatives are a choice too: `HOUSE_ADS_BY_ID` holds them, the
+document's `house` list says which an admin kept, and keeping none means a
+format with no creatives of its own shows nothing rather than falling back.
+An image or a video whose text fields are filled draws those words over the
+picture under a scrim (`overlay`), so nobody has to choose between their own
+artwork and the wording.
+
+`lib/adsConfig.ts` is the whole brain and is pure — no Firebase, no React, no
+`window` — so `node --test` can run the frequency caps, the https-only link
+check and the audio-ad arithmetic directly. The Dart twin is
+`lib/models/ad_config.dart` and the two are kept to the same rules by hand;
+when you change one, change the other, the way the rest of this project's
+twins work.
+
+**Links are validated, not trusted.** `safeLink` accepts `https://` and nothing
+else, so an admin's typo or a tampered document can never put a `javascript:`
+or an `http:` URL behind an ad. Items that fail parsing are dropped one by one —
+a bad item cannot take the whole config down.
+
+**Rules cannot loop**, so per-item validation lives in the parsers above; the
+`config/{doc}` block in `firestore.rules` does what rules can do: world-read
+(the app cannot show an ad it cannot read), admin-write, a fixed key list, a
+size cap per section.
+
+Audio ads run on their own `Audio` element (`lib/audioAd.ts`) and the app runs
+them on a second `AudioPlayer`, so the queue, the history, On Repeat and the
+listening stats never see one. An ad is not a song anybody played.
+
+`/admin/ads` is the admin screen, `noindex`, same `admin/{uid}` permission as
+the feedback inbox. `docs/ADS.md` is the version of all this written for
+whoever is actually selling the ads.
 
 ## 7. Security
 

@@ -25,6 +25,19 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admin/$(request.auth.uid));
     }
 
+    /**
+     * One format of the ads document: a map with an on/off and at most twenty
+     * creatives. The creatives themselves are checked by the clients when they
+     * parse them — rules cannot walk a list.
+     */
+    function adsSection(section) {
+      return section is map
+        && section.size() <= 20
+        && section.enabled is bool
+        && (!('items' in section.keys())
+            || (section.items is list && section.items.size() <= 20));
+    }
+
     // Who is an admin is readable by admins only, and writable by nobody: the
     // console is the only way in, on purpose.
     match /admin/{uid} {
@@ -263,6 +276,53 @@ service cloud.firestore {
         && request.resource.data.b.size() <= 300000
         && request.resource.data.at == request.time;
       allow update, delete: if false;
+    }
+
+
+    /**
+     * Site-wide configuration the clients read and only an admin writes.
+     * Today that is exactly one document, `config/ads` — the NirmaanAI promos
+     * (see lib/adsConfig.ts and the app's models/ad_config.dart).
+     *
+     * READABLE BY EVERYONE, deliberately: a guest's app and a logged-out web
+     * visitor both have to know whether an ad is on, and the document holds
+     * nothing but the merchant's own creatives and links.
+     *
+     * The checks below are the ones rules CAN make: a rules file has no loops,
+     * so the contents of each creative are validated by both clients when they
+     * parse the document (and anything that fails is dropped, never shown).
+     * What this stops is the shape of attack a rule can stop — a huge document
+     * written to burn the free tier, an unknown top-level key, a non-https
+     * default link, or a list of a thousand items.
+     */
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && doc == 'ads'
+        && request.resource.data.keys().hasOnly([
+             'enabled', 'defaultLink', 'utmCampaign', 'house', 'banner',
+             'popup', 'corner', 'listCard', 'playerStrip', 'searchEmpty',
+             'announce', 'audio'
+           ])
+        && request.resource.data.enabled is bool
+        && request.resource.data.defaultLink is string
+        && request.resource.data.defaultLink.size() <= 300
+        && request.resource.data.defaultLink.matches('^https://.*')
+        && (!('utmCampaign' in request.resource.data.keys())
+            || (request.resource.data.utmCampaign is string
+                && request.resource.data.utmCampaign.size() <= 300))
+        && (!('house' in request.resource.data.keys())
+            || (request.resource.data.house is list
+                && request.resource.data.house.size() <= 20))
+        && adsSection(request.resource.data.banner)
+        && adsSection(request.resource.data.popup)
+        && adsSection(request.resource.data.corner)
+        && adsSection(request.resource.data.listCard)
+        && adsSection(request.resource.data.playerStrip)
+        && adsSection(request.resource.data.searchEmpty)
+        && adsSection(request.resource.data.announce)
+        && request.resource.data.audio is map
+        && request.resource.data.audio.size() <= 20;
     }
 
     // Anything not named above is closed. New collections must be opened

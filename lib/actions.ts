@@ -10,6 +10,8 @@ import { prefetchQueries, rememberOverride, resolveQuery, trackQuery } from '@/l
 import { artistNames, songTitleKey } from '@/lib/format';
 import { artistSongsClient, searchSaavnClient } from '@/lib/saavnSearchClient';
 import { pickRadio } from '@/lib/radioPick';
+import { nextAudioAd, noteSongStarted, playAudioAd } from '@/lib/audioAd';
+import { cachedAdsConfig } from '@/lib/ads';
 import { creditedTo, dailyMixId, dailyMixOrder, dailyMixTitle, dayStamp, recPlaylistId, recPlaylistTitle } from '@/lib/dailyMix';
 import { genreQueries, type Genre } from '@/lib/tasteGenres';
 import { genreById, genresFromArtists, popularSeedsFor } from '@/lib/tasteGenres';
@@ -1269,6 +1271,11 @@ function onStateChange(player: YT.Player, state: number): void {
       return;
     }
 
+    // A SONG HAS ENDED — the only moment an audio spot may start. It never
+    // cuts a song, never joins the queue, and any failure falls straight
+    // through to the ordinary advance below. See lib/audioAd.ts.
+    if (maybeStartAudioAd()) return;
+
     if (s.mode === 'virtual') {
       // Shuffle ends its pass when every playable track has been served: Repeat
       // off then ends (→ radio), Repeat all reshuffles. (It used to re-cycle the
@@ -1310,6 +1317,65 @@ function onStateChange(player: YT.Player, state: number): void {
 
   syncPlaylist();
   adoptVideoData(player);
+}
+
+
+/**
+ * The audio spot between songs.
+ *
+ * Returns true when a spot started, in which case the queue does NOT advance
+ * yet — this re-enters the same ENDED path once the spot is over, so every
+ * rule below it (shuffle, repeat, radio hand-off) runs exactly as it would
+ * have. Returns false, immediately, for every other case: the format off, a
+ * jam, the tour, a cap reached, no config at all.
+ */
+function maybeStartAudioAd(): boolean {
+  if (adRunning) return false;
+  const s = usePlayer.getState();
+  const cfg = cachedAdsConfig();
+  // A jam is shared listening; the tour owns the screen; a video is being
+  // watched, not listened to; offline, the ad would not load anyway and would
+  // only stall the music. None of them is a place for an ad.
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const blocked = !!s.jam || s.tourOpen || s.videoMode || offline;
+  const spec = nextAudioAd(cfg, blocked);
+  if (!spec) return false;
+  adRunning = true;
+  usePlayer.setState({
+    adPlaying: true,
+    adSecondsLeft: spec.maxSeconds,
+    adSkippable: false,
+    adItem: spec.item,
+    adTotalSeconds: spec.maxSeconds,
+  });
+  const { done, skip } = playAudioAd(spec, (left, skippable) =>
+    usePlayer.setState({ adSecondsLeft: left, adSkippable: skippable }),
+  );
+  adSkip = skip;
+  void done.then(() => {
+    adRunning = false;
+    adSkip = null;
+    usePlayer.setState({
+      adPlaying: false,
+      adSecondsLeft: 0,
+      adSkippable: false,
+      adItem: null,
+      adTotalSeconds: 0,
+    });
+    // Carry on exactly where the song left off: advance the queue.
+    const st = usePlayer.getState();
+    if (st.mode === 'virtual' && st.index + 1 < st.tracks.length) st.next();
+    else void playRadio();
+  });
+  return true;
+}
+
+let adRunning = false;
+let adSkip: (() => void) | null = null;
+
+/** The Skip button on the player, offered only once the spot allows it. */
+export function skipAudioAd(): void {
+  adSkip?.();
 }
 
 /**

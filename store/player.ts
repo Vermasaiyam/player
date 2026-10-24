@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { noteSongStarted } from '@/lib/audioAd';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { recordOurs } from '@/lib/diagnostics';
+import type { AdItem } from '@/lib/adsConfig';
 import type { Account } from '@/lib/auth';
 import type { PlayEvent } from '@/lib/insights';
 import type { Station } from '@/lib/firebase';
@@ -375,6 +377,17 @@ type State = {
   recapOpen: boolean;
   /** The guided tour is running. */
   tourOpen: boolean;
+
+  /** An audio spot is playing between songs: the transport shows "Ad · 0:12",
+   * seek and next are off, and Skip appears once [adSkippable]. Never
+   * persisted — a reload is a new session. See lib/audioAd.ts. */
+  adPlaying: boolean;
+  adSecondsLeft: number;
+  adSkippable: boolean;
+  /** The spot's creative and length, so the player can show the ad the way it
+   *  shows a song: its picture, its words, its own progress bar. */
+  adItem: AdItem | null;
+  adTotalSeconds: number;
   /** Artists the listener has opened (searched / tapped an avatar of), newest
    *  first — so a just-searched artist joins the "Artists for you" row. */
   recentArtists: { name: string; art?: string }[];
@@ -693,6 +706,11 @@ export const usePlayer = create<State & Actions>()(
       insightsOpen: false,
       recapOpen: false,
       tourOpen: false,
+      adPlaying: false,
+      adSecondsLeft: 0,
+      adSkippable: false,
+      adItem: null,
+      adTotalSeconds: 0,
       taste: null,
       tasteSeen: false,
       onboardingOpen: false,
@@ -1302,6 +1320,10 @@ export const usePlayer = create<State & Actions>()(
         }),
 
       recordPlay: (track) => {
+        // A song started. The ads layer counts these — and only these — to
+        // decide when an audio spot is due; a spot is never recorded, so it is
+        // invisible to history, stats and the counters alike.
+        noteSongStarted();
         const cur = get().songs;
         // By video id where the track has one, by NAME where it doesn't: a
         // catalogue song used to stop here and never reach history at all.
