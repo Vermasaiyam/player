@@ -177,8 +177,15 @@ from the fifth on paying a `/api/resolve` at the gap — and asks `/api/stream`
 about the next song now. A 404 or 501 (`noAudioHere`) means JioSaavn does not
 have it, so it joins `embedOnly` a whole song early and goes straight to the
 embed instead of being discovered there by the audio engine failing on it mid-
-gap. Shuffle picks its next song at random when it needs one, so only the
-searches are warmed then.
+gap. It asks twice: once now, for that answer, and once about forty seconds
+before the song ends, because the redirect is only cacheable for a minute and
+the warm that saves the switch is the late one (a single long timer, which a
+page making sound keeps running in the background). Shuffle picks its next song
+at random when it needs one, so only the searches are warmed then.
+
+The bytes themselves cannot be pre-loaded here: the audio host sends no CORS
+headers — deliberately, see `createAudioEngine` — so the page may not read,
+store or hand on any of them, and only the element itself can fetch them.
 
 ## 5. Data sources, none of them official APIs
 

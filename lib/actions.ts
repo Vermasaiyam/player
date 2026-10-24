@@ -199,6 +199,38 @@ function streamUrl(videoId: string): string {
 
 /** The song whose successor is already warmed — see [prewarmNext]. */
 let warmedAfter = '';
+/** The second, late warm for the song playing now — see [prewarmNext]. */
+let lateWarm: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Ask `/api/stream` for the next song, for the two things the answer gives.
+ *
+ * The server resolves JioSaavn to produce the redirect, so asking now means
+ * that work is already done — and the browser keeps the redirect itself for a
+ * minute, so an answer from close enough to the switch is reused outright.
+ *
+ * `manual` keeps the redirect unfollowed: the status is the whole point, and
+ * the bytes belong to the song, not to this question. (Nothing here can go
+ * further and pre-load those bytes: the audio host sends no CORS headers — on
+ * purpose, see `createAudioEngine` — so the browser will not let this page
+ * read, store or hand on a single one of them. The element must fetch them
+ * itself.)
+ */
+function warmStream(id: string): void {
+  void fetch(streamUrl(id), { redirect: 'manual' })
+    .then((res) => {
+      // 404 is "not in the catalogue" and 501 is "nothing here can extract
+      // it". Both are settled facts about this song rather than a passing
+      // failure, which is what makes them safe to remember — see noAudioHere.
+      if (noAudioHere(res.status)) {
+        embedOnly.add(id);
+        record('player:prewarm-embed-only', { id });
+      }
+    })
+    .catch(() => {
+      /* warming a song must never be able to stop one playing */
+    });
+}
 
 /**
  * WARM THE NEXT SONG WHILE THIS ONE IS STILL PLAYING.
@@ -232,25 +264,23 @@ function prewarmNext(): void {
   // Shuffle picks its next song at random at the moment it needs one, so there
   // is no single track to ask about; queue order has one. Nor is there anything
   // to ask on a laptop, where every song plays on the embed anyway.
+  clearTimeout(lateWarm);
   if (s.shuffle || !audioEngineAvailable()) return;
   const next = s.tracks[s.index + 1];
   if (!next?.id || next.missing || embedOnly.has(next.id)) return;
-  // `manual` so the redirect is not followed: the answer is the status, and the
-  // bytes belong to the song, not to this question.
-  void fetch(streamUrl(next.id), { redirect: 'manual' })
-    .then((res) => {
-      // 404 is "not in the catalogue" and 501 is "nothing here can extract it".
-      // Both are settled facts about this song rather than a bad moment, which
-      // is what makes them safe to remember — a network failure is not one, and
-      // goes to the catch below instead.
-      if (noAudioHere(res.status)) {
-        embedOnly.add(next.id!);
-        record('player:prewarm-embed-only', { id: next.id });
-      }
-    })
-    .catch(() => {
-      /* warming a song must never be able to stop one playing */
-    });
+  const id = next.id;
+
+  // Now, for the answer itself: whether this song can play on the audio engine
+  // at all is worth knowing a whole song in advance.
+  warmStream(id);
+
+  // And again near the end, because the redirect is only kept for a minute and
+  // a song is longer than that — so the warm that matters is the late one. A
+  // single long timer, which a page making sound is allowed to keep running in
+  // the background (the same reason the engine's own end-of-track timer works
+  // behind a locked screen).
+  const lead = (usePlayer.getState().duration || 0) - 40;
+  if (lead > 10) lateWarm = setTimeout(() => warmStream(id), lead * 1000);
 }
 
 /**
