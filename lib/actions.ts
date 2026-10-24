@@ -3023,50 +3023,61 @@ export function recommendedList() {
  */
 export async function playRadio(): Promise<boolean> {
   const s = usePlayer.getState();
-  const seeds: string[] = [];
+  // Seeds come in two kinds, and the difference matters.
+  //   deep — the artists of the song that just played. Read from their OWN
+  //          catalogue (50 a page), because the listener asked for them and
+  //          wants more than the three hits a name search keeps returning.
+  //   wide — artists of the same GENRE. Read with a plain search, i.e. their
+  //          best-known songs: a catalogue read goes deep enough to surface
+  //          their devotional or qawwali work, which is not what a Bollywood
+  //          song leads into (measured on the app — "Kesariya" brought back
+  //          bhajans).
+  const deep: string[] = [];
+  const wide: string[] = [];
   // A credit is a LIST of names ("Pritam, Arijit Singh"), and an artist's
   // catalogue is found by EXACT name — the joined string matches nobody, so
   // seeding it raw quietly fell back to a plain song search. Split it.
-  const addSeeds = (credit?: string | null) => {
-    for (const n of artistNames(credit)) if (!seeds.includes(n)) seeds.push(n);
+  const add = (into: string[], credit?: string | null) => {
+    for (const n of artistNames(credit)) {
+      if (!deep.includes(n) && !wide.includes(n)) into.push(n);
+    }
   };
-  // The song that just played leads the seeds — so a radio after a searched
-  // song explores THAT artist first, matching what the listener just chose,
-  // rather than an unrelated top artist from their history.
-  addSeeds(s.tracks[s.index]?.artist);
-  // …and the GENRE it belongs to, not only its own names: two other artists of
-  // that genre, drawn at RANDOM, so a searched song leads into its own kind of
-  // music — and into a different corner of it every time. This is what keeps a
-  // Bollywood search Bollywood instead of wandering off into whatever the
-  // listener happened to play last week.
-  for (const id of genresFromArtists(artistNames(s.tracks[s.index]?.artist)).slice(0, 2)) {
+  const curArtist = s.tracks[s.index]?.artist;
+  add(deep, curArtist);
+  // Two other artists of the song's own genre, drawn at RANDOM, so a search
+  // leads into its own kind of music — and a different corner of it each run.
+  for (const id of genresFromArtists(artistNames(curArtist)).slice(0, 2)) {
     // A real draw, not sort-by-random: that one is biased and would keep
     // handing back the artists at the top of the list.
     const mates = [...(genreById(id, market())?.artists ?? [])];
     for (let i = 0; i < 2 && mates.length; i++) {
-      addSeeds(mates.splice(Math.floor(Math.random() * mates.length), 1)[0]);
+      const mate = mates.splice(Math.floor(Math.random() * mates.length), 1)[0];
+      if (wide.length < 3) add(wide, mate);
     }
   }
-  const tally = new Map<string, number>();
-  for (const e of Object.values(s.songs)) {
-    const a = e.a?.trim();
-    if (a) tally.set(a, (tally.get(a) ?? 0) + 1);
+  // History and the queue that just ended are the FALLBACK, not a co-seed: when
+  // the listener has just chosen a song, the radio is about that song. Mixing
+  // in last week's favourites is how a Bollywood search came back half Punjabi.
+  if (deep.length + wide.length < 3) {
+    const tally = new Map<string, number>();
+    for (const e of Object.values(s.songs)) {
+      const a = e.a?.trim();
+      if (a) tally.set(a, (tally.get(a) ?? 0) + 1);
+    }
+    for (const [a] of [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3)) {
+      add(wide, a);
+    }
+    for (const t of s.tracks) {
+      add(wide, t.artist);
+      if (deep.length + wide.length >= 4) break;
+    }
   }
-  for (const [a] of [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3)) {
-    addSeeds(a);
-    if (seeds.length >= 5) break;
-  }
-  for (const t of s.tracks) {
-    addSeeds(t.artist);
-    if (seeds.length >= 5) break;
-  }
-  if (!seeds.length) seeds.push(...popularSeedsFor(market()).slice(0, 3));
+  if (!deep.length && !wide.length) wide.push(...popularSeedsFor(market()).slice(0, 3));
 
-  // The artists' own catalogues (50 songs a page), not a search of their names:
-  // a name search returns the same handful of mega-hits every time, which is
-  // exactly the "same list plays again" report. The route falls back to the
-  // plain search when an artist page can't be read, so this is never worse.
-  const lists = await Promise.all(seeds.slice(0, 5).map((q) => artistSongsClient(q)));
+  const lists = await Promise.all([
+    ...deep.slice(0, 2).map((q) => artistSongsClient(q)),
+    ...wide.slice(0, 3).map((q) => searchSaavnClient(q)),
+  ]);
   // The songs played most recently — kept out of the radio, so it opens with
   // something new rather than what just finished.
   const recent = new Set(
