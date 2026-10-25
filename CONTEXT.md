@@ -509,6 +509,33 @@ never force. Everything is bounded in `firestore.rules` as well as in both
 parsers: this is the one setting that can lock a listener out of their music.
 The merchant's guide is `docs/UPDATES.md`.
 
+## 6b3. One message to everyone, and why it has a server behind it
+
+Notifications to every listener at once — phones and browsers, signed in or
+not. Composed at `/admin/notify` (`components/NotifyAdmin.tsx`), shaped by
+`lib/broadcast.ts` (the pure twin of the app's `models/broadcast.dart`), and
+sent by `/api/push/send`, which is the only place a message can be sent from.
+
+It needs a server for two reasons Firestore cannot cover. Sending to a **topic**
+is an FCM call, not a document write — and FCM's HTTP v1 API only accepts an
+OAuth token minted from a service account (the legacy server key is gone), so
+the credential can never be in the browser. And a send is irreversible: the
+route verifies the caller's Firebase ID token and looks up `admin/{uid}` itself
+rather than trusting anything the page says (`lib/adminAuth.ts`,
+`lib/googleAuth.ts`).
+
+Everyone is on ONE topic, `all`. A browser joins it by registering its FCM
+token with `/api/push/register`, which subscribes it server-side; the app
+subscribes itself (`services/push_service.dart`). There is no list of
+recipients anywhere, which is the point: no account needed, and nothing to
+leak.
+
+**Off by default, and inert without its two secrets.** With no
+`FIREBASE_SERVICE_ACCOUNT` the send route answers `not-configured` and the
+prompt never appears; with no `NEXT_PUBLIC_FIREBASE_VAPID_KEY` the browser half
+cannot ask for permission. `components/PushPrompt.tsx` waits 45 s before it
+offers anything and remembers a no. The guide is `docs/NOTIFICATIONS.md`.
+
 ## 6c. Ads, and the switch that has to leave no trace
 
 `config/ads` in Firestore is the only place ads exist. Nothing about them is in
@@ -614,7 +641,9 @@ listener's own history.
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL for metadata, sitemap, robots. Falls back to `VERCEL_PROJECT_PRODUCTION_URL` (deliberately **not** `VERCEL_URL`, which is per-deployment). |
 | `RSA_PUBLIC_KEY` / `RSA_PRIVATE_KEY` | Response encryption. |
 | `RESPONSE_ENCRYPTION_STRICT` | Refuse unencrypted clients outright. |
-| `NEXT_PUBLIC_FIREBASE_*` | Analytics only. Everything works without them. |
+| `NEXT_PUBLIC_FIREBASE_*` | Analytics, accounts — and the push worker. Everything works without them. |
+| `FIREBASE_SERVICE_ACCOUNT` | Service-account JSON (raw or base64) for sending broadcast notifications and reading `admin/{uid}` server-side. **Server only** — never `NEXT_PUBLIC_`. Absent → notifications are off. |
+| `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | Web Push certificate key pair from Firebase → Cloud Messaging. Absent → browsers cannot subscribe. |
 | `NEXT_PUBLIC_TASTE_WIZARD` | `off` suppresses the unprompted first-run taste wizard (launch days — see `lib/firstRun.ts`). Does not mark it seen, so flipping it back asks normally. Settings → "Personalize my home" is unaffected. |
 
 Full setup instructions live in [README.md](README.md).
