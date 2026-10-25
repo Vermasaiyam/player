@@ -59,7 +59,15 @@ export async function POST(req: Request) {
       }),
       cache: 'no-store',
     });
-    if (!res.ok) return NextResponse.json({ ok: false }, { status: 502 });
+    // batchAdd answers 200 even for a token it refused — the reason is per
+    // token, inside `results`. Without this check a browser that never got
+    // subscribed is told it did, remembers that, and never asks again.
+    const body = (await res.json().catch(() => null)) as
+      | { results?: { error?: string }[] }
+      | null;
+    if (!res.ok || body?.results?.[0]?.error) {
+      return NextResponse.json({ ok: false }, { status: 502 });
+    }
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ ok: false }, { status: 502 });
