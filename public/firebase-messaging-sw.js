@@ -51,10 +51,19 @@ if (config.apiKey && config.projectId && config.appId) {
   });
 }
 
-/** A tap opens the link the message carried, reusing an open tab if there is one. */
+/**
+ * A tap opens the link the message carried, reusing an open tab if there is one.
+ *
+ * ONLY for the notifications drawn above. One the SDK drew itself carries an
+ * `FCM_MSG` payload and the SDK's own click handler opens its
+ * `fcm_options.link` — handling it here as well would close it under them and
+ * open the wrong page.
+ */
 self.addEventListener('notificationclick', (event) => {
+  const data = event.notification.data || {};
+  if (data.FCM_MSG) return;
   event.notification.close();
-  const link = (event.notification.data && event.notification.data.link) || '/';
+  const link = data.link || '/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {

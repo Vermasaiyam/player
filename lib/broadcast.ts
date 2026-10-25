@@ -152,10 +152,11 @@ export function fcmTopicMessage(b: Broadcast, topic: string, id: string, clickUr
         notification: {
           channel_id: 'mehfil_broadcast',
           ...(b.imageUrl ? { image: b.imageUrl } : {}),
-          // A tap has to reach the app's own handler, not just open it: the
-          // app reads the data above and decides between the link and the
-          // message screen.
-          click_action: 'FLUTTER_NOTIFICATION_CLICK',
+          // No `click_action`: FCM would then build the tap intent with that
+          // action, and an Android app without a matching intent-filter is
+          // one where tapping the notification does nothing at all. Left
+          // alone, the tap opens the launcher activity and firebase_messaging
+          // hands the message to the app, which is what we want.
         },
       },
       webpush: {
