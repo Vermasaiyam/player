@@ -65,7 +65,15 @@ const GOOGLE_ANALYTICS = [
 const csp = [
   "default-src 'self'",
 
-  `script-src 'self' 'unsafe-inline' ${YT.join(' ')} https://s.ytimg.com https://apis.google.com ${GOOGLE_ANALYTICS.join(' ')}`,
+  /**
+   * `www.gstatic.com` is the push worker, not the page. A service worker
+   * inherits the CSP delivered with its own script, and
+   * `public/firebase-messaging-sw.js` pulls the Firebase messaging SDK from
+   * gstatic with `importScripts` — which `script-src` governs. Without it the
+   * worker dies on its first line and notifications simply never arrive, with
+   * nothing in the page's console to say why.
+   */
+  `script-src 'self' 'unsafe-inline' ${YT.join(' ')} https://s.ytimg.com https://apis.google.com https://www.gstatic.com ${GOOGLE_ANALYTICS.join(' ')}`,
 
   // Tailwind emits a stylesheet, but inline styles carry the 3D scene's
   // per-layer depths and the slider fills.
@@ -96,7 +104,7 @@ const csp = [
    * second visit and never came back, while a first visit (not yet controlled
    * by a worker) looked perfect.
    */
-  `connect-src 'self' https://i.ytimg.com https://*.ytimg.com ${GOOGLE_ANALYTICS.join(' ')} https://*.googleapis.com https://firebaseinstallations.googleapis.com https://firebaselogging-pa.googleapis.com`,
+  `connect-src 'self' https://i.ytimg.com https://*.ytimg.com ${GOOGLE_ANALYTICS.join(' ')} https://*.googleapis.com https://firebaseinstallations.googleapis.com https://firebaselogging-pa.googleapis.com https://fcm.googleapis.com`,
 
   // Playback, and the sign-in helper frames. Everything else is same-origin.
   `frame-src ${YT.join(' ')} ${FIREBASE_AUTH_FRAMES.join(' ')}`.trim(),

@@ -28,7 +28,7 @@
  * `/sw.js`, found the same bytes, and kept the old worker and its old policy.
  * A version bump is the only thing that makes an installed worker adopt one.
  */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL = `mehfil-shell-${VERSION}`;
 const STATIC = `mehfil-static-${VERSION}`;
 const IMAGES = `mehfil-img-${VERSION}`;

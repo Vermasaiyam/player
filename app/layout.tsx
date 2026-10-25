@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Instrument_Serif, Tiro_Devanagari_Hindi } from 'next/font/google';
 import GetAppPrompt from '@/components/GetAppPrompt';
+import PushPrompt from '@/components/PushPrompt';
 import { AdAnnounce, AdBanner, AdCorner, AdPopup, AdsProvider } from '@/components/Ads';
 import {
   SITE_DESCRIPTION,
@@ -284,6 +285,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AdAnnounce />
           <AdBanner where="top" />
           <GetAppPrompt />
+          {/*
+            Notifications: the offer to turn them on (late, dismissible, never
+            a dialog on arrival) and the card for a message that lands while
+            the tab is open. Draws nothing at all until a visitor says yes.
+          */}
+          <PushPrompt />
           {children}
           <AdBanner where="bottom" />
           <AdPopup />
