@@ -505,5 +505,6 @@ app, and from then on you only ever touch `/admin/ads`.
   playing — that part is honest, and it works.
 - **No file upload**, for the reason above. Paste links.
 - **Numbers.** Every ad shown and every ad tapped is counted in analytics as
-  `ad_impression` and `ad_click`, with the format and the item, so you can see
-  which creative works.
+  `promo_impression` and `promo_click`, with the format and the item, so you
+  can see which creative works. (Not `ad_impression`/`ad_click` — Firebase
+  keeps those two names for its own ad SDKs and refuses them from ours.)

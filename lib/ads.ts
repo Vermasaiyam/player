@@ -131,7 +131,14 @@ export function dismissAnnounce(key: string): void {
   writeLocal(ANNOUNCE_KEY, key);
 }
 
-/** `ad_impression` / `ad_click`, format and index only — no identity. */
-export function trackAd(event: 'ad_impression' | 'ad_click', format: string, item = 0): void {
+/**
+ * `promo_impression` / `promo_click`, format and index only — no identity.
+ *
+ * NOT `ad_impression` / `ad_click`: Firebase reserves both names for its own
+ * ad SDKs. On the app that threw and crashed on every tap; here the event is
+ * simply dropped, which is worse in its own way — the numbers looked fine and
+ * were never recorded. The app uses these same two names.
+ */
+export function trackAd(event: 'promo_impression' | 'promo_click', format: string, item = 0): void {
   track(event, { format, item });
 }

@@ -149,7 +149,7 @@ export function AdCreative({
       type="button"
       className="block w-full text-left"
       onClick={() => {
-        trackAd('ad_click', format);
+        trackAd('promo_click', format);
         if (onActivate) onActivate();
         else open(href);
       }}
@@ -225,7 +225,7 @@ function useRotation(items: AdItem[], seconds: number, format: string): AdItem |
     setI(0);
   }, [items.length]);
   useEffect(() => {
-    if (items.length) trackAd('ad_impression', format, i);
+    if (items.length) trackAd('promo_impression', format, i);
   }, [items.length, i, format]);
   useEffect(() => {
     if (items.length < 2) return;
@@ -320,7 +320,7 @@ export function AdAnnounce() {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => trackAd('ad_click', 'announce')}
+          onClick={() => trackAd('promo_click', 'announce')}
           className="shrink-0 rounded-full bg-white px-3 py-1 text-[11px] font-extrabold text-[#4F46E5]"
         >
           {item.cta || 'Get started'}
@@ -391,7 +391,7 @@ function AdModal({
   const href = adLink(cfg, item, format as Parameters<typeof adLink>[2]);
 
   useEffect(() => {
-    trackAd('ad_impression', format);
+    trackAd('promo_impression', format);
   }, [format]);
 
   useEffect(() => {
@@ -449,7 +449,7 @@ function AdModal({
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => trackAd('ad_click', format)}
+              onClick={() => trackAd('promo_click', format)}
               className="block w-full rounded-xl bg-[#4F46E5] py-2.5 text-center text-sm font-bold text-white"
             >
               {item.cta || 'Get started'}
@@ -578,7 +578,7 @@ export function AdNowPlaying() {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => trackAd('ad_click', 'audio')}
+          onClick={() => trackAd('promo_click', 'audio')}
           className="mt-5 grid h-11 w-full place-items-center rounded-full bg-[#4F46E5] text-[0.875rem] font-bold text-white"
         >
           {item.cta || 'Get started'}
