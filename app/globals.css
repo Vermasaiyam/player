@@ -96,6 +96,17 @@
     @apply outline-none ring-2 ring-gold-400/70 ring-offset-2 ring-offset-ink-900;
   }
 
+  /* A PANEL THAT WAS SENT FOCUS IS NOT A CONTROL.
+     `tabindex="-1"` means exactly "you cannot tab here" — these are landing
+     spots: the skip link's target, an overlay that focuses itself so the next
+     Tab starts inside it. Chrome still matches :focus-visible on them, so the
+     global ring drew a gold line the full width of the first screen the
+     moment anyone used "Skip to the player", and it stayed there. A ring
+     belongs on the thing you moved focus TO by hand. */
+  [tabindex='-1']:focus-visible {
+    @apply ring-0 ring-offset-0;
+  }
+
   /* Text fields sit inside their own framed shell, which carries the focus
      treatment via focus-within. A second square ring inside a rounded pill
      reads as a rendering bug, so fields opt out of the global one. */
