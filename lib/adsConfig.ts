@@ -27,6 +27,11 @@ export type AdItem = {
   cta: string;
   /** Tap target. Empty means "use the global default link". */
   link: string;
+  /** A card that opens NOTHING. Without it, "no link" could only mean
+   *  "inherit the default", so a merchant who wanted one plain message among
+   *  several linked cards had nowhere to say so. On, the creative is drawn
+   *  with no button and no tap target, whatever the default is. */
+  noLink?: boolean;
   /** Draw the words (and the CTA) over an image or a video. On by default, so
    *  filling the text fields is all it takes; off leaves the picture bare for
    *  artwork that already has its message in it. */
@@ -376,6 +381,7 @@ export function parseAdItem(raw: unknown): AdItem | null {
     subtitle: str(o.subtitle),
     cta: str(o.cta),
     link: safeLink(o.link),
+    ...(o.noLink === true ? { noLink: true } : {}),
     overlay: o.overlay !== false,
     showCta: o.showCta !== false,
     ...(safeLink(o.clipUrl) ? { clipUrl: safeLink(o.clipUrl) } : {}),
@@ -412,7 +418,11 @@ export function parseAdsConfig(raw: unknown): AdsConfig {
   const freq = str(popup.frequency).toLowerCase();
   return {
     enabled: o.enabled === true,
-    defaultLink: safeLink(o.defaultLink) || DEFAULT_LINK,
+    // A document that CARRIES the key is obeyed, including when it is empty:
+    // that is the merchant saying "these ads go nowhere" — a poster, not a
+    // button. Only a document that never mentions a default (an old one, or
+    // none at all) falls back to the built-in link.
+    defaultLink: 'defaultLink' in o ? safeLink(o.defaultLink) : DEFAULT_LINK,
     utmCampaign: str(o.utmCampaign),
     // Only ids we know, always in the canonical order, so a stored list from
     // an older or newer build cannot reorder or inject anything.
@@ -518,6 +528,7 @@ export function adLink(
   item: AdItem,
   medium: 'banner' | 'popup' | 'corner' | 'list' | 'player' | 'search' | 'announce' | 'audio',
 ): string {
+  if (item.noLink) return ''; // a card that is only a message
   const base = item.link || cfg.defaultLink;
   const safe = safeLink(base);
   if (!safe) return '';

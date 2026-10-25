@@ -301,8 +301,8 @@ rules are not deployed from the app.
      * so the contents of each creative are validated by both clients when they
      * parse the document (and anything that fails is dropped, never shown).
      * What this stops is the shape of attack a rule can stop — a huge document
-     * written to burn the free tier, an unknown top-level key, a non-https
-     * default link, or a list of a thousand items.
+     * written to burn the free tier, an unknown top-level key, a default
+     * link that is neither empty nor https, or a list of a thousand items.
      */
     match /config/{doc} {
       allow read: if true;
@@ -316,7 +316,11 @@ rules are not deployed from the app.
         && request.resource.data.enabled is bool
         && request.resource.data.defaultLink is string
         && request.resource.data.defaultLink.size() <= 300
-        && request.resource.data.defaultLink.matches('^https://.*')
+        // Empty is allowed on purpose: an ad that opens nothing is a poster,
+        // and the merchant has to be able to say so. Anything non-empty is
+        // still https only.
+        && (request.resource.data.defaultLink == ''
+            || request.resource.data.defaultLink.matches('^https://.*'))
         && (!('utmCampaign' in request.resource.data.keys())
             || (request.resource.data.utmCampaign is string
                 && request.resource.data.utmCampaign.size() <= 300))
@@ -423,6 +427,18 @@ picture is shown on its own.
 Every ad link must start with `https://`. Anything else is refused when you
 save. You can set one default link for all of them and a campaign name, which
 is added to the link as UTM tags so you can see the clicks in your analytics.
+
+**A link is not required.** An ad can be a plain message — an announcement, a
+picture, a thank-you — that opens nothing when it is tapped:
+
+* **One card only:** tick *This one opens nothing (a plain message)* on that
+  creative. It is drawn with no button, and tapping it does nothing, whatever
+  the default link is.
+* **All of them:** clear the *Default link* box and leave each creative's link
+  empty. Nothing in the ads opens anything until you fill one in again.
+
+The button is hidden by itself when there is nowhere to go, so a card with no
+link never shows a *Get started* that does nothing.
 
 ---
 

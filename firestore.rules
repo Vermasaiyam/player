@@ -307,7 +307,11 @@ service cloud.firestore {
         && request.resource.data.enabled is bool
         && request.resource.data.defaultLink is string
         && request.resource.data.defaultLink.size() <= 300
-        && request.resource.data.defaultLink.matches('^https://.*')
+        // Empty is allowed on purpose: an ad that opens nothing is a poster,
+        // and the merchant has to be able to say so. Anything non-empty is
+        // still https only.
+        && (request.resource.data.defaultLink == ''
+            || request.resource.data.defaultLink.matches('^https://.*'))
         && (!('utmCampaign' in request.resource.data.keys())
             || (request.resource.data.utmCampaign is string
                 && request.resource.data.utmCampaign.size() <= 300))

@@ -58,6 +58,23 @@ test('links carry UTM and fall back to the global default', () => {
   assert.equal(url.searchParams.get('utm_campaign'), 'diwali');
 });
 
+test('a default link cleared by the admin stays cleared', () => {
+  const cfg = parseAdsConfig({ enabled: true, defaultLink: '' });
+  assert.equal(cfg.defaultLink, '');
+  assert.equal(adLink(cfg, { ...HOUSE_ADS[0], link: '' }, 'popup'), '');
+});
+
+test('a document that never mentions a default still gets the built-in link', () => {
+  assert.equal(parseAdsConfig({ enabled: true }).defaultLink, 'https://nirmaan.ai');
+});
+
+test('one plain card among linked ones opens nothing', () => {
+  const cfg = parseAdsConfig({ enabled: true, defaultLink: 'https://nirmaan.ai' });
+  assert.equal(adLink(cfg, { ...HOUSE_ADS[0], link: '', noLink: true }, 'banner'), '');
+  // Its neighbours are untouched.
+  assert.ok(adLink(cfg, { ...HOUSE_ADS[0], link: '' }, 'banner').startsWith('https://nirmaan.ai'));
+});
+
 test('placement: nothing ticked means nowhere', () => {
   assert.equal(placementMatches([], '/'), false);
   assert.equal(placementMatches(['/'], '/'), true);

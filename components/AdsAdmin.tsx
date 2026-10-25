@@ -166,9 +166,10 @@ export default function AdsAdmin() {
           onChange={(v) => setDoc((d) => ({ ...d, enabled: v }))}
         />
         <Text
-          label="Default link (https)"
+          label="Default link (https, optional)"
           value={String(doc.defaultLink ?? '')}
           onChange={(v) => setDoc((d) => ({ ...d, defaultLink: v }))}
+          help="Where an ad goes when it has no link of its own. Leave it blank and ads open nothing unless you give one a link — a poster rather than a button."
         />
         <Text
           label="UTM campaign (optional)"
@@ -360,7 +361,9 @@ function Toggle({
   );
 }
 
-function Text({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function Text({
+  label, value, onChange, help,
+}: { label: string; value: string; onChange: (v: string) => void; help?: string }) {
   return (
     <label className="block py-2">
       <span className="mb-1 block text-[12px] text-cream-500">{label}</span>
@@ -370,6 +373,7 @@ function Text({ label, value, onChange }: { label: string; value: string; onChan
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-cream-50 outline-none"
       />
+      {help && <span className="mt-1 block text-[11.5px] text-cream-500">{help}</span>}
     </label>
   );
 }
@@ -541,7 +545,18 @@ function ItemEditor({
           onChange={(v) => onChange({ ...item, cta: v })}
         />
       )}
-      <Text label="Link (https, blank = default link)" value={item.link} onChange={(v) => onChange({ ...item, link: v })} />
+      <Check
+        label="This one opens nothing (a plain message)"
+        value={item.noLink === true}
+        onChange={(v) => onChange({ ...item, noLink: v })}
+      />
+      {item.noLink !== true && (
+        <Text
+          label="Link (https, blank = the default link)"
+          value={item.link}
+          onChange={(v) => onChange({ ...item, link: v })}
+        />
+      )}
       {/* Your own picture AND the wording, rather than one or the other. */}
       {item.kind !== 'builtin' && (
         <label className="mt-3 flex items-start gap-2 text-[13px] text-cream-200">
