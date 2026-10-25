@@ -103,7 +103,14 @@ export default function Page() {
         // beat `sr-only` in the cascade to reveal it, and a transform simply
         // slides it in — visible the instant it has focus, gone otherwise, and
         // present in the accessibility tree throughout, which is the point.
-        className="absolute left-4 top-4 z-[100] -translate-y-24 rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 transition-transform focus:translate-y-0"
+        //
+        // `focus-visible`, not `focus`: it slides over the top of the header,
+        // which is right for the keyboard user it exists for and is nothing
+        // but a white pill across the page for anyone else. A mouse or a tap
+        // that lands focus here — clicking it, or coming back to the tab —
+        // now leaves the header alone. A screen reader still reads it either
+        // way; it is parked, never hidden.
+        className="absolute left-4 top-4 z-[100] -translate-y-24 rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 transition-transform focus-visible:translate-y-0"
       >
         Skip to the player
       </a>
