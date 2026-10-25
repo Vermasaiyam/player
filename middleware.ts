@@ -44,6 +44,12 @@ const LIMITS: Record<string, Limit> = {
   '/api/ytchannel': { capacity: 12, refillPerSec: 0.2 },
   // Fetched once per tab, cheap, but trivially loopable.
   '/api/enc': { capacity: 20, refillPerSec: 0.5 },
+  // A browser registers for notifications once, when it says yes, and again
+  // only if the browser rotates its token. Anything more is somebody playing.
+  '/api/push/register': { capacity: 5, refillPerSec: 0.05 },
+  // Sending reaches every listener at once, so the ceiling is deliberately
+  // low — an admin sends a handful a week, and a mistake here is loud.
+  '/api/push/send': { capacity: 6, refillPerSec: 0.02 },
 };
 
 const DEFAULT_LIMIT: Limit = { capacity: 30, refillPerSec: 0.5 };
