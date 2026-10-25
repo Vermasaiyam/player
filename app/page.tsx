@@ -110,7 +110,17 @@ export default function Page() {
         // that lands focus here — clicking it, or coming back to the tab —
         // now leaves the header alone. A screen reader still reads it either
         // way; it is parked, never hidden.
-        className="absolute left-4 top-4 z-[100] -translate-y-24 rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 transition-transform focus-visible:translate-y-0"
+        //
+        // `pointer-fine` as well, because `:focus-visible` is a heuristic and
+        // on a touch screen it guesses wrong: a panel that focuses its own
+        // close button on open — which every sheet here does — matches it even
+        // though nobody touched a keyboard, and the pill then sat across the
+        // top of the page on a phone, over the header, with no Tab key in
+        // existence to have asked for it. A coarse pointer cannot tab, so
+        // there is nothing for the pill to show; the link itself stays exactly
+        // where it was, focusable and read aloud, for anyone who plugs a
+        // keyboard in or listens to the page.
+        className="absolute left-4 top-4 z-[100] -translate-y-24 rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 transition-transform [@media(pointer:fine)]:focus-visible:translate-y-0"
       >
         Skip to the player
       </a>
