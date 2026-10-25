@@ -281,8 +281,10 @@ service cloud.firestore {
 
     /**
      * Site-wide configuration the clients read and only an admin writes.
-     * Today that is exactly one document, `config/ads` — the NirmaanAI promos
-     * (see lib/adsConfig.ts and the app's models/ad_config.dart).
+     * Two documents: `config/ads`, the NirmaanAI promos (lib/adsConfig.ts and
+     * the app's models/ad_config.dart), and `config/updates`, how hard the
+     * app pushes its own updates (lib/updatePolicy.ts and the app's
+     * models/update_policy.dart).
      *
      * READABLE BY EVERYONE, deliberately: a guest's app and a logged-out web
      * visitor both have to know whether an ad is on, and the document holds
@@ -297,6 +299,30 @@ service cloud.firestore {
      */
     match /config/{doc} {
       allow read: if true;
+
+      /**
+       * `config/updates` — how hard the Android app pushes its own updates.
+       *
+       * Four numbers and a switch, all bounded here: the app FORCES an update
+       * on these, so a document that could say anything is a way to lock
+       * every listener out of their music. -1 means "never force" and is the
+       * only value below zero that means anything; the clients clamp the rest.
+       */
+      allow write: if isAdmin()
+        && doc == 'updates'
+        && request.resource.data.keys().hasOnly(
+             ['enabled', 'majorWaits', 'minorWaits', 'patchWaits'])
+        && request.resource.data.enabled is bool
+        && request.resource.data.majorWaits is int
+        && request.resource.data.minorWaits is int
+        && request.resource.data.patchWaits is int
+        && request.resource.data.majorWaits >= -1
+        && request.resource.data.majorWaits <= 365
+        && request.resource.data.minorWaits >= -1
+        && request.resource.data.minorWaits <= 365
+        && request.resource.data.patchWaits >= -1
+        && request.resource.data.patchWaits <= 365;
+
       allow write: if isAdmin()
         && doc == 'ads'
         && request.resource.data.keys().hasOnly([

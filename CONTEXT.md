@@ -494,6 +494,21 @@ an abort with no reason — the browser's own word for a cancelled fetch — and
 `Failed to fetch` thrown *inside* an extension frame, which is the extension's
 network, not ours) — 29 of the first 49 reports were one of those.
 
+## 6b2. The app's update policy lives here, in a document
+
+`config/updates` — a master switch and three allowances (how many launches a
+major / minor / patch update may be passed over before the app stops taking no
+for an answer). The website never acts on it: it updates itself. It is edited
+here, at `/admin/updates` (`components/UpdatesAdmin.tsx`, `lib/updates.ts`),
+because the admin lives on the website — and the parsing and the bounds are in
+`lib/updatePolicy.ts`, a pure twin of the app's `models/update_policy.dart`,
+because a document this page writes is one the app has to be able to read.
+
+The defaults are the app's old hardcoded numbers (0 / 6 / 12) and `-1` means
+never force. Everything is bounded in `firestore.rules` as well as in both
+parsers: this is the one setting that can lock a listener out of their music.
+The merchant's guide is `docs/UPDATES.md`.
+
 ## 6c. Ads, and the switch that has to leave no trace
 
 `config/ads` in Firestore is the only place ads exist. Nothing about them is in
