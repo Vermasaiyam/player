@@ -13,7 +13,8 @@ const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 const DEDUPE_MS = 30 * 1000;
 
 export function readPlayLog(): PlayEvent[] {
-  if (typeof localStorage === 'undefined') return [];
+  // No `typeof localStorage` pre-check: on a browser set to block site data,
+  // READING the property is itself what throws, so the try has to be the guard.
   try {
     const raw = localStorage.getItem(KEY);
     const list = raw ? (JSON.parse(raw) as unknown) : [];
@@ -25,7 +26,9 @@ export function readPlayLog(): PlayEvent[] {
 
 /** Record that `v` started playing now. `now` is injectable for tests. */
 export function recordPlay(v: string, t?: string, a?: string, now = Date.now()): void {
-  if (!v || typeof localStorage === 'undefined') return;
+  if (!v) return;
+  // No `typeof localStorage` pre-check: on a browser set to block site data,
+  // READING the property is itself what throws, so the try has to be the guard.
   try {
     const events = readPlayLog();
     const last = events[events.length - 1];
@@ -52,7 +55,9 @@ export function noteHeard(
   lengthMs: number,
   now = Date.now(),
 ): void {
-  if (!v || heardMs <= 0 || typeof localStorage === 'undefined') return;
+  if (!v || heardMs <= 0) return;
+  // No `typeof localStorage` pre-check: on a browser set to block site data,
+  // READING the property is itself what throws, so the try has to be the guard.
   try {
     const events = readPlayLog();
     for (let i = events.length - 1; i >= 0; i--) {

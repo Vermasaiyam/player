@@ -34,7 +34,8 @@ export type Stats = {
 const EMPTY: Stats = { songs: 0, seconds: 0, days: 0, lastDay: '', lastSong: '', since: 0 };
 
 export function readStats(): Stats {
-  if (typeof localStorage === 'undefined') return EMPTY;
+  // No `typeof localStorage` pre-check: on a browser set to block site data,
+  // READING the property is itself what throws, so the try has to be the guard.
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return EMPTY;

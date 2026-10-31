@@ -39,7 +39,8 @@ let memo: IndexedSong[] | null = null;
 
 export function readSongs(): IndexedSong[] {
   if (memo) return memo;
-  if (typeof localStorage === 'undefined') return [];
+  // No `typeof localStorage` pre-check: on a browser set to block site data,
+  // READING the property is itself what throws, so the try has to be the guard.
   try {
     const raw = localStorage.getItem(KEY);
     memo = raw ? (JSON.parse(raw) as IndexedSong[]) : [];
