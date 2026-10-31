@@ -251,6 +251,13 @@ export function threwInExtension(stack: string): boolean {
  * Deliberately NOT here: a bare "Failed to fetch". It reads the same whether
  * the network died under analytics or under something that matters, and
  * dropping the class to be rid of the former would hide the latter.
+ *
+ * Two of those were chased down the minified chunk they named: both came out
+ * of the Firebase INSTALLATIONS SDK registering this browser, which is the
+ * same place as the "Installations:" messages above and just as unreachable
+ * by any catch of ours. They stay in the log anyway — the stack carries no
+ * frame of ours and no name worth matching on, so the only filter that would
+ * catch them is the whole class, which is the one thing not worth doing.
  */
 export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
   return (

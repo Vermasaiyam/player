@@ -37,6 +37,7 @@ import { VideoTapLayer } from '@/components/VideoTapLayer';
 import { TheaterControls, TheaterHeader, TheaterMiniChrome } from '@/components/Theater';
 import { tasteWizardEnabled } from '@/lib/firstRun';
 import { songKey } from '@/lib/ownLists';
+import { actsOnRepeat } from '@/lib/shortcutRepeat';
 
 /**
  * Mount point plus every side effect around playback: progress ticks, load
@@ -1355,6 +1356,19 @@ export default function PlayerHost() {
   // ── keyboard ──────────────────────────────────────────────────────────────
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      /**
+       * A HELD KEY IS ONE PRESS — except where holding IS the gesture.
+       *
+       * Windows repeats a held key about thirty times a second. Held on Space
+       * that is thirty play/pauses a second, each one a store write and a
+       * re-render, and React eventually gave up mid-way with "Maximum update
+       * depth exceeded" — reported from the live site as a crash, with forty
+       * alternating play/pause events 38ms apart behind it. Scrubbing and
+       * volume are the only shortcuts where repeat is the point; everything
+       * else acts once per press, which is what every other player does.
+       */
+      if (event.repeat && !actsOnRepeat(event.key)) return;
+
       // Media keys FIRST, before the text-field guard: some browsers deliver the
       // hardware prev/play/next keys (F7/F8/F9 on a laptop) as ordinary key
       // events named like this, rather than through the MediaSession handlers.
