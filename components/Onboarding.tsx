@@ -117,7 +117,14 @@ export default function Onboarding() {
             : 'Tap the ones you listen to. Add as many as you want.'}
         </p>
 
-        <div className="mt-4 flex-1 overflow-y-auto">
+        {/* `min-h-0` is what keeps the Finish button on screen. A flex child
+            defaults to `min-height: auto`, so with enough artists to choose from
+            this list simply grew past the bottom of the screen and took the
+            button with it — reported from a TV, where the list is longest and
+            there is no way to scroll the page to go looking for it.
+            `overscroll-contain` is the other half: without it, a flick that
+            reaches the end of the chips carries on into the page behind. */}
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="flex flex-wrap gap-2.5 pb-4">
             {onGenres
               ? genresFor(market()).map((g) => (

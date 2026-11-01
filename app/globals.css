@@ -38,6 +38,38 @@
     @apply bg-gold-500/30 text-cream-50;
   }
 
+  /* A CONTROL IS NOT A PARAGRAPH.
+     Dragging across a button should not paint it, and dragging a cover should
+     not tear a ghost of the image off with it — that is a web page showing
+     through. Only controls and labels: anything anybody might actually want to
+     copy (a song title in a list, the lyrics, a shared link) is text, and
+     stays selectable.
+
+     EVERYWHERE, not only in the installed app, which is where this used to
+     live. A television browser is an ordinary tab, and on one of those a
+     remote that moves a cursor drags selection across every label it passes
+     and leaves pale blocks behind it — reported from a TV. The same is true of
+     a car's panel, and of a phone's long-press. */
+  button,
+  [role='button'],
+  nav,
+  label {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+
+  /* And no flash box behind the tap. Remotes and touch screens paint a pale
+     rectangle over whatever was pressed, square-cornered over round buttons. */
+  button,
+  [role='button'],
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   /* The desktop APP (installed, its own window): hairline scrollbars on every
      column and panel, the way Spotify's read — Windows' 17px grey bars cut the
      dark surface in two. A browser tab keeps the browser's own. */
@@ -66,24 +98,6 @@
       background: rgba(247, 243, 234, 0.28);
     }
 
-    /* A CONTROL IS NOT A PARAGRAPH.
-       In an app, dragging across a button does not paint it blue and dragging a
-       cover does not tear a ghost of the image off with it — that is a web page
-       showing through. Only controls and labels; anything anybody might
-       actually want to copy (a song title in a list, the lyrics, a shared
-       link) is text, and stays selectable. */
-    button,
-    [role='button'],
-    nav,
-    label {
-      -webkit-user-select: none;
-      user-select: none;
-    }
-
-    img {
-      -webkit-user-drag: none;
-    }
-
     /* The window is the end of the scroll. Rubber-banding the whole app when a
        panel reaches its bottom is the other thing that gives a page away. */
     html,
@@ -94,6 +108,16 @@
 
   :focus-visible {
     @apply outline-none ring-2 ring-gold-400/70 ring-offset-2 ring-offset-ink-900;
+  }
+
+  /* When a browser draws its OWN focus ring anyway, make it gold rather than
+     white. A television moves focus with a D-pad and some TV browsers mark
+     that as plain `:focus`, which the rule above does not cover — so the set
+     drew its stock white box around every artist, song and icon in turn.
+     This changes nothing where `:focus-visible` matches: that ring already
+     sets `outline: none`. It only recolours the one we did not ask for. */
+  :focus {
+    outline-color: theme(colors.gold.400);
   }
 
   /* A PANEL THAT WAS SENT FOCUS IS NOT A CONTROL.

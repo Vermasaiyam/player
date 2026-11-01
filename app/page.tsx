@@ -117,11 +117,13 @@ export default function Page() {
         // button every sheet here focuses when it opens. Whatever reached
         // this link, the result was a white pill sitting across the top of a
         // phone, over the header, on a device with no Tab key in existence to
-        // have asked for it. So the reveal is gated on a pointer that can
-        // tab at all. The link is untouched — first in the document,
-        // focusable, read aloud, and visible the instant a real keyboard
-        // reaches it.
-        className="absolute left-4 top-4 z-[100] -translate-y-24 rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 transition-transform [@media(pointer:fine)]:focus-visible:translate-y-0"
+        // have asked for it. So the reveal is gated on a device that can tab
+        // at all: a fine pointer AND real hover. A television was the second
+        // report — its remote answers `pointer: fine` and the white pill came
+        // back — and a TV has no Tab key either. The link is untouched: first
+        // in the document, focusable, read aloud, and visible the instant a
+        // real keyboard reaches it.
+        className="absolute left-4 top-4 z-[100] -translate-y-24 rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 transition-transform [@media(hover:hover)_and_(pointer:fine)]:focus-visible:translate-y-0"
       >
         Skip to the player
       </a>
