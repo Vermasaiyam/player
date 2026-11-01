@@ -154,6 +154,12 @@ test('drops the reports nothing can be done about', () => {
     true,
   );
   assert.equal(isNoise({ message: "undefined is not an object (evaluating 'window.ethereum.selectedAddress = undefined')", stack: '' }), true);
+  // Outlook's link scanner talking to a host that has gone. Stackless, and no
+  // part of this app has a MethodName or a ParamCount to be missing.
+  assert.equal(
+    isNoise({ message: 'Object Not Found Matching Id:2, MethodName:update, ParamCount:4', stack: '' }),
+    true,
+  );
 });
 
 test('keeps a real fault that merely looks quiet', () => {

@@ -247,6 +247,11 @@ export function threwInExtension(stack: string): boolean {
  * - A crypto wallet extension writes `window.ethereum` into every page it
  *   meets; when that throws it is stackless, so `fromExtension` cannot see
  *   whose it is, but the name says it.
+ * - "Object Not Found Matching Id:N, MethodName:…, ParamCount:N" is the
+ *   bridge Microsoft's Outlook link scanner injects, talking to a host that
+ *   is no longer there. Stackless for the same reason as the wallet, and
+ *   nothing in this codebase has ever had a `MethodName` or a `ParamCount`
+ *   to not find — measured: zero matches in the whole repository.
  *
  * Deliberately NOT here: a bare "Failed to fetch". It reads the same whether
  * the network died under analytics or under something that matters, and
@@ -264,6 +269,7 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
     (doc.message === 'Script error.' && doc.stack === '') ||
     doc.message.startsWith('Installations:') ||
     doc.message.includes('window.ethereum') ||
+    doc.message.startsWith('Object Not Found Matching Id:') ||
     // The Firestore SDK aborts its own WebChannel when a listener closes or
     // the page goes away, and the rejection escapes as an AbortError with no
     // reason. It is the SDK shutting down cleanly — measured on two builds,
