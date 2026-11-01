@@ -1,6 +1,32 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
+  /**
+   * SOLID COLOURS AS PLAIN HEX, NOT `rgb(r g b / var(--tw-bg-opacity))`.
+   *
+   * With these on, Tailwind writes every solid colour through a CSS variable
+   * inside a space-separated `rgb()` — modern syntax that a television
+   * browser can be years behind on. A set that cannot parse it drops the
+   * declaration, which takes the page's own background with it: the page
+   * falls back to white, and every surface drawn as 6% white — the artist
+   * row, the song rows, the mixes, the shelves, the button under the quote —
+   * turns into white on white, with the buttons invisible. Reported from a
+   * TV, and it is the one thing that would do all of that at once.
+   *
+   * Off, `bg-ink-900` is simply `#07070a`, which has worked everywhere since
+   * CSS existed. Nothing is lost: the `*-opacity-*` utilities these plugins
+   * provide are used nowhere in this codebase (checked), and `bg-white/[.06]`
+   * still works — slash opacity is a different mechanism, and it already
+   * compiles to `hsla()`.
+   */
+  corePlugins: {
+    backgroundOpacity: false,
+    textOpacity: false,
+    borderOpacity: false,
+    ringOpacity: false,
+    divideOpacity: false,
+    placeholderOpacity: false,
+  },
   theme: {
     extend: {
       // The desktop APP only — the site installed as a PWA (its own window, no
