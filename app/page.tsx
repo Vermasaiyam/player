@@ -99,31 +99,28 @@ export default function Page() {
       */}
       <a
         href="#player"
-        // Parked above the viewport rather than `sr-only`: `not-sr-only` has to
-        // beat `sr-only` in the cascade to reveal it, and a transform simply
-        // slides it in — visible the instant it has focus, gone otherwise, and
-        // present in the accessibility tree throughout, which is the point.
+        // PARKED OFF TO THE SIDE WITH A PLAIN `left`, and nothing cleverer.
         //
-        // `focus-visible`, not `focus`: it slides over the top of the header,
-        // which is right for the keyboard user it exists for and is nothing
-        // but a white pill across the page for anyone else. A mouse or a tap
-        // that lands focus here — clicking it, or coming back to the tab —
-        // now leaves the header alone. A screen reader still reads it either
-        // way; it is parked, never hidden.
+        // This was a transform, and that is what kept going wrong. Tailwind
+        // builds `-translate-y-24` out of SIX custom properties in one
+        // `transform`, and a browser that drops that declaration — the same
+        // elderly kind that could not read `rgb(7 7 10/var(--tw-bg-opacity))`
+        // — is left with no transform at all. The pill then sits exactly
+        // where `top-4 left-4` puts it: visible, across the header, on every
+        // screen including the player. Reported three times, on a phone and
+        // then on a television, and each time the answer was another media
+        // query guarding the REVEAL while the HIDING quietly failed.
         //
-        // Not enough on its own, though: `:focus-visible` is a heuristic, and
-        // on a touch screen it still says yes to focus that script moved
-        // before anyone has touched anything — measurably so for the close
-        // button every sheet here focuses when it opens. Whatever reached
-        // this link, the result was a white pill sitting across the top of a
-        // phone, over the header, on a device with no Tab key in existence to
-        // have asked for it. So the reveal is gated on a device that can tab
-        // at all: a fine pointer AND real hover. A television was the second
-        // report — its remote answers `pointer: fine` and the white pill came
-        // back — and a TV has no Tab key either. The link is untouched: first
-        // in the document, focusable, read aloud, and visible the instant a
-        // real keyboard reaches it.
-        className="absolute left-4 top-4 z-[100] -translate-y-24 rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 transition-transform [@media(hover:hover)_and_(pointer:fine)]:focus-visible:translate-y-0"
+        // `left: -9999px` has worked since CSS had a box model. There is
+        // nothing in it to not support, so the parked state cannot fail, and
+        // the link is in the accessibility tree the whole time either way.
+        //
+        // The reveal keeps its guard: `:focus-visible` is a heuristic that
+        // says yes to focus moved by script before anyone has touched
+        // anything — every sheet focuses its own close button when it opens —
+        // so it is allowed only on a device with real hover and a fine
+        // pointer. A phone and a TV have neither a Tab key nor a use for it.
+        className="absolute -left-[9999px] top-4 z-[100] rounded-full bg-cream-50 px-4 py-2 text-[0.8125rem] font-semibold text-ink-900 [@media(hover:hover)_and_(pointer:fine)]:focus-visible:left-4"
       >
         Skip to the player
       </a>
