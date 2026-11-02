@@ -9,7 +9,7 @@ import {
   type SavedList,
   type SongEntry,
 } from '@/store/player';
-import { openSaved, openSong } from '@/lib/actions';
+import { openSaved, openSong, playTasteTracks } from '@/lib/actions';
 import { pushTextScale } from '@/lib/sync';
 import { PLATFORM_NAME, parseSource } from '@/lib/importParse';
 import { fetchStations } from '@/lib/firebase';
@@ -225,15 +225,31 @@ export default function LibrarySheet() {
         <Section
           label={`Liked songs · ${liked.length}`}
           action={
-            <button
-              type="button"
-              onClick={() => set({ shareOpen: 'liked' })}
-              {...labelled('Share your liked songs')}
-              className="flex items-center gap-1 text-[0.6875rem] text-cream-400 transition hover:text-cream-100"
-            >
-              <Share className="text-[0.75rem]" />
-              Share
-            </button>
+            <div className="flex items-center gap-3">
+              {/*
+                Newest like first, which is the order the list is already shown
+                in — the queue matches what is on screen rather than a second,
+                invisible order.
+              */}
+              <button
+                type="button"
+                onClick={() => playTasteTracks(liked.map(songTrack), 0, 'Liked songs')}
+                {...labelled('Play all your liked songs')}
+                className="flex items-center gap-1 text-[0.6875rem] text-cream-400 transition hover:text-cream-100"
+              >
+                <Play className="text-[0.75rem]" />
+                Play all
+              </button>
+              <button
+                type="button"
+                onClick={() => set({ shareOpen: 'liked' })}
+                {...labelled('Share your liked songs')}
+                className="flex items-center gap-1 text-[0.6875rem] text-cream-400 transition hover:text-cream-100"
+              >
+                <Share className="text-[0.75rem]" />
+                Share
+              </button>
+            </div>
           }
         >
           {liked.map((s) => (
