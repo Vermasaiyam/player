@@ -132,6 +132,7 @@ Each of these looks reasonable and is wrong. Do not reintroduce them.
 | Hide the player with `h-px w-px opacity-0` | Invisible media in a hidden tab gets throttled or paused. Background playback dies. |
 | Park the player at `left: -9999px` | Entirely outside the viewport is the condition for Chrome to throttle a cross-origin frame. It now sits **inside** the viewport at `-z-20`, behind the opaque `<Backdrop/>`. |
 | Repeat-one on the `ENDED` event, in `yt` mode | Mid-playlist the embed often never reports `ENDED` — it just advances. Repeat-one must `detachQueue()` first. |
+| Handing the player's mount to React as `dangerouslySetInnerHTML` | It keeps React from *owning* the node, which was the point, but not from *writing* it: React re-applied the same constant `<div id="mehfil-player-mount">` on commits where nothing about it had changed, and every write after YouTube had swapped in its iframe destroyed the player. `ensurePlayer` rebuilt it `GRACE_MS` later, the next commit wiped it again, and the site played nothing at all — the position never left 0.03s while the embed reported `PLAYING`. Measured live on 2 Nov 2026: `el#1 had="<iframe id=\"mehfil-player-mount\"...>" sets="<div id=\"mehfil-player-mount\"></div>"`. The wrapper is rendered empty and the mount appended by a ref instead. |
 | Trust `player.getPlayerState()` for liveness | With its iframe gone the object keeps answering **from its own cache** instead of throwing. Liveness is read from the DOM: `document.getElementById(MOUNT_ID)?.tagName === 'IFRAME'`. |
 | Answer a failed thumbnail with a transparent 1×1 and a 200 | To the page that is a *successful* load, so `onError` never fires and nothing can fall back. `public/sw.js` returns a bodiless 504; `components/Artwork.tsx` walks its sources. |
 | `clients.claim()` in the service worker | A new worker seizing already-loaded pages serves chunk hashes that no longer exist → dead UI. `skipWaiting` only. |
@@ -155,11 +156,13 @@ Each of these looks reasonable and is wrong. Do not reintroduce them.
 | Revealing a skip link on `:focus-visible` alone | It is a heuristic, and on a touch screen it says yes to focus that SCRIPT moved before the first touch — measured: the close button every sheet focuses on open matches `:focus-visible` on a phone, while the same `.focus()` after a tap does not. The "Skip to the player" pill ended up sitting across the top of the page, over the header, on a device with no Tab key in existence to have asked for it. The reveal is gated on `@media (pointer: fine)` in `app/page.tsx`. The link itself is untouched: first in the document, focusable, read aloud, and visible the moment a real keyboard reaches it. |
 ## 4. Playback control flow
 
-`components/PlayerHost.tsx` renders the mount point — as raw HTML inside a
-`display:contents` wrapper, so React never holds a reference to the div the
-IFrame API replaces with its iframe; React deleting a node YouTube had already
-replaced is what crashed the page to the error boundary mid-playlist on
-22 Oct 2026 — and runs a **500ms reconcile loop** that re-derives the truth from the player instead of trusting our own
+`components/PlayerHost.tsx` renders the mount point — an EMPTY
+`display:contents` wrapper whose single child div is appended by a ref
+(`attachMount`), so React holds no reference to the div the IFrame API replaces
+with its iframe, and is given neither `children` nor `dangerouslySetInnerHTML`
+for that wrapper, so it never writes to its contents either; React deleting a
+node YouTube had already replaced is what crashed the page to the error boundary
+mid-playlist on 22 Oct 2026 — and runs a **500ms reconcile loop** that re-derives the truth from the player instead of trusting our own
 flags. It is the recovery mechanism for everything:
 
 - No embed, or an embed that never reported ready → `ensurePlayer()` rebuilds it

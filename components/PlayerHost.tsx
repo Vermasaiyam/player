@@ -82,6 +82,20 @@ const VIDEO_SIZE_CLASS: Record<string, string> = {
   fill: 'w-[min(100%,110dvh)] landscape:max-lg:h-[min(48dvh,calc(100dvh-14rem))] landscape:max-lg:w-auto',
 };
 
+/**
+ * The player's mount point, created outside React's reach.
+ *
+ * Module-level so the ref identity never changes: React attaches it once and
+ * does not detach-and-reattach it on every render. The guard makes it a no-op
+ * if the div is already there, and lets a remounted wrapper get a fresh one.
+ */
+function attachMount(el: HTMLDivElement | null): void {
+  if (!el || el.firstChild) return;
+  const div = document.createElement('div');
+  div.id = MOUNT_ID;
+  el.appendChild(div);
+}
+
 export default function PlayerHost() {
   const videoMode = usePlayer((s) => s.videoMode);
   const videoSize = usePlayer((s) => s.videoSize);
@@ -1819,17 +1833,28 @@ export default function PlayerHost() {
             boundary in the middle of a playlist (seen in production on 22 Oct
             2026, after two hours of uninterrupted playback).
 
-            Written as HTML, the mount is invisible to React: React owns the
-            wrapper, the wrapper's contents are opaque to it, and deleting the
-            wrapper takes whatever YouTube left inside along with it. The string
-            is a constant — there is nothing here for an injection to reach.
+            So the wrapper is rendered EMPTY and the mount is appended to it by
+            `attachMount` below. React is given no `children` and no
+            `dangerouslySetInnerHTML` for this node, which is the only way it
+            never writes to its contents.
+
+            `dangerouslySetInnerHTML={{ __html: '<div id=...>' }}` was the first
+            attempt at that and is the bug this replaced. React re-applied it on
+            commits where the string had not changed at all, and each write blew
+            the embed away mid-song:
+
+              9104  el#1  had="<iframe id=\"mehfil-player-mount\" ...>"
+                          sets="<div id=\"mehfil-player-mount\"></div>"
+
+            `ensurePlayer` then rebuilt the player `GRACE_MS` later, YouTube put
+            its iframe back, the next commit wiped it again — an 8-second loop in
+            which the position never left 0 and no song ever played. Measured on
+            the live site, 2 Nov 2026.
+
             `contents` keeps the wrapper out of layout, so the player still
             sizes itself against the stage above rather than against a new box.
           */}
-          <div
-            className="contents"
-            dangerouslySetInnerHTML={{ __html: `<div id="${MOUNT_ID}"></div>` }}
-          />
+          <div className="contents" ref={attachMount} />
           {/*
             YOUTUBE'S OWN PLAY BUTTON AND WORDMARK, COVERED.
 
