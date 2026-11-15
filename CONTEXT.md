@@ -521,6 +521,15 @@ not. Composed at `/admin/notify` (`components/NotifyAdmin.tsx`), shaped by
 `lib/broadcast.ts` (the pure twin of the app's `models/broadcast.dart`), and
 sent by `/api/push/send`, which is the only place a message can be sent from.
 
+**How the notification LOOKS is decided here, not in the app.** Android draws a
+message that has a `notification` block without ever waking Dart, so nothing
+about its appearance can be put right on the phone — `fcmTopicMessage` has to
+carry the lot: `image` (what makes it expand to a picture), `icon`, `color`,
+`notification_priority`, `default_sound`, `default_vibrate_timings` and
+`visibility`. Without them the small icon came through in the system's default
+grey and the message read like a line of plain text. The app's manifest names
+the same gold as its `default_notification_color`, for a sender that sets none.
+
 It needs a server for two reasons Firestore cannot cover. Sending to a **topic**
 is an FCM call, not a document write — and FCM's HTTP v1 API only accepts an
 OAuth token minted from a service account (the legacy server key is gone), so

@@ -152,6 +152,27 @@ export function fcmTopicMessage(b: Broadcast, topic: string, id: string, clickUr
         notification: {
           channel_id: 'mehfil_broadcast',
           ...(b.imageUrl ? { image: b.imageUrl } : {}),
+          /**
+           * WHAT MAKES IT LOOK LIKE AN APP'S NOTIFICATION rather than a line
+           * of text. None of this is the app's to decide — a message drawn by
+           * Android from this block never wakes Dart, so everything about how
+           * it looks is settled here or not at all.
+           *
+           * `image` above is what gives the expandable picture; these are the
+           * rest of it: the brand tint on the small icon (the manifest names
+           * the same colour as the default, this covers a sender that did
+           * not), the icon itself, a heads-up rather than a silent row in the
+           * list, and sound and vibration the listener can still turn off per
+           * channel.
+           */
+          icon: 'ic_stat_mehfil',
+          color: '#D4AF61',
+          notification_priority: 'PRIORITY_HIGH',
+          default_sound: true,
+          default_vibrate_timings: true,
+          // Shown in full on a locked screen: these are announcements, never
+          // anything personal — the same message goes to everyone.
+          visibility: 'PUBLIC',
           // No `click_action`: FCM would then build the tap intent with that
           // action, and an Android app without a matching intent-filter is
           // one where tapping the notification does nothing at all. Left

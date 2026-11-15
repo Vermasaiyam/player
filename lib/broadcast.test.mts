@@ -75,6 +75,18 @@ test('the wire message carries the same thing twice, on purpose', () => {
     };
   };
   assert.equal(m.message.topic, 'all');
+  // The look of the drawn notification is settled here or not at all: Android
+  // draws a message with a `notification` block without ever waking the app,
+  // so a missing accent or priority cannot be put right on the phone.
+  const an = (m.message.android as { notification: Record<string, unknown> }).notification;
+  assert.equal(an.color, '#D4AF61');
+  assert.equal(an.icon, 'ic_stat_mehfil');
+  assert.equal(an.notification_priority, 'PRIORITY_HIGH');
+  assert.equal(an.default_sound, true);
+  assert.equal(an.visibility, 'PUBLIC');
+  // The picture is what makes it expand, and it has to be in BOTH blocks:
+  // the android one wins on a phone, the top-level one is all the web gets.
+  assert.equal(an.image, 'https://x.test/a.jpg');
   // The notification block is what a killed app draws by itself…
   assert.equal(m.message.notification.title, 'New in Mehfil');
   assert.equal(m.message.notification.image, 'https://x.test/a.jpg');
