@@ -275,6 +275,14 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
     // reason. It is the SDK shutting down cleanly — measured on two builds,
     // always inside the firebase chunk, never with anything of ours above it.
     doc.message === 'signal is aborted without reason' ||
+    // A WRONG PASSWORD IS NOT A CRASH. `signInWithEmail` already catches this
+    // and says so in a toast; it reaches the error list only as the rejection
+    // the Firebase SDK raises on the way, and the SDK's own follow-on — it
+    // reads `idToken` off the response it just failed to get. Both measured on
+    // 14 Nov from one Chromebook, same second, reaching the site through a
+    // third-party proxy that Firebase auth cannot work behind.
+    doc.message.includes('auth/invalid-credential') ||
+    doc.message === "Cannot read properties of undefined (reading 'idToken')" ||
     // A request another program cancelled: an extension's `window.fetch` shim
     // threw inside itself, with our caller underneath. Measured twice in the
     // live list, from injectScriptAdjust.js, against two different builds.
