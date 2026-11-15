@@ -138,10 +138,25 @@ export function watchConnection(onChange?: (caps: Caps) => void): () => void {
   const conn = nav.connection as (EventTarget & { effectiveType?: string }) | undefined;
   if (!conn?.addEventListener) return () => {};
 
+  /**
+   * ONLY REAL CHANGES REACH THE CALLER.
+   *
+   * The `change` event fires on ANY hint moving — `downlink` drifts constantly
+   * on a phone — and almost every reading repeats the last one. Unfiltered, it
+   * filled the flight recorder with `connection:change` and pushed the playback
+   * it was meant to explain out of the report: in an 11 Nov listener report,
+   * 28 of the last 40 entries were this event and nothing of the song was left.
+   * `applyCaps` still runs on every event; only the notification is deduped.
+   */
+  let last = `${caps().slowNetwork}|${caps().lite}`;
+
   const handler = () => {
     cached = null; // force a fresh reading
     const next = caps();
     applyCaps();
+    const key = `${next.slowNetwork}|${next.lite}`;
+    if (key === last) return;
+    last = key;
     onChange?.(next);
   };
 
