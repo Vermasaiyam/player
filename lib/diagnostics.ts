@@ -213,7 +213,19 @@ export function installDiagnostics(): void {
     const data = report();
     const text = JSON.stringify(data, null, 2);
     try {
-      void navigator.clipboard?.writeText(text);
+      /**
+       * `.catch` IS THE GUARD, NOT THE `try`.
+       *
+       * `writeText` REJECTS; it does not throw. A `try` around a floating
+       * promise catches nothing, so a refused clipboard escaped as an
+       * unhandled rejection and reported ITSELF as a crash — 8 of the 11
+       * documents in the live error list on 2 Nov were this one line. The
+       * `try` stays for the browsers where reading `navigator.clipboard`
+       * throws outright.
+       */
+      void navigator.clipboard?.writeText(text)?.catch(() => {
+        /* needs a permission or a gesture — the returned report still has it */
+      });
     } catch {
       /* clipboard needs a permission or a gesture — the return value still has it */
     }
