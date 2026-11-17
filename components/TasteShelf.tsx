@@ -8,10 +8,10 @@ import { useChartLanguage, useMarket } from '@/lib/useMarket';
 import { searchSaavnClient, trendingClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
-import { Heart, List, More, Plus, Share } from '@/components/icons';
+import { Ban, Heart, List, More, Plus, Share } from '@/components/icons';
 import MenuPanel from '@/components/MenuPanel';
 import { labelled } from '@/lib/labelled';
-import { songTitleKey } from '@/lib/format';
+import { artistNames, songTitleKey } from '@/lib/format';
 import type { Track } from '@/store/player';
 import { isLikedSong } from '@/lib/ownLists';
 
@@ -247,6 +247,27 @@ export function RowMenu({ track }: { track: Track }) {
   });
 
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+  const blockSong = usePlayer((s) => s.blockSong);
+  const blockArtist = usePlayer((s) => s.blockArtist);
+  const next = usePlayer((s) => s.next);
+  const current = usePlayer((s) => s.tracks[s.index]);
+
+  /**
+   * Blocking the song that is PLAYING has to move off it as well as remember
+   * it: the blocklist stops the queue PICKING a song, and this one was picked
+   * before the block existed.
+   */
+  const leaveIfPlaying = (matches: boolean) => {
+    if (matches) next();
+  };
+
+  const blockThisSong = async () => {
+    let id = track.id;
+    if (!id) id = (await resolveQuery(track.query ?? trackQuery(track.title ?? '', track.artist))) ?? undefined;
+    if (!id) return;
+    blockSong({ ...asOwnTrack(), id });
+    leaveIfPlaying(current?.id === id);
+  };
 
   const addToPlaylist = async () => {
     let id = track.id;
@@ -279,6 +300,24 @@ export function RowMenu({ track }: { track: Track }) {
         <MenuRow icon={<Heart className="text-[0.8125rem]" />} label="Add to liked" onClick={() => { void addToLiked(); close(); }} />
         <MenuRow icon={<Plus className="text-[0.8125rem]" />} label="Add to playlist" onClick={() => { void addToPlaylist(); close(); }} />
         <MenuRow icon={<Share className="text-[0.8125rem]" />} label="Share" onClick={() => { set({ shareOpen: 'song', shareSong: asOwnTrack() }); close(); }} />
+        <MenuRow icon={<Ban className="text-[0.8125rem]" />} label="Never play this song" onClick={() => { void blockThisSong(); close(); }} />
+        {/* One row per name on the credit: "Arijit Singh, Pritam" is two
+            artists, and blocking one must not depend on the other being there.
+            Capped so a long credit does not become a wall of block rows. */}
+        {artistNames(track.artist).slice(0, 3).map((name) => (
+          <MenuRow
+            key={name}
+            icon={<Ban className="text-[0.8125rem]" />}
+            label={`Never play ${name}`}
+            onClick={() => {
+              blockArtist(name);
+              leaveIfPlaying(
+                artistNames(current?.artist).some((a) => a.toLowerCase() === name.toLowerCase()),
+              );
+              close();
+            }}
+          />
+        ))}
       </MenuPanel>
     </span>
   );

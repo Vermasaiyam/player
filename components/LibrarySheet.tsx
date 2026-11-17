@@ -54,6 +54,10 @@ export default function LibrarySheet() {
   const togglePin = usePlayer((s) => s.togglePin);
   const songs = usePlayer((s) => s.songs);
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+  const blockedSongs = usePlayer((s) => s.blockedSongs);
+  const blockedArtists = usePlayer((s) => s.blockedArtists);
+  const unblockSong = usePlayer((s) => s.unblockSong);
+  const unblockArtist = usePlayer((s) => s.unblockArtist);
   const liked = likedSongs(songs);
   const recent = recentSongs(songs).slice(0, 50);
   const set = usePlayer((s) => s.set);
@@ -267,6 +271,40 @@ export default function LibrarySheet() {
         </Section>
       )}
 
+      {/*
+        WHAT WILL NEVER PLAY, and the only way to change your mind about it.
+        Blocking happens in the moment, from a song's "…" menu; without this a
+        block made by accident is permanent and invisible, and the listener is
+        left wondering why a song they like never comes up any more.
+
+        Hidden entirely when nothing is blocked — an empty section here would
+        be a permanent reminder of a feature most people never use.
+      */}
+      {(blockedArtists.length > 0 || blockedSongs.length > 0) && (
+        <Section label={`Blocked · ${blockedArtists.length + blockedSongs.length}`}>
+          <p className="px-3 pb-2 text-[0.6875rem] leading-relaxed text-cream-600">
+            These never play — not in a mix, not on the radio, not when a
+            playlist reaches them.
+          </p>
+          {blockedArtists.map((name) => (
+            <BlockedRow
+              key={`a:${name}`}
+              title={name}
+              subtitle="Everything credited to them"
+              onUnblock={() => unblockArtist(name)}
+            />
+          ))}
+          {blockedSongs.map((song) => (
+            <BlockedRow
+              key={`s:${song.id}`}
+              title={song.title || song.id}
+              subtitle={song.artist || 'This song only'}
+              onUnblock={() => unblockSong(song.id)}
+            />
+          ))}
+        </Section>
+      )}
+
       {recent.length > 0 && (
         <Section label="Recently played">
           {recent.map((s) => (
@@ -396,6 +434,34 @@ function TextSize() {
         Mehfil already follows the text size your browser or phone is set to. This makes it
         larger again, only here.
       </p>
+    </div>
+  );
+}
+
+/** One blocked thing: what it was, and the way back. */
+function BlockedRow({
+  title,
+  subtitle,
+  onUnblock,
+}: {
+  title: string;
+  subtitle: string;
+  onUnblock: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl px-3 py-2">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[0.8125rem] text-cream-100">{title}</p>
+        <p className="truncate text-[0.6875rem] text-cream-600">{subtitle}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onUnblock}
+        {...labelled(`Unblock ${title}`)}
+        className="shrink-0 rounded-full px-3 py-1 text-[0.6875rem] text-gold-400 transition hover:bg-white/[0.08]"
+      >
+        Unblock
+      </button>
     </div>
   );
 }

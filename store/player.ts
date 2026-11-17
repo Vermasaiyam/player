@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { noteSongStarted } from '@/lib/audioAd';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { recordOurs } from '@/lib/diagnostics';
+import { artistKey, isBlockedTrack, nextAllowedIndex, type BlockedSong } from '@/lib/blocked';
 import type { AdItem } from '@/lib/adsConfig';
 import type { Account } from '@/lib/auth';
 import type { PlayEvent } from '@/lib/insights';
@@ -305,6 +306,13 @@ type State = {
   /** Personal song store: play history + liked songs, keyed by video id. */
   songs: Record<string, SongEntry>;
   /**
+   * NEVER PLAY THESE. Songs by video id, artists by name — both kept here (not
+   * in their own store) so they persist and re-render with everything else.
+   * The rule that reads them is `lib/blocked.ts`; this is only where they live.
+   */
+  blockedSongs: BlockedSong[];
+  blockedArtists: string[];
+  /**
    * Play events used to build the "On Repeat" recommendations. Warmed with the
    * ACCOUNT's combined, cross-device log when signed in (so the mix reflects all
    * your listening, like the stats do) and merged with this browser's live log
@@ -489,6 +497,11 @@ type Actions = {
   removeFromHistory: (id: string) => void;
   /** Like an unliked song / unlike a liked one. Returns the new liked state. */
   toggleLikeSong: (track: Track) => boolean;
+  blockSong: (track: Track) => void;
+  unblockSong: (id: string) => void;
+  blockArtist: (name: string) => void;
+  unblockArtist: (name: string) => void;
+  clearBlocked: () => void;
   /** Fold another device's songs in (newest play wins, a like on either sticks). */
   mergeSongs: (remote: SongEntry[]) => void;
 };
@@ -679,6 +692,8 @@ export const usePlayer = create<State & Actions>()(
       library: [],
       deletedLists: [],
       songs: {},
+      blockedSongs: [],
+      blockedArtists: [],
       recEvents: [],
       stations: [],
 
@@ -997,9 +1012,37 @@ export const usePlayer = create<State & Actions>()(
        * rather than stalling the queue.
        */
       playVirtual: async (index) => {
-        const { tracks, player } = get();
+        const { tracks, player, blockedSongs, blockedArtists } = get();
         const entry = tracks[index];
         if (!entry || !player) return;
+
+        /**
+         * NEVER PLAY SOMETHING BLOCKED. Every virtual queue reaches a song
+         * through here — next, previous, a tap on a row, the end of a track —
+         * so this is the one place the rule has to hold.
+         *
+         * A queue is normally filtered when it is BUILT, so this is the second
+         * line: the song blocked while it sat in a live queue, and the import
+         * whose artist was only known once it resolved.
+         *
+         * `nextAllowedIndex` wraps once and stops, so the recursion below is
+         * one deep — the index it returns is not blocked. Everything blocked
+         * is a real state (block an artist, then open their page) and it says
+         * so rather than spinning.
+         */
+        if (isBlockedTrack(entry, blockedSongs, blockedArtists)) {
+          const allowed = nextAllowedIndex(tracks, index, blockedSongs, blockedArtists);
+          if (allowed === null) {
+            set({
+              playing: false,
+              intent: 'pause',
+              buffering: false,
+              error: 'Everything here is blocked. Unblock something in Settings to play it.',
+            });
+            return;
+          }
+          return void get().playVirtual(allowed);
+        }
 
         set({
           index,
@@ -1362,6 +1405,38 @@ export const usePlayer = create<State & Actions>()(
         }
       },
 
+      /**
+       * A song with no id yet is not a song anything can match on — an
+       * unresolved import entry — so blocking it would store an empty key that
+       * matched every other track without one.
+       */
+      blockSong: (track) => {
+        const id = track.id;
+        if (!id) return;
+        if (get().blockedSongs.some((b) => b.id === id)) return;
+        set({
+          blockedSongs: [
+            ...get().blockedSongs,
+            { id, title: track.title ?? '', artist: track.artist ?? '' },
+          ],
+        });
+      },
+      unblockSong: (id) =>
+        set({ blockedSongs: get().blockedSongs.filter((b) => b.id !== id) }),
+      /** Stored as the listener saw it; matched lowercased (see lib/blocked.ts). */
+      blockArtist: (name) => {
+        const display = name.trim();
+        if (!display) return;
+        const key = artistKey(display);
+        if (get().blockedArtists.some((a) => artistKey(a) === key)) return;
+        set({ blockedArtists: [...get().blockedArtists, display] });
+      },
+      unblockArtist: (name) => {
+        const key = artistKey(name);
+        set({ blockedArtists: get().blockedArtists.filter((a) => artistKey(a) !== key) });
+      },
+      clearBlocked: () => set({ blockedSongs: [], blockedArtists: [] }),
+
       toggleLikeSong: (track) => {
         const cur = get().songs;
         // Keyed like a play is — so the heart works on a catalogue song that
@@ -1471,6 +1546,8 @@ export const usePlayer = create<State & Actions>()(
         // next push runs.
         deletedLists: s.deletedLists,
         songs: s.songs,
+        blockedSongs: s.blockedSongs,
+        blockedArtists: s.blockedArtists,
         volume: s.volume,
         muted: s.muted,
         shuffle: s.shuffle,

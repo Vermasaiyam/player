@@ -127,6 +127,13 @@ export const Close = (p: Props) => (
   </Svg>
 );
 
+/** A circle with a bar through it — "never play this". */
+export const Ban = (p: Props) => (
+  <Svg {...p}>
+    <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M5.6 5.6l12.8 12.8" />
+  </Svg>
+);
+
 export const Trash = (p: Props) => (
   <Svg {...p}>
     <path d="M4 7h16M9.5 7V5h5v2M6 7l1 12.2A1.8 1.8 0 0 0 8.8 21h6.4A1.8 1.8 0 0 0 17 19.2L18 7" />

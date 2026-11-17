@@ -1,4 +1,5 @@
 import { shuffleSignature, usePlayer, type OwnTrack, type SavedList, type Track } from '@/store/player';
+import { withoutBlocked } from '@/lib/blocked';
 import { recycleShuffle, shuffleExhausted } from '@/lib/shuffle';
 import { fetchMeta } from '@/lib/meta';
 import { decodePlaylistBundle, fetchShareCode, importSharedFromUrl } from '@/lib/playlistBundle';
@@ -3248,6 +3249,27 @@ function kickVirtualPlayback(index: number): void {
  */
 export function playTasteTracks(tracks: Track[], startIndex = 0, title = 'Made for you'): void {
   if (!tracks.length) return;
+  /**
+   * Blocked songs are dropped as the queue is BUILT, not skipped on the way
+   * past: a shelf of "made for you" that still lists an artist the listener
+   * blocked is the block not working, whatever the player does when it reaches
+   * them. `playVirtual` is still the guarantee — this is what makes the queue
+   * look like the guarantee.
+   *
+   * The start index is re-found by identity so "play from this row" still
+   * starts on the row that was tapped once earlier ones have gone.
+   */
+  const s0 = usePlayer.getState();
+  const wanted = tracks[Math.min(Math.max(0, startIndex), tracks.length - 1)];
+  const allowed = withoutBlocked(tracks, s0.blockedSongs, s0.blockedArtists);
+  if (!allowed.length) {
+    usePlayer.getState().set({
+      error: 'Everything here is blocked. Unblock something to play it.',
+    });
+    return;
+  }
+  tracks = allowed;
+  startIndex = Math.max(0, allowed.indexOf(wanted));
   const at = Math.min(Math.max(0, startIndex), tracks.length - 1);
   window.history.replaceState(null, '', window.location.pathname);
   usePlayer.getState().set({

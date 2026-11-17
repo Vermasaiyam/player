@@ -604,6 +604,47 @@ listening stats never see one. An ad is not a song anybody played.
 the feedback inbox. `docs/ADS.md` is the version of all this written for
 whoever is actually selling the ads.
 
+## 6c2. Never play this — blocked songs and artists
+
+Two lists in the store, persisted with everything else: `blockedSongs` (by
+video id, with the title and credit kept beside it so the list is readable) and
+`blockedArtists` (names as the listener saw them). The RULE is `lib/blocked.ts`
+and is pure — the store owns the state, that module owns the matching, and the
+matching is tested without building a queue.
+
+**An artist is matched per NAME, not per credit.** "Arijit Singh, Pritam" is
+two artists, and blocking one must not depend on the other being there, so
+`artistNames` splits the credit first — the same split the site shows artists
+with, so what gets blocked is what the listener was looking at.
+
+**Lowercase is the whole of the matching.** No fuzzy matching and no aliases:
+blocking "Honey Singh" does not block "Yo Yo Honey Singh". Guessing would
+silently hide songs nobody chose to hide, which is the one failure a listener
+cannot diagnose.
+
+Two places enforce it, and they are not the same job:
+- `playVirtual` is the GUARANTEE. Every virtual queue reaches a song through
+  it, so a block holds even for a song blocked while it sat in a live queue, or
+  an import whose artist was only known once it resolved. It moves to
+  `nextAllowedIndex`, which wraps **once** and then gives up — blocking an
+  artist and opening their page is a real way to reach a queue where everything
+  is blocked, and that has to stop rather than spin.
+- `playTasteTracks` filters as the queue is BUILT, so a shelf does not still
+  list someone the listener blocked. That is what makes the queue LOOK like the
+  guarantee; it is not the guarantee itself.
+
+A `mode: 'yt'` queue is the exception: the embed owns its own playlist and
+advances itself, so a block there takes effect when the track is next chosen by
+us rather than by YouTube. Imports and mixes — everything `mode: 'virtual'` —
+are covered.
+
+Undoing lives in the library panel, under **Blocked**, hidden entirely when
+nothing is. Without it a block made by accident is permanent and invisible, and
+the listener is left wondering why a song they like never comes up.
+
+The twin in the app is `services/blocklist_service.dart`, with the same rules
+and the same tests.
+
 ## 6d. What the recommendations are built on
 
 Everything that recommends music — the auto-radio, "Because you listened to…",
