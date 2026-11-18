@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LIMITS, MAX_PER_SESSION, describe, fromExtension, isNoise, reportId, shapeReport, shouldSend } from './errorReport.ts';
+import { LIMITS, MAX_PER_SESSION, describe, errorText, fromExtension, isNoise, reportGroup, reportId, shapeReport, shouldSend } from './errorReport.ts';
 
 /**
  * A report is the one document a stranger's browser may write without an
@@ -220,4 +220,49 @@ test("the Firestore SDK's own abort is not a bug report", () => {
     true,
   );
   assert.equal(isNoise({ message: 'Failed to fetch', stack: '' }), false);
+});
+
+/**
+ * The console triages these three differently, so it has to tell them apart.
+ * One collection, three meanings — and `song` is the only thing separating a
+ * report about a song from a report about the app.
+ */
+test('a report about a song is a song report', () => {
+  assert.equal(reportGroup({ kind: 'report', issue: 'audio', song: 'Tum Hi Ho (a1)' }), 'song');
+});
+
+test('a report with no song is about the app', () => {
+  assert.equal(reportGroup({ kind: 'report', issue: 'app-broken', song: '' }), 'app');
+  assert.equal(reportGroup({ kind: 'report', issue: 'account' }), 'app');
+});
+
+test('anything nobody pressed a button for is a crash', () => {
+  for (const kind of ['error', 'rejection', 'boundary']) {
+    assert.equal(reportGroup({ kind, song: 'Tum Hi Ho' }), 'crash', kind);
+  }
+});
+
+test('copying a report gives plain text, with the empty fields left out', () => {
+  const text = errorText({
+    kind: 'report',
+    issue: 'audio',
+    song: 'Tum Hi Ho (a1)',
+    url: '/',
+    deploy: 'abc123',
+    ua: 'Firefox',
+    message: 'no sound',
+    at: Date.UTC(2026, 10, 18, 12, 0, 0),
+  });
+  assert.match(text, /^\[song\] report · audio · 2026-11-18T12:00:00\.000Z/);
+  assert.match(text, /song: Tum Hi Ho \(a1\)/);
+  assert.match(text, /no sound/);
+  // Nothing was given for these, so nothing is printed for them.
+  assert.doesNotMatch(text, /stack:/);
+  assert.doesNotMatch(text, /trace:/);
+});
+
+test('a report with nothing in it still copies as something readable', () => {
+  const text = errorText({});
+  assert.match(text, /^\[crash\] error · just now/);
+  assert.match(text, /\(no message\)/);
 });

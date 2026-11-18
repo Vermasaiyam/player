@@ -23,12 +23,32 @@ export type ErrorKind = 'error' | 'rejection' | 'boundary' | 'report';
  * reporting costs one tap — a free-text box would be answered by almost nobody
  * and would carry less than the trace does anyway.
  */
-export type IssueKind = 'audio' | 'video' | 'wrong-song' | 'other';
+export type IssueKind =
+  | 'audio'
+  | 'video'
+  | 'wrong-song'
+  | 'app-broken'
+  | 'account'
+  | 'looks-wrong'
+  | 'other';
 
+/** The four shown for "something is wrong with this SONG". */
 export const ISSUES: { id: IssueKind; label: string }[] = [
   { id: 'audio', label: 'No sound or it keeps stopping' },
   { id: 'video', label: 'The video will not play' },
   { id: 'wrong-song', label: 'This is the wrong song' },
+  { id: 'other', label: 'Something else' },
+];
+
+/**
+ * The four shown for "something is wrong with the SITE" — a report that is not
+ * about any song, which the song sheet had no way to make. Reached from the
+ * library, so it does not need anything to be playing.
+ */
+export const APP_ISSUES: { id: IssueKind; label: string }[] = [
+  { id: 'app-broken', label: 'The site is slow, freezes or crashes' },
+  { id: 'account', label: 'Sign in, sync or my playlists' },
+  { id: 'looks-wrong', label: 'Something looks wrong on screen' },
   { id: 'other', label: 'Something else' },
 ];
 
@@ -313,3 +333,57 @@ export function shouldSend(doc: Pick<ErrorDoc, 'kind' | 'message'>, seen: Set<st
   seen.add(key);
   return true;
 }
+
+/**
+ * WHICH KIND OF REPORT THIS IS, in the words an admin thinks in.
+ *
+ * One collection holds three different things — a listener pressing "report"
+ * about a SONG, the same button about the APP, and a crash nobody pressed
+ * anything for. They are triaged differently, so the console separates them,
+ * and `issue` + `song` are what tell them apart: a report with a song attached
+ * is about that song, a report without one is about the app, and anything that
+ * is not a `report` at all is a crash the browser handed us.
+ */
+export type ReportGroup = 'song' | 'app' | 'crash';
+
+export function reportGroup(e: { kind?: string; song?: string }): ReportGroup {
+  if (e.kind !== 'report') return 'crash';
+  return e.song ? 'song' : 'app';
+}
+
+/**
+ * One report as plain text, for the clipboard.
+ *
+ * Plain text on purpose: it gets pasted into a message to whoever can fix it,
+ * and JSON would make a person read punctuation. Empty fields are dropped
+ * rather than printed as blanks.
+ */
+export function errorText(e: {
+  kind?: string;
+  issue?: string;
+  song?: string;
+  url?: string;
+  deploy?: string;
+  ua?: string;
+  message?: string;
+  stack?: string;
+  trace?: string;
+  at?: number;
+}): string {
+  return [
+    `[${reportGroup(e)}] ${e.kind ?? 'error'}${e.issue ? ` · ${e.issue}` : ''} · ${
+      e.at ? new Date(e.at).toISOString() : 'just now'
+    }`,
+    e.song ? `song: ${e.song}` : '',
+    e.url ? `page: ${e.url}` : '',
+    e.deploy ? `build: ${e.deploy}` : '',
+    e.ua ? `browser: ${e.ua}` : '',
+    '',
+    e.message || '(no message)',
+    e.stack ? `\nstack:\n${e.stack}` : '',
+    e.trace ? `\ntrace:\n${e.trace}` : '',
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
+}
+

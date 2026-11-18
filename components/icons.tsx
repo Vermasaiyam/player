@@ -134,6 +134,12 @@ export const Ban = (p: Props) => (
   </Svg>
 );
 
+export const Flag = (p: Props) => (
+  <Svg {...p}>
+    <path d="M5 21V4m0 0h10.5l-1.6 3.2L15.5 10H5" />
+  </Svg>
+);
+
 export const Trash = (p: Props) => (
   <Svg {...p}>
     <path d="M4 7h16M9.5 7V5h5v2M6 7l1 12.2A1.8 1.8 0 0 0 8.8 21h6.4A1.8 1.8 0 0 0 17 19.2L18 7" />

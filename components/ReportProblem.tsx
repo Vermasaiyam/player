@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ISSUES, type IssueKind } from '@/lib/errorReport';
+import { APP_ISSUES, ISSUES, type IssueKind } from '@/lib/errorReport';
 import { reportProblem } from '@/lib/errors';
 import { toast } from '@/lib/toast';
 import { usePlayer } from '@/store/player';
@@ -21,14 +21,28 @@ import { usePlayer } from '@/store/player';
  *
  * Sending is exactly-once by construction — see reportProblem and reportId.
  */
-export default function ReportProblem({ onClose }: { onClose: () => void }) {
+/**
+ * `general` reports the SITE rather than the song: same one question, same
+ * evidence, no song attached and the app-level choices. Not everything that
+ * goes wrong is a song, and until this existed the only way to report anything
+ * was to be playing something.
+ */
+export default function ReportProblem({
+  onClose,
+  general = false,
+}: {
+  onClose: () => void;
+  general?: boolean;
+}) {
   const [busy, setBusy] = useState<IssueKind | null>(null);
 
   const send = async (issue: IssueKind) => {
     if (busy) return;
     setBusy(issue);
     const s = usePlayer.getState();
-    const t = s.tracks[s.index];
+    // A general report carries no song even when one is playing: naming it
+    // sends whoever reads this chasing a song unrelated to the fault.
+    const t = general ? undefined : s.tracks[s.index];
     const song = t
       ? `${t.title}${t.artist ? ` — ${t.artist}` : ''}${t.id ? ` (${t.id})` : ''}`
       : '';
@@ -96,12 +110,16 @@ export default function ReportProblem({ onClose }: { onClose: () => void }) {
         className="w-full max-w-sm rounded-2xl border border-white/10 bg-ink-700 p-4 shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="font-display text-[1.0625rem] text-cream-50">What went wrong?</p>
+        <p className="font-display text-[1.0625rem] text-cream-50">
+          {general ? 'Report a problem' : 'What went wrong?'}
+        </p>
         <p className="mt-1 text-[0.75rem] leading-relaxed text-cream-400">
-          One tap is all we need — the song and everything the player was doing go with it.
+          {general
+            ? 'One tap is all we need — the build, the browser and what the site was doing go with it.'
+            : 'One tap is all we need — the song and everything the player was doing go with it.'}
         </p>
         <div className="mt-3 flex flex-col gap-1.5">
-          {ISSUES.map((i) => (
+          {(general ? APP_ISSUES : ISSUES).map((i) => (
             <button
               key={i.id}
               type="button"

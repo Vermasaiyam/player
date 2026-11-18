@@ -16,14 +16,15 @@ import { fetchStations } from '@/lib/firebase';
 import Sheet from '@/components/Sheet';
 import SongSearch from '@/components/SongSearch';
 import { RowMenu } from '@/components/TasteShelf';
-import Stats from '@/components/Stats';
 import BlockedGate from '@/components/BlockedGate';
+import ReportProblem from '@/components/ReportProblem';
+import Stats from '@/components/Stats';
 import Connectors from '@/components/Connectors';
 import ArtistRow from '@/components/ArtistRow';
 import TasteShelf from '@/components/TasteShelf';
 import DailyMixes from '@/components/DailyMixes';
 import RecommendedPlaylists from '@/components/RecommendedPlaylists';
-import { Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
+import { Flag, Heart, Pause, Pencil, Play, Share, Star, Trash } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { listShareUrl, performShare } from '@/lib/shareClient';
 import { shareText } from '@/lib/share';
@@ -45,6 +46,8 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 export default function LibrarySheet() {
+  // The general "report a problem" sheet, opened from the bottom of this one.
+  const [reporting, setReporting] = useState(false);
   const open = usePlayer((s) => s.libraryOpen);
   const library = usePlayer((s) => s.library);
   const stations = usePlayer((s) => s.stations);
@@ -326,6 +329,23 @@ export default function LibrarySheet() {
       <Section label="Text size">
         <TextSize />
       </Section>
+
+      {/**
+        * A report that is NOT about a song. The song sheet lives behind the
+        * player's "…", so until this existed the only way to tell us anything
+        * was to be playing something.
+        */}
+      <Section label="Something wrong?">
+        <button
+          type="button"
+          onClick={() => setReporting(true)}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[0.8125rem] text-cream-100 transition hover:bg-white/[0.06]"
+        >
+          <Flag className="h-4 w-4 shrink-0 text-cream-400" />
+          Report a problem with the site
+        </button>
+      </Section>
+      {reporting && <ReportProblem general onClose={() => setReporting(false)} />}
 
       {/**
         * KEYBOARD SHORTCUTS, ONLY WHERE THERE IS A KEYBOARD.
