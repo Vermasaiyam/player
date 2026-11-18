@@ -499,6 +499,32 @@ an abort with no reason — the browser's own word for a cancelled fetch — and
 `Failed to fetch` thrown *inside* an extension frame, which is the extension's
 network, not ours) — 29 of the first 49 reports were one of those.
 
+**Moderating what comes back.** The admin half of the Feedback section is no
+longer read-only: a review can be **hidden** (archived — it drops out of the
+list, a toggle brings it back) or **deleted**, and a report can be deleted;
+either can be copied, one row or the whole filtered list, as plain text for
+pasting to whoever can fix it. Reports are read apart by `reportGroup` —
+song · app · crash — because one collection holds three jobs that are acted on
+by different people.
+
+`firestore.rules` is where this is actually enforced, and the shape matters: an
+admin `update` on `feedback` may touch **nothing but a `hidden` boolean**
+(`diff().affectedKeys().hasOnly(['hidden'])`), so no console, no script and no
+compromised session can rewrite what somebody wrote and leave it looking
+original. On `errors`, `update` stays **false even for an admin** — a report
+that can be edited is evidence that can be altered, and deleting one is honest
+where rewriting it is not.
+
+**Reporting a problem that is NOT about a song.** `components/ReportProblem.tsx`
+takes a `general` flag: with it, the sheet drops the song it was about and
+offers `APP_ISSUES` instead (something is broken, a sign-in or account problem,
+something looks wrong, something else). It is reached from **Library → Something
+wrong?** — until it existed the only way to tell us anything was to be playing
+something, because the reporter lived behind the player's "…". Everything else
+is unchanged: the same `errors` collection, the same once-per-(issue, song,
+install, hour) id, the same automatic context. The app has the twin, under
+**Settings → Report a problem**.
+
 ## 6b2. The app's update policy lives here, in a document
 
 `config/updates` — a master switch and three allowances (how many launches a
@@ -622,25 +648,57 @@ blocking "Honey Singh" does not block "Yo Yo Honey Singh". Guessing would
 silently hide songs nobody chose to hide, which is the one failure a listener
 cannot diagnose.
 
-Two places enforce it, and they are not the same job:
-- `playVirtual` is the GUARANTEE. Every virtual queue reaches a song through
-  it, so a block holds even for a song blocked while it sat in a live queue, or
-  an import whose artist was only known once it resolved. It moves to
-  `nextAllowedIndex`, which wraps **once** and then gives up — blocking an
-  artist and opening their page is a real way to reach a queue where everything
-  is blocked, and that has to stop rather than spin.
+**NOTHING BLOCKED MAY SOUND, BY ANY ROUTE.** A listener who blocks a song and
+then hears it has been told the feature works and watched it not work, so the
+rule is enforced at every point a song can start — not once, hopefully, in the
+place the bug was reported from:
+
+- `playVirtual` and `playAt` are the GUARANTEE for anything WE start: a row
+  tapped, next, previous, the end of a track. Both move to `nextAllowedIndex`,
+  which wraps **once** and then gives up — blocking an artist and opening their
+  page is a real way to reach a queue where everything is blocked, and that has
+  to stop rather than spin.
+- `toggle` refuses to RESUME a blocked song. A song blocked while it sat paused
+  used to come straight back on the play button, a media key or the OS media
+  controls, none of which go near a list anyone can see.
+- `syncPlaylist` catches the embed advancing ITSELF. In `mode: 'yt'` the
+  running order belongs to YouTube: when a song ends it starts the next video in
+  its own copy of the playlist without asking us. That is where we find out.
+- `refuseIfBlocked` in `actions.ts` is the last line, and it is the one that
+  covers routes nobody has thought of yet: it runs when sound actually starts
+  (`PLAYER_STATE.PLAYING`, matched on the video sounding rather than `index`,
+  which the embed's own advance has not caught up with), and again whenever a
+  credit arrives late — `hydrateTitles` and `adoptVideoData` are often the first
+  time we know WHO is singing, and the answer can be someone blocked.
+- `leaveIfBlocked` in the store runs from `blockSong`/`blockArtist`, so a block
+  made anywhere moves off the song playing instead of waiting for it to end.
+  Paused is left alone on purpose: nothing is being heard, and `toggle` will
+  refuse it — blocking must never START audio.
 - `playTasteTracks` filters as the queue is BUILT, so a shelf does not still
   list someone the listener blocked. That is what makes the queue LOOK like the
   guarantee; it is not the guarantee itself.
 
-A `mode: 'yt'` queue is the exception: the embed owns its own playlist and
-advances itself, so a block there takes effect when the track is next chosen by
-us rather than by YouTube. Imports and mixes — everything `mode: 'virtual'` —
-are covered.
+**A blocked song also LOOKS blocked — and looks blocked RATHER THAN BROKEN.**
+`components/BlockedGate.tsx` dims any row it wraps, marks it with a ⊘, swallows
+the click and offers to lift the block — naming what is
+actually in the way (`blockReason`), because "unblock this song" on a song held
+back by its artist is a button that leaves the row exactly as grey as it was.
+Every surface that lists songs wraps its rows in it: the home shelves and song
+cards, a playlist, the queue, up next, search (library, catalogue and the
+YouTube fallback alike), the library panel and an artist's page.
 
-Undoing lives in the library panel, under **Blocked**, hidden entirely when
-nothing is. Without it a block made by accident is permanent and invisible, and
-the listener is left wondering why a song they like never comes up.
+The ⊘ is not decoration. Dimming on its own already means "we could not find
+this song" in the queue (`t.missing`), and in the app it means "not available
+offline" — so a blocked row that was only dimmed was indistinguishable from a
+broken one, which is a different problem with a different answer. The mark is
+drawn OUTSIDE the dimmed layer, at full strength, because a 40% mark over 40%
+artwork is the thing nobody could read. Unblocking
+lifts everything holding that song, then plays it, because one confirmation has
+to be enough.
+
+Undoing in bulk lives in the library panel, under **Blocked**, hidden entirely
+when nothing is. Without it a block made by accident is permanent and invisible,
+and the listener is left wondering why a song they like never comes up.
 
 The twin in the app is `services/blocklist_service.dart`, with the same rules
 and the same tests.
