@@ -160,6 +160,30 @@ test('drops the reports nothing can be done about', () => {
     isNoise({ message: 'Object Not Found Matching Id:2, MethodName:update, ParamCount:4', stack: '' }),
     true,
   );
+  // A browser asking for a gesture before it will play. Every play() this app
+  // makes is caught and the paused state is honoured, so this says only that
+  // the rule applied. Both phrasings of the same NotAllowedError.
+  assert.equal(
+    isNoise({
+      message:
+        'The play method is not allowed by the user agent or the platform in the current context, possibly because the user denied permission.',
+      stack: '',
+    }),
+    true,
+  );
+  assert.equal(
+    isNoise({
+      message: "play() failed because the user didn't interact with the document first.",
+      stack: 'at m (https://m.app/main.js:1:2)',
+    }),
+    true,
+  );
+  // Only the browser's own gesture rule is dropped, not every word with
+  // "play" in it: a play that broke for a reason of OURS still reports.
+  assert.equal(
+    isNoise({ message: "Cannot read properties of null (reading 'play')", stack: '' }),
+    false,
+  );
 });
 
 test('keeps a real fault that merely looks quiet', () => {

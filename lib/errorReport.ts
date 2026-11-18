@@ -286,7 +286,18 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
     // A request another program cancelled: an extension's `window.fetch` shim
     // threw inside itself, with our caller underneath. Measured twice in the
     // live list, from injectScriptAdjust.js, against two different builds.
-    (doc.message === 'Failed to fetch' && threwInExtension(doc.stack))
+    (doc.message === 'Failed to fetch' && threwInExtension(doc.stack)) ||
+    // AUTOPLAY REFUSED IS NOT A FAILURE. Every `play()` this app makes is
+    // already `.catch`ed — audioEngine, audioAd, keepAudible, chime, Ads and
+    // JamScanner alike — and a blocked one is handled: the controls stay in
+    // the paused state the browser actually put them in. What reaches here is
+    // a rejection raised beside our call (a 17 Nov report from Firefox 160
+    // arrived with an EMPTY stack, while the page was still hidden on
+    // pageshow), and it says only that this browser wants a gesture first,
+    // which is the rule rather than a defect. Both wordings, because Firefox
+    // and Chrome phrase the same NotAllowedError differently.
+    doc.message.startsWith('The play method is not allowed') ||
+    doc.message.includes("play() failed because the user didn't interact")
   );
 }
 
