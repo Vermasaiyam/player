@@ -8,6 +8,7 @@ import { thumbUrl } from '@/lib/format';
 import { caps } from '@/lib/device';
 import AddToQueue from '@/components/AddToQueue';
 import Artwork from '@/components/Artwork';
+import BlockedGate from '@/components/BlockedGate';
 import Sheet from '@/components/Sheet';
 import TasteShelf from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
@@ -143,6 +144,7 @@ export default function Queue() {
                 over === i && dragging !== i ? 'ring-1 ring-gold-400/70' : ''
               } ${dragging === i ? 'scale-[0.98] opacity-50' : ''}`}
             >
+              <BlockedGate track={t} onAllowed={() => playAt(i)}>
               <button
                 ref={active ? current : undefined}
                 type="button"
@@ -205,6 +207,7 @@ export default function Queue() {
                   )}
                 </span>
               </button>
+              </BlockedGate>
 
               {/*
                 The drag handle. `touch-none` is required: without it the browser

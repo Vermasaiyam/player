@@ -9,6 +9,7 @@ import { searchSaavnClient, trendingClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
 import { Ban, Heart, List, More, Plus, Share } from '@/components/icons';
+import BlockedGate from '@/components/BlockedGate';
 import MenuPanel from '@/components/MenuPanel';
 import { labelled } from '@/lib/labelled';
 import { artistNames, songTitleKey } from '@/lib/format';
@@ -193,10 +194,15 @@ function SeedShelf({
               key={`${t.title}-${i}`}
               className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
             >
+              <BlockedGate
+                track={t}
+                onAllowed={() => playTasteTracks(tracks, i, title)}
+                className="min-w-0 flex-1"
+              >
               <button
                 type="button"
                 onClick={() => playTasteTracks(tracks, i, title)}
-                className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                className="flex min-w-0 w-full flex-1 items-center gap-3 p-2 text-left"
               >
                 <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
                   {t.art && (
@@ -209,6 +215,7 @@ function SeedShelf({
                   {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
                 </span>
               </button>
+              </BlockedGate>
               <button
                 type="button"
                 onClick={() => void likeRow(i)}

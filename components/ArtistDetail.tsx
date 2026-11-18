@@ -5,6 +5,7 @@ import { useDesktop } from '@/lib/useDesktop';
 import { usePlayer } from '@/store/player';
 import { artistSongsClient } from '@/lib/saavnSearchClient';
 import { playTasteTracks } from '@/lib/actions';
+import BlockedGate from '@/components/BlockedGate';
 import { pushRecentArtists } from '@/lib/sync';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { songTitleKey } from '@/lib/format';
@@ -335,11 +336,12 @@ export default function ArtistDetail() {
                         active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
                       }`}
                     >
+                      <BlockedGate track={t} onAllowed={() => playTasteTracks(visible, i, name)} className="min-w-0 flex-1">
                       <button
                         type="button"
                         onClick={() => playTasteTracks(visible, i, name)}
                         aria-current={active ? 'true' : undefined}
-                        className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                        className="flex w-full min-w-0 items-center gap-3 p-2 text-left"
                       >
                         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
                           {t.art && (
@@ -367,6 +369,7 @@ export default function ArtistDetail() {
                           {t.artist && <span className="block truncate text-xs text-cream-400">{t.artist}</span>}
                         </span>
                       </button>
+                      </BlockedGate>
                       <button
                         type="button"
                         onClick={() => void likeRow(t)}

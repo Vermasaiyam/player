@@ -1,5 +1,5 @@
 import { shuffleSignature, usePlayer, type OwnTrack, type SavedList, type Track } from '@/store/player';
-import { withoutBlocked } from '@/lib/blocked';
+import { isBlockedTrack, withoutBlocked } from '@/lib/blocked';
 import { recycleShuffle, shuffleExhausted } from '@/lib/shuffle';
 import { fetchMeta } from '@/lib/meta';
 import { decodePlaylistBundle, fetchShareCode, importSharedFromUrl } from '@/lib/playlistBundle';
@@ -485,7 +485,21 @@ export function syncPlaylist(): void {
     if (ids.length >= EMBED_TRACK_LIMIT && listId) void loadRest(listId);
   }
 
-  if (index >= 0 && index !== usePlayer.getState().index) set({ index });
+  if (index >= 0 && index !== usePlayer.getState().index) {
+    set({ index });
+    /**
+     * THE EMBED ADVANCES ITSELF, AND IT HAS NEVER HEARD OF THE BLOCKLIST.
+     *
+     * In `yt` mode the running order belongs to the embed: when a song ends it
+     * starts the next video in ITS copy of the playlist, without asking. A song
+     * blocked after that playlist was loaded therefore plays — nothing of ours
+     * is consulted. This is the moment we find out, and `playAt` is what
+     * refuses it and moves to something allowed.
+     */
+    const s = usePlayer.getState();
+    const now = s.tracks[index];
+    if (now && isBlockedTrack(now, s.blockedSongs, s.blockedArtists)) s.playAt(index);
+  }
 }
 
 /** Playlists we have already asked the server for, so a resync does not repeat it. */
@@ -537,6 +551,31 @@ async function loadRest(listId: string): Promise<void> {
   logEvent('playlist_extended', { count: full.length, limit });
 }
 
+/**
+ * THE LAST LINE OF THE BLOCKLIST.
+ *
+ * Whatever started this song — a pasted link, the embed advancing its own
+ * playlist, a recovery reload, or an artist that only became known once the
+ * title arrived — a blocked one does not get to keep playing. `playAt` is what
+ * refuses it: it moves to the next song allowed to play, or stops and says
+ * everything here is blocked.
+ *
+ * Cheap enough to call on every title patch: with nothing blocked it is one
+ * length check (see `isBlockedTrack`).
+ */
+export function refuseIfBlocked(at?: number): void {
+  const s = usePlayer.getState();
+  // NOT WHILE NOTHING IS PLAYING. A song cued but never started — a page opened
+  // and left alone — must stay cued: `playAt` PLAYS, and a page that began
+  // playing by itself because the cued song happened to be blocked would be a
+  // worse bug than the one this fixes. `toggle` refuses it when they do press
+  // play.
+  if (!s.playing && s.intent !== 'play') return;
+  const i = at ?? s.index;
+  const cur = s.tracks[i];
+  if (cur && isBlockedTrack(cur, s.blockedSongs, s.blockedArtists)) s.playAt(i);
+}
+
 /** Resolves titles for the current list, patching tracks as batches land. */
 function hydrateTitles(ids: string[], listId: string | null): void {
   metaAbort?.abort();
@@ -551,6 +590,8 @@ function hydrateTitles(ids: string[], listId: string | null): void {
       };
       if (listTitle && !state.listTitle) patch.listTitle = listTitle;
       state.set(patch);
+      // The credit may have just arrived — and it may name a blocked artist.
+      refuseIfBlocked();
     },
     metaAbort.signal,
   );
@@ -577,6 +618,8 @@ function adoptVideoData(player: YT.Player): void {
       t.id === data.video_id ? { ...t, title: data.title, artist } : t,
     ),
   });
+  // Same again: this is often the first time we know who is singing.
+  refuseIfBlocked();
 }
 
 // ── player lifecycle ────────────────────────────────────────────────────────
@@ -1080,6 +1123,16 @@ function onStateChange(player: YT.Player, state: number): void {
     applyRate(player);
     captureCapabilities(player);
     s.set({ playing: true, buffering: false, duration: player.getDuration() || 0, status: 'ready' });
+    /**
+     * SOUND IS THE LAST PLACE TO CATCH A BLOCKED SONG, and it catches every
+     * route: a link opened straight to it, the embed advancing its own
+     * playlist, a reload after a dropped stream. Matched on the video actually
+     * sounding rather than `index`, which for a playlist the embed advanced by
+     * itself has not caught up yet — skipping on `index` alone would skip the
+     * song AFTER the blocked one.
+     */
+    const sounding = player.getVideoData?.()?.video_id;
+    refuseIfBlocked(sounding ? s.tracks.findIndex((t) => t.id === sounding) : undefined);
     prewarmNext(); // this song is away; get the next one ready behind it
 
     // "Recently played" is NOT written here — see the history subscription in

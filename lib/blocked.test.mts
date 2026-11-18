@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isBlockedTrack, nextAllowedIndex, withoutBlocked, artistKey } from './blocked.ts';
+import { blockReason, isBlockedTrack, nextAllowedIndex, withoutBlocked, artistKey } from './blocked.ts';
 
 const song = (id: string, title = 'Song', artist = '') => ({ id, title, artist });
 
@@ -77,4 +77,106 @@ test('nextAllowedIndex gives up when everything is blocked', () => {
 
 test('nextAllowedIndex on an empty queue is null', () => {
   assert.equal(nextAllowedIndex([], 0, [], []), null);
+});
+
+
+/**
+ * WHY a track is blocked, which decides what the listener is offered. Getting
+ * this wrong means offering "unblock this song" for a song held back by its
+ * artist — a button that leaves the row exactly as grey as it was.
+ */
+test('blockReason: the song itself', () => {
+  assert.deepEqual(blockReason(song('a1'), [song('a1')], []), { song: true, artists: [] });
+});
+
+test('blockReason: the artist, not the song', () => {
+  assert.deepEqual(
+    blockReason({ id: 'a1', artist: 'Arijit Singh' }, [], ['Arijit Singh']),
+    { song: false, artists: ['Arijit Singh'] },
+  );
+});
+
+test('blockReason: both at once', () => {
+  assert.deepEqual(
+    blockReason({ id: 'a1', artist: 'Arijit Singh' }, [song('a1')], ['Arijit Singh']),
+    { song: true, artists: ['Arijit Singh'] },
+  );
+});
+
+test('blockReason: only the blocked half of a two-artist credit', () => {
+  assert.deepEqual(
+    blockReason({ id: 'a1', artist: 'Pritam, Arijit Singh' }, [], ['Arijit Singh']),
+    { song: false, artists: ['Arijit Singh'] },
+  );
+});
+
+test('blockReason: both halves when both are blocked', () => {
+  assert.deepEqual(
+    blockReason({ id: 'a1', artist: 'Pritam, Arijit Singh' }, [], ['Pritam', 'Arijit Singh']),
+    { song: false, artists: ['Pritam', 'Arijit Singh'] },
+  );
+});
+
+test('blockReason: nothing in the way', () => {
+  assert.deepEqual(blockReason({ id: 'a1', artist: 'X' }, [], ['Y']), { song: false, artists: [] });
+});
+
+// The name comes back as the listener BLOCKED it, not as the credit spells it,
+// because that is the spelling shown in the library's Blocked list.
+test('blockReason: matched case-insensitively, reported as blocked', () => {
+  assert.deepEqual(
+    blockReason({ id: 'a1', artist: 'ARIJIT SINGH' }, [], ['Arijit Singh']),
+    { song: false, artists: ['Arijit Singh'] },
+  );
+});
+
+test('blockReason: a track with no id is never the blocked SONG', () => {
+  assert.deepEqual(blockReason({ artist: 'X' }, [song('a1')], []), { song: false, artists: [] });
+});
+
+test('blockReason: a track with no artist has no blocked artists', () => {
+  assert.deepEqual(blockReason({ id: 'a1' }, [], ['X']), { song: false, artists: [] });
+});
+
+// A credit that names the same artist twice must not offer to unblock them
+// twice, which would read as two different people.
+test('blockReason: a repeated credit names the artist once', () => {
+  assert.deepEqual(
+    blockReason({ id: 'a1', artist: 'Pritam, Pritam' }, [], ['Pritam']),
+    { song: false, artists: ['Pritam'] },
+  );
+});
+
+/**
+ * COLLABORATIONS ARE THE LOOPHOLE. A blocked artist turns up as a guest on
+ * someone else's song, and the credit spells it a different way every time.
+ * Every one of these is the blocked artist, so every one of them is blocked.
+ */
+test('a blocked artist is blocked on every form of a shared credit', () => {
+  const a = ['Pritam'];
+  for (const credit of [
+    'Arijit Singh, Pritam',
+    'Pritam, Arijit Singh',
+    'Pritam & Shreya Ghoshal',
+    'Arijit Singh; Pritam',
+    'Arijit Singh x Pritam',
+    'Arijit Singh feat. Pritam',
+    'Arijit Singh feat Pritam',
+    'Arijit Singh ft. Pritam',
+    'Arijit Singh FT Pritam',
+    '  pritam  ',
+    'Pritam, Arijit Singh, Shreya Ghoshal',
+  ]) {
+    assert.equal(isBlockedTrack({ id: 'x', artist: credit }, [], a), true, credit);
+  }
+});
+
+test('a queue of collaborations with a blocked guest has nothing to play', () => {
+  const q = [
+    { id: 'a', artist: 'Arijit Singh feat. Pritam' },
+    { id: 'b', artist: 'Pritam & Shreya Ghoshal' },
+    { id: 'c', artist: 'Pritam' },
+  ];
+  assert.equal(nextAllowedIndex(q, 0, [], ['Pritam']), null);
+  assert.deepEqual(withoutBlocked(q, [], ['Pritam']), []);
 });

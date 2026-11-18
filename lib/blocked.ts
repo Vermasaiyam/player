@@ -64,6 +64,25 @@ export function isBlockedTrack(
 }
 
 /**
+ * WHAT is keeping this track out — the song itself, the artists, or neither.
+ *
+ * The listener has to be told which, because "unblock this song" does nothing
+ * for a song held back by its artist, and a button that leaves the row exactly
+ * as grey as it was is worse than no button at all. Artist names come back in
+ * the spelling they were BLOCKED in, which is the one shown in the library.
+ */
+export function blockReason(
+  track: Matchable,
+  blockedSongs: readonly BlockedSong[],
+  blockedArtists: readonly string[],
+): { song: boolean; artists: string[] } {
+  const song = Boolean(track.id) && blockedSongs.some((b) => b.id === track.id);
+  const keys = new Set(creditKeys(track.artist));
+  const artists = blockedArtists.filter((name) => keys.has(artistKey(name)));
+  return { song, artists };
+}
+
+/**
  * The next index in [tracks] that is allowed to play, starting after [from] and
  * wrapping once. Null when every single one is blocked.
  *

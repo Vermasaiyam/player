@@ -8,6 +8,7 @@ import { readPlayLog } from '@/lib/playLog';
 import { RECAP_MIN_SONGS } from '@/lib/insights';
 import { Heart, List, More, Pause, Play, Plus, Share, Shuffle } from '@/components/icons';
 import MenuPanel from '@/components/MenuPanel';
+import BlockedGate from '@/components/BlockedGate';
 import { RowMenu } from '@/components/TasteShelf';
 import { labelled } from '@/lib/labelled';
 import { isLikedSong, songArt, songTrack } from '@/lib/ownLists';
@@ -483,6 +484,7 @@ export function PanelSongRow({
 
   return (
     <li className="group relative">
+      <BlockedGate track={track} onAllowed={onPlay}>
       <button
         type="button"
         onClick={onPlay}
@@ -519,6 +521,7 @@ export function PanelSongRow({
           )}
         </span>
       </button>
+      </BlockedGate>
 
       <button
         ref={menuBtn}
@@ -623,6 +626,7 @@ function SongCard({
       HTML and does not reliably fire.
     */
     <div className="group relative w-32 shrink-0">
+    <BlockedGate track={songTrack(song)} onAllowed={() => openSong({ ...songTrack(song), list: '' })}>
     <button
       type="button"
       // The playing song toggles play/pause; any other starts from here (which
@@ -659,6 +663,7 @@ function SongCard({
       </span>
       {song.a && <span className="block truncate text-[0.6875rem] text-cream-600">{song.a}</span>}
     </button>
+    </BlockedGate>
 
     {/*
       The full 3-dot menu (add to queue / like / add to playlist / share) —

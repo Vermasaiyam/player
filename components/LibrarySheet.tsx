@@ -17,6 +17,7 @@ import Sheet from '@/components/Sheet';
 import SongSearch from '@/components/SongSearch';
 import { RowMenu } from '@/components/TasteShelf';
 import Stats from '@/components/Stats';
+import BlockedGate from '@/components/BlockedGate';
 import Connectors from '@/components/Connectors';
 import ArtistRow from '@/components/ArtistRow';
 import TasteShelf from '@/components/TasteShelf';
@@ -657,10 +658,11 @@ function SongRow({
         active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'
       }`}
     >
+      <BlockedGate track={songTrack(song)} onAllowed={onPlay} className="min-w-0 flex-1">
       <button
         type="button"
         onClick={() => (active && onToggle ? onToggle() : onPlay())}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        className="flex min-w-0 w-full flex-1 items-center gap-3 text-left"
       >
         <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -680,6 +682,7 @@ function SongRow({
           )}
         </span>
       </button>
+      </BlockedGate>
       <button
         type="button"
         onClick={onToggleLike}

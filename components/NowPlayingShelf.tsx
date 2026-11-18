@@ -2,6 +2,7 @@
 
 import { usePlayer } from '@/store/player';
 import Artwork from '@/components/Artwork';
+import BlockedGate from '@/components/BlockedGate';
 import { List, Pause, Play } from '@/components/icons';
 import { labelled } from '@/lib/labelled';
 import { SHOWN, windowStart } from '@/lib/nowPlayingWindow';
@@ -91,6 +92,7 @@ export default function NowPlayingShelf({
             const active = at === index;
             return (
               <li key={`${t.id}-${at}`}>
+                <BlockedGate track={t} onAllowed={() => playAt(at)}>
                 <button
                   type="button"
                   onClick={() => playAt(at)}
@@ -135,6 +137,7 @@ export default function NowPlayingShelf({
                     )}
                   </span>
                 </button>
+                </BlockedGate>
               </li>
             );
           })}

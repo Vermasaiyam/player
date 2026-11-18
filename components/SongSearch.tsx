@@ -19,6 +19,7 @@ import { toast } from '@/lib/toast';
 import { trackQuery, searchYouTubeClient } from '@/lib/resolveClient';
 import type { SaavnSearchHit } from '@/lib/saavn';
 import type { Track } from '@/store/player';
+import BlockedGate from '@/components/BlockedGate';
 import { RowMenu } from '@/components/TasteShelf';
 
 /** A catalogue hit as a playable query-track (resolves JioSaavn-first on play). */
@@ -441,13 +442,21 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                       item.id !== '' && tracks[index]?.id === item.id ? 'bg-white/[0.08]' : ''
                     }`}
                   >
+                    <BlockedGate
+                      track={{ ...(item.id ? { id: item.id } : {}), title: item.title, ...(item.artist ? { artist: item.artist } : {}) }}
+                      onAllowed={() => {
+                        remember();
+                        openSong(item);
+                      }}
+                      className="min-w-0 flex-1"
+                    >
                     <button
                       type="button"
                       onClick={() => {
                         remember();
                         openSong(item);
                       }}
-                      className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                      className="flex w-full min-w-0 items-center gap-3 p-2 text-left"
                     >
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[0.6875rem] text-cream-200">
                         <Play />
@@ -459,6 +468,7 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                         </span>
                       </span>
                     </button>
+                    </BlockedGate>
                     {/* The full options on an app-song hit too — add to queue,
                         add to a playlist, share — like a song anywhere else. */}
                     <RowMenu
@@ -485,10 +495,11 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                 {saavn.map((h, i) => (
                   <Fragment key={`${h.title}-${i}`}>
                   <li className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]">
+                    <BlockedGate track={hitToTrack(h)} onAllowed={() => playHit(h)} className="min-w-0 flex-1">
                     <button
                       type="button"
                       onClick={() => playHit(h)}
-                      className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                      className="flex w-full min-w-0 items-center gap-3 p-2 text-left"
                     >
                       <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
                         {h.image && (
@@ -505,6 +516,7 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                         )}
                       </span>
                     </button>
+                    </BlockedGate>
                     {/* The full options on a catalogue hit — add to queue, add to
                         a playlist, share — like a song anywhere else. */}
                     <RowMenu track={hitToTrack(h)} />
@@ -531,13 +543,21 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                     key={c.id}
                     className="flex items-center gap-1 rounded-2xl transition hover:bg-white/[0.05]"
                   >
+                    <BlockedGate
+                      track={ytTrack(c)}
+                      onAllowed={() => {
+                        remember();
+                        void playTasteTracks([ytTrack(c)], 0, c.title);
+                      }}
+                      className="min-w-0 flex-1"
+                    >
                     <button
                       type="button"
                       onClick={() => {
                         remember();
                         void playTasteTracks([ytTrack(c)], 0, c.title);
                       }}
-                      className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
+                      className="flex w-full min-w-0 items-center gap-3 p-2 text-left"
                     >
                       <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -552,6 +572,7 @@ export default function SongSearch({ autoFocus = false }: { autoFocus?: boolean 
                         <span className="block truncate text-[0.8125rem] text-cream-50">{c.title}</span>
                       </span>
                     </button>
+                    </BlockedGate>
                     <RowMenu track={ytTrack(c)} />
                   </li>
                 ))}

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { noteSongStarted } from '@/lib/audioAd';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { recordOurs } from '@/lib/diagnostics';
-import { artistKey, isBlockedTrack, nextAllowedIndex, type BlockedSong } from '@/lib/blocked';
+import { artistKey, blockReason, isBlockedTrack, nextAllowedIndex, type BlockedSong } from '@/lib/blocked';
 import type { AdItem } from '@/lib/adsConfig';
 import type { Account } from '@/lib/auth';
 import type { PlayEvent } from '@/lib/insights';
@@ -499,6 +499,8 @@ type Actions = {
   toggleLikeSong: (track: Track) => boolean;
   blockSong: (track: Track) => void;
   unblockSong: (id: string) => void;
+  /** Lift whatever is keeping this track out — the song, its artists, or both. */
+  allowAgain: (track: { id?: string; artist?: string }) => { song: boolean; artists: string[] };
   blockArtist: (name: string) => void;
   unblockArtist: (name: string) => void;
   clearBlocked: () => void;
@@ -638,6 +640,29 @@ const holdWritesUntilHydrated = createJSONStorage(() => ({
 // The sleep-timer handle — module scope, not state (a raw timeout id).
 let sleepHandle: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * A BLOCK TAKES EFFECT AT ONCE, WHEREVER IT WAS MADE.
+ *
+ * Blocking the artist of the song playing — from a row in search, from the
+ * player's menu, from anywhere that ever gains a block button — has to move
+ * off it, not wait for the song to end. One call from the two block actions
+ * covers every surface; a hand-written "and skip" at each button covers only
+ * the ones that remembered, which is how a blocked song kept playing.
+ *
+ * Paused is left alone on purpose: nothing is being heard, and `toggle` refuses
+ * to resume a blocked song — so blocking never starts audio nobody asked for.
+ */
+function leaveIfBlocked(get: () => State & Actions): void {
+  const { tracks, index, blockedSongs, blockedArtists, playing, intent, mode } = get();
+  const cur = tracks[index];
+  if (!cur || !isBlockedTrack(cur, blockedSongs, blockedArtists)) return;
+  if (!playing && intent !== 'play') return;
+  // In `yt` mode the embed owns what comes next and would simply play its own
+  // next video. Take the order back first, then move off this song.
+  if (mode === 'yt') get().detachQueue();
+  get().playAt(index);
+}
+
 export const usePlayer = create<State & Actions>()(
   persist(
     (set, get) => ({
@@ -738,7 +763,16 @@ export const usePlayer = create<State & Actions>()(
       continueBeyondQueue: () => false,
 
       toggle: () => {
-        const { player, playing, position } = get();
+        const { player, playing, position, tracks, index, blockedSongs, blockedArtists } = get();
+        /**
+         * A SONG BLOCKED WHILE IT SAT PAUSED MUST NOT COME BACK on the play
+         * button — here, on a media key, or from the OS media controls, none of
+         * which go near a list anyone can see. `playAt` refuses it and moves to
+         * something that can play, or stops and says why.
+         */
+        if (!playing && tracks[index] && isBlockedTrack(tracks[index], blockedSongs, blockedArtists)) {
+          return void get().playAt(index);
+        }
         /**
          * No embed. Record the intent rather than swallowing the press: the
          * reconcile loop rebuilds a player that never arrived, and plays as soon
@@ -987,9 +1021,30 @@ export const usePlayer = create<State & Actions>()(
       },
 
       playAt: (index) => {
-        const { mode, player, tracks, playVirtual } = get();
+        const { mode, player, tracks, playVirtual, blockedSongs, blockedArtists } = get();
         if (index < 0 || index >= tracks.length) return;
         track('select_track', { index });
+
+        /**
+         * NEVER PLAY SOMETHING BLOCKED, in either mode. `playVirtual` carries
+         * the rule for a virtual queue, but a YouTube-playlist queue goes
+         * straight to `playVideoAt` below and used to skip the check entirely
+         * — measured on the live site: blocking a song and then clicking its
+         * own row played it, with the Blocked panel open beside it saying
+         * "these never play".
+         */
+        if (isBlockedTrack(tracks[index], blockedSongs, blockedArtists)) {
+          const allowed = nextAllowedIndex(tracks, index, blockedSongs, blockedArtists);
+          if (allowed === null) {
+            set({
+              playing: false,
+              intent: 'pause',
+              error: 'Everything here is blocked. Unblock something in Settings to play it.',
+            });
+            return;
+          }
+          if (allowed !== index) return void get().playAt(allowed);
+        }
 
         if (mode === 'virtual') return void playVirtual(index);
         if (!player) return;
@@ -1420,9 +1475,29 @@ export const usePlayer = create<State & Actions>()(
             { id, title: track.title ?? '', artist: track.artist ?? '' },
           ],
         });
+        leaveIfBlocked(get);
       },
       unblockSong: (id) =>
         set({ blockedSongs: get().blockedSongs.filter((b) => b.id !== id) }),
+      /**
+       * One confirmation has to be enough. Unblocking only the SONG leaves a
+       * song by a blocked artist exactly as unplayable as before, which reads
+       * as a button that did nothing — so this lifts everything holding the
+       * track back and reports what it lifted, for the undo.
+       */
+      allowAgain: (track) => {
+        const { blockedSongs, blockedArtists } = get();
+        const why = blockReason(track, blockedSongs, blockedArtists);
+        if (!why.song && !why.artists.length) return why;
+        const gone = new Set(why.artists.map(artistKey));
+        set({
+          blockedSongs: why.song
+            ? blockedSongs.filter((b) => b.id !== track.id)
+            : blockedSongs,
+          blockedArtists: blockedArtists.filter((n) => !gone.has(artistKey(n))),
+        });
+        return why;
+      },
       /** Stored as the listener saw it; matched lowercased (see lib/blocked.ts). */
       blockArtist: (name) => {
         const display = name.trim();
@@ -1430,6 +1505,7 @@ export const usePlayer = create<State & Actions>()(
         const key = artistKey(display);
         if (get().blockedArtists.some((a) => artistKey(a) === key)) return;
         set({ blockedArtists: [...get().blockedArtists, display] });
+        leaveIfBlocked(get);
       },
       unblockArtist: (name) => {
         const key = artistKey(name);
