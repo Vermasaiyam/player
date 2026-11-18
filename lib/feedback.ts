@@ -33,6 +33,15 @@ export type Feedback = {
   uid: string | null;
   /** Milliseconds since the epoch, from the server's clock, not the phone's. */
   at: number;
+  /**
+   * Set aside by an admin — dealt with, or not worth keeping in view.
+   *
+   * ARCHIVED, NOT CENSORED: nobody but an admin ever reads this collection, so
+   * hiding changes what the console shows and nothing else. It exists because
+   * an inbox you cannot clear is an inbox you stop opening, and the alternative
+   * — deleting everything you have read — throws away what people said.
+   */
+  hidden: boolean;
 };
 
 /** Long enough for a paragraph, short enough that nobody pastes a novel. */
@@ -173,9 +182,53 @@ export async function fetchFeedback(max = 50): Promise<Feedback[]> {
         uid: typeof data.uid === 'string' ? data.uid : null,
         // A document written a moment ago has no server timestamp yet.
         at: typeof at?.toMillis === 'function' ? at.toMillis() : 0,
+        hidden: data.hidden === true,
       };
     });
   } catch {
     return [];
   }
+}
+
+/**
+ * Hide a review, or bring it back. Admin-only, enforced by `firestore.rules` —
+ * which also refuses an update that touches anything BUT this flag, so no
+ * mistake here can rewrite what somebody wrote.
+ *
+ * Returns false rather than throwing: the caller is a button, and a button
+ * that explodes is worse than one that says it did not work.
+ */
+export async function hideFeedback(id: string, hidden: boolean): Promise<boolean> {
+  if (!firebaseEnabled || !id) return false;
+  try {
+    const { mod, db } = await firestore();
+    await mod.updateDoc(mod.doc(db, 'feedback', id), { hidden });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Delete a review for good. There is no undo — the caller asks first. */
+export async function deleteFeedback(id: string): Promise<boolean> {
+  if (!firebaseEnabled || !id) return false;
+  try {
+    const { mod, db } = await firestore();
+    await mod.deleteDoc(mod.doc(db, 'feedback', id));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One review as plain text, for the clipboard. */
+export function feedbackText(f: Feedback): string {
+  return [
+    `${f.rating ? `${'★'.repeat(f.rating)} (${f.rating}/5)` : 'no rating'} · ${
+      f.at ? new Date(f.at).toISOString() : 'just now'
+    }`,
+    `from: ${f.name ?? 'not signed in'}${f.email ? ` <${f.email}>` : ''}`,
+    '',
+    f.message,
+  ].join('\n');
 }

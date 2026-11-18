@@ -73,7 +73,24 @@ service cloud.firestore {
      */
     match /feedback/{id} {
       allow read: if isAdmin();
-      allow update, delete: if false;
+      /**
+       * AN ADMIN MAY HIDE A REVIEW, AND MAY DELETE IT — BUT MAY NEVER EDIT ONE.
+       *
+       * `hidden` is the only field an update may touch, and it must be a bool.
+       * Everything a person actually wrote — the message, the rating, who they
+       * are — is frozen by the rule itself, so no console, no script and no
+       * compromised admin session can quietly rewrite what somebody said and
+       * leave it looking original. Hiding is reversible; deleting is the
+       * permanent one, and it is the only way for anything here to go away.
+       *
+       * `diff().affectedKeys()` is what makes that true at the database rather
+       * than in a form: a client that sends message + hidden together is
+       * refused outright instead of having the extra field ignored.
+       */
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
+        && request.resource.data.hidden is bool;
+      allow delete: if isAdmin();
       allow create: if
         request.resource.data.keys().hasOnly(['message', 'rating', 'uid', 'name', 'email', 'at'])
         && request.resource.data.message is string
@@ -111,7 +128,18 @@ service cloud.firestore {
      */
     match /errors/{id} {
       allow read: if isAdmin();
-      allow update, delete: if false;
+      /**
+       * Deletable by an admin — a console nobody can clear is a console nobody
+       * reads — but never editable. `update` stays false, and that is load
+       * bearing: the exactly-once guarantee below is "the id is derived from
+       * the report, and a second write of the same id arrives as an update,
+       * which is refused". Allowing an admin update would not break that for
+       * the public (they are not admins), but a report that can be edited is
+       * evidence that can be altered, and this collection exists to be
+       * evidence. Clearing one is honest; rewriting one is not.
+       */
+      allow update: if false;
+      allow delete: if isAdmin();
       /**
        * `update` and `delete` stay false above, and that is what makes a
        * listener-pressed report EXACTLY ONCE: its document id is derived from

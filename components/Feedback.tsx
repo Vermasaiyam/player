@@ -2,8 +2,24 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { MAX_MESSAGE, fetchFeedback, isAdmin, sendFeedback, type Feedback } from '@/lib/feedback';
-import { fetchErrors, type ErrorRecord } from '@/lib/errors';
+import {
+  MAX_MESSAGE,
+  deleteFeedback,
+  feedbackText,
+  fetchFeedback,
+  hideFeedback,
+  isAdmin,
+  sendFeedback,
+  type Feedback,
+} from '@/lib/feedback';
+import {
+  deleteError,
+  errorText,
+  fetchErrors,
+  reportGroup,
+  type ErrorRecord,
+  type ReportGroup,
+} from '@/lib/errors';
 import { firebaseEnabled, track as logEvent } from '@/lib/firebase';
 import { markReviewDone } from '@/lib/reviewPrompt';
 import { toast } from '@/lib/toast';
@@ -203,6 +219,60 @@ function Aside() {
 }
 
 /**
+ * Put text on the clipboard and say so.
+ *
+ * `navigator.clipboard` is refused outside a secure context and in a few
+ * browsers, so the old `execCommand` path stays as the fallback — this is a
+ * console someone uses to paste a report to whoever can fix it, and silently
+ * copying nothing would be worse than not offering it.
+ */
+async function copyText(text: string, what: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(`${what} copied`);
+    return;
+  } catch {
+    /* fall through */
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    toast(`${what} copied`);
+  } catch {
+    toast('Could not copy that', 'bad');
+  }
+}
+
+/** The small square actions on a row — same size and spacing in both panels. */
+function RowButton({
+  onClick,
+  children,
+  danger = false,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-lg px-2 py-1 text-[0.6875rem] transition hover:bg-white/[0.08] ${
+        danger ? 'text-[#e58b8b]' : 'text-cream-400 hover:text-cream-100'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
  * The admin's half: everything people have sent, newest first.
  *
  * Loaded once, on demand, and never live-subscribed — a listener count is not
@@ -211,6 +281,8 @@ function Aside() {
 function Inbox() {
   const [items, setItems] = useState<Feedback[] | null>(null);
   const [reloading, setReloading] = useState(false);
+  // Hidden ones are OUT OF THE WAY, not gone — one toggle brings them back.
+  const [showHidden, setShowHidden] = useState(false);
 
   const load = async () => {
     setReloading(true);
@@ -222,6 +294,29 @@ function Inbox() {
     void load();
   }, []);
 
+  const shown = (items ?? []).filter((i) => showHidden || !i.hidden);
+  const hiddenCount = (items ?? []).filter((i) => i.hidden).length;
+
+  /**
+   * The list is updated in place rather than re-fetched: a reload would drop
+   * whoever was reading mid-list back to the top, and a read of fifty
+   * documents to learn one boolean is a read nobody needed.
+   */
+  const setHidden = async (item: Feedback, hidden: boolean) => {
+    if (!(await hideFeedback(item.id, hidden))) return void toast('Could not change that', 'bad');
+    setItems((prev) => (prev ?? []).map((i) => (i.id === item.id ? { ...i, hidden } : i)));
+  };
+
+  const remove = async (item: Feedback) => {
+    // Deleting is the one that cannot be taken back, so it asks — and it says
+    // WHAT is about to go, because "Delete?" on the wrong row is the mistake.
+    const first = item.message.slice(0, 60);
+    if (!window.confirm(`Delete this review for good?\n\n"${first}${item.message.length > 60 ? '…' : ''}"`)) return;
+    if (!(await deleteFeedback(item.id))) return void toast('Could not delete that', 'bad');
+    setItems((prev) => (prev ?? []).filter((i) => i.id !== item.id));
+    toast('Review deleted');
+  };
+
   return (
     <aside aria-labelledby="inbox-heading">
       <div className="flex items-center justify-between gap-3">
@@ -229,28 +324,46 @@ function Inbox() {
           id="inbox-heading"
           className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-gold-400/80"
         >
-          Inbox{items?.length ? ` · ${items.length}` : ''}
+          Inbox{shown.length ? ` · ${shown.length}` : ''}
         </h3>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="pill !py-1.5 !text-[0.6875rem]"
-          disabled={reloading}
-        >
-          {reloading ? 'Loading…' : 'Refresh'}
-        </button>
+        <div className="flex items-center gap-1">
+          {hiddenCount > 0 && (
+            <RowButton onClick={() => setShowHidden((v) => !v)}>
+              {showHidden ? 'Hide archived' : `Show hidden · ${hiddenCount}`}
+            </RowButton>
+          )}
+          {shown.length > 0 && (
+            <RowButton
+              onClick={() =>
+                void copyText(shown.map(feedbackText).join('\n\n———\n\n'), `${shown.length} reviews`)
+              }
+            >
+              Copy all
+            </RowButton>
+          )}
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="pill !py-1.5 !text-[0.6875rem]"
+            disabled={reloading}
+          >
+            {reloading ? 'Loading…' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       {items === null ? (
         <p className="mt-3 text-[0.78125rem] text-cream-600">Loading…</p>
-      ) : items.length === 0 ? (
+      ) : shown.length === 0 ? (
         <p className="mt-3 text-[0.78125rem] leading-relaxed text-cream-600">
-          Nothing yet. Anything anyone sends lands here.
+          {hiddenCount > 0
+            ? 'Everything here has been dealt with. Show hidden to read them again.'
+            : 'Nothing yet. Anything anyone sends lands here.'}
         </p>
       ) : (
         <ul className="mt-3 max-h-[26rem] space-y-2 overflow-y-auto pr-1">
-          {items.map((item) => (
-            <li key={item.id} className="glass rounded-2xl px-3.5 py-3">
+          {shown.map((item) => (
+            <li key={item.id} className={`glass rounded-2xl px-3.5 py-3 ${item.hidden ? 'opacity-50' : ''}`}>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[0.6875rem] text-cream-600">
                 <span className="text-cream-300">{item.name ?? 'Someone not signed in'}</span>
                 {item.rating !== null && <span className="text-gold-400">{'★'.repeat(item.rating)}</span>}
@@ -269,6 +382,15 @@ function Inbox() {
                   {item.email}
                 </a>
               )}
+              <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-white/[0.06] pt-2">
+                <RowButton onClick={() => void copyText(feedbackText(item), 'Review')}>Copy</RowButton>
+                <RowButton onClick={() => void setHidden(item, !item.hidden)}>
+                  {item.hidden ? 'Unhide' : 'Hide'}
+                </RowButton>
+                <RowButton danger onClick={() => void remove(item)}>
+                  Delete
+                </RowButton>
+              </div>
             </li>
           ))}
         </ul>
@@ -282,9 +404,22 @@ function Inbox() {
  * website's crash log (see lib/errors). Each row opens to the stack and the
  * playback trace that led there. Loaded on demand, like the inbox.
  */
+const GROUPS: { id: ReportGroup | 'all'; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'song', label: 'Song' },
+  { id: 'app', label: 'App' },
+  { id: 'crash', label: 'Crashes' },
+];
+
 function Errors() {
   const [items, setItems] = useState<ErrorRecord[] | null>(null);
   const [reloading, setReloading] = useState(false);
+  /**
+   * One collection, three different jobs: a song someone reported, the app
+   * someone reported, and a crash nobody pressed anything for. They are acted
+   * on by different people on different days, so they are read apart.
+   */
+  const [group, setGroup] = useState<ReportGroup | 'all'>('all');
 
   const load = async () => {
     setReloading(true);
@@ -296,6 +431,15 @@ function Errors() {
     void load();
   }, []);
 
+  const shown = (items ?? []).filter((i) => group === 'all' || reportGroup(i) === group);
+
+  const remove = async (item: ErrorRecord) => {
+    if (!window.confirm(`Delete this report for good?\n\n${item.message.slice(0, 80) || item.kind}`)) return;
+    if (!(await deleteError(item.id))) return void toast('Could not delete that', 'bad');
+    setItems((prev) => (prev ?? []).filter((i) => i.id !== item.id));
+    toast('Report deleted');
+  };
+
   return (
     <aside aria-labelledby="errors-heading">
       <div className="flex items-center justify-between gap-3">
@@ -303,30 +447,65 @@ function Errors() {
           id="errors-heading"
           className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-gold-400/80"
         >
-          Errors{items?.length ? ` · ${items.length}` : ''}
+          Reports{shown.length ? ` · ${shown.length}` : ''}
         </h3>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="pill !py-1.5 !text-[0.6875rem]"
-          disabled={reloading}
-        >
-          {reloading ? 'Loading…' : 'Refresh'}
-        </button>
+        <div className="flex items-center gap-1">
+          {shown.length > 0 && (
+            <RowButton
+              onClick={() =>
+                void copyText(shown.map(errorText).join('\n\n———\n\n'), `${shown.length} reports`)
+              }
+            >
+              Copy all
+            </RowButton>
+          )}
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="pill !py-1.5 !text-[0.6875rem]"
+            disabled={reloading}
+          >
+            {reloading ? 'Loading…' : 'Refresh'}
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-2 flex flex-wrap gap-1">
+        {GROUPS.map((g) => {
+          const n = g.id === 'all' ? (items ?? []).length : (items ?? []).filter((i) => reportGroup(i) === g.id).length;
+          return (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => setGroup(g.id)}
+              aria-pressed={group === g.id}
+              className={`rounded-lg px-2 py-1 text-[0.6875rem] transition ${
+                group === g.id ? 'bg-white/[0.10] text-cream-50' : 'text-cream-500 hover:bg-white/[0.06]'
+              }`}
+            >
+              {g.label}
+              {n > 0 && <span className="ml-1 text-cream-600">{n}</span>}
+            </button>
+          );
+        })}
       </div>
 
       {items === null ? (
         <p className="mt-3 text-[0.78125rem] text-cream-600">Loading…</p>
-      ) : items.length === 0 ? (
+      ) : shown.length === 0 ? (
         <p className="mt-3 text-[0.78125rem] leading-relaxed text-cream-600">
           Nothing has broken for anyone. Any page error lands here with its trace.
         </p>
       ) : (
         <ul className="mt-3 max-h-[26rem] space-y-2 overflow-y-auto pr-1">
-          {items.map((item) => (
+          {shown.map((item) => (
             <li key={item.id} className="glass rounded-2xl px-3.5 py-3">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[0.6875rem] text-cream-600">
-                <span className="text-gold-400">{item.kind}</span>
+                <span className="text-gold-400">
+                  {reportGroup(item)}
+                  {item.issue ? ` · ${item.issue}` : ''}
+                </span>
+                {item.song && <span className="text-cream-300">{item.song}</span>}
                 <span className="text-cream-300">{item.url}</span>
                 <span>{item.deploy}</span>
                 <span>{item.at ? new Date(item.at).toLocaleString() : 'just now'}</span>
@@ -345,6 +524,12 @@ function Errors() {
                 </pre>
                 <p className="mt-1.5 break-words">{item.ua}</p>
               </details>
+              <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-white/[0.06] pt-2">
+                <RowButton onClick={() => void copyText(errorText(item), 'Report')}>Copy</RowButton>
+                <RowButton danger onClick={() => void remove(item)}>
+                  Delete
+                </RowButton>
+              </div>
             </li>
           ))}
         </ul>

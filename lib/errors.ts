@@ -186,3 +186,24 @@ export async function fetchErrors(max = 50): Promise<ErrorRecord[]> {
     return [];
   }
 }
+
+/**
+ * Delete one report. Admin-only, enforced by `firestore.rules`.
+ *
+ * Deleting is the ONLY thing an admin may do to a report: the rules keep
+ * `update` shut even for them, because a report that can be edited is evidence
+ * that can be altered, and this collection exists to be evidence. Clearing one
+ * is honest; rewriting one is not.
+ */
+export async function deleteError(id: string): Promise<boolean> {
+  if (!firebaseEnabled || !id) return false;
+  try {
+    const { mod, db } = await firestore();
+    await mod.deleteDoc(mod.doc(db, 'errors', id));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export { errorText, reportGroup, type ReportGroup } from '@/lib/errorReport';
