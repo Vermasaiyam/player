@@ -356,7 +356,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
              'enabled', 'defaultLink', 'utmCampaign', 'house', 'banner',
              'popup', 'corner', 'listCard', 'playerStrip', 'searchEmpty',
-             'announce', 'audio'
+             'reels', 'announce', 'audio'
            ])
         && request.resource.data.enabled is bool
         && request.resource.data.defaultLink is string
@@ -378,6 +378,13 @@ service cloud.firestore {
         && adsSection(request.resource.data.listCard)
         && adsSection(request.resource.data.playerStrip)
         && adsSection(request.resource.data.searchEmpty)
+        // The full-screen feed: a section like any other, plus a name. The
+        // name is a tab label on the phone, so it is length-capped here as
+        // well as in both clients.
+        && adsSection(request.resource.data.reels)
+        && (!('label' in request.resource.data.reels.keys())
+            || (request.resource.data.reels.label is string
+                && request.resource.data.reels.label.size() <= 300))
         && adsSection(request.resource.data.announce)
         // The spot between songs is a section like the others now: it holds a
         // LIST of audio creatives, each with its own sound file, which the

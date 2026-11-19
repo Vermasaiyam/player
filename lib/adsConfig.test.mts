@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  adLink, audioAdDue, audioCreatives, creativesFor, emptyAdsConfig, hasWords, HOUSE_AD_IDS, HOUSE_ADS,
+  adLink, audioAdDue, audioCreatives, creativesFor, DEFAULT_REELS_LABEL, emptyAdsConfig, hasWords,
+  HOUSE_AD_IDS, HOUSE_ADS,
   parseAdItem, parseAdsConfig, placementMatches, popupAllowed, safeLink,
 } from './adsConfig.ts';
 
@@ -304,4 +305,81 @@ test('a document from before this folds its single clip in as one spot', () => {
 test('the sound file survives a parse', () => {
   const item = parseAdItem({ kind: 'builtin', title: 'A', clipUrl: 'https://x.test/a.mp3' })!;
   assert.equal(item.clipUrl, 'https://x.test/a.mp3');
+});
+
+/**
+ * THE SPOTLIGHT FEED. A format that gets a whole page has to be impossible to
+ * turn on by accident, and impossible to open empty: those are the two ways a
+ * full-screen ad goes wrong, and both are decided here rather than in the UI.
+ */
+test('the feed is off, unnamed and empty by default', () => {
+  const cfg = parseAdsConfig({ enabled: true });
+  assert.equal(cfg.reels.enabled, false);
+  assert.equal(cfg.reels.label, DEFAULT_REELS_LABEL);
+  assert.equal(cfg.reels.startMuted, true);
+  assert.deepEqual(creativesFor(cfg, 'reels'), []);
+});
+
+test('a reel needs a real file — house cards are never a feed', () => {
+  const cfg = parseAdsConfig({
+    enabled: true,
+    reels: {
+      enabled: true,
+      items: [
+        { kind: 'builtin', title: 'Words only' },
+        { kind: 'video', url: 'https://res.cloudinary.com/demo/video/upload/dog.mp4', title: 'A reel' },
+        { kind: 'image', url: 'javascript:alert(1)', title: 'Nope' },
+      ],
+    },
+  });
+  const items = creativesFor(cfg, 'reels');
+  assert.equal(items.length, 1, 'the builtin and the bad url are both out');
+  assert.equal(items[0].title, 'A reel');
+});
+
+test('the feed obeys the platform switch and the master switch', () => {
+  const doc = {
+    enabled: true,
+    reels: {
+      enabled: true,
+      web: false,
+      items: [{ kind: 'image', url: 'https://x.test/a.jpg' }],
+    },
+  };
+  assert.deepEqual(creativesFor(parseAdsConfig(doc), 'reels'), [],
+    'app-only means nothing on the website');
+  assert.equal(
+    creativesFor(parseAdsConfig({ ...doc, reels: { ...doc.reels, web: true } }), 'reels').length,
+    1,
+  );
+  assert.deepEqual(
+    creativesFor(parseAdsConfig({ ...doc, enabled: false, reels: { ...doc.reels, web: true } }), 'reels'),
+    [],
+    'the master switch still wins',
+  );
+});
+
+test('a blank or missing name falls back, a real one is kept', () => {
+  assert.equal(parseAdsConfig({ reels: { label: '   ' } }).reels.label, DEFAULT_REELS_LABEL);
+  assert.equal(parseAdsConfig({ reels: { label: ' Nazara ' } }).reels.label, 'Nazara');
+});
+
+test('a reel carries its own link, and may carry none', () => {
+  const cfg = parseAdsConfig({
+    enabled: true,
+    defaultLink: 'https://nirmaan.ai',
+    reels: {
+      enabled: true,
+      items: [
+        { kind: 'video', url: 'https://x.test/a.mp4', link: 'https://example.test/a' },
+        { kind: 'video', url: 'https://x.test/b.mp4', noLink: true },
+        { kind: 'video', url: 'https://x.test/c.mp4' },
+      ],
+    },
+  });
+  const [own, none, fallback] = creativesFor(cfg, 'reels');
+  assert.match(adLink(cfg, own, 'reels'), /^https:\/\/example\.test\/a\?/);
+  assert.equal(adLink(cfg, none, 'reels'), '', 'a poster opens nothing');
+  assert.match(adLink(cfg, fallback, 'reels'), /^https:\/\/nirmaan\.ai\/?\?/);
+  assert.match(adLink(cfg, own, 'reels'), /utm_medium=reels/);
 });

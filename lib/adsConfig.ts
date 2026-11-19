@@ -119,6 +119,30 @@ export type SlotConfig = {
   items: AdItem[];
 };
 
+/**
+ * A FULL-SCREEN VERTICAL FEED — its own page here, its own tab in the app.
+ * The format every other one is not: the visitor goes TO it rather than
+ * meeting it between songs, so a creative gets the whole viewport and may have
+ * sound once they ask for it.
+ *
+ * Each entry is an ordinary AdItem: `kind` picks video or image, `url` is the
+ * file (Cloudinary, or anywhere https), `title`/`subtitle` are the words over
+ * it, `link`/`cta` make it tappable. Twin of the app's ReelsConfig.
+ */
+export type ReelsConfig = {
+  enabled: boolean;
+  app: boolean;
+  web: boolean;
+  /** What the page and its link are called. */
+  label: string;
+  /** Sound off until asked for — and browsers will not autoplay with it on. */
+  startMuted: boolean;
+  items: AdItem[];
+};
+
+/** The feed's name when the document does not give one. */
+export const DEFAULT_REELS_LABEL = 'Spotlight';
+
 /** The website's dismissible top announcement bar. */
 export type AnnounceConfig = {
   enabled: boolean;
@@ -187,6 +211,8 @@ export type AdsConfig = {
   listCard: ListCardConfig;
   playerStrip: SlotConfig;
   searchEmpty: SlotConfig;
+  /** The full-screen vertical feed — a page of its own, see ReelsConfig. */
+  reels: ReelsConfig;
   announce: AnnounceConfig;
   audio: AudioAdConfig;
 };
@@ -291,6 +317,10 @@ export function emptyAdsConfig(): AdsConfig {
     listCard: { enabled: false, app: true, web: true, appScreens: [], webPages: [], everyRows: 6, items: [] },
     playerStrip: { enabled: false, app: true, web: true, items: [] },
     searchEmpty: { enabled: false, app: true, web: true, items: [] },
+    reels: {
+      enabled: false, app: true, web: true,
+      label: DEFAULT_REELS_LABEL, startMuted: true, items: [],
+    },
     announce: { enabled: false, app: false, web: true, items: [] },
     audio: {
       enabled: false, app: true, web: true, everySongs: 0, everyMinutes: 0, minGapMinutes: 15,
@@ -413,6 +443,7 @@ export function parseAdsConfig(raw: unknown): AdsConfig {
   const listCard = (o.listCard ?? {}) as Record<string, unknown>;
   const playerStrip = (o.playerStrip ?? {}) as Record<string, unknown>;
   const searchEmpty = (o.searchEmpty ?? {}) as Record<string, unknown>;
+  const reels = (o.reels ?? {}) as Record<string, unknown>;
   const announce = (o.announce ?? {}) as Record<string, unknown>;
   const audio = (o.audio ?? {}) as Record<string, unknown>;
   const freq = str(popup.frequency).toLowerCase();
@@ -477,6 +508,15 @@ export function parseAdsConfig(raw: unknown): AdsConfig {
       web: searchEmpty.web !== false,
       items: parseItems(searchEmpty.items),
     },
+    reels: {
+      enabled: reels.enabled === true,
+      app: reels.app !== false,
+      web: reels.web !== false,
+      // Clamped like every other string: a label is a link, not an essay.
+      label: str(reels.label).trim() || DEFAULT_REELS_LABEL,
+      startMuted: reels.startMuted !== false,
+      items: parseItems(reels.items),
+    },
     announce: {
       enabled: announce.enabled === true,
       app: false, // website only, by nature
@@ -507,13 +547,18 @@ export function parseAdsConfig(raw: unknown): AdsConfig {
  * house cards (that is what "default" means). Empty when the format is off. */
 export function creativesFor(
   cfg: AdsConfig,
-  format: 'banner' | 'popup' | 'corner' | 'listCard' | 'playerStrip' | 'searchEmpty' | 'announce',
+  format: 'banner' | 'popup' | 'corner' | 'listCard' | 'playerStrip' | 'searchEmpty' | 'announce' | 'reels',
 ): AdItem[] {
   if (!cfg.enabled) return [];
   const section = cfg[format];
   // `web` is the platform switch: a format an admin turned on for the app
   // only renders nothing here.
   if (!section.enabled || !section.web) return [];
+  // The feed never falls back to the house cards: they have no picture, and a
+  // full screen of a text card is not a reel. Only entries with a real file.
+  if (format === 'reels') {
+    return section.items.filter((i) => i.kind !== 'builtin' && !!i.url);
+  }
   if (section.items.length) return section.items;
   return cfg.houseAds.map((id) => HOUSE_ADS_BY_ID[id]).filter(Boolean);
 }
@@ -526,7 +571,7 @@ export function creativesFor(
 export function adLink(
   cfg: AdsConfig,
   item: AdItem,
-  medium: 'banner' | 'popup' | 'corner' | 'list' | 'player' | 'search' | 'announce' | 'audio',
+  medium: 'banner' | 'popup' | 'corner' | 'list' | 'player' | 'search' | 'announce' | 'audio' | 'reels',
 ): string {
   if (item.noLink) return ''; // a card that is only a message
   const base = item.link || cfg.defaultLink;

@@ -8,7 +8,8 @@ import { containsProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 import { cachedAdsConfig, saveAds, watchAds } from '@/lib/ads';
 import { AdCreative, AdsProvider } from '@/components/Ads';
 import {
-  emptyAdsConfig, HOUSE_AD_IDS, HOUSE_ADS_BY_ID, MAX_ITEMS, MAX_STRING, parseAdItem,
+  DEFAULT_REELS_LABEL, emptyAdsConfig, HOUSE_AD_IDS, HOUSE_ADS_BY_ID, MAX_ITEMS,
+  MAX_STRING, parseAdItem,
   type AdItem, type AdsConfig,
 } from '@/lib/adsConfig';
 
@@ -55,6 +56,7 @@ function toDoc(c: AdsConfig): Doc {
     listCard: { ...c.listCard, items: items(c.listCard.items) },
     playerStrip: { ...c.playerStrip, items: items(c.playerStrip.items) },
     searchEmpty: { ...c.searchEmpty, items: items(c.searchEmpty.items) },
+    reels: { ...c.reels, items: items(c.reels.items) },
     announce: { ...c.announce, items: items(c.announce.items) },
     // A document written before an admin could add more than one spot keeps
     // its single clip and card — as the first spot, so opening this screen
@@ -104,7 +106,7 @@ export default function AdsAdmin() {
   }, [admin, loaded]);
 
   const profanity = useMemo(() => {
-    const sections = ['banner', 'popup', 'corner', 'listCard', 'playerStrip', 'searchEmpty', 'announce', 'audio'];
+    const sections = ['banner', 'popup', 'corner', 'listCard', 'playerStrip', 'searchEmpty', 'reels', 'announce', 'audio'];
     for (const s of sections) {
       for (const item of (doc[s]?.items ?? []) as AdItem[]) {
         for (const key of ['title', 'subtitle', 'cta'] as const) {
@@ -256,6 +258,30 @@ export default function AdsAdmin() {
 
       <Format name="playerStrip" title="Player strip" hint="A thin strip under the artwork. Recommended 1200×150." doc={doc} set={set} setItems={setItems} />
       <Format name="searchEmpty" title="Search promo" hint="Shown before anything is typed in search. Recommended 1200×600." doc={doc} set={set} setItems={setItems} />
+      <Format
+        name="reels"
+        title="Spotlight feed (its own tab / page)"
+        hint="A full-screen vertical feed, swiped like Instagram. Each item is a video or an image with words over it. Recommended 1080×1920 (9:16), video up to 5 MB."
+        doc={doc}
+        set={set}
+        setItems={setItems}
+      >
+        <Text
+          label="Feed name"
+          value={doc.reels?.label ?? DEFAULT_REELS_LABEL}
+          onChange={(v) => set('reels', 'label', v)}
+          help={`What the app's fourth tab and the website's link are called. One short word — four tabs share the bar. Default: ${DEFAULT_REELS_LABEL}.`}
+        />
+        <Check
+          label="Start with the sound off"
+          value={doc.reels?.startMuted !== false}
+          onChange={(v) => set('reels', 'startMuted', v)}
+        />
+        <p className="mt-2 text-[12px] text-cream-500">
+          The tab and the link only appear once this is on AND has at least one video or image in it.
+        </p>
+      </Format>
+
       <Format name="announce" title="Announcement bar" hint="A dismissible strip across the top of the website." doc={doc} set={set} setItems={setItems} />
 
       <Card>

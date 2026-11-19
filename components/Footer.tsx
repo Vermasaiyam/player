@@ -1,6 +1,8 @@
 'use client';
 
+import { useAds } from '@/components/Ads';
 import ShareButton from '@/components/ShareButton';
+import { creativesFor } from '@/lib/adsConfig';
 import { CONTENT_PAGES } from '@/lib/pages';
 
 /**
@@ -75,6 +77,10 @@ const LINKS: Link[] = [
 ];
 
 export default function Footer() {
+  // The promo feed's name, or '' when there is no feed to link to.
+  const ads = useAds();
+  const spotlight = creativesFor(ads, 'reels').length ? ads.reels.label : '';
+
   return (
     <footer className="relative z-10 mx-auto w-full max-w-4xl px-6 pb-12">
       <div className="hairline h-px w-full" />
@@ -106,6 +112,20 @@ export default function Footer() {
             {page.nav}
           </a>
         ))}
+        {/*
+          The promo feed, and ONLY while there is one. It is not in the page
+          registry on purpose: that registry is the site's own content, and a
+          link that appears and disappears with an ad document does not belong
+          in the sitemap.
+        */}
+        {spotlight && (
+          <a
+            href="/spotlight"
+            className="pill !px-3.5 !py-1.5 !text-[0.71875rem] text-cream-300"
+          >
+            {spotlight}
+          </a>
+        )}
       </nav>
 
       <div className="mt-8 flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:justify-between">
