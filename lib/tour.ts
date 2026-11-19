@@ -133,6 +133,27 @@ export const TOUR_STEPS: TourStep[] = [
     place: 'top',
     before: closePanels,
   },
+  // The two below came with the blocking and reporting work, and neither was
+  // findable: the first question asked about each was "where is that?". Both
+  // sit in the library panel, so they share its `before`/`after`.
+  {
+    id: 'blocked',
+    target: 'library-open',
+    title: 'Never play this again',
+    body: 'A song you cannot stand, or a whole artist: the menu on any song blocks it, and it then never plays — not in a mix, not when a playlist reaches it. A blocked song stays visible, greyed with a ⊘, so you can see why it was skipped. The Blocked list here takes any of it back.',
+    place: 'left',
+    before: () => store().set({ libraryOpen: true, queueOpen: false, lyricsOpen: false }),
+    after: () => store().set({ libraryOpen: false }),
+  },
+  {
+    id: 'report',
+    target: 'library-open',
+    title: 'Tell us when something is wrong',
+    body: '"Report a problem with the site", at the bottom of this panel, reaches us about anything at all — it does not have to be about a song, and it does not need an account.',
+    place: 'left',
+    before: () => store().set({ libraryOpen: true, queueOpen: false, lyricsOpen: false }),
+    after: () => store().set({ libraryOpen: false }),
+  },
   {
     id: 'about',
     target: 'about',
