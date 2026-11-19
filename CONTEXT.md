@@ -703,6 +703,55 @@ and the listener is left wondering why a song they like never comes up.
 The twin in the app is `services/blocklist_service.dart`, with the same rules
 and the same tests.
 
+**Blocks follow the account now, and the sign of a timestamp is why.** They
+used to be device-only: "never play this" held in one browser and nowhere
+else, and a new phone started hearing everything again. They ride in the SAME
+account document as history and liked songs (`users/{uid}/data/songs`, field
+`blocked`) — one read, one write — and merge by the same rule as a like: every
+row carries a SIGNED timestamp, `+ms` blocked then, `−ms` unblocked then, and
+the larger magnitude wins.
+
+The sign is the whole design. A present/absent set merges as a union, so a
+block made anywhere would stick forever and lifting it would be undone by the
+next sync — the bug likes already had, fixed the same way. An unblock
+therefore writes a TOMBSTONE (a negative row) rather than deleting: a deleted
+row is one the next sync cannot tell from one this browser never heard of, and
+the account would hand the block straight back. Tombstones are capped at the
+newest 300; blocks never are.
+
+`blockedSongs` / `blockedArtists` are unchanged and still what every matcher,
+gate and list reads — what is blocked RIGHT NOW. `blockedLog`
+(`lib/blockedSync.ts`) is the ledger behind them, including the unblocks, and
+the two lists are DERIVED from it in `bumpBlocked` so they cannot drift apart.
+A browser that blocked things before the ledger existed is migrated the first
+time anything touches the blocklist, at a timestamp any real decision
+out-votes.
+
+## 6c3. The Spotlight feed — the one ad format with a page of its own
+
+Every other format meets the visitor somewhere they went for something else,
+so all of them are small, muted and easy to ignore. This one is the opposite:
+`/spotlight` (`components/Reels.tsx`) is a full-screen vertical feed, scrolled
+like Instagram, that the visitor chooses to open — so a creative gets the
+whole viewport and may have sound once they ask for it.
+
+Each entry is an ordinary `AdItem`: `kind` picks video or image, `url` is the
+file (Cloudinary or anywhere https), the words and the link are the fields
+every other format already uses. `creativesFor(cfg, 'reels')` drops built-in
+house cards and anything without a usable file — they have no picture, and a
+full screen of a text card is not a reel.
+
+Three rules: only the reel in view plays (an IntersectionObserver pauses the
+rest, and scrolling away rewinds); the sound starts off, and turning it on
+PAUSES the music, with the music given back on mute or on leaving — but only
+if this page is what stopped it; and the LINK only exists while the feed does,
+so the footer pill appears and disappears with the document. The page is
+`noindex` on purpose: promotional content that changes whenever an admin saves
+is a page that ranks for nothing. The URL is fixed even though the feed's NAME
+is configurable (`reels.label`, default "Spotlight"), so a printed link keeps
+working when the merchant renames it. The app twin is the fourth bottom tab
+(`lib/screens/reels_screen.dart`).
+
 ## 6d. What the recommendations are built on
 
 Everything that recommends music — the auto-radio, "Because you listened to…",
