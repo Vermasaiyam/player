@@ -3,6 +3,10 @@ import { noteSongStarted } from '@/lib/audioAd';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { recordOurs } from '@/lib/diagnostics';
 import { artistKey, blockReason, isBlockedTrack, nextAllowedIndex, type BlockedSong } from '@/lib/blocked';
+import {
+  activeArtists, activeSongs, blockRow, emptyBlockedLog, foldBlocked, liftAll, liftRows,
+  logFromLegacy, type BlockedLog,
+} from '@/lib/blockedSync';
 import type { AdItem } from '@/lib/adsConfig';
 import type { Account } from '@/lib/auth';
 import type { PlayEvent } from '@/lib/insights';
@@ -313,6 +317,20 @@ type State = {
   blockedSongs: BlockedSong[];
   blockedArtists: string[];
   /**
+   * THE SAME TWO LISTS, WITH THE TIMESTAMPS THAT LET THEM SYNC.
+   *
+   * `blockedSongs` / `blockedArtists` above are what is blocked RIGHT NOW —
+   * what every matcher, list and gate reads, unchanged. This is the ledger
+   * behind them: every decision, including the UNBLOCKS, each with a signed
+   * timestamp (see lib/blockedSync.ts). The two are set together, always, and
+   * the lists are derived from this one.
+   *
+   * It exists because an unblock has to be able to travel. Without a tombstone
+   * the account could only ever learn that something IS blocked, so lifting a
+   * block here would be undone by the next sync.
+   */
+  blockedLog: BlockedLog;
+  /**
    * Play events used to build the "On Repeat" recommendations. Warmed with the
    * ACCOUNT's combined, cross-device log when signed in (so the mix reflects all
    * your listening, like the stats do) and merged with this browser's live log
@@ -504,6 +522,8 @@ type Actions = {
   blockArtist: (name: string) => void;
   unblockArtist: (name: string) => void;
   clearBlocked: () => void;
+  /** Fold the account's blocklist in; true when anything moved. */
+  mergeBlocked: (remote: unknown) => boolean;
   /** Fold another device's songs in (newest play wins, a like on either sticks). */
   mergeSongs: (remote: SongEntry[]) => void;
 };
@@ -641,6 +661,45 @@ const holdWritesUntilHydrated = createJSONStorage(() => ({
 let sleepHandle: ReturnType<typeof setTimeout> | null = null;
 
 /**
+ * THE ONE WAY THE BLOCKLIST CHANGES.
+ *
+ * Every block, unblock and merge goes through here, for two reasons:
+ *  * the LEDGER is the truth and the two lists are derived from it, so they
+ *    cannot drift apart — a block that is in one and not the other is a song
+ *    that shows as blocked and plays anyway;
+ *  * a browser that blocked things BEFORE blocks had timestamps has two
+ *    arrays and no ledger. [ensureLog] builds one from them the first time
+ *    anything touches the blocklist, so an upgrade keeps what was blocked
+ *    instead of silently emptying it on the first unrelated change.
+ */
+function bumpBlocked(
+  get: () => State & Actions,
+  change: (log: BlockedLog, now: number) => Partial<BlockedLog>,
+): Pick<State, 'blockedLog' | 'blockedSongs' | 'blockedArtists'> {
+  const base = ensureLog(get());
+  const patch = change(base, Date.now());
+  const log: BlockedLog = {
+    songs: patch.songs ?? base.songs,
+    artists: patch.artists ?? base.artists,
+  };
+  return {
+    blockedLog: log,
+    blockedSongs: activeSongs(log),
+    blockedArtists: activeArtists(log),
+  };
+}
+
+/** The ledger, built from the old timestamp-less arrays if there isn't one. */
+function ensureLog(s: State): BlockedLog {
+  const log = s.blockedLog;
+  if (log && (log.songs.length || log.artists.length)) return log;
+  if (s.blockedSongs.length || s.blockedArtists.length) {
+    return logFromLegacy(s.blockedSongs, s.blockedArtists);
+  }
+  return log ?? emptyBlockedLog();
+}
+
+/**
  * A BLOCK TAKES EFFECT AT ONCE, WHEREVER IT WAS MADE.
  *
  * Blocking the artist of the song playing — from a row in search, from the
@@ -719,6 +778,7 @@ export const usePlayer = create<State & Actions>()(
       songs: {},
       blockedSongs: [],
       blockedArtists: [],
+      blockedLog: emptyBlockedLog(),
       recEvents: [],
       stations: [],
 
@@ -1469,16 +1529,17 @@ export const usePlayer = create<State & Actions>()(
         const id = track.id;
         if (!id) return;
         if (get().blockedSongs.some((b) => b.id === id)) return;
-        set({
-          blockedSongs: [
-            ...get().blockedSongs,
-            { id, title: track.title ?? '', artist: track.artist ?? '' },
-          ],
-        });
+        set(bumpBlocked(get, (log, now) => ({
+          songs: blockRow(
+            log.songs,
+            { k: id, t: track.title ?? '', ...(track.artist ? { a: track.artist } : {}) },
+            now,
+          ),
+        })));
         leaveIfBlocked(get);
       },
       unblockSong: (id) =>
-        set({ blockedSongs: get().blockedSongs.filter((b) => b.id !== id) }),
+        set(bumpBlocked(get, (log, now) => ({ songs: liftRows(log.songs, [id], now) }))),
       /**
        * One confirmation has to be enough. Unblocking only the SONG leaves a
        * song by a blocked artist exactly as unplayable as before, which reads
@@ -1489,13 +1550,11 @@ export const usePlayer = create<State & Actions>()(
         const { blockedSongs, blockedArtists } = get();
         const why = blockReason(track, blockedSongs, blockedArtists);
         if (!why.song && !why.artists.length) return why;
-        const gone = new Set(why.artists.map(artistKey));
-        set({
-          blockedSongs: why.song
-            ? blockedSongs.filter((b) => b.id !== track.id)
-            : blockedSongs,
-          blockedArtists: blockedArtists.filter((n) => !gone.has(artistKey(n))),
-        });
+        const gone = why.artists.map(artistKey);
+        set(bumpBlocked(get, (log, now) => ({
+          songs: why.song && track.id ? liftRows(log.songs, [track.id], now) : log.songs,
+          artists: liftRows(log.artists, gone, now),
+        })));
         return why;
       },
       /** Stored as the listener saw it; matched lowercased (see lib/blocked.ts). */
@@ -1504,14 +1563,36 @@ export const usePlayer = create<State & Actions>()(
         if (!display) return;
         const key = artistKey(display);
         if (get().blockedArtists.some((a) => artistKey(a) === key)) return;
-        set({ blockedArtists: [...get().blockedArtists, display] });
+        set(bumpBlocked(get, (log, now) => ({
+          artists: blockRow(log.artists, { k: key, t: display }, now),
+        })));
         leaveIfBlocked(get);
       },
-      unblockArtist: (name) => {
-        const key = artistKey(name);
-        set({ blockedArtists: get().blockedArtists.filter((a) => artistKey(a) !== key) });
+      unblockArtist: (name) =>
+        set(bumpBlocked(get, (log, now) => ({
+          artists: liftRows(log.artists, [artistKey(name)], now),
+        }))),
+      clearBlocked: () =>
+        set(bumpBlocked(get, (log, now) => ({
+          songs: liftAll(log.songs, now),
+          artists: liftAll(log.artists, now),
+        }))),
+      /**
+       * THE ACCOUNT'S COPY, FOLDED IN. The more recent decision wins, so a
+       * block made on the phone beats an older unblock here and this morning's
+       * unblock beats last week's block — and a song that arrives blocked is
+       * left behind immediately, exactly as if it had been blocked here.
+       */
+      mergeBlocked: (remote) => {
+        let moved = false;
+        set(bumpBlocked(get, (log) => {
+          const folded = foldBlocked(log, remote);
+          moved = folded.changed;
+          return folded.log;
+        }));
+        if (moved) leaveIfBlocked(get);
+        return moved;
       },
-      clearBlocked: () => set({ blockedSongs: [], blockedArtists: [] }),
 
       toggleLikeSong: (track) => {
         const cur = get().songs;
@@ -1624,6 +1705,9 @@ export const usePlayer = create<State & Actions>()(
         songs: s.songs,
         blockedSongs: s.blockedSongs,
         blockedArtists: s.blockedArtists,
+        // The ledger behind those two: every decision with its signed
+        // timestamp, which is what lets an unblock reach the account.
+        blockedLog: s.blockedLog,
         volume: s.volume,
         muted: s.muted,
         shuffle: s.shuffle,

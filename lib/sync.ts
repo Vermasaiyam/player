@@ -16,6 +16,7 @@ import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
 import { readStats, type Stats } from '@/lib/stats';
 import { usePlayer, type SavedList, type SongEntry } from '@/store/player';
 import { mergeLibraries } from '@/lib/syncMerge';
+import { blockedSignature } from '@/lib/blockedSync';
 import {
   mergeDeviceStats,
   type Baseline,
@@ -346,6 +347,12 @@ async function deleteRemoteLists(id: string, lists: SavedList[]): Promise<void> 
  */
 const songsPushedKey = (id: string) => `mehfil.songs.pushed.${id}`;
 
+/** The blocklist's share of the "has anything changed?" question. Without it
+ *  a block made with no song played since would never reach the account. */
+function blockedPrint(): string {
+  return blockedSignature(usePlayer.getState().blockedLog);
+}
+
 function songsFingerprint(entries: SongEntry[]): string {
   // Includes r (the history-removal tombstone) so removing a song from history
   // changes the summary and the push isn't skipped as "unchanged".
@@ -358,7 +365,7 @@ function songsFingerprint(entries: SongEntry[]): string {
 export async function pushSongs(force = false): Promise<boolean> {
   const id = uid();
   if (!firebaseEnabled || !id) return false;
-  const print = songsFingerprint(Object.values(usePlayer.getState().songs));
+  const print = `${songsFingerprint(Object.values(usePlayer.getState().songs))}|${blockedPrint()}`;
   try {
     if (!force && localStorage.getItem(songsPushedKey(id)) === print) return false; // unchanged
     const { mod, db } = await firestore();
@@ -373,14 +380,22 @@ export async function pushSongs(force = false): Promise<boolean> {
     // it fully but also disables offline write queueing — upgrade only if a real
     // simultaneous two-device collision ever shows up.
     const snap = await mod.getDoc(ref);
-    const remote = snap.data()?.entries;
+    const data = snap.data();
+    const remote = data?.entries;
     if (Array.isArray(remote)) usePlayer.getState().mergeSongs(remote as SongEntry[]);
+    // The blocklist rides in this same document — one read, one write — and
+    // takes the same read-merge-write care: another device may have lifted a
+    // block we have not pulled, and writing ours over the top would put it
+    // straight back.
+    usePlayer.getState().mergeBlocked(data?.blocked);
     const merged = Object.values(usePlayer.getState().songs);
+    const blocked = usePlayer.getState().blockedLog;
     await mod.setDoc(ref, {
       entries: stripUndefined(merged),
+      blocked: { songs: blocked.songs, artists: blocked.artists },
       updatedAt: mod.serverTimestamp(),
     });
-    localStorage.setItem(songsPushedKey(id), songsFingerprint(merged));
+    localStorage.setItem(songsPushedKey(id), `${songsFingerprint(merged)}|${blockedPrint()}`);
     return true;
   } catch (error) {
     console.warn('[mehfil] could not send your songs to your account', error);
@@ -394,7 +409,11 @@ export async function pullSongs(): Promise<void> {
   try {
     const { mod, db } = await firestore();
     const snap = await mod.getDoc(mod.doc(db, 'users', id, 'data', 'songs'));
-    const raw = snap.data()?.entries;
+    const data = snap.data();
+    // Blocks first: a song the account says is blocked should be blocked here
+    // before anything can pick it to play.
+    usePlayer.getState().mergeBlocked(data?.blocked);
+    const raw = data?.entries;
     if (!Array.isArray(raw)) return;
     usePlayer.getState().mergeSongs(raw as SongEntry[]);
   } catch (error) {
