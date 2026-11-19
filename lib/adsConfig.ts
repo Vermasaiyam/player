@@ -135,7 +135,7 @@ export type ReelsConfig = {
   web: boolean;
   /** What the page and its link are called. */
   label: string;
-  /** Sound off until asked for — and browsers will not autoplay with it on. */
+  /** Start muted. Off by default, like Instagram (a browser may still force muted). */
   startMuted: boolean;
   items: AdItem[];
 };
@@ -319,7 +319,7 @@ export function emptyAdsConfig(): AdsConfig {
     searchEmpty: { enabled: false, app: true, web: true, items: [] },
     reels: {
       enabled: false, app: true, web: true,
-      label: DEFAULT_REELS_LABEL, startMuted: true, items: [],
+      label: DEFAULT_REELS_LABEL, startMuted: false, items: [],
     },
     announce: { enabled: false, app: false, web: true, items: [] },
     audio: {
@@ -514,7 +514,7 @@ export function parseAdsConfig(raw: unknown): AdsConfig {
       web: reels.web !== false,
       // Clamped like every other string: a label is a link, not an essay.
       label: str(reels.label).trim() || DEFAULT_REELS_LABEL,
-      startMuted: reels.startMuted !== false,
+      startMuted: reels.startMuted === true,
       items: parseItems(reels.items),
     },
     announce: {

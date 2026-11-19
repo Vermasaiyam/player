@@ -17,10 +17,10 @@ import { usePlayer } from '@/store/player';
  * Three rules, the same three the app's feed is built on:
  *  * **Only the reel on screen plays.** An IntersectionObserver pauses every
  *    other one, so a feed left open is never four videos playing at once.
- *  * **Sound is off until it is asked for.** Browsers will not autoplay with
- *    sound anyway; turning it on also PAUSES the music, and turning it off —
- *    or leaving the page — gives the music back, but only if this page is
- *    what stopped it.
+ *  * **Instagram's audio flow.** Opening this page pauses the song; reels play
+ *    with their own sound (falling back to muted if the browser refuses), and
+ *    the speaker button mutes the reels only. Leaving gives the song back, but
+ *    only if this page is what stopped it.
  *  * **Nothing here is hardcoded.** Reels, words, links and the feed's own
  *    name come from `config/ads`. With the format off, or empty, this page
  *    says so and the site is exactly what it was.
@@ -28,8 +28,15 @@ import { usePlayer } from '@/store/player';
 export default function Reels() {
   const cfg = useAds();
   const items = creativesFor(cfg, 'reels');
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [current, setCurrent] = useState(0);
+  const scroller = useRef<HTMLElement | null>(null);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const n = items.length;
+  // ENDLESS, like Instagram: three copies of the list, with the scroll position
+  // quietly moved back to the middle copy whenever it settles on an outer one,
+  // so past the last reel comes the first again. One reel has nothing to wrap to.
+  const copies = n > 1 ? 3 : 1;
 
   const playing = usePlayer((s) => s.playing);
   const toggle = usePlayer((s) => s.toggle);
@@ -49,17 +56,33 @@ export default function Reels() {
   // the song comes back.
   useEffect(() => restoreMusic, [restoreMusic]);
 
-  const toggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    if (!next) {
-      if (playing) {
-        pausedMusic.current = true;
-        toggle();
-      }
-    } else {
-      restoreMusic();
+  // INSTAGRAM'S FLOW: being on this page pauses the song; the speaker button
+  // mutes the reels only. Leaving gives the song back (see restoreMusic).
+  useEffect(() => {
+    if (playing && !pausedMusic.current && items.length) {
+      pausedMusic.current = true;
+      toggle();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length]);
+
+  const toggleMute = () => setMuted((m) => !m);
+
+  const h = () => scroller.current?.clientHeight ?? 0;
+  useEffect(() => {
+    if (n > 1 && scroller.current) scroller.current.scrollTop = h() * n; // start on the middle copy
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+  const onScroll = () => {
+    if (n < 2) return;
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      const el = scroller.current;
+      if (!el || !h()) return;
+      const idx = Math.round(el.scrollTop / h());
+      if (idx < n) el.scrollTop += h() * n;
+      else if (idx >= 2 * n) el.scrollTop -= h() * n;
+    }, 120);
   };
 
   if (!items.length) {
@@ -72,20 +95,23 @@ export default function Reels() {
 
   return (
     <main
+      ref={scroller}
+      onScroll={onScroll}
       className="h-[100dvh] snap-y snap-mandatory overflow-y-scroll bg-black"
       aria-label={cfg.reels.label}
     >
-      {items.map((item, i) => (
+      {Array.from({ length: n * copies }, (_, i) => (
         <Reel
-          key={`${item.url}-${i}`}
-          item={item}
+          key={`${items[i % n].url}-${i}`}
+          item={items[i % n]}
           index={i}
+          slot={i % n}
           label={cfg.reels.label}
           muted={muted}
           onToggleMute={toggleMute}
           onVisible={setCurrent}
           active={current === i}
-          href={adLink(cfg, item, 'reels')}
+          href={adLink(cfg, items[i % n], 'reels')}
         />
       ))}
     </main>
@@ -93,10 +119,13 @@ export default function Reels() {
 }
 
 function Reel({
-  item, index, label, muted, onToggleMute, onVisible, active, href,
+  item, index, slot, label, muted, onToggleMute, onVisible, active, href,
 }: {
   item: AdItem;
   index: number;
+  /** Position in the configured list — the number analytics wants, not the
+   *  position among the repeated copies. */
+  slot: number;
   label: string;
   muted: boolean;
   onToggleMute: () => void;
@@ -110,6 +139,8 @@ function Reel({
    *  screen — scrolling past a reel you paused must not leave the next one
    *  paused too. */
   const [held, setHeld] = useState(false);
+  const justHeld = useRef(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Which reel is on screen. Half of it visible is the whole of the decision:
   // snap scrolling never leaves two at 50%.
@@ -134,31 +165,55 @@ function Reel({
     if (!v) return;
     v.muted = muted;
     if (active && !held) {
-      void v.play().catch(() => {});
+      // Browsers refuse sound before a gesture; like Instagram's web feed,
+      // fall back to playing muted rather than not playing.
+      void v.play().catch(() => {
+        v.muted = true;
+        if (!muted) onToggleMute();
+        void v.play().catch(() => {});
+      });
     } else {
       v.pause();
       if (!active) v.currentTime = 0; // coming back starts it over
     }
   }, [active, held, muted]);
 
-  // A reel scrolled away from is no longer paused by the visitor.
+  // A reel scrolled away from is no longer paused by the visitor, and one
+  // brought on screen counts as one impression.
   useEffect(() => {
-    if (active) setHeld(false);
+    if (!active) return;
+    setHeld(false);
+    trackAd('promo_impression', 'reels', slot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
-  const stop = () => {
+  /** Press and hold, as on Instagram: pause and hide every word and button. */
+  const [holding, setHolding] = useState(false);
+  const hold = (on: boolean) => {
+    setHolding(on);
+    if (on) justHeld.current = true;
     const v = video.current;
-    setHeld(true);
-    if (v) {
-      v.pause();
-      v.currentTime = 0;
-    }
+    if (!v) return;
+    if (on) v.pause();
+    else if (!held && active) void v.play().catch(() => {});
   };
 
   return (
     <div
       ref={box}
-      className="relative flex h-[100dvh] w-full snap-start snap-always items-center justify-center overflow-hidden bg-black"
+      className="relative flex h-[100dvh] w-full snap-start snap-always select-none items-center justify-center overflow-hidden bg-black"
+      onPointerDown={() => {
+        holdTimer.current = setTimeout(() => hold(true), 350);
+      }}
+      onPointerUp={() => {
+        if (holdTimer.current) clearTimeout(holdTimer.current);
+        if (holding) hold(false);
+      }}
+      onPointerLeave={() => {
+        if (holdTimer.current) clearTimeout(holdTimer.current);
+        if (holding) hold(false);
+      }}
+      onContextMenu={(e) => e.preventDefault()}
     >
       {item.kind === 'video' ? (
         <video
@@ -169,13 +224,17 @@ function Reel({
           playsInline
           muted={muted}
           preload="metadata"
-          onClick={() => setHeld((h) => !h)}
+          onClick={() => {
+            if (justHeld.current) { justHeld.current = false; return; }
+            setHeld((h) => !h);
+          }}
         />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={item.url} alt="" className="h-full w-full object-cover" />
       )}
 
+      <div className={holding ? 'hidden' : ''}>
       {/* The words need a dark floor under them whatever the picture is. */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
 
@@ -207,16 +266,6 @@ function Reel({
               : 'M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z'
           }
         />
-        {item.kind === 'video' && (
-          <>
-            <Round
-              label={held ? 'Play' : 'Pause'}
-              onClick={() => setHeld((h) => !h)}
-              path={held ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zm8 0h4v14h-4z'}
-            />
-            <Round label="Stop" onClick={stop} path="M6 6h12v12H6z" />
-          </>
-        )}
       </div>
 
       {/* ── the words ────────────────────────────────────────────────── */}
@@ -236,12 +285,13 @@ function Reel({
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => trackAd('promo_click', 'reels', index)}
+            onClick={() => trackAd('promo_click', 'reels', slot)}
             className="mt-3 inline-block max-w-full truncate rounded-full bg-cream-200 px-5 py-2.5 text-sm font-bold text-ink-900 hover:bg-cream-50"
           >
             {item.cta || 'Learn more'}
           </a>
         )}
+      </div>
       </div>
     </div>
   );

@@ -274,7 +274,7 @@ export default function AdsAdmin() {
         />
         <Check
           label="Start with the sound off"
-          value={doc.reels?.startMuted !== false}
+          value={doc.reels?.startMuted === true}
           onChange={(v) => set('reels', 'startMuted', v)}
         />
         <p className="mt-2 text-[12px] text-cream-500">

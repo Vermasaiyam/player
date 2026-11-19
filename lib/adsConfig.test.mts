@@ -316,7 +316,7 @@ test('the feed is off, unnamed and empty by default', () => {
   const cfg = parseAdsConfig({ enabled: true });
   assert.equal(cfg.reels.enabled, false);
   assert.equal(cfg.reels.label, DEFAULT_REELS_LABEL);
-  assert.equal(cfg.reels.startMuted, true);
+  assert.equal(cfg.reels.startMuted, false);
   assert.deepEqual(creativesFor(cfg, 'reels'), []);
 });
 
