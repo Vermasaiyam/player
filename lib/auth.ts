@@ -96,7 +96,14 @@ const toAccount = (user: {
  * signed in — for the half second before it corrects itself — is the kind of
  * flicker that makes an app feel unreliable.
  */
+let watching = false;
+
 export function watchAuth(): void {
+  // Once per page: the player starts it on the home page, and the admin pages —
+  // which have no player — start it themselves. A second call must not stack a
+  // second listener.
+  if (watching) return;
+  watching = true;
   if (!firebaseEnabled || typeof window === 'undefined') {
     usePlayer.getState().set({ authReady: true });
     return;

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
 import { isAdmin } from '@/lib/feedback';
 import { usePlayer } from '@/store/player';
+import { watchAuth } from '@/lib/auth';
 import { containsProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 import {
   BROADCAST_LIMITS, EMPTY_BROADCAST, mediaKindOf, shapeBroadcast, type Broadcast,
@@ -30,6 +31,11 @@ export default function NotifyAdmin() {
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState('');
+
+  // These pages have no player to start the session check, so they start it.
+  useEffect(() => {
+    watchAuth();
+  }, []);
 
   useEffect(() => {
     if (!authReady) return;

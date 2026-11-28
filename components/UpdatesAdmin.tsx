@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { firebaseEnabled } from '@/lib/firebase';
 import { isAdmin } from '@/lib/feedback';
 import { usePlayer } from '@/store/player';
+import { watchAuth } from '@/lib/auth';
 import { readUpdatePolicy, saveUpdatePolicy } from '@/lib/updates';
 import {
   MAX_UPDATE_WAITS, NEVER_FORCE, STANDARD_POLICY, waitsSentence, type UpdatePolicy,
@@ -27,6 +28,11 @@ export default function UpdatesAdmin() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState('');
+
+  // These pages have no player to start the session check, so they start it.
+  useEffect(() => {
+    watchAuth();
+  }, []);
 
   useEffect(() => {
     if (!authReady) return;

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { firebaseEnabled } from '@/lib/firebase';
 import { isAdmin } from '@/lib/feedback';
 import { usePlayer } from '@/store/player';
+import { watchAuth } from '@/lib/auth';
 import { containsProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 import { cachedAdsConfig, saveAds, watchAds } from '@/lib/ads';
 import { AdCreative, AdsProvider } from '@/components/Ads';
@@ -83,6 +84,11 @@ export default function AdsAdmin() {
   // The last loaded or saved document: Save is live only while doc differs.
   const [base, setBase] = useState(() => JSON.stringify(toDoc(emptyAdsConfig())));
   const [note, setNote] = useState('');
+
+  // These pages have no player to start the session check, so they start it.
+  useEffect(() => {
+    watchAuth();
+  }, []);
 
   useEffect(() => {
     if (!authReady) return;
