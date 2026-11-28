@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import type { Market } from '@/lib/market';
+import { localThemes, type Theme } from '@/lib/regionThemes';
+
+export { localThemes, type Theme };
 
 /**
  * LOCAL TASTE FROM THE IP, WITHOUT ASKING.
@@ -12,7 +15,7 @@ import type { Market } from '@/lib/market';
  * carries English and the sixteen Indian-language charts, so those are the
  * shelves we can honestly fill. Mirrors the app's lib/services/region.dart.
  */
-export type Region = { country: string; region: string };
+export type Region = { country: string; region: string; city?: string; themes?: Theme[] };
 
 /** ISO 3166-2:IN state codes → the chart language that is local there. */
 export const STATE_LANGUAGE: Record<string, string> = {
@@ -49,18 +52,29 @@ export function useRegion(): Region | null {
       if (saved) setR(JSON.parse(saved) as Region);
     } catch {}
     let live = true;
-    fetch('/api/region')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((j: Region | null) => {
-        if (!live || !j) return;
-        setR(j);
-        try {
-          localStorage.setItem(KEY, JSON.stringify(j));
-        } catch {}
-      })
-      .catch(() => {});
+    let last = 0;
+    const ask = () => {
+      last = Date.now();
+      fetch('/api/region', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((j: Region | null) => {
+          if (!live || !j) return;
+          setR(j);
+          try {
+            localStorage.setItem(KEY, JSON.stringify(j));
+          } catch {}
+        })
+        .catch(() => {});
+    };
+    ask();
+    // A traveller who comes back to an open tab gets the new place's shelves.
+    const onShow = () => {
+      if (document.visibilityState === 'visible' && Date.now() - last > 30 * 60 * 1000) ask();
+    };
+    document.addEventListener('visibilitychange', onShow);
     return () => {
       live = false;
+      document.removeEventListener('visibilitychange', onShow);
     };
   }, []);
   return r;

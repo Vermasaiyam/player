@@ -5,7 +5,7 @@ import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, popularSeedsFor } from '@/lib/tasteGenres';
 import { market } from '@/lib/market';
 import { useChartLanguage, useMarket } from '@/lib/useMarket';
-import { languageTitle, localLanguages, useRegion } from '@/lib/region';
+import { languageTitle, localLanguages, localThemes, useRegion } from '@/lib/region';
 import { searchSaavnClient, trendingClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
@@ -81,6 +81,9 @@ export default function TasteShelf() {
         localLanguages(region, m, chart ? chartLang : null).map((l) => (
           <SeedShelf key={l} title={languageTitle(l)} seeds={[]} language={l} />
         ))}
+      {localThemes(region).map((t) => (
+        <SeedShelf key={t.title} title={t.title} seeds={t.seeds} />
+      ))}
       {topArtists.map((a) => (
         <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} />
       ))}
