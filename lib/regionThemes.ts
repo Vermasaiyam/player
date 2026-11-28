@@ -22,10 +22,50 @@ export const COUNTRY_CODES: string[] = [
   ...new Set([...Object.keys(COUNTRY_ARTISTS), 'IN', ...NEIGHBOURHOODS.flatMap((n) => n.codes.split(' '))]),
 ].sort();
 
+/** ISO 3166-2:IN state codes → the chart language that is local there. */
+export const STATE_LANGUAGE: Record<string, string> = {
+  PB: 'punjabi', TN: 'tamil', KL: 'malayalam', KA: 'kannada', TG: 'telugu', AP: 'telugu',
+  MH: 'marathi', GJ: 'gujarati', WB: 'bengali', OD: 'odia', OR: 'odia', AS: 'assamese',
+  BR: 'bhojpuri', JH: 'bhojpuri', RJ: 'rajasthani', HR: 'haryanvi',
+};
+
+/**
+ * WITHIN A STATE the music changes too. Western Uttar Pradesh (the Delhi–Meerut
+ * belt, Braj and Rohilkhand) listens to Haryanvi; the east (Purvanchal) to
+ * Bhojpuri; the middle, Awadhi country, to Hindi. In Bihar the Maithili belt
+ * listens to Hindi where the west and south listen to Bhojpuri. Cities are the
+ * finest place an IP gives us, so the split is by city.
+ */
+const WEST_UP = set(
+  'meerut,muzaffarnagar,saharanpur,ghaziabad,noida,greater noida,bulandshahr,khurja,aligarh,hapur,baghpat,shamli,bijnor,moradabad,rampur,amroha,sambhal,hathras,mathura,vrindavan,agra,firozabad,etah,mainpuri,modinagar,loni,deoband,kairana,sikandrabad,dadri,jewar,pilkhuwa,gajraula,shikohabad,bareilly,budaun,badaun,pilibhit,shahjahanpur,kasganj,nagina,najibabad,dhampur,thana bhawan,sardhana,barnawa,muradnagar',
+);
+const EAST_UP = set(
+  'varanasi,gorakhpur,azamgarh,ballia,ghazipur,jaunpur,mirzapur,deoria,kushinagar,padrauna,basti,mau,chandauli,sonbhadra,bhadohi,maharajganj,siddharthnagar,sant kabir nagar,khalilabad,ghosi,mohammadabad,bansgaon,salempur,rudrapur deoria,robertsganj,duddhi,mughalsarai,pt. deen dayal upadhyaya nagar,ballia',
+);
+const MAITHILI_BIHAR = set(
+  'darbhanga,madhubani,samastipur,supaul,saharsa,madhepura,purnia,araria,kishanganj,katihar,sitamarhi,jhanjharpur,begusarai,khagaria,bhagalpur,munger,jamui',
+);
+
+/** The chart languages this place lists first, most local first. Empty means Hindi/English only. */
+export function areaLanguages(r: Where): string[] {
+  if (!r || r.country !== 'IN') return [];
+  const city = (r.city ?? '').trim().toLowerCase();
+  if (r.region === 'UP') {
+    if (WEST_UP.has(city)) return ['haryanvi'];
+    if (EAST_UP.has(city)) return ['bhojpuri'];
+    return [];
+  }
+  if (r.region === 'BR' && MAITHILI_BIHAR.has(city)) return [];
+  const st = STATE_LANGUAGE[r.region];
+  return st ? [st] : [];
+}
+
 export type Theme = { title: string; seeds: string[] };
 type Where = { country: string; region: string; city?: string } | null;
 
-const set = (names: string) => new Set(names.split(',').map((n) => n.trim()));
+function set(names: string): Set<string> {
+  return new Set(names.split(',').map((n) => n.trim()));
+}
 
 /**
  * Pilgrimage places in India, where devotional music is what the area plays —
@@ -102,7 +142,12 @@ export function localThemes(r: Where): Theme[] {
   } else if (CITY_ARTISTS[key]) {
     out.push({ title: `Sounds of ${title(key)}`, seeds: CITY_ARTISTS[key] });
   }
-  if (r.country === 'IN') {
+  if (r.country === 'IN' && r.region === 'UP') {
+    // Uttar Pradesh is two musics: the west is Haryanvi, the east Bhojpuri.
+    const lang = areaLanguages(r)[0];
+    const seeds = lang === 'haryanvi' ? IN_STATE_ARTISTS.HR : lang === 'bhojpuri' ? IN_STATE_ARTISTS.BR : undefined;
+    if (seeds?.length) out.push({ title: `${lang === 'haryanvi' ? 'Haryanvi' : 'Bhojpuri'} hits${city ? ` near ${city}` : ''}`, seeds });
+  } else if (r.country === 'IN') {
     const st = IN_STATE_ARTISTS[r.region];
     if (st?.length) out.push({ title: `Popular in ${STATE_TITLE[r.region] ?? 'your state'}`, seeds: st });
   } else if (COUNTRY_ARTISTS[r.country]) {

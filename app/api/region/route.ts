@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { placeTopics, whereFromHeaders } from '@/lib/broadcast';
-import { localThemes } from '@/lib/regionThemes';
+import { areaLanguages, localThemes } from '@/lib/regionThemes';
 
 /**
  * WHERE THE LISTENER IS — country, state and city (the IP's own coarse guess),
@@ -23,7 +23,7 @@ export function GET(request: Request) {
   // topics are what the app subscribes itself to, so a notification meant for
   // this area reaches it.
   return NextResponse.json(
-    { ...where, themes: localThemes(where), topics: placeTopics(where) },
+    { ...where, themes: localThemes(where), languages: areaLanguages(where), topics: placeTopics(where) },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
 }

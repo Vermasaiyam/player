@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localLanguages, languageTitle, localThemes } from '@/lib/region';
+import { areaLanguages, localLanguages, languageTitle, localThemes } from '@/lib/region';
 
 test('Punjab leads with Punjabi, then Hindi and English, never the main shelf language', () => {
   assert.deepEqual(localLanguages({ country: 'IN', region: 'PB' }, 'in', 'hindi'), ['punjabi', 'english']);
@@ -29,4 +29,15 @@ test('every place gets shelves: a pilgrimage town, a hill state, any country in 
   }
   assert.equal(localThemes({ country: 'IN', region: 'MH', city: 'Nanded' })[0].title, 'Gurbani & shabad in Nanded');
   assert.equal(localThemes({ country: 'IN', region: 'RJ', city: 'Ajmer' })[0].title, 'Qawwali in Ajmer');
+});
+
+test('inside Uttar Pradesh the west is Haryanvi and the east is Bhojpuri', () => {
+  assert.deepEqual(areaLanguages({ country: 'IN', region: 'UP', city: 'Meerut' }), ['haryanvi']);
+  assert.deepEqual(areaLanguages({ country: 'IN', region: 'UP', city: 'Gorakhpur' }), ['bhojpuri']);
+  assert.deepEqual(areaLanguages({ country: 'IN', region: 'UP', city: 'Lucknow' }), [], 'the middle is Hindi');
+  assert.deepEqual(areaLanguages({ country: 'IN', region: 'BR', city: 'Darbhanga' }), [], 'the Maithili belt is Hindi');
+  assert.deepEqual(areaLanguages({ country: 'IN', region: 'BR', city: 'Arrah' }), ['bhojpuri']);
+  assert.deepEqual(localLanguages({ country: 'IN', region: 'UP', city: 'Noida' }, 'in', 'hindi'), ['haryanvi', 'english']);
+  assert.equal(localThemes({ country: 'IN', region: 'UP', city: 'Noida' })[0].title, 'Haryanvi hits near Noida');
+  assert.equal(localThemes({ country: 'IN', region: 'UP', city: 'Ballia' })[0].title, 'Bhojpuri hits near Ballia');
 });

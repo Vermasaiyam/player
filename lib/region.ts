@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import type { Market } from '@/lib/market';
-import { localThemes, type Theme } from '@/lib/regionThemes';
+import { areaLanguages, localThemes, STATE_LANGUAGE, type Theme } from '@/lib/regionThemes';
 
-export { localThemes, type Theme };
+export { areaLanguages, localThemes, STATE_LANGUAGE, type Theme };
 
 /**
  * LOCAL TASTE FROM THE IP, WITHOUT ASKING.
@@ -15,14 +15,7 @@ export { localThemes, type Theme };
  * carries English and the sixteen Indian-language charts, so those are the
  * shelves we can honestly fill. Mirrors the app's lib/services/region.dart.
  */
-export type Region = { country: string; region: string; city?: string; themes?: Theme[] };
-
-/** ISO 3166-2:IN state codes → the chart language that is local there. */
-export const STATE_LANGUAGE: Record<string, string> = {
-  PB: 'punjabi', TN: 'tamil', KL: 'malayalam', KA: 'kannada', TG: 'telugu', AP: 'telugu',
-  MH: 'marathi', GJ: 'gujarati', WB: 'bengali', OD: 'odia', OR: 'odia', AS: 'assamese',
-  BR: 'bhojpuri', JH: 'bhojpuri', RJ: 'rajasthani', HR: 'haryanvi',
-};
+export type Region = { country: string; region: string; city?: string; themes?: Theme[]; languages?: string[] };
 
 /**
  * The EXTRA chart shelves to show: local language first, then Hindi across
@@ -30,8 +23,9 @@ export const STATE_LANGUAGE: Record<string, string> = {
  * shelf already shows, so a brand-new home is full instead of one row.
  */
 export function localLanguages(r: Region | null, m: Market, main: string | null): string[] {
-  const local = r?.country === 'IN' ? STATE_LANGUAGE[r.region] : undefined;
-  const wanted = m === 'global' ? ['english'] : [local, 'hindi', 'english'];
+  // The server's answer when it sent one (it knows the city), else worked out here.
+  const local = r?.languages ?? areaLanguages(r);
+  const wanted = m === 'global' ? ['english'] : [...local, 'hindi', 'english'];
   const out: string[] = [];
   for (const l of wanted) if (l && l !== main && !out.includes(l)) out.push(l);
   return out.slice(0, 3);
