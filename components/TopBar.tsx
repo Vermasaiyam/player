@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { usePlayer } from '@/store/player';
-import { Headphones, Home, Library, List, User } from '@/components/icons';
+import { Headphones, Home, Library, List, Play, User } from '@/components/icons';
+import { useAds } from '@/components/Ads';
+import { creativesFor } from '@/lib/adsConfig';
 import { tourSeen } from '@/lib/tour';
 import { labelled } from '@/lib/labelled';
 import { tourMayStart } from '@/lib/firstRun';
@@ -122,6 +124,7 @@ export default function TopBar() {
 
         <JamButton />
         <AccountButton />
+        <SpotlightLink />
 
         <button
           type="button"
@@ -294,5 +297,17 @@ function AccountButton() {
       )}
       <span className="hidden sm:inline">{user ? user.name.split(' ')[0] : 'Sign in'}</span>
     </button>
+  );
+}
+
+/** The Spotlight feed, in the bar, whenever there is something in it. */
+function SpotlightLink() {
+  const cfg = useAds();
+  if (!creativesFor(cfg, 'reels').length) return null;
+  return (
+    <a href="/spotlight" className="pill" {...labelled(cfg.reels.label)}>
+      <Play className="text-[0.9375rem] text-gold-400" />
+      <span className="hidden sm:inline">{cfg.reels.label}</span>
+    </a>
   );
 }
