@@ -80,6 +80,8 @@ export default function AdsAdmin() {
   const [doc, setDoc] = useState<Doc>(() => toDoc(emptyAdsConfig()));
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The last loaded or saved document: Save is live only while doc differs.
+  const [base, setBase] = useState(() => JSON.stringify(toDoc(emptyAdsConfig())));
   const [note, setNote] = useState('');
 
   useEffect(() => {
@@ -98,7 +100,9 @@ export default function AdsAdmin() {
     if (!admin || loaded) return;
     setDoc(toDoc(cachedAdsConfig()));
     const stop = watchAds((cfg) => {
-      setDoc(toDoc(cfg));
+      const d = toDoc(cfg);
+      setDoc(d);
+      setBase(JSON.stringify(d));
       setLoaded(true);
       stop();
     });
@@ -134,6 +138,8 @@ export default function AdsAdmin() {
   /** The audio spots as the editor holds them. */
   const audioSpots: AdItem[] = (doc.audio?.items as AdItem[] | undefined) ?? [];
 
+  const dirty = loaded && JSON.stringify(doc) !== base;
+
   async function save() {
     if (profanity) {
       setNote(PROFANITY_MESSAGE);
@@ -142,6 +148,7 @@ export default function AdsAdmin() {
     setSaving(true);
     const ok = await saveAds(doc);
     setSaving(false);
+    if (ok) setBase(JSON.stringify(doc));
     setNote(ok ? 'Saved.' : 'Could not save. Check your connection.');
   }
 
@@ -152,10 +159,10 @@ export default function AdsAdmin() {
         <button
           type="button"
           onClick={save}
-          disabled={saving}
-          className="rounded-full bg-[#4F46E5] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+          disabled={saving || !dirty}
+          className="rounded-full bg-[#4F46E5] px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
         >
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
         </button>
       </div>
       {note && <p className="mb-4 text-[13px] text-cream-300">{note}</p>}
@@ -314,28 +321,13 @@ export default function AdsAdmin() {
                 ? `Spots (${audioSpots.length}/${MAX_ITEMS}) — they play in turn, one per break`
                 : 'No spots of your own — only the built-in NirmaanAI one plays.'}
             </p>
-            {audioSpots.map((item, i) => (
-              <ItemEditor
-                key={i}
-                audio
-                item={item}
-                onChange={(next) => setItems('audio', audioSpots.map((x, j) => (j === i ? next : x)))}
-                onRemove={() => setItems('audio', audioSpots.filter((_, j) => j !== i))}
-              />
-            ))}
-            <button
-              type="button"
-              disabled={audioSpots.length >= MAX_ITEMS}
-              onClick={() =>
-                setItems('audio', [
-                  ...audioSpots,
-                  { kind: 'builtin', url: '', title: '', subtitle: '', cta: '', link: '', overlay: true, showCta: true, clipUrl: '' },
-                ])
-              }
-              className="mt-2 text-[13px] text-[#8b85ff] disabled:opacity-40"
-            >
-              + Add a spot
-            </button>
+            <ItemList
+              audio
+              items={audioSpots}
+              onItems={(next) => setItems('audio', next)}
+              blank={{ kind: 'builtin', url: '', title: '', subtitle: '', cta: '', link: '', overlay: true, showCta: true, clipUrl: '' }}
+              addLabel="+ Add a spot"
+            />
           </>
         )}
       </Card>
@@ -496,34 +488,88 @@ function Format({
           <p className="mt-2 text-[12px] text-cream-500">
             {items.length ? `Creatives (${items.length}/${MAX_ITEMS})` : 'No creatives — the built-in NirmaanAI card is shown.'}
           </p>
-          {items.map((item, i) => (
-            <ItemEditor
-              key={i}
-              item={item}
-              onChange={(next) => setItems(name, items.map((x, j) => (j === i ? next : x)))}
-              onRemove={() => setItems(name, items.filter((_, j) => j !== i))}
-            />
-          ))}
-          <button
-            type="button"
-            disabled={items.length >= MAX_ITEMS}
-            onClick={() => setItems(name, [...items, { kind: 'builtin', url: '', title: '', subtitle: '', cta: '', link: '', overlay: true, showCta: true }])}
-            className="mt-2 text-[13px] text-[#8b85ff] disabled:opacity-40"
-          >
-            + Add creative
-          </button>
+          <ItemList
+            items={items}
+            onItems={(next) => setItems(name, next)}
+            blank={{ kind: 'builtin', url: '', title: '', subtitle: '', cta: '', link: '', overlay: true, showCta: true }}
+            addLabel="+ Add creative"
+          />
         </>
       )}
     </Card>
   );
 }
 
+const KIND_ICON: Record<string, string> = { builtin: '▤', image: '🖼', video: '▶' };
+
+/**
+ * The creatives of one format: collapsed rows with a summary, one open at a
+ * time (adding one opens it and folds the rest), and up/down to set the order
+ * they run in — the first is the first shown.
+ */
+function ItemList({
+  items, onItems, blank, addLabel, audio = false,
+}: {
+  items: AdItem[];
+  onItems: (next: AdItem[]) => void;
+  blank: AdItem;
+  addLabel: string;
+  audio?: boolean;
+}) {
+  const [open, setOpen] = useState<number | null>(null);
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= items.length) return;
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    onItems(next);
+    setOpen((o) => (o === i ? j : o === j ? i : o));
+  };
+  return (
+    <>
+      {items.map((item, i) => (
+        <ItemEditor
+          key={i}
+          audio={audio}
+          item={item}
+          index={i}
+          count={items.length}
+          open={open === i}
+          onToggle={() => setOpen(open === i ? null : i)}
+          onMove={(d) => move(i, d)}
+          onChange={(next) => onItems(items.map((x, j) => (j === i ? next : x)))}
+          onRemove={() => {
+            onItems(items.filter((_, j) => j !== i));
+            setOpen(null);
+          }}
+        />
+      ))}
+      <button
+        type="button"
+        disabled={items.length >= MAX_ITEMS}
+        onClick={() => {
+          onItems([...items, { ...blank }]);
+          setOpen(items.length);
+        }}
+        className="mt-3 w-full rounded-xl border border-dashed border-[#8b85ff]/50 py-2.5 text-[13px] font-semibold text-[#8b85ff] disabled:opacity-40"
+      >
+        {addLabel}
+      </button>
+    </>
+  );
+}
+
 function ItemEditor({
-  item, onChange, onRemove, audio = false,
+  item, onChange, onRemove, audio = false, index, count, open, onToggle, onMove,
 }: {
   item: AdItem;
   onChange: (next: AdItem) => void;
   onRemove: () => void;
+  index: number;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  onMove: (d: number) => void;
   /** An audio spot: it has a sound file of its own, and a picture is optional. */
   audio?: boolean;
 }) {
@@ -532,8 +578,24 @@ function ItemEditor({
     cta: item.cta, link: '', overlay: item.overlay !== false,
     showCta: item.showCta !== false,
   };
+  const summary = item.title || item.url.split('/').pop() || 'Built-in card';
+  const arrow = 'grid h-7 w-7 place-items-center rounded-lg bg-white/5 text-[13px] text-cream-200 disabled:opacity-25';
   return (
-    <div className="mt-3 rounded-xl border border-white/10 p-3">
+    <div className="mt-3 rounded-xl border border-white/10">
+      <div className="flex items-center gap-2 p-2">
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#4F46E5] text-[11px] font-bold text-white">
+          {index + 1}
+        </span>
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+          <span aria-hidden>{KIND_ICON[item.kind] ?? '▤'}</span>
+          <span className="truncate text-[13px] font-semibold text-cream-50">{summary}</span>
+          <span className="ml-auto text-cream-400" aria-hidden>{open ? '▴' : '▾'}</span>
+        </button>
+        <button type="button" aria-label="Move earlier" disabled={index === 0} onClick={() => onMove(-1)} className={arrow}>↑</button>
+        <button type="button" aria-label="Move later" disabled={index === count - 1} onClick={() => onMove(1)} className={arrow}>↓</button>
+      </div>
+      {open && (
+      <div className="border-t border-white/10 p-3">
       <div className="flex items-center justify-between gap-3">
         <Choice
           label="Type"
@@ -602,6 +664,8 @@ function ItemEditor({
       )}
       <p className="mb-1 mt-3 text-[12px] text-cream-500">Preview</p>
       <AdCreative item={preview} format="preview" heightClass="h-[72px]" />
+      </div>
+      )}
     </div>
   );
 }
