@@ -120,8 +120,12 @@ export default function Reels() {
       ))}
     </main>
     <div className="fixed right-6 top-1/2 z-50 flex -translate-y-1/2 flex-col gap-3">
-      <button type="button" aria-label="Previous" onClick={() => step(-1)} className={arrow}>⌃</button>
-      <button type="button" aria-label="Next" onClick={() => step(1)} className={arrow}>⌄</button>
+      <button type="button" aria-label="Previous" onClick={() => step(-1)} className={arrow}>
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 15l6-6 6 6" /></svg>
+      </button>
+      <button type="button" aria-label="Next" onClick={() => step(1)} className={arrow}>
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+      </button>
     </div>
     </>
   );
