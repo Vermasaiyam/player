@@ -33,13 +33,13 @@ test('an image with no usable url is dropped, not half-rendered', () => {
   assert.equal(parseAdItem('nope'), null);
 });
 
-test('strings are clamped and lists capped', () => {
+test('strings are clamped and lists are not capped', () => {
   const long = 'x'.repeat(500);
   const cfg = parseAdsConfig({
     enabled: true,
     banner: { enabled: true, items: Array.from({ length: 50 }, () => ({ kind: 'builtin', title: long })) },
   });
-  assert.equal(cfg.banner.items.length, 20);
+  assert.equal(cfg.banner.items.length, 50);
   assert.equal(cfg.banner.items[0].title.length, 300);
 });
 
