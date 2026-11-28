@@ -5,6 +5,7 @@ import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, popularSeedsFor } from '@/lib/tasteGenres';
 import { market } from '@/lib/market';
 import { useChartLanguage, useMarket } from '@/lib/useMarket';
+import { languageTitle, localLanguages, useRegion } from '@/lib/region';
 import { searchSaavnClient, trendingClient } from '@/lib/saavnSearchClient';
 import { resolveQuery, trackQuery } from '@/lib/resolveClient';
 import { playTasteTracks } from '@/lib/actions';
@@ -31,6 +32,7 @@ export default function TasteShelf() {
   const songs = usePlayer((s) => s.songs);
   const m = useMarket();
   const chartLang = useChartLanguage();
+  const region = useRegion();
 
   const { seeds, title, chart } = useMemo(() => {
     if (taste?.artists.length)
@@ -73,6 +75,12 @@ export default function TasteShelf() {
         // the row is about THEM, and a chart would be a different row.
         {...(chart ? { language: chartLang } : {})}
       />
+      {/* What is local to where they are (from the IP, no permission), so a
+          new listener's home is full rather than one row. */}
+      {chartLang !== null &&
+        localLanguages(region, m, chart ? chartLang : null).map((l) => (
+          <SeedShelf key={l} title={languageTitle(l)} seeds={[]} language={l} />
+        ))}
       {topArtists.map((a) => (
         <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} />
       ))}
