@@ -513,6 +513,7 @@ function Format({
             {items.length ? `Creatives (${items.length})` : 'No creatives — the built-in NirmaanAI card is shown.'}
           </p>
           <ItemList
+            reel={name === 'reels'}
             items={items}
             onItems={(next) => setItems(name, next)}
             blank={{ kind: 'builtin', url: '', title: '', subtitle: '', cta: '', link: '', overlay: true, showCta: true }}
@@ -532,13 +533,15 @@ const KIND_ICON: Record<string, string> = { builtin: '▤', image: '🖼', video
  * they run in — the first is the first shown.
  */
 function ItemList({
-  items, onItems, blank, addLabel, audio = false,
+  items, onItems, blank, addLabel, audio = false, reel = false,
 }: {
   items: AdItem[];
   onItems: (next: AdItem[]) => void;
   blank: AdItem;
   addLabel: string;
   audio?: boolean;
+  /** Spotlight: the preview is a tall reel card, not a banner strip. */
+  reel?: boolean;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const move = (i: number, d: number) => {
@@ -549,12 +552,22 @@ function ItemList({
     onItems(next);
     setOpen((o) => (o === i ? j : o === j ? i : o));
   };
+  // Drag a row onto another to put it there — the first is the first shown.
+  const dropOn = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return;
+    const next = [...items];
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    onItems(next);
+    setOpen(null);
+  };
   return (
     <>
       {items.map((item, i) => (
         <ItemEditor
           key={i}
           audio={audio}
+          reel={reel}
+          onDropFrom={(from) => dropOn(from, i)}
           item={item}
           index={i}
           count={items.length}
@@ -610,9 +623,11 @@ function ItemList({
 }
 
 function ItemEditor({
-  item, onChange, onRemove, audio = false, index, count, open, onToggle, onMove,
+  item, onChange, onRemove, audio = false, reel = false, onDropFrom, index, count, open, onToggle, onMove,
 }: {
   item: AdItem;
+  reel?: boolean;
+  onDropFrom: (from: number) => void;
   onChange: (next: AdItem) => void;
   onRemove: () => void;
   index: number;
@@ -631,8 +646,25 @@ function ItemEditor({
   const summary = item.title || item.url.split('/').pop() || 'Built-in card';
   const arrow = 'grid h-7 w-7 place-items-center rounded-lg bg-white/5 text-[13px] text-cream-200 disabled:opacity-25';
   return (
-    <div className="mt-3 rounded-xl border border-white/10">
+    <div
+      className="mt-3 rounded-xl border border-white/10"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const from = Number(e.dataTransfer.getData('text/plain'));
+        if (Number.isInteger(from)) onDropFrom(from);
+      }}
+    >
       <div className="flex items-center gap-2 p-2">
+        <span
+          draggable
+          onDragStart={(e) => e.dataTransfer.setData('text/plain', String(index))}
+          title="Drag to reorder"
+          aria-label="Drag to reorder"
+          className="cursor-grab select-none px-1 text-[16px] leading-none text-cream-400"
+        >
+          ⠿
+        </span>
         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#4F46E5] text-[11px] font-bold text-white">
           {index + 1}
         </span>
@@ -725,8 +757,41 @@ function ItemEditor({
         </label>
       )}
       <p className="mb-1 mt-3 text-[12px] text-cream-500">Preview</p>
-      <AdCreative item={preview} format="preview" heightClass="h-[72px]" />
+      {reel ? <ReelPreview item={preview} /> : <AdCreative item={preview} format="preview" heightClass="h-[72px]" />}
       </div>
+      )}
+    </div>
+  );
+}
+
+/** A reel as the Spotlight feed shows it: a tall 9:16 card with the words over the picture. */
+function ReelPreview({ item }: { item: AdItem }) {
+  const has = item.kind !== 'builtin' && !!item.url;
+  return (
+    <div className="relative mx-auto aspect-[9/16] w-[150px] overflow-hidden rounded-2xl border border-white/10 bg-black">
+      {has && item.kind === 'video' && (
+        <video src={item.url} className="h-full w-full object-cover" muted loop autoPlay playsInline />
+      )}
+      {has && item.kind === 'image' && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.url} alt="" className="h-full w-full object-cover" />
+      )}
+      {!has && (
+        <p className="absolute inset-0 grid place-items-center px-3 text-center text-[11px] text-cream-500">
+          Add a picture or video link
+        </p>
+      )}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
+      {item.overlay !== false && (
+        <div className="absolute bottom-2 left-2 right-2">
+          {item.title && <p className="line-clamp-2 text-[12px] font-bold leading-tight text-white">{item.title}</p>}
+          {item.subtitle && <p className="mt-0.5 line-clamp-3 text-[9.5px] leading-snug text-white/80">{item.subtitle}</p>}
+          {item.showCta !== false && (
+            <span className="mt-1.5 inline-block max-w-full truncate rounded-full bg-cream-200 px-2 py-0.5 text-[9px] font-bold text-ink-900">
+              {item.cta || 'Get started'}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
