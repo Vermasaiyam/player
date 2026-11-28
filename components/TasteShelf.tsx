@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { recentSongs, usePlayer } from '@/store/player';
 import { genreById, popularSeedsFor } from '@/lib/tasteGenres';
 import { market } from '@/lib/market';
+import { isBlockedTrack } from '@/lib/blocked';
 import { useChartLanguage, useMarket } from '@/lib/useMarket';
 import { languageTitle, localLanguages, localThemes, useRegion } from '@/lib/region';
 import { searchSaavnClient, trendingClient } from '@/lib/saavnSearchClient';
@@ -85,7 +86,7 @@ export default function TasteShelf() {
         <SeedShelf key={t.title} title={t.title} seeds={t.seeds} />
       ))}
       {topArtists.map((a) => (
-        <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} />
+        <SeedShelf key={a} title={`Because you listened to ${a}`} seeds={[a]} hideIfBlocked />
       ))}
     </div>
   );
@@ -96,6 +97,7 @@ function SeedShelf({
   seeds,
   fallbackPopular = false,
   language,
+  hideIfBlocked = false,
 }: {
   title: string;
   seeds: string[];
@@ -108,12 +110,17 @@ function SeedShelf({
   // the chart shelf before the browser has said which language — wait, rather
   // than fetch one chart and then another (see useChartLanguage).
   language?: string | null;
+  /** "Because you listened to X": hidden when the listener has blocked most of
+   *  what it shows (4 or more, or over half), so it never recommends what they refused. */
+  hideIfBlocked?: boolean;
 }) {
   const [tracks, setTracks] = useState<Track[]>([]);
   const reqId = useRef(0);
   const key = seeds.join(',');
   const songs = usePlayer((s) => s.songs);
   const toggleLikeSong = usePlayer((s) => s.toggleLikeSong);
+  const blockedSongs = usePlayer((s) => s.blockedSongs);
+  const blockedArtists = usePlayer((s) => s.blockedArtists);
 
   // Like a recommendation row in place. These tracks have no id (likes are
   // id-keyed), so resolve one first, remember it on the track so the heart
@@ -190,6 +197,10 @@ function SeedShelf({
   }, [key, language]);
 
   if (!tracks.length) return null;
+  if (hideIfBlocked) {
+    const n = tracks.filter((t) => isBlockedTrack(t, blockedSongs, blockedArtists)).length;
+    if (n >= 4 || n * 2 > tracks.length) return null;
+  }
 
   // Vertical list rather than a horizontal carousel, so it fills the screen.
   return (
