@@ -942,3 +942,10 @@ Full setup instructions live in [README.md](README.md).
   no CORS header, so the browser cannot fetch it directly); cached an hour.
   The rules are unit-tested in `lib/appRelease.test.mts`; every failure path
   falls back to the plain "get the app" offer.
+
+## Local shelves: what the area plays (region)
+- `/api/region` (edge) returns country, state code and city from Vercel's IP headers, plus the `themes` for that place. No permission, no coordinates, nothing stored. The app reads the same answer, so both always agree.
+- `lib/regionThemes.ts` decides the shelves, up to two: city flavour (pilgrimage towns → devotional, Amritsar → gurbani, ~90 cities worldwide), then the Indian state, else the country (~120 countries), else the world-region neighbourhood. Every country has something.
+- WHY ARTISTS, NOT GENRE WORDS: the catalogue search answers "reggaeton", "k-pop", "fado" with songs whose TITLES contain the word, but answers an artist's name with their songs. `lib/regionData.ts` holds only artists that returned their own songs when checked (≥2 of the first 8 results credit them). Add a place by checking its artists the same way before adding them.
+- Language chart shelves (state → Tamil/Punjabi/…) are `lib/region.ts` `localLanguages`.
+- Admin: new creatives are added at the TOP of a format (latest first); each list has a "Reverse the order" button.
