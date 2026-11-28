@@ -588,8 +588,20 @@ function ItemEditor({
         </span>
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-left">
           <span aria-hidden>{KIND_ICON[item.kind] ?? '▤'}</span>
-          <span className="truncate text-[13px] font-semibold text-cream-50">{summary}</span>
+          <span className={`truncate text-[13px] font-semibold ${item.active === false ? 'text-cream-500 line-through' : 'text-cream-50'}`}>{summary}</span>
           <span className="ml-auto text-cream-400" aria-hidden>{open ? '▴' : '▾'}</span>
+        </button>
+        <label className="flex items-center gap-1 text-[11px] text-cream-300">
+          <input type="checkbox" checked={item.active !== false} onChange={(e) => onChange({ ...item, active: e.target.checked })} />
+          Active
+        </label>
+        <button
+          type="button"
+          aria-label="Delete"
+          onClick={() => { if (window.confirm('Delete this creative? Switch it off instead to keep it for later.')) onRemove(); }}
+          className="grid h-7 w-7 place-items-center rounded-lg bg-white/5 text-[13px] text-red-300"
+        >
+          ✕
         </button>
         <button type="button" aria-label="Move earlier" disabled={index === 0} onClick={() => onMove(-1)} className={arrow}>↑</button>
         <button type="button" aria-label="Move later" disabled={index === count - 1} onClick={() => onMove(1)} className={arrow}>↓</button>

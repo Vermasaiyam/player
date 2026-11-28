@@ -36,6 +36,8 @@ export type AdItem = {
    *  filling the text fields is all it takes; off leaves the picture bare for
    *  artwork that already has its message in it. */
   overlay: boolean;
+  /** false = kept in the list but never shown. */
+  active?: boolean;
   /** Whether the button is drawn at all. Off makes the whole creative the tap
    *  target and nothing else — some artwork wants no button on it. */
   showCta: boolean;
@@ -413,7 +415,7 @@ export function audioCreatives(cfg: AdsConfig): AdItem[] {
     const card = cfg.houseAds.map((id) => HOUSE_ADS_BY_ID[id]).filter(Boolean)[0] ?? HOUSE_ADS[0];
     out.push({ ...card, clipUrl: '' });
   }
-  out.push(...cfg.audio.items);
+  out.push(...cfg.audio.items.filter((i) => i.active !== false));
   if (!cfg.audio.items.length && cfg.audio.clipUrl) {
     out.push({ ...cfg.audio.item, clipUrl: cfg.audio.clipUrl });
   }
@@ -442,6 +444,7 @@ export function parseAdItem(raw: unknown): AdItem | null {
     link: safeLink(o.link),
     ...(o.noLink === true ? { noLink: true } : {}),
     overlay: o.overlay !== false,
+    ...(o.active === false ? { active: false } : {}),
     showCta: o.showCta !== false,
     ...(safeLink(o.clipUrl) ? { clipUrl: safeLink(o.clipUrl) } : {}),
   };
@@ -586,9 +589,9 @@ export function creativesFor(
   // The feed never falls back to the house cards: they have no picture, and a
   // full screen of a text card is not a reel. Only entries with a real file.
   if (format === 'reels') {
-    return section.items.filter((i) => i.kind !== 'builtin' && !!i.url);
+    return section.items.filter((i) => i.active !== false && i.kind !== 'builtin' && !!i.url);
   }
-  if (section.items.length) return section.items;
+  if (section.items.length) return section.items.filter((i) => i.active !== false);
   return cfg.houseAds.map((id) => HOUSE_ADS_BY_ID[id]).filter(Boolean);
 }
 

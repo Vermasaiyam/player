@@ -320,6 +320,19 @@ test('the feed is off, unnamed and empty by default', () => {
   assert.deepEqual(creativesFor(cfg, 'reels'), []);
 });
 
+test('a switched-off reel is kept in the list but never played', () => {
+  const cfg = parseAdsConfig({
+    enabled: true,
+    reels: { enabled: true, items: [
+      { kind: 'video', url: 'https://x.test/a.mp4', active: false },
+      { kind: 'video', url: 'https://x.test/b.mp4' },
+    ] },
+  });
+  assert.equal(cfg.reels.items.length, 2);
+  assert.equal(cfg.reels.items[0].active, false);
+  assert.deepEqual(creativesFor(cfg, 'reels').map((i) => i.url), ['https://x.test/b.mp4']);
+});
+
 test('a reel needs a real file — house cards are never a feed', () => {
   const cfg = parseAdsConfig({
     enabled: true,
