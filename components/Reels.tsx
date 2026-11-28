@@ -318,6 +318,7 @@ function Reel({
       </div>
 
       {/* ── the controls ─────────────────────────────────────────────── */}
+      {item.kind === 'video' && (
       <div className="absolute bottom-28 right-3 flex flex-col gap-2.5">
         <Round
           label={muted ? 'Sound on' : 'Sound off'}
@@ -329,6 +330,7 @@ function Reel({
           }
         />
       </div>
+      )}
 
       {/* ── the words ────────────────────────────────────────────────── */}
       <div className="absolute bottom-5 left-4 right-20 flex flex-col items-start">

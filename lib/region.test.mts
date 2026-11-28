@@ -15,20 +15,20 @@ test('unknown region still fills the home; abroad gets English', () => {
 
 test('every place gets shelves: a pilgrimage town, a hill state, any country in the world', () => {
   const h = localThemes({ country: 'IN', region: 'UK', city: 'Haridwar' });
-  assert.equal(h[0].title, 'Devotional in Haridwar');
-  assert.equal(localThemes({ country: 'IN', region: 'PB', city: 'Amritsar' })[0].title, 'Gurbani & shabad in Amritsar');
-  assert.equal(localThemes({ country: 'JP', region: '13', city: 'Nara' })[0].title, 'Popular in Japan');
-  assert.equal(localThemes({ country: 'US', region: 'TN', city: 'Nashville' })[0].title, 'Sounds of Nashville');
-  assert.equal(localThemes({ country: 'IN', region: 'MH', city: 'Pune' })[0].title, 'Popular in Maharashtra');
+  assert.equal(h[0].title, 'Devotional');
+  assert.equal(localThemes({ country: 'IN', region: 'PB', city: 'Amritsar' })[0].title, 'Gurbani & shabad');
+  assert.equal(localThemes({ country: 'JP', region: '13', city: 'Nara' })[0].title, 'Popular hits');
+  assert.equal(localThemes({ country: 'US', region: 'TN', city: 'Nashville' })[0].title, 'Local favourites');
+  assert.equal(localThemes({ country: 'IN', region: 'MH', city: 'Pune' })[0].title, 'Popular hits');
   assert.deepEqual(localThemes({ country: 'IN', region: 'XX', city: 'Nowhere' }), []);
   assert.deepEqual(localThemes(null), []);
   assert.ok(localThemes({ country: 'BR', region: 'RJ', city: 'Niteroi' })[0].seeds.length > 0);
-  assert.equal(localThemes({ country: 'OM', region: '', city: '' })[0].title, 'Popular around Oman', 'no list of its own: the neighbourhood');
+  assert.equal(localThemes({ country: 'OM', region: '', city: '' })[0].title, 'Popular hits', 'no list of its own: the neighbourhood');
   for (const city of ['Kedarnath', 'Badrinath', 'Vaishno Devi', 'Sabarimala', 'Puri', 'Tirupati', 'Pandharpur', 'Guruvayur']) {
-    assert.match(localThemes({ country: 'IN', region: 'XX', city })[0].title, /^Devotional in /, city);
+    assert.match(localThemes({ country: 'IN', region: 'XX', city })[0].title, /^Devotional$/, city);
   }
-  assert.equal(localThemes({ country: 'IN', region: 'MH', city: 'Nanded' })[0].title, 'Gurbani & shabad in Nanded');
-  assert.equal(localThemes({ country: 'IN', region: 'RJ', city: 'Ajmer' })[0].title, 'Qawwali in Ajmer');
+  assert.equal(localThemes({ country: 'IN', region: 'MH', city: 'Nanded' })[0].title, 'Gurbani & shabad');
+  assert.equal(localThemes({ country: 'IN', region: 'RJ', city: 'Ajmer' })[0].title, 'Qawwali');
 });
 
 test('inside Uttar Pradesh the west is Haryanvi and the east is Bhojpuri', () => {
@@ -38,6 +38,6 @@ test('inside Uttar Pradesh the west is Haryanvi and the east is Bhojpuri', () =>
   assert.deepEqual(areaLanguages({ country: 'IN', region: 'BR', city: 'Darbhanga' }), [], 'the Maithili belt is Hindi');
   assert.deepEqual(areaLanguages({ country: 'IN', region: 'BR', city: 'Arrah' }), ['bhojpuri']);
   assert.deepEqual(localLanguages({ country: 'IN', region: 'UP', city: 'Noida' }, 'in', 'hindi'), ['haryanvi', 'english']);
-  assert.equal(localThemes({ country: 'IN', region: 'UP', city: 'Noida' })[0].title, 'Haryanvi hits near Noida');
-  assert.equal(localThemes({ country: 'IN', region: 'UP', city: 'Ballia' })[0].title, 'Bhojpuri hits near Ballia');
+  assert.equal(localThemes({ country: 'IN', region: 'UP', city: 'Noida' })[0].title, 'Haryanvi hits');
+  assert.equal(localThemes({ country: 'IN', region: 'UP', city: 'Ballia' })[0].title, 'Bhojpuri hits');
 });

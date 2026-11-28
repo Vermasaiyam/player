@@ -11,6 +11,8 @@ import {
   type Audience, type Broadcast,
 } from '@/lib/broadcast';
 import { COUNTRY_CODES } from '@/lib/regionThemes';
+import { PAGE_LINKS } from '@/lib/pageLinks';
+import { SITE_URL } from '@/lib/site';
 
 /**
  * ONE MESSAGE TO EVERYONE WHO HAS MEHFIL — written here, sent by the server.
@@ -145,6 +147,37 @@ export default function NotifyAdmin() {
           help="Where a tap goes. Leave it empty and a tap just opens Mehfil with the message."
           onChange={(v) => setDraft({ ...draft, link: v })}
         />
+        <details className="mb-3 text-sm text-cream-200">
+          <summary className="cursor-pointer py-1">Links to every screen</summary>
+          <ul className="mt-1">
+            {PAGE_LINKS.map((l) => {
+              const url = SITE_URL + (l.path === '/' ? '' : l.path);
+              return (
+                <li key={l.path} className="flex items-center justify-between gap-3 py-1.5">
+                  <span className="min-w-0">
+                    <span className="block truncate">{l.label}</span>
+                    <span className="block truncate text-xs text-cream-400">
+                      {url}
+                      {l.where === 'app' ? ' · app only' : l.where === 'web' ? ' · website only' : ''}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="shrink-0 rounded-full border border-cream-400/40 px-3 py-1 text-xs"
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(url)
+                        .then(() => setNote('Link copied'))
+                        .catch(() => setNote('Could not copy — select the link and copy it'))
+                    }
+                  >
+                    Copy
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       </section>
 
       <h2 className="mb-2 mt-6 text-[15px] font-bold text-cream-50">Who gets it</h2>

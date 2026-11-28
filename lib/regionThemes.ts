@@ -100,24 +100,6 @@ const GURBANI_CITIES = set(
 const QAWWALI_CITIES = set('ajmer,kaliyar,kalyar,nizamuddin,fatehpur sikri,haji ali,mahim,bahraich,nagore,ajmer sharif');
 
 
-const STATE_TITLE: Record<string, string> = {
-  UK: 'Uttarakhand (Pahadi & Garhwali)', UT: 'Uttarakhand (Pahadi & Garhwali)', HP: 'Himachal (Pahadi)',
-  JK: 'Jammu & Kashmir', LA: 'Ladakh', GA: 'Goa', SK: 'Sikkim', AR: 'Arunachal', NL: 'Nagaland',
-  MN: 'Manipur', ML: 'Meghalaya', TR: 'Tripura', MZ: 'Mizoram', AS: 'Assam', OD: 'Odisha', OR: 'Odisha',
-  WB: 'West Bengal', BR: 'Bihar', JH: 'Jharkhand', CG: 'Chhattisgarh', MP: 'Madhya Pradesh',
-  RJ: 'Rajasthan', GJ: 'Gujarat', HR: 'Haryana', DL: 'Delhi', PB: 'Punjab', UP: 'Uttar Pradesh',
-  MH: 'Maharashtra', KA: 'Karnataka', KL: 'Kerala', TN: 'Tamil Nadu', TG: 'Telangana', AP: 'Andhra Pradesh',
-};
-
-function countryName(code: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
-
-const title = (c: string) => c.replace(/\b\w/g, (m) => m.toUpperCase());
 
 /**
  * WHAT THE AREA PLAYS, anywhere in the world: the city's own flavour first (a
@@ -134,27 +116,27 @@ export function localThemes(r: Where): Theme[] {
   const city = (r.city ?? '').trim();
   const key = city.toLowerCase();
   if (r.country === 'IN' && GURBANI_CITIES.has(key) && GURBANI_ARTISTS.length) {
-    out.push({ title: `Gurbani & shabad in ${title(key)}`, seeds: GURBANI_ARTISTS });
+    out.push({ title: 'Gurbani & shabad', seeds: GURBANI_ARTISTS });
   } else if (r.country === 'IN' && QAWWALI_CITIES.has(key) && QAWWALI_ARTISTS.length) {
-    out.push({ title: `Qawwali in ${title(key)}`, seeds: QAWWALI_ARTISTS });
+    out.push({ title: 'Qawwali', seeds: QAWWALI_ARTISTS });
   } else if (r.country === 'IN' && PILGRIM_CITIES.has(key) && DEVOTIONAL_ARTISTS.length) {
-    out.push({ title: `Devotional in ${title(key)}`, seeds: DEVOTIONAL_ARTISTS });
+    out.push({ title: 'Devotional', seeds: DEVOTIONAL_ARTISTS });
   } else if (CITY_ARTISTS[key]) {
-    out.push({ title: `Sounds of ${title(key)}`, seeds: CITY_ARTISTS[key] });
+    out.push({ title: 'Local favourites', seeds: CITY_ARTISTS[key] });
   }
   if (r.country === 'IN' && r.region === 'UP') {
     // Uttar Pradesh is two musics: the west is Haryanvi, the east Bhojpuri.
     const lang = areaLanguages(r)[0];
     const seeds = lang === 'haryanvi' ? IN_STATE_ARTISTS.HR : lang === 'bhojpuri' ? IN_STATE_ARTISTS.BR : undefined;
-    if (seeds?.length) out.push({ title: `${lang === 'haryanvi' ? 'Haryanvi' : 'Bhojpuri'} hits${city ? ` near ${city}` : ''}`, seeds });
+    if (seeds?.length) out.push({ title: `${lang === 'haryanvi' ? 'Haryanvi' : 'Bhojpuri'} hits`, seeds });
   } else if (r.country === 'IN') {
     const st = IN_STATE_ARTISTS[r.region];
-    if (st?.length) out.push({ title: `Popular in ${STATE_TITLE[r.region] ?? 'your state'}`, seeds: st });
+    if (st?.length) out.push({ title: 'Popular hits', seeds: st });
   } else if (COUNTRY_ARTISTS[r.country]) {
-    out.push({ title: `Popular in ${countryName(r.country)}`, seeds: COUNTRY_ARTISTS[r.country] });
+    out.push({ title: 'Popular hits', seeds: COUNTRY_ARTISTS[r.country] });
   } else {
     const n = NEIGHBOURHOODS.find((x) => x.codes.split(' ').includes(r.country));
-    if (n) out.push({ title: `Popular around ${countryName(r.country)}`, seeds: n.artists });
+    if (n) out.push({ title: 'Popular hits', seeds: n.artists });
   }
   return out.slice(0, 2);
 }

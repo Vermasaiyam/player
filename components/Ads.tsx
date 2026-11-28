@@ -53,7 +53,7 @@ function open(href: string): void {
 /** One creative: the built-in card, an image, or a muted looping video. */
 export function AdCreative({
   item, format, className = '', heightClass = 'h-[72px]', compact = false,
-  showSponsored = true, showCtaInside = true, stacked = false, onActivate,
+  showSponsored = true, showCtaInside = true, stacked = false, onActivate, withSound = false,
 }: {
   item: AdItem;
   format: string;
@@ -69,10 +69,43 @@ export function AdCreative({
   /** A tall, narrow frame: the card stacks instead of running across. */
   stacked?: boolean;
   onActivate?: () => void;
+  /** A video plays WITH sound (the enlarged corner reel) with a mute button;
+   *  the song pauses meanwhile and returns on close. */
+  withSound?: boolean;
 }) {
   const cfg = useAds();
   const href = adLink(cfg, item, format as Parameters<typeof adLink>[2]);
   const ref = useRef<HTMLVideoElement | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [slow, setSlow] = useState(false);
+  // Until the clip has frames: a plain dark frame, not the default card, which
+  // flashed for a few seconds. A clip still silent after 10 s gets the card.
+  useEffect(() => {
+    if (!withSound || item.kind !== 'video') return;
+    const t = setTimeout(() => setSlow(true), 10000);
+    return () => clearTimeout(t);
+  }, [withSound, item.url, item.kind]);
+  const playing = usePlayer((s) => s.playing);
+  const toggleSong = usePlayer((s) => s.toggle);
+  const pausedMusic = useRef(false);
+  useEffect(() => {
+    if (!withSound || item.kind !== 'video') return;
+    if (playing && !pausedMusic.current) {
+      pausedMusic.current = true;
+      toggleSong();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [withSound]);
+  useEffect(
+    () => () => {
+      if (pausedMusic.current) {
+        pausedMusic.current = false;
+        usePlayer.getState().toggle();
+      }
+    },
+    [],
+  );
 
   // Off-screen videos pause: a muted promo has no business spending battery
   // while it is scrolled away.
@@ -103,18 +136,35 @@ export function AdCreative({
               layout. The built-in card stands in, the same one the app falls
               back to, so an ad that cannot load still reads as an ad and not
               as an empty coloured box. */}
-          <span className="absolute inset-0">
-            <HouseCard item={item} compact={compact} showCta={showCtaInside} stacked={stacked} />
+          <span className="absolute inset-0 bg-neutral-800">
+            {(!withSound || slow) && (
+              <HouseCard item={item} compact={compact} showCta={showCtaInside} stacked={stacked} />
+            )}
           </span>
           <video
             ref={ref}
             src={item.url}
             className="relative h-full w-full object-cover"
-            muted
+            muted={!withSound || muted}
             loop
             playsInline
-            preload="none"
+            autoPlay={withSound}
+            preload={withSound ? 'auto' : 'none'}
+            onLoadedData={() => setReady(true)}
           />
+          {withSound && ready && (
+            <button
+              type="button"
+              aria-label={muted ? 'Unmute' : 'Mute'}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMuted((m) => !m);
+              }}
+              className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white"
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
+          )}
         </>
       )}
       {item.kind === 'builtin' && (
@@ -431,6 +481,7 @@ function AdModal({
             format={format}
             heightClass="aspect-[4/5] h-auto w-full"
             showCtaInside={false}
+            withSound={format === 'corner'}
           />
           {closable && (
             <button

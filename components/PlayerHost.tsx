@@ -158,6 +158,17 @@ export default function PlayerHost() {
    * with — a laptop in landscape is not what this is about.
    */
   const [sideways, setSideways] = useState(false);
+  // /recap, /insights, /library arrive as /?open=… (see app/[go]).
+  useEffect(() => {
+    const go = new URLSearchParams(window.location.search).get('open');
+    if (!go) return;
+    const flag = { recap: 'recapOpen', insights: 'insightsOpen', library: 'libraryOpen' }[go];
+    if (flag) usePlayer.getState().set({ [flag]: true });
+    const u = new URL(window.location.href);
+    u.searchParams.delete('open');
+    window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+  }, []);
+
   useEffect(() => {
     const query = window.matchMedia('(orientation: landscape) and (max-width: 1023px)');
     const read = () => setSideways(query.matches);
