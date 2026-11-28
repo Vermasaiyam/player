@@ -255,4 +255,5 @@ export const IN_STATE_ARTISTS: Record<string, string[]> = {
 };
 
 export const DEVOTIONAL_ARTISTS = ['Anuradha Paudwal', 'Anup Jalota', 'Hariharan', 'Jagjit Singh'];
+export const QAWWALI_ARTISTS = ['Nusrat Fateh Ali Khan', 'Abida Parveen'];
 export const GURBANI_ARTISTS = ['Bhai Harjinder Singh', 'Bhai Joginder Singh Riar', 'Bhai Ravinder Singh'];

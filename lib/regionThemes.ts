@@ -1,6 +1,58 @@
 import {
-  CITY_ARTISTS, COUNTRY_ARTISTS, DEVOTIONAL_ARTISTS, GURBANI_ARTISTS, IN_STATE_ARTISTS,
+  CITY_ARTISTS, COUNTRY_ARTISTS, DEVOTIONAL_ARTISTS, GURBANI_ARTISTS, IN_STATE_ARTISTS, QAWWALI_ARTISTS,
 } from '@/lib/regionData';
+
+/**
+ * A COUNTRY WITH NO ARTIST LIST OF ITS OWN still gets its neighbourhood's: every
+ * other country is placed in a world region here, so nowhere on earth is empty.
+ */
+const NEIGHBOURHOODS: { codes: string; artists: string[] }[] = [
+  { codes: 'SA AE KW QA BH OM YE JO SY IQ LB PS LY SD DJ KM MR SO EH', artists: ['Amr Diab', 'Nancy Ajram', 'Kadim Al Sahir', 'Elissa'] },
+  { codes: 'MX GT SV HN NI CR PA PY BO EC UY CL CO VE PE AR BR CU DO PR BZ GY SR', artists: ['Bad Bunny', 'KAROL G', 'J Balvin', 'Peso Pluma'] },
+  { codes: 'JM TT BB HT BS LC VC GD AG DM KN CW AW TC KY BM', artists: ['Bob Marley', 'Sean Paul', 'Shaggy', 'Popcaan'] },
+  { codes: 'NG GH ZA KE TZ UG RW ET SN CD CI ML CM AO MZ ZW ZM BW NA MG MU BF BJ BI CF CG GA GM GN GQ GW LR LS MW NE SL SS SZ TD TG', artists: ['Burna Boy', 'Wizkid', 'Davido', 'Tems'] },
+  { codes: 'KZ UZ KG TJ TM MN AF AM AZ GE', artists: ['Dimash Kudaibergen', 'Ninety One', 'The Hu'] },
+  { codes: 'NP BT MV LK BD MM LA KH BN TL', artists: ['Arijit Singh', 'Atif Aslam', 'Shreya Ghoshal'] },
+  { codes: 'AU NZ FJ PG WS TO VU SB PF NC GU', artists: ['Lorde', 'The Kid LAROI', 'Tame Impala', 'Sia'] },
+  { codes: 'SI SK LU MT LI MC SM AD EE LV LT BY MD AL MK ME XK BA CY IS FO GI', artists: ['Ed Sheeran', 'Coldplay', 'Dua Lipa', 'David Guetta'] },
+];
+
+export type Theme = { title: string; seeds: string[] };
+type Where = { country: string; region: string; city?: string } | null;
+
+const set = (names: string) => new Set(names.split(',').map((n) => n.trim()));
+
+/**
+ * Pilgrimage places in India, where devotional music is what the area plays —
+ * the shrines AND the towns an IP actually resolves to on the way (the Char Dham
+ * gateways, the Vaishno Devi base, the Sabarimala approaches…). Lower case.
+ */
+const PILGRIM_CITIES = set(
+  [
+    // Uttarakhand — Char Dham and the road to it
+    'kedarnath,badrinath,gangotri,yamunotri,haridwar,rishikesh,joshimath,guptkashi,sonprayag,rudraprayag,uttarkashi,karnaprayag,devprayag,chamoli,srinagar garhwal,jageshwar,kainchi dham,neelkanth',
+    // Uttar Pradesh and the Hindi belt
+    'varanasi,kashi,banaras,benares,prayagraj,allahabad,ayodhya,mathura,vrindavan,govardhan,barsana,gokul,naimisharanya,chitrakoot,gorakhpur,sarnath,kurukshetra,gaya,bodh gaya,deoghar,patna',
+    // Madhya Pradesh, Rajasthan, Gujarat
+    'ujjain,omkareshwar,maihar,orchha,amarkantak,pushkar,nathdwara,khatu,salasar,mount abu,chittorgarh,dwarka,somnath,nageshwar,palitana,ambaji,pavagadh,dakor,girnar,junagadh,bet dwarka',
+    // Maharashtra, Goa, Karnataka
+    'shirdi,nashik,trimbak,trimbakeshwar,pandharpur,tuljapur,kolhapur,aurangabad,shani shingnapur,alandi,dehu,old goa,udupi,dharmasthala,kukke subramanya,sringeri,gokarna,mookambika,kollur,sravanabelagola,hampi',
+    // Andhra, Telangana, Tamil Nadu, Kerala
+    'tirupati,tirumala,srisailam,srikalahasti,vijayawada,simhachalam,annavaram,bhadrachalam,yadadri,rameswaram,madurai,kanyakumari,kanchipuram,srirangam,tiruchirappalli,thanjavur,chidambaram,kumbakonam,palani,tiruvannamalai,swamimalai,thiruchendur,velankanni,guruvayur,sabarimala,pathanamthitta,padmanabhaswamy,thiruvananthapuram,sree padmanabha',
+    // East and North-east
+    'puri,konark,bhubaneswar,kamakhya,guwahati,tarapith,dakshineswar,belur,nabadwip,mayapur,gangasagar',
+    // Jammu, Himachal
+    'katra,vaishno devi,jammu,amarnath,pahalgam,baltal,chintpurni,jwalamukhi,jawalamukhi,naina devi,mandi,manikaran,bhuntar,dharamshala,mcleodganj',
+  ].join(','),
+);
+
+/** Sikh gurdwaras and Takhts — shabad and kirtan. */
+const GURBANI_CITIES = set(
+  'amritsar,anandpur sahib,tarn taran,kiratpur sahib,patiala,talwandi sabo,nanded,patna sahib,hemkund sahib,paonta sahib,nankana sahib,fatehgarh sahib,goindwal sahib,kartarpur',
+);
+
+/** Dargahs — qawwali. */
+const QAWWALI_CITIES = set('ajmer,kaliyar,kalyar,nizamuddin,fatehpur sikri,haji ali,mahim,bahraich,nagore,ajmer sharif');
 
 /**
  * A COUNTRY WITH NO ARTIST LIST OF ITS OWN still gets its neighbourhood's: every
@@ -59,10 +111,12 @@ export function localThemes(r: Where): Theme[] {
   const out: Theme[] = [];
   const city = (r.city ?? '').trim();
   const key = city.toLowerCase();
-  if (r.country === 'IN' && key === 'amritsar' && GURBANI_ARTISTS.length) {
-    out.push({ title: 'Gurbani & shabad in Amritsar', seeds: GURBANI_ARTISTS });
+  if (r.country === 'IN' && GURBANI_CITIES.has(key) && GURBANI_ARTISTS.length) {
+    out.push({ title: `Gurbani & shabad in ${title(key)}`, seeds: GURBANI_ARTISTS });
+  } else if (r.country === 'IN' && QAWWALI_CITIES.has(key) && QAWWALI_ARTISTS.length) {
+    out.push({ title: `Qawwali in ${title(key)}`, seeds: QAWWALI_ARTISTS });
   } else if (r.country === 'IN' && PILGRIM_CITIES.has(key) && DEVOTIONAL_ARTISTS.length) {
-    out.push({ title: `Devotional in ${city}`, seeds: DEVOTIONAL_ARTISTS });
+    out.push({ title: `Devotional in ${title(key)}`, seeds: DEVOTIONAL_ARTISTS });
   } else if (CITY_ARTISTS[key]) {
     out.push({ title: `Sounds of ${title(key)}`, seeds: CITY_ARTISTS[key] });
   }

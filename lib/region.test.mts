@@ -24,4 +24,9 @@ test('every place gets shelves: a pilgrimage town, a hill state, any country in 
   assert.deepEqual(localThemes(null), []);
   assert.ok(localThemes({ country: 'BR', region: 'RJ', city: 'Niteroi' })[0].seeds.length > 0);
   assert.equal(localThemes({ country: 'OM', region: '', city: '' })[0].title, 'Popular around Oman', 'no list of its own: the neighbourhood');
+  for (const city of ['Kedarnath', 'Badrinath', 'Vaishno Devi', 'Sabarimala', 'Puri', 'Tirupati', 'Pandharpur', 'Guruvayur']) {
+    assert.match(localThemes({ country: 'IN', region: 'XX', city })[0].title, /^Devotional in /, city);
+  }
+  assert.equal(localThemes({ country: 'IN', region: 'MH', city: 'Nanded' })[0].title, 'Gurbani & shabad in Nanded');
+  assert.equal(localThemes({ country: 'IN', region: 'RJ', city: 'Ajmer' })[0].title, 'Qawwali in Ajmer');
 });
