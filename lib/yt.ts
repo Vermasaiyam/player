@@ -29,7 +29,24 @@ export function loadIframeApi(): Promise<typeof YT> {
     const tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
     tag.async = true;
-    tag.onerror = () => reject(new Error('Could not reach YouTube. Check the connection.'));
+    // A FAILED LOAD MUST NOT BE REMEMBERED. The rejected promise used to stay
+    // cached for the life of the page, so one dropped request for the script
+    // (a mobile blip, a blocker that relented) left every later press of play
+    // dead until a reload — reported 25 Nov: play pressed three times over
+    // seven minutes, no player ever built. Forget it, drop the dead tag, and
+    // the next press tries again. A script that never answers is a failure too.
+    const fail = (why: string) => {
+      apiPromise = null;
+      tag.remove();
+      reject(new Error(why));
+    };
+    tag.onerror = () => fail('Could not reach YouTube. Check the connection.');
+    const slow = setTimeout(() => fail('YouTube took too long to answer.'), 15000);
+    const done = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(slow);
+      done?.();
+    };
     document.head.appendChild(tag);
   });
 

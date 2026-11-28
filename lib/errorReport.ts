@@ -307,6 +307,14 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
     // threw inside itself, with our caller underneath. Measured twice in the
     // live list, from injectScriptAdjust.js, against two different builds.
     (doc.message === 'Failed to fetch' && threwInExtension(doc.stack)) ||
+    // FIREFOX'S WORDING OF A NETWORK FAILURE WITH NOTHING OF OURS IN IT. Five of
+    // these arrived within two minutes on 23 Nov from one Firefox on Android,
+    // each on page load with an empty stack and a trace of only `pageshow` —
+    // the phone restoring a page with no connection. No frame, no file, nothing
+    // to fix. A bare "Failed to fetch" stays in the log (see above); this one
+    // is dropped only when it carries no stack at all, so a NetworkError raised
+    // from our own code, which always has one, still reaches the admin.
+    (doc.message.startsWith('NetworkError when attempting to fetch resource') && doc.stack === '') ||
     // AUTOPLAY REFUSED IS NOT A FAILURE. Every `play()` this app makes is
     // already `.catch`ed — audioEngine, audioAd, keepAudible, chime, Ads and
     // JamScanner alike — and a blocked one is handled: the controls stay in

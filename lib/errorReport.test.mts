@@ -266,3 +266,11 @@ test('a report with nothing in it still copies as something readable', () => {
   assert.match(text, /^\[crash\] error · just now/);
   assert.match(text, /\(no message\)/);
 });
+
+test("Firefox's stackless network failure is noise, one with a stack is not", () => {
+  const msg = 'NetworkError when attempting to fetch resource.';
+  assert.equal(isNoise({ message: msg, stack: '' }), true);
+  // Raised from our own code it always has a stack, and must still reach the admin.
+  assert.equal(isNoise({ message: msg, stack: 'at load (https://mehfilmusic.vercel.app/_next/x.js:1:1)' }), false);
+  assert.equal(isNoise({ message: 'Failed to fetch', stack: '' }), false, 'the bare Chrome wording stays logged');
+});

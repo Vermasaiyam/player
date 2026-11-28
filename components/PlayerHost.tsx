@@ -1,5 +1,6 @@
 'use client';
 
+import { installDomGuard } from '@/lib/domGuard';
 import { useEffect, useRef, useState } from 'react';
 import { UPDATE_READY_EVENT } from '@/components/UpdateReady';
 import { usePlayer } from '@/store/player';
@@ -95,6 +96,9 @@ function attachMount(el: HTMLDivElement | null): void {
   div.id = MOUNT_ID;
   el.appendChild(div);
 }
+
+// Before React commits anything: a DOM changed under it must not take the page down.
+installDomGuard();
 
 export default function PlayerHost() {
   const videoMode = usePlayer((s) => s.videoMode);

@@ -840,6 +840,16 @@ export const usePlayer = create<State & Actions>()(
          * "the play button is broken" happens.
          */
         if (!player) {
+          // A song once marked missing is never retried by the reconcile loop,
+          // so a press of play on it did nothing, forever (reported 26 Nov: five
+          // presses, queue of 11, no sound). The mark can be stale — a search
+          // that failed on a bad connection — and a deliberate press is reason
+          // enough to look again. If it is still not found the song is marked
+          // again and the queue moves on to one that can play.
+          const cur = tracks[index];
+          if (get().mode === 'virtual' && cur?.missing) {
+            set({ tracks: tracks.map((t, i) => (i === index ? { ...t, missing: false } : t)) });
+          }
           set({ intent: 'play', unlocked: true, playing: false });
           recordOurs('play:user-no-player', { at: Math.round(position) });
           return;

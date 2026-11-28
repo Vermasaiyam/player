@@ -15,6 +15,23 @@ import { reportError } from '@/lib/errors';
  */
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
+    // A STALE TAB AFTER A DEPLOY. The page asks for a script chunk whose hashed
+    // name the new build no longer serves, so the load fails (reported 21 Nov
+    // from an iPhone: "Loading chunk 3532 failed"). Nothing in the page is
+    // wrong; a reload fetches the new build and fixes it. Once per tab, so a
+    // chunk that is genuinely missing cannot reload in a loop, and not reported:
+    // it is the deploy, not a defect.
+    try {
+      if (/Loading chunk|ChunkLoadError|Loading CSS chunk/i.test(`${error.name} ${error.message}`)) {
+        if (!sessionStorage.getItem('mehfil.chunkReload')) {
+          sessionStorage.setItem('mehfil.chunkReload', '1');
+          window.location.reload();
+          return;
+        }
+      }
+    } catch {
+      /* no storage: fall through to the normal error page */
+    }
     try {
       if (typeof document !== 'undefined' && document.exitFullscreen && document.fullscreenElement) {
         void document.exitFullscreen();
