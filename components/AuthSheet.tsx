@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { isAdmin } from '@/lib/feedback';
 import { usePlayer } from '@/store/player';
 import { linkPassword, sendReset, signInWithEmail, signInWithGoogle, signOutOfMehfil, signUpWithEmail } from '@/lib/auth';
 import ShareButton from '@/components/ShareButton';
@@ -50,6 +51,7 @@ export default function AuthSheet() {
           {/* Google-only account: offer a password so it can sign in either way.
               Hidden once the account has one. */}
           {!user.hasPassword && <SetPasswordControl email={user.email} />}
+          <AdminLinks uid={user.uid} />
           <div className="mt-4 flex flex-wrap gap-2">
             <SyncButton />
             <ShareButton
@@ -302,5 +304,28 @@ function SyncButton() {
       {busy ? <Spinner /> : done ? <Check /> : <Swap />}
       {busy ? 'Syncing' : done ? '100% synced' : 'Sync now'}
     </button>
+  );
+}
+
+/** The back-office pages, for an account with an `admin/{uid}` document and nobody else. */
+function AdminLinks({ uid }: { uid: string }) {
+  const [yes, setYes] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void isAdmin(uid).then((v) => live && setYes(v));
+    return () => {
+      live = false;
+    };
+  }, [uid]);
+  if (!yes) return null;
+  return (
+    <div className="mt-4">
+      <p className="text-[0.75rem] font-semibold text-cream-300">Admin</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <a href="/admin/ads" className="pill !px-4 !py-2 !text-[0.78125rem]">Ads &amp; Spotlight</a>
+        <a href="/admin/notify" className="pill !px-4 !py-2 !text-[0.78125rem]">Notifications</a>
+        <a href="/admin/updates" className="pill !px-4 !py-2 !text-[0.78125rem]">App updates</a>
+      </div>
+    </div>
   );
 }
