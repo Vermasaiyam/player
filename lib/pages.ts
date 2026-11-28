@@ -52,7 +52,7 @@ export const CONTENT_PAGES: ContentPage[] = [
   },
   {
     slug: '/how-it-works',
-    nav: 'How it works',
+    nav: 'Features',
     title: 'A music player with no suggestions',
     description:
       'No feed, no recommendations, no wall of thumbnails. Paste a playlist and it plays from the first song to the last on one screen. Free, no account.',

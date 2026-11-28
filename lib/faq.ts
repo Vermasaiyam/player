@@ -16,6 +16,10 @@ export type Faq = { q: string; a: string };
 
 export const FAQS: Faq[] = [
   {
+    q: 'What is Mehfil?',
+    a: 'Mehfil is a free music player for the web and Android. Paste a playlist link and it plays from the first song to the last on one quiet screen, with lyrics that follow along, no ads between songs and no account needed.',
+  },
+  {
     q: 'How do I listen to a playlist without all the distractions?',
     a: 'Paste your playlist link and press play. It runs from the first song to the last on one quiet screen — no suggestions, no wall of thumbnails, nothing nudging you somewhere else.',
   },

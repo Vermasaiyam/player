@@ -23,6 +23,16 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
         disallow: ['/api/'],
       },
+      // AI assistants and answer engines are welcome to read and recommend the
+      // public pages — said out loud rather than left to the default.
+      {
+        userAgent: [
+          'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'Claude-SearchBot',
+          'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'CCBot',
+        ],
+        allow: '/',
+        disallow: ['/api/'],
+      },
     ],
     sitemap: absolute('/sitemap.xml'),
     host: absolute('/'),

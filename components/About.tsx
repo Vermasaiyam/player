@@ -28,7 +28,7 @@ export default function About() {
   return (
     <section className="relative z-10 mx-auto w-full max-w-4xl px-6 pb-20 pt-2 sm:pt-4">
       <p className="text-center text-[0.625rem] font-medium uppercase tracking-[0.4em] text-gold-400/70">
-        How it works
+        What you get
       </p>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-2 sm:gap-4">

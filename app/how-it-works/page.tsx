@@ -47,7 +47,7 @@ export default function Page() {
   return (
     <PageShell
       slug={SLUG}
-      eyebrow="How it works"
+      eyebrow="What you get"
       heading="A music player with no suggestions"
       lede="You open something to play one playlist, and forty minutes later you are watching a video about a submarine. That is not an accident — the suggestions are the product. Mehfil has none of them."
     >

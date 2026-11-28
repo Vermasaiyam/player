@@ -206,6 +206,8 @@ const structuredData = {
         'Watch the video, and change the speed or picture quality',
         'Keeps playing on your lock screen and in the background',
         'Works on a weak connection and on older phones',
+        'Save songs to listen offline in the Android app',
+        'Listen together with friends in a Jam',
       ],
       author: {
         '@type': 'Person',

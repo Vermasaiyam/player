@@ -57,6 +57,10 @@ const LEAVES = [
     body: 'Reading a playlist, finding a song by name and fetching lyrics all go through Mehfil first — so the services behind them see our server, not you. Our host keeps ordinary web-server logs, as every host does. Mehfil adds no logging of its own, and the per-IP rate limit is a counter held in memory that is never written down.',
   },
   {
+    title: 'Your rough area, to pick songs for you',
+    body: 'When you open Mehfil, the country, state and city your internet connection appears to be in are used to choose songs that are popular around you, and, if you allow notifications, to send you news meant for your area. It is a rough guess from your connection, not your exact position — Mehfil never asks for your location and never reads your GPS. The area is not stored on our side and is not tied to who you are.',
+  },
+  {
     title: 'Google Analytics, for events',
     body: 'Counts and category names — that a playlist of 42 songs loaded, that an import from Spotify happened, that a player error had code 150. Never a song title, a search, or a link you pasted. Google’s own automatic events add device type, browser and country, plus an identifier stored in your browser.',
   },
