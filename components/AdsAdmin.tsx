@@ -568,6 +568,20 @@ function ItemList({
           Reverse the order (oldest ↔ newest)
         </button>
       )}
+      {items.length > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm(`Delete all ${items.length} here? Switch them off instead to keep them for later.`)) {
+              onItems([]);
+              setOpen(null);
+            }
+          }}
+          className="mt-1 w-full text-[12px] text-red-300"
+        >
+          Delete all
+        </button>
+      )}
     </>
   );
 }
