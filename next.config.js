@@ -88,8 +88,13 @@ const csp = [
    * Deezer. A host missing from here is not an error anyone sees: the picture
    * simply never loads, and `components/Artwork.tsx` falls through to the next
    * source.
+   *
+   * `res.cloudinary.com` is where the ad creatives live (Spotlight reels, the
+   * promo images). Without it the browser blocks every one of them — silently,
+   * on the website only: the app has no policy, which is why the same reels
+   * played there and not here.
    */
-  "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://*.saavncdn.com https://*.gaanacdn.com https://*.dzcdn.net",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://*.saavncdn.com https://*.gaanacdn.com https://*.dzcdn.net",
 
   /**
    * `i.ytimg.com` IS LOAD-BEARING HERE, and its absence broke every thumbnail
@@ -111,7 +116,8 @@ const csp = [
   // `*.saavncdn.com` is where JioSaavn serves the actual audio the `<audio>`
   // engine plays (via a 302 from /api/stream); without it the element is
   // blocked and every JioSaavn track fails silently.
-  `media-src 'self' blob: ${YT.join(' ')} https://*.saavncdn.com ${STREAM_ORIGIN}`.trim(),
+  // `res.cloudinary.com` serves the ad videos (Spotlight reels); see img-src.
+  `media-src 'self' blob: ${YT.join(' ')} https://*.saavncdn.com https://res.cloudinary.com ${STREAM_ORIGIN}`.trim(),
 
   "worker-src 'self' blob:",
   "manifest-src 'self'",
