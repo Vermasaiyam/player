@@ -54,29 +54,6 @@ const GURBANI_CITIES = set(
 /** Dargahs — qawwali. */
 const QAWWALI_CITIES = set('ajmer,kaliyar,kalyar,nizamuddin,fatehpur sikri,haji ali,mahim,bahraich,nagore,ajmer sharif');
 
-/**
- * A COUNTRY WITH NO ARTIST LIST OF ITS OWN still gets its neighbourhood's: every
- * other country is placed in a world region here, so nowhere on earth is empty.
- */
-const NEIGHBOURHOODS: { codes: string; artists: string[] }[] = [
-  { codes: 'SA AE KW QA BH OM YE JO SY IQ LB PS LY SD DJ KM MR SO EH', artists: ['Amr Diab', 'Nancy Ajram', 'Kadim Al Sahir', 'Elissa'] },
-  { codes: 'MX GT SV HN NI CR PA PY BO EC UY CL CO VE PE AR BR CU DO PR BZ GY SR', artists: ['Bad Bunny', 'KAROL G', 'J Balvin', 'Peso Pluma'] },
-  { codes: 'JM TT BB HT BS LC VC GD AG DM KN CW AW TC KY BM', artists: ['Bob Marley', 'Sean Paul', 'Shaggy', 'Popcaan'] },
-  { codes: 'NG GH ZA KE TZ UG RW ET SN CD CI ML CM AO MZ ZW ZM BW NA MG MU BF BJ BI CF CG GA GM GN GQ GW LR LS MW NE SL SS SZ TD TG', artists: ['Burna Boy', 'Wizkid', 'Davido', 'Tems'] },
-  { codes: 'KZ UZ KG TJ TM MN AF AM AZ GE', artists: ['Dimash Kudaibergen', 'Ninety One', 'The Hu'] },
-  { codes: 'NP BT MV LK BD MM LA KH BN TL', artists: ['Arijit Singh', 'Atif Aslam', 'Shreya Ghoshal'] },
-  { codes: 'AU NZ FJ PG WS TO VU SB PF NC GU', artists: ['Lorde', 'The Kid LAROI', 'Tame Impala', 'Sia'] },
-  { codes: 'SI SK LU MT LI MC SM AD EE LV LT BY MD AL MK ME XK BA CY IS FO GI', artists: ['Ed Sheeran', 'Coldplay', 'Dua Lipa', 'David Guetta'] },
-];
-
-export type Theme = { title: string; seeds: string[] };
-type Where = { country: string; region: string; city?: string } | null;
-
-/** Pilgrimage towns in India, where devotional music is what the area plays. */
-const PILGRIM_CITIES = new Set([
-  'varanasi', 'haridwar', 'rishikesh', 'mathura', 'vrindavan', 'ayodhya', 'ujjain', 'tirupati',
-  'shirdi', 'puri', 'dwarka', 'katra', 'nashik', 'pushkar', 'somnath', 'rameswaram', 'madurai',
-]);
 
 const STATE_TITLE: Record<string, string> = {
   UK: 'Uttarakhand (Pahadi & Garhwali)', UT: 'Uttarakhand (Pahadi & Garhwali)', HP: 'Himachal (Pahadi)',
