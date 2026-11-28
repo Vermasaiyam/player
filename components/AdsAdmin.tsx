@@ -5,11 +5,12 @@ import { firebaseEnabled } from '@/lib/firebase';
 import { isAdmin } from '@/lib/feedback';
 import { usePlayer } from '@/store/player';
 import { watchAuth } from '@/lib/auth';
+import { announceReels, newReels } from '@/lib/reelNotice';
 import { containsProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 import { cachedAdsConfig, saveAds, watchAds } from '@/lib/ads';
 import { AdCreative, AdsProvider } from '@/components/Ads';
 import {
-  DEFAULT_REELS_LABEL, emptyAdsConfig, HOUSE_AD_IDS, HOUSE_ADS_BY_ID, MAX_ITEMS,
+  DEFAULT_REELS_LABEL, emptyAdsConfig, HOUSE_AD_IDS, HOUSE_ADS_BY_ID,
   MAX_STRING, parseAdItem,
   type AdItem, type AdsConfig,
 } from '@/lib/adsConfig';
@@ -36,7 +37,7 @@ const APP_SCREENS: Record<string, string> = {
 const WEB_PAGES: Record<string, string> = {
   '/': 'Home',
   '/faq': 'FAQ',
-  '/how-it-works': 'How it works',
+  '/how-it-works': 'Features',
   '/download': 'Download',
   '/playlist': 'Playlist pages',
 };
@@ -84,6 +85,9 @@ export default function AdsAdmin() {
   // The last loaded or saved document: Save is live only while doc differs.
   const [base, setBase] = useState(() => JSON.stringify(toDoc(emptyAdsConfig())));
   const [note, setNote] = useState('');
+  // ON by default, as the owner asked: publishing a reel tells everyone, and the
+  // tap opens Spotlight. Untick it for a save that should stay quiet.
+  const [tellAll, setTellAll] = useState(true);
 
   // These pages have no player to start the session check, so they start it.
   useEffect(() => {
@@ -154,8 +158,19 @@ export default function AdsAdmin() {
     setSaving(true);
     const ok = await saveAds(doc);
     setSaving(false);
-    if (ok) setBase(JSON.stringify(doc));
-    setNote(ok ? 'Saved.' : 'Could not save. Check your connection.');
+    if (!ok) {
+      setNote('Could not save. Check your connection.');
+      return;
+    }
+    const fresh = tellAll ? newReels(JSON.parse(base), doc) : [];
+    setBase(JSON.stringify(doc));
+    if (!fresh.length) return setNote('Saved.');
+    const sent = await announceReels(fresh, String(doc.reels?.label ?? ''));
+    setNote(
+      sent
+        ? `Saved, and everyone was told about ${fresh.length === 1 ? 'the new reel' : `${fresh.length} new reels`}.`
+        : 'Saved, but the notification could not be sent — send it from Notifications.',
+    );
   }
 
   return (
@@ -171,6 +186,10 @@ export default function AdsAdmin() {
           {saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
         </button>
       </div>
+      <label className="mb-4 flex items-center gap-2 text-[13px] text-cream-200">
+        <input type="checkbox" checked={tellAll} onChange={(e) => setTellAll(e.target.checked)} />
+        Tell everyone when I publish a new reel (opens Spotlight)
+      </label>
       {note && <p className="mb-4 text-[13px] text-cream-300">{note}</p>}
 
       <Card>
@@ -324,7 +343,7 @@ export default function AdsAdmin() {
                 creatives rather than repeating the same thirty seconds. */}
             <p className="mt-2 text-[12px] text-cream-500">
               {audioSpots.length
-                ? `Spots (${audioSpots.length}/${MAX_ITEMS}) — they play in turn, one per break`
+                ? `Spots (${audioSpots.length}) — they play in turn, one per break`
                 : 'No spots of your own — only the built-in NirmaanAI one plays.'}
             </p>
             <ItemList
@@ -339,9 +358,8 @@ export default function AdsAdmin() {
       </Card>
 
       <p className="mt-6 text-[12px] leading-5 text-cream-500">
-        Uploading files needs Firebase Storage, which this project does not have — paste an https link
-        to an image or video instead. Image png/jpg/webp up to 1 MB; video mp4/webm up to 5 MB and 15 s,
-        always muted.
+        Paste an https link to an image or video. Image png/jpg/webp up to 1 MB; video mp4/webm up to
+        5 MB and 15 s, always muted.
       </p>
     </Shell>
   );
@@ -492,7 +510,7 @@ function Format({
           )}
           {children}
           <p className="mt-2 text-[12px] text-cream-500">
-            {items.length ? `Creatives (${items.length}/${MAX_ITEMS})` : 'No creatives — the built-in NirmaanAI card is shown.'}
+            {items.length ? `Creatives (${items.length})` : 'No creatives — the built-in NirmaanAI card is shown.'}
           </p>
           <ItemList
             items={items}
@@ -552,7 +570,6 @@ function ItemList({
       ))}
       <button
         type="button"
-        disabled={items.length >= MAX_ITEMS}
         onClick={() => {
           // The newest goes FIRST, so the latest reel is the first one people see.
           onItems([{ ...blank }, ...items]);

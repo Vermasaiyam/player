@@ -26,16 +26,16 @@ service cloud.firestore {
     }
 
     /**
-     * One format of the ads document: a map with an on/off and at most twenty
-     * creatives. The creatives themselves are checked by the clients when they
-     * parse them — rules cannot walk a list.
+     * One format of the ads document: a map with an on/off and a list of
+     * creatives, as many as the admin adds (the only ceiling is Firestore's own
+     * 1 MiB per document). The creatives themselves are checked by the clients
+     * when they parse them — rules cannot walk a list.
      */
     function adsSection(section) {
       return section is map
         && section.size() <= 20
         && section.enabled is bool
-        && (!('items' in section.keys())
-            || (section.items is list && section.items.size() <= 20));
+        && (!('items' in section.keys()) || section.items is list);
     }
 
     // Who is an admin is readable by admins only, and writable by nobody: the

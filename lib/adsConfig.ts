@@ -453,7 +453,9 @@ export function parseAdItem(raw: unknown): AdItem | null {
 function parseItems(raw: unknown): AdItem[] {
   if (!Array.isArray(raw)) return [];
   const out: AdItem[] = [];
-  for (const entry of raw.slice(0, MAX_ITEMS)) {
+  // NO COUNT LIMIT: as many creatives and reels as the admin adds. (The one hard
+  // ceiling is Firestore's own 1 MiB per document — roughly two thousand reels.)
+  for (const entry of raw) {
     const item = parseAdItem(entry);
     if (item) out.push(item);
   }

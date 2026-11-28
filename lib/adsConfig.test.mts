@@ -414,3 +414,10 @@ test('a plain Cloudinary reel is asked for at screen size, anything else is left
   assert.equal(reelMediaUrl('https://x.test/video/upload/v1/a.mp4', true), 'https://x.test/video/upload/v1/a.mp4');
   assert.equal(reelMediaUrl(v, false), v, 'wrong kind: untouched');
 });
+
+test('there is no limit on how many reels the feed can hold', () => {
+  const items = Array.from({ length: 150 }, (_, i) => ({ kind: 'video', url: `https://x.test/${i}.mp4` }));
+  const cfg = parseAdsConfig({ enabled: true, reels: { enabled: true, items } });
+  assert.equal(cfg.reels.items.length, 150);
+  assert.equal(creativesFor(cfg, 'reels').length, 150);
+});
