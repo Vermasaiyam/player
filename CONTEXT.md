@@ -949,3 +949,10 @@ Full setup instructions live in [README.md](README.md).
 - WHY ARTISTS, NOT GENRE WORDS: the catalogue search answers "reggaeton", "k-pop", "fado" with songs whose TITLES contain the word, but answers an artist's name with their songs. `lib/regionData.ts` holds only artists that returned their own songs when checked (≥2 of the first 8 results credit them). Add a place by checking its artists the same way before adding them.
 - Language chart shelves (state → Tamil/Punjabi/…) are `lib/region.ts` `localLanguages`.
 - Admin: new creatives are added at the TOP of a format (latest first); each list has a "Reverse the order" button.
+
+## Notifications: who gets a message
+- Every browser and phone joins topics that describe it: `all`, `p_app`/`p_web`, `u_member`/`u_guest`, and the place topics (`c_IN`, `s_IN_PB`, `y_IN_amritsar`). `/api/push/register` subscribes a browser from the request's own headers and drops what is no longer true (a traveller, a sign-out); the app does the same itself, using the topic names `/api/region` returns. `lib/broadcast.ts` is the one place that turns an admin's audience into an FCM target (a topic, or up to three ANDed); anything it cannot validate is refused, never widened.
+- Installs older than this feature are only on `all`: they get "everyone" messages and miss targeted ones.
+- Publishing a reel: the admin's save compares the saved list to the loaded one (`lib/reelNotice.ts`) and, if the "tell everyone" box is ticked (default), sends one notification whose tap opens `/spotlight` (the Spotlight tab in the app).
+- No limit on creatives or reels. The ceiling is Firestore's 1 MiB per document; `firestore.rules` no longer caps the list, and must be PUBLISHED to take effect.
+- Admin pages start the session check themselves (`watchAuth`); without it they wait on "Checking…" forever.
