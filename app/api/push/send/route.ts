@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminFromRequest } from '@/lib/adminAuth';
-import { BROADCAST_TOPIC, fcmTopicMessage, shapeBroadcast } from '@/lib/broadcast';
+import { audienceTarget, fcmTopicMessage, shapeAudience, shapeBroadcast } from '@/lib/broadcast';
 import { FCM_SCOPE, googleAccessToken, serviceAccount } from '@/lib/googleAuth';
 
 /**
@@ -38,6 +38,8 @@ export async function POST(req: Request) {
 
   const shaped = shapeBroadcast(raw);
   if (!shaped.ok) return NextResponse.json({ ok: false, error: shaped.error }, { status: 400 });
+  const audience = shapeAudience((raw as { audience?: unknown } | null)?.audience);
+  if (!audience.ok) return NextResponse.json({ ok: false, error: audience.error }, { status: 400 });
 
   const sa = serviceAccount();
   const access = await googleAccessToken([FCM_SCOPE]);
@@ -46,7 +48,7 @@ export async function POST(req: Request) {
       {
         ok: false,
         error:
-          'Notifications are not set up on this deployment yet — the service account is missing.',
+          'Notifications are not available right now. Try again later.',
       },
       { status: 503 },
     );
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
           authorization: `Bearer ${access}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify(fcmTopicMessage(shaped.value, BROADCAST_TOPIC, id, clickUrl)),
+        body: JSON.stringify(fcmTopicMessage(shaped.value, audienceTarget(audience.value), id, clickUrl)),
         cache: 'no-store',
       },
     );
@@ -79,14 +81,14 @@ export async function POST(req: Request) {
       // admin is the only one who ever sees it and it is what they need.
       const detail = (await res.text()).slice(0, 300);
       return NextResponse.json(
-        { ok: false, error: `Firebase refused it: ${detail}` },
+        { ok: false, error: `The message could not be sent: ${detail}` },
         { status: 502 },
       );
     }
     return NextResponse.json({ ok: true, id });
   } catch {
     return NextResponse.json(
-      { ok: false, error: 'Could not reach Firebase. Try again.' },
+      { ok: false, error: 'Could not send right now. Try again.' },
       { status: 502 },
     );
   }

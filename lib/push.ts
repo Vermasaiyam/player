@@ -20,6 +20,7 @@ import { firebaseApp, firebaseEnabled } from '@/lib/firebase';
 
 const VAPID_KEY = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ?? '';
 const DONE_KEY = 'mehfil.push.registered.v1';
+const TOPICS_KEY = 'mehfil.push.topics.v1';
 
 /** Whether this build can ask at all — the key is a deploy-time setting. */
 export const pushConfigured = Boolean(firebaseEnabled && VAPID_KEY);
@@ -86,15 +87,61 @@ export async function enablePush(): Promise<PushState> {
     });
     if (!token) return 'off';
 
-    const res = await fetch('/api/push/register', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token }),
-    });
-    if (!res.ok) return 'off';
+    if (!(await register(token))) return 'off';
     writeDone();
     return 'on';
   } catch {
     return 'off';
+  }
+}
+
+function readTopics(): string[] {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(TOPICS_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((t) => typeof t === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Tell the server who and where this browser is now, and what it had joined before. */
+async function register(token: string): Promise<boolean> {
+  const { usePlayer } = await import('@/store/player');
+  const member = Boolean(usePlayer.getState().user);
+  const res = await fetch('/api/push/register', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token, member, previous: readTopics() }),
+    cache: 'no-store',
+  });
+  if (!res.ok) return false;
+  const j = (await res.json().catch(() => null)) as { topics?: unknown } | null;
+  try {
+    window.localStorage.setItem(TOPICS_KEY, JSON.stringify(Array.isArray(j?.topics) ? j!.topics : []));
+  } catch {
+    /* storage is a convenience */
+  }
+  return true;
+}
+
+/**
+ * Keep an ALREADY-subscribed browser's audience right: call after sign-in or
+ * sign-out, and when somebody comes back to an open tab, so a message aimed at
+ * members, or at a city, reaches who it should. Never asks for anything.
+ */
+export async function syncPush(): Promise<void> {
+  if (pushState() !== 'on') return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/firebase-cloud-messaging-push-scope');
+    if (!registration) return;
+    const { getMessaging, getToken, isSupported } = await import('firebase/messaging');
+    if (!(await isSupported())) return;
+    const token = await getToken(getMessaging(await firebaseApp()), {
+      vapidKey: VAPID_KEY,
+      serviceWorkerRegistration: registration,
+    });
+    if (token) await register(token);
+  } catch {
+    /* quiet: the next visit tries again */
   }
 }

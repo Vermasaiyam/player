@@ -4,6 +4,12 @@ import { test } from 'node:test';
 import {
   BROADCAST_LIMITS,
   fcmTopicMessage,
+  audienceTarget,
+  citySlug,
+  isOurTopic,
+  placeTopics,
+  shapeAudience,
+  subscriberTopics,
   mediaKindOf,
   safeUrl,
   shapeBroadcast,
@@ -107,4 +113,39 @@ test('an empty picture is left out of the wire message entirely', () => {
     message: { notification: Record<string, unknown> };
   };
   assert.equal('image' in m.message.notification, false);
+});
+
+test('an audience becomes the narrowest FCM target', () => {
+  const A = (o: object) => {
+    const r = shapeAudience(o);
+    assert.ok(r.ok);
+    return audienceTarget(r.value);
+  };
+  assert.equal(A({}), 'all');
+  assert.equal(A({ platform: 'app' }), 'p_app');
+  assert.equal(A({ account: 'guest' }), 'u_guest');
+  assert.equal(A({ country: 'in' }), 'c_IN');
+  assert.equal(A({ country: 'IN', state: 'pb' }), 's_IN_PB');
+  assert.equal(A({ country: 'IN', state: 'PB', city: 'Amritsar' }), 'y_IN_amritsar', 'a city implies its state');
+  assert.deepEqual(A({ platform: 'web', account: 'member', country: 'IN' }), {
+    condition: "'p_web' in topics && 'u_member' in topics && 'c_IN' in topics",
+  });
+});
+
+test('a bad audience is refused, not widened', () => {
+  assert.equal(shapeAudience({ state: 'PB' }).ok, false);
+  assert.equal(shapeAudience({ city: 'Pune' }).ok, false);
+  assert.equal(shapeAudience({ country: 'India' }).ok, false);
+  assert.equal(shapeAudience({ country: 'IN', city: '!!!' }).ok, false);
+});
+
+test('an install subscribes to what describes it, and only our topics may be left', () => {
+  assert.deepEqual(subscriberTopics('web', true, { country: 'IN', region: 'PB', city: 'Amritsar' }), [
+    'all', 'p_web', 'u_member', 'c_IN', 's_IN_PB', 'y_IN_amritsar',
+  ]);
+  assert.deepEqual(subscriberTopics('app', false, null), ['all', 'p_app', 'u_guest']);
+  assert.deepEqual(placeTopics({ country: 'XX', city: 'São Paulo' }), ['c_XX', 'y_XX_sao_paulo']);
+  assert.equal(citySlug('  New Delhi '), 'new_delhi');
+  assert.equal(isOurTopic('s_IN_PB'), true);
+  assert.equal(isOurTopic('someone_elses'), false);
 });

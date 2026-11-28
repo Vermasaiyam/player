@@ -7,8 +7,10 @@ import { usePlayer } from '@/store/player';
 import { watchAuth } from '@/lib/auth';
 import { containsProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 import {
-  BROADCAST_LIMITS, EMPTY_BROADCAST, mediaKindOf, shapeBroadcast, type Broadcast,
+  audienceSummary, BROADCAST_LIMITS, EMPTY_BROADCAST, EVERYONE, mediaKindOf, shapeAudience, shapeBroadcast,
+  type Audience, type Broadcast,
 } from '@/lib/broadcast';
+import { COUNTRY_CODES } from '@/lib/regionThemes';
 
 /**
  * ONE MESSAGE TO EVERYONE WHO HAS MEHFIL — written here, sent by the server.
@@ -28,6 +30,7 @@ export default function NotifyAdmin() {
   const authReady = usePlayer((s) => s.authReady);
   const [admin, setAdmin] = useState<boolean | null>(null);
   const [draft, setDraft] = useState<Broadcast>({ ...EMPTY_BROADCAST });
+  const [audience, setAudience] = useState<Audience>({ ...EVERYONE });
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState('');
@@ -53,6 +56,16 @@ export default function NotifyAdmin() {
 
   const profane = [draft.title, draft.body].some((v) => v && containsProfanity(v));
   const shaped = shapeBroadcast(draft);
+  const aud = shapeAudience(audience);
+  const names = new Intl.DisplayNames(['en'], { type: 'region' });
+  const countryName = (c: string) => {
+    try {
+      return names.of(c) ?? c;
+    } catch {
+      return c;
+    }
+  };
+  const summary = aud.ok ? audienceSummary(aud.value, countryName(aud.value.country)) : aud.error;
 
   async function send() {
     setSending(true);
@@ -68,7 +81,7 @@ export default function NotifyAdmin() {
       const res = await fetch('/api/push/send', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({ ...draft, audience }),
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       setNote(
@@ -78,6 +91,7 @@ export default function NotifyAdmin() {
       );
       if (body.ok) {
         setDraft({ ...EMPTY_BROADCAST });
+        setAudience({ ...EVERYONE });
         setConfirming(false);
       }
     } catch {
@@ -91,8 +105,9 @@ export default function NotifyAdmin() {
     <Shell>
       <h1 className="mb-1 font-display text-2xl text-cream-50">Notifications</h1>
       <p className="mb-6 text-[12px] leading-relaxed text-cream-500">
-        Goes to everyone with the app, and to every browser that has allowed notifications —
-        signed in or not. There is no way to take one back, so read the preview.
+        You choose who gets it: the app, the website or both; people signed in, people who are
+        not, or everyone; and, if you like, one country, state or city. There is no way to take
+        one back, so read the preview.
       </p>
 
       <section className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -132,6 +147,58 @@ export default function NotifyAdmin() {
         />
       </section>
 
+      <h2 className="mb-2 mt-6 text-[15px] font-bold text-cream-50">Who gets it</h2>
+      <section className="rounded-2xl border border-white/10 bg-black/20 p-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Pick
+            label="Where"
+            value={audience.platform}
+            onChange={(v) => setAudience({ ...audience, platform: v as Audience['platform'] })}
+            options={{ all: 'App and website', app: 'Android app only', web: 'Website only' }}
+          />
+          <Pick
+            label="Which people"
+            value={audience.account}
+            onChange={(v) => setAudience({ ...audience, account: v as Audience['account'] })}
+            options={{ all: 'Everyone', member: 'Signed in only', guest: 'Not signed in only' }}
+          />
+          <label className="block text-[12px] text-cream-300">
+            Country
+            <select
+              value={audience.country}
+              onChange={(e) => setAudience({ ...audience, country: e.target.value, state: '', city: '' })}
+              className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-[13px] text-cream-50"
+            >
+              <option value="">Everywhere</option>
+              {COUNTRY_CODES.map((c) => (
+                <option key={c} value={c}>{countryName(c)}</option>
+              ))}
+            </select>
+          </label>
+          {audience.country && (
+            <Field
+              label="State code (optional, like PB or TN)"
+              value={audience.state}
+              max={3}
+              onChange={(v) => setAudience({ ...audience, state: v.toUpperCase(), city: '' })}
+            />
+          )}
+          {audience.country && (
+            <Field
+              label="City (optional)"
+              value={audience.city}
+              max={40}
+              help="Overrides the state. Only people whose connection places them there get it."
+              onChange={(v) => setAudience({ ...audience, city: v })}
+            />
+          )}
+        </div>
+        <p className="mt-3 text-[12px] text-cream-300">Goes to: {summary}</p>
+        <p className="mt-1 text-[11px] text-cream-500">
+          Place and sign-in targeting reach people on a current version of Mehfil; older installs only get messages to everyone.
+        </p>
+      </section>
+
       <h2 className="mb-2 mt-6 text-[15px] font-bold text-cream-50">What people will see</h2>
       <Preview draft={draft} />
 
@@ -145,16 +212,16 @@ export default function NotifyAdmin() {
         {!confirming ? (
           <button
             type="button"
-            disabled={!shaped.ok || profane}
+            disabled={!shaped.ok || profane || !aud.ok}
             onClick={() => setConfirming(true)}
             className="rounded-full bg-[#4F46E5] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40"
           >
-            Send to everyone
+            Send
           </button>
         ) : (
           <>
             <span className="text-[13px] text-cream-200">
-              This goes to every Mehfil user at once. Sure?
+              {summary} It goes out at once. Sure?
             </span>
             <button
               type="button"
@@ -262,4 +329,23 @@ function Field({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto w-full max-w-3xl px-4 py-10">{children}</main>;
+}
+
+function Pick({
+  label, value, onChange, options,
+}: { label: string; value: string; onChange: (v: string) => void; options: Record<string, string> }) {
+  return (
+    <label className="block text-[12px] text-cream-300">
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-[13px] text-cream-50"
+      >
+        {Object.entries(options).map(([k, v]) => (
+          <option key={k} value={k}>{v}</option>
+        ))}
+      </select>
+    </label>
+  );
 }

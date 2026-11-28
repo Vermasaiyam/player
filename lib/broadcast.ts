@@ -30,6 +30,122 @@
  */
 export const BROADCAST_TOPIC = 'all';
 
+/**
+ * WHO A MESSAGE GOES TO — decided with FCM topics, so one request still reaches
+ * everybody it should and nobody else.
+ *
+ * Every phone and browser is subscribed to a handful of topics that describe it:
+ *   all                      everyone
+ *   p_app | p_web            which kind of install
+ *   u_member | u_guest       signed in, or not
+ *   c_IN, s_IN_PB, y_IN_amritsar   its country, state and city (rough, from the IP)
+ * A message names the audience; FCM ANDs the topics together. Installs that
+ * pre-date these topics are only on `all`, so they get "everyone" messages and
+ * miss targeted ones — nothing breaks, they just are not reachable by audience.
+ */
+export type Audience = {
+  platform: 'all' | 'app' | 'web';
+  account: 'all' | 'member' | 'guest';
+  country: string;
+  state: string;
+  city: string;
+};
+
+export const EVERYONE: Audience = { platform: 'all', account: 'all', country: '', state: '', city: '' };
+
+/** A city as it appears in a topic name: lower case, letters and digits only. */
+export function citySlug(city: string): string {
+  return city
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40);
+}
+
+type Where = { country?: string; region?: string; state?: string; city?: string } | null;
+
+/** The place topics for somewhere: country, state, city — whichever are known. */
+export function placeTopics(w: Where): string[] {
+  const country = (w?.country ?? '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) return [];
+  const state = (w?.state ?? w?.region ?? '').toUpperCase();
+  const city = citySlug(w?.city ?? '');
+  return [
+    `c_${country}`,
+    ...(/^[A-Z0-9]{1,3}$/.test(state) ? [`s_${country}_${state}`] : []),
+    ...(city ? [`y_${country}_${city}`] : []),
+  ];
+}
+
+/** Where a request came from, read off the edge's headers: country, state, city. */
+export function whereFromHeaders(get: (name: string) => string | null): { country: string; region: string; city: string } {
+  const country = (get('x-vercel-ip-country') ?? '').toUpperCase().slice(0, 2);
+  const region = (get('x-vercel-ip-country-region') ?? '').toUpperCase().slice(0, 3);
+  let city = '';
+  try {
+    city = decodeURIComponent(get('x-vercel-ip-city') ?? '').slice(0, 40);
+  } catch {
+    /* an undecodable city is no city */
+  }
+  return {
+    country: /^[A-Z]{2}$/.test(country) ? country : '',
+    region: /^[A-Z0-9]{1,3}$/.test(region) ? region : '',
+    city: /^[\p{L} .'-]+$/u.test(city) ? city : '',
+  };
+}
+
+/** Every topic one install belongs to. */
+export function subscriberTopics(platform: 'app' | 'web', member: boolean, w: Where): string[] {
+  return [BROADCAST_TOPIC, `p_${platform}`, member ? 'u_member' : 'u_guest', ...placeTopics(w)];
+}
+
+/** Whether a topic is one of ours — so a client can only ever unsubscribe those. */
+export function isOurTopic(t: unknown): t is string {
+  return typeof t === 'string' && /^(all|p_app|p_web|u_member|u_guest|c_[A-Z]{2}|s_[A-Z]{2}_[A-Z0-9]{1,3}|y_[A-Z]{2}_[a-z0-9_]{1,40})$/.test(t);
+}
+
+/** Read an audience from what the admin screen sent; anything odd means "everyone"-level strictness is NOT assumed — it is refused. */
+export function shapeAudience(raw: unknown): { ok: true; value: Audience } | { ok: false; error: string } {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const platform = o.platform === 'app' || o.platform === 'web' ? o.platform : 'all';
+  const account = o.account === 'member' || o.account === 'guest' ? o.account : 'all';
+  const country = typeof o.country === 'string' ? o.country.trim().toUpperCase() : '';
+  const state = typeof o.state === 'string' ? o.state.trim().toUpperCase() : '';
+  const city = typeof o.city === 'string' ? citySlug(o.city) : '';
+  if (country && !/^[A-Z]{2}$/.test(country)) return { ok: false, error: 'The country must be a two-letter code, like IN or US.' };
+  if (state && !country) return { ok: false, error: 'Choose a country before a state.' };
+  if (state && !/^[A-Z0-9]{1,3}$/.test(state)) return { ok: false, error: 'The state must be its short code, like PB or TN.' };
+  if (city && !country) return { ok: false, error: 'Choose a country before a city.' };
+  if (o.city && !city) return { ok: false, error: 'That city name cannot be used.' };
+  return { ok: true, value: { platform, account, country, state, city } };
+}
+
+/**
+ * The FCM target for an audience: a single topic, or a condition ANDing up to
+ * three. Only the MOST SPECIFIC place is used (a city already implies its state).
+ */
+export function audienceTarget(a: Audience): string | { condition: string } {
+  const topics: string[] = [];
+  if (a.platform !== 'all') topics.push(`p_${a.platform}`);
+  if (a.account !== 'all') topics.push(a.account === 'member' ? 'u_member' : 'u_guest');
+  if (a.country) {
+    topics.push(a.city ? `y_${a.country}_${a.city}` : a.state ? `s_${a.country}_${a.state}` : `c_${a.country}`);
+  }
+  if (!topics.length) return BROADCAST_TOPIC;
+  if (topics.length === 1) return topics[0];
+  return { condition: topics.map((t) => `'${t}' in topics`).join(' && ') };
+}
+
+/** The sentence under the Send button: who exactly will get it. */
+export function audienceSummary(a: Audience, countryName: string): string {
+  const who = a.account === 'member' ? 'signed-in people' : a.account === 'guest' ? 'people who are not signed in' : 'everyone';
+  const where = a.platform === 'app' ? 'on the Android app' : a.platform === 'web' ? 'on the website' : 'on the app and the website';
+  const place = a.city ? ` in ${a.city.replace(/_/g, ' ')}, ${countryName}` : a.state ? ` in ${a.state}, ${countryName}` : a.country ? ` in ${countryName}` : '';
+  return `${who[0].toUpperCase()}${who.slice(1)} ${where}${place}.`;
+}
+
 export const BROADCAST_LIMITS = {
   title: 80,
   body: 240,
@@ -128,10 +244,15 @@ export function shapeBroadcast(
  *
  * Everything in `data` must be a string: FCM refuses anything else.
  */
-export function fcmTopicMessage(b: Broadcast, topic: string, id: string, clickUrl: string) {
+export function fcmTopicMessage(
+  b: Broadcast,
+  target: string | { condition: string },
+  id: string,
+  clickUrl: string,
+) {
   return {
     message: {
-      topic,
+      ...(typeof target === 'string' ? { topic: target } : { condition: target.condition }),
       notification: {
         title: b.title,
         body: b.body,

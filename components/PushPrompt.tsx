@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { track } from '@/lib/firebase';
-import { enablePush, pushConfigured, pushState, type PushState } from '@/lib/push';
+import { enablePush, pushConfigured, pushState, syncPush, type PushState } from '@/lib/push';
+import { usePlayer } from '@/store/player';
 
 /**
  * "Tell me when something new happens" — the browser's half of notifications,
@@ -39,6 +40,25 @@ export default function PushPrompt() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Incoming | null>(null);
+  const member = usePlayer((st) => Boolean(st.user));
+  const authReady = usePlayer((st) => st.authReady);
+
+  // Keep an already-subscribed browser's audience right: when sign-in state is
+  // known or changes, and when somebody returns to an open tab after a while
+  // (they may have travelled). Asks for nothing.
+  useEffect(() => {
+    if (!pushConfigured || !authReady) return;
+    void syncPush();
+    let last = Date.now();
+    const onShow = () => {
+      if (document.visibilityState === 'visible' && Date.now() - last > 30 * 60 * 1000) {
+        last = Date.now();
+        void syncPush();
+      }
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [member, authReady]);
 
   // The offer. Deliberately late, and only when there is something to offer.
   useEffect(() => {

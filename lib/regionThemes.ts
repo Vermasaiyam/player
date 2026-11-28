@@ -17,6 +17,11 @@ const NEIGHBOURHOODS: { codes: string; artists: string[] }[] = [
   { codes: 'SI SK LU MT LI MC SM AD EE LV LT BY MD AL MK ME XK BA CY IS FO GI', artists: ['Ed Sheeran', 'Coldplay', 'Dua Lipa', 'David Guetta'] },
 ];
 
+/** Every country code the admin can aim a notification at. */
+export const COUNTRY_CODES: string[] = [
+  ...new Set([...Object.keys(COUNTRY_ARTISTS), 'IN', ...NEIGHBOURHOODS.flatMap((n) => n.codes.split(' '))]),
+].sort();
+
 export type Theme = { title: string; seeds: string[] };
 type Where = { country: string; region: string; city?: string } | null;
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { placeTopics, whereFromHeaders } from '@/lib/broadcast';
 import { localThemes } from '@/lib/regionThemes';
 
 /**
@@ -17,21 +18,12 @@ import { localThemes } from '@/lib/regionThemes';
 export const runtime = 'edge';
 
 export function GET(request: Request) {
-  const country = (request.headers.get('x-vercel-ip-country') ?? '').toUpperCase().slice(0, 2);
-  const region = (request.headers.get('x-vercel-ip-country-region') ?? '').toUpperCase().slice(0, 3);
-  // The city arrives percent-encoded ("New%20Delhi"). Kept to a plain name.
-  let city = '';
-  try {
-    city = decodeURIComponent(request.headers.get('x-vercel-ip-city') ?? '').slice(0, 40);
-  } catch {}
-  const where = {
-    country: /^[A-Z]{2}$/.test(country) ? country : '',
-    region: /^[A-Z0-9]{1,3}$/.test(region) ? region : '',
-    city: /^[\p{L} .'-]+$/u.test(city) ? city : '',
-  };
-  // The shelves are decided HERE so the app and the site always agree.
+  const where = whereFromHeaders((n) => request.headers.get(n));
+  // The shelves are decided HERE so the app and the site always agree; the
+  // topics are what the app subscribes itself to, so a notification meant for
+  // this area reaches it.
   return NextResponse.json(
-    { ...where, themes: localThemes(where) },
+    { ...where, themes: localThemes(where), topics: placeTopics(where) },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
 }

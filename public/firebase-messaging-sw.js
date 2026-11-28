@@ -63,7 +63,10 @@ self.addEventListener('notificationclick', (event) => {
   const data = event.notification.data || {};
   if (data.FCM_MSG) return;
   event.notification.close();
-  const link = data.link || '/';
+  // Only an https link or a path on this site — whatever else arrives in a
+  // message's data is not something to navigate to.
+  const raw = String(data.link || '/');
+  const link = /^https:\/\//i.test(raw) || (raw.startsWith('/') && !raw.startsWith('//')) ? raw : '/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {
