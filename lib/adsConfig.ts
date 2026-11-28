@@ -140,6 +140,35 @@ export type ReelsConfig = {
   items: AdItem[];
 };
 
+/**
+ * A SCREEN-SIZED COPY OF A CLOUDINARY REEL. A reel uploaded as-is can be 20 MB+
+ * of full-resolution video, which is slow on a phone's data and, in the app,
+ * ran a device out of memory. Only a plain versioned URL (`/upload/v123/…`) is
+ * rewritten; one that already carries a transformation, or any other host, is
+ * left exactly as given. `lite` is the weak-or-metered-connection version:
+ * smaller and lower quality, so it starts fast on a poor signal and spends a
+ * fraction of the data. Twin of the app's `reelMediaUrl`.
+ */
+export function reelMediaUrl(url: string, video: boolean, lite = false): string {
+  let host = '';
+  try {
+    host = new URL(url).host;
+  } catch {
+    return url;
+  }
+  if (host !== 'res.cloudinary.com') return url;
+  const marker = video ? '/video/upload/' : '/image/upload/';
+  const at = url.indexOf(marker);
+  if (at < 0) return url;
+  const head = url.slice(0, at + marker.length);
+  const rest = url.slice(at + marker.length);
+  if (!/^v\d+\//.test(rest)) return url;
+  const t = video
+    ? lite ? 'q_auto:low,w_480,c_limit' : 'q_auto,w_720,c_limit'
+    : lite ? 'q_auto:low,w_720,c_limit' : 'q_auto,w_1080,c_limit';
+  return `${head}${t}/${rest}`;
+}
+
 /** The feed's name when the document does not give one. */
 export const DEFAULT_REELS_LABEL = 'Spotlight';
 

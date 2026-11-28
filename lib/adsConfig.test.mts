@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  adLink, audioAdDue, audioCreatives, creativesFor, DEFAULT_REELS_LABEL, emptyAdsConfig, hasWords,
+  adLink, audioAdDue, audioCreatives, creativesFor, DEFAULT_REELS_LABEL, emptyAdsConfig, hasWords, reelMediaUrl,
   HOUSE_AD_IDS, HOUSE_ADS,
   parseAdItem, parseAdsConfig, placementMatches, popupAllowed, safeLink,
 } from './adsConfig.ts';
@@ -382,4 +382,22 @@ test('a reel carries its own link, and may carry none', () => {
   assert.equal(adLink(cfg, none, 'reels'), '', 'a poster opens nothing');
   assert.match(adLink(cfg, fallback, 'reels'), /^https:\/\/nirmaan\.ai\/?\?/);
   assert.match(adLink(cfg, own, 'reels'), /utm_medium=reels/);
+});
+
+test('the light version for a weak or metered connection is smaller still', () => {
+  const v = 'https://res.cloudinary.com/demo/video/upload/v1795/promo.mp4';
+  assert.equal(reelMediaUrl(v, true, true), 'https://res.cloudinary.com/demo/video/upload/q_auto:low,w_480,c_limit/v1795/promo.mp4');
+});
+
+test('a plain Cloudinary reel is asked for at screen size, anything else is left alone', () => {
+  const v = 'https://res.cloudinary.com/demo/video/upload/v1795/promo.mp4';
+  assert.equal(reelMediaUrl(v, true), 'https://res.cloudinary.com/demo/video/upload/q_auto,w_720,c_limit/v1795/promo.mp4');
+  assert.equal(
+    reelMediaUrl('https://res.cloudinary.com/demo/image/upload/v1/a.jpg', false),
+    'https://res.cloudinary.com/demo/image/upload/q_auto,w_1080,c_limit/v1/a.jpg',
+  );
+  const t = 'https://res.cloudinary.com/demo/video/upload/c_fill,ar_9:16,w_720/dog.mp4';
+  assert.equal(reelMediaUrl(t, true), t, 'already transformed: as given');
+  assert.equal(reelMediaUrl('https://x.test/video/upload/v1/a.mp4', true), 'https://x.test/video/upload/v1/a.mp4');
+  assert.equal(reelMediaUrl(v, false), v, 'wrong kind: untouched');
 });

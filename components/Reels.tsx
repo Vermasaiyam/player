@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAds } from '@/components/Ads';
 import { trackAd } from '@/lib/ads';
-import { adLink, creativesFor, type AdItem } from '@/lib/adsConfig';
+import { adLink, creativesFor, reelMediaUrl, type AdItem } from '@/lib/adsConfig';
 import { usePlayer } from '@/store/player';
 
 /**
@@ -97,7 +97,7 @@ export default function Reels() {
     <main
       ref={scroller}
       onScroll={onScroll}
-      className="h-[100dvh] snap-y snap-mandatory overflow-y-scroll bg-black"
+      className="fixed inset-0 z-40 snap-y snap-mandatory overflow-y-scroll bg-black"
       aria-label={cfg.reels.label}
     >
       {Array.from({ length: n * copies }, (_, i) => (
@@ -140,6 +140,12 @@ function Reel({
    *  paused too. */
   const [held, setHeld] = useState(false);
   const justHeld = useRef(false);
+  // A reel that did not load, or was asked for with no connection. Not an
+  // error screen: it says what happened and a tap (or the connection coming
+  // back) tries again.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [offline, setOffline] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Which reel is on screen. Half of it visible is the whole of the decision:
@@ -187,6 +193,32 @@ function Reel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
+  // Weak or metered: the light version. `saveData` is the visitor asking for
+  // it outright; 2g/3g is the browser measuring it.
+  const lite = () => {
+    const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    return !!c && (c.saveData === true || /(^|-)(2g|3g)$/.test(c.effectiveType ?? ''));
+  };
+
+  // Offline when this reel goes to load → say so, and load by itself on return.
+  useEffect(() => {
+    if (item.kind !== 'video') return;
+    const sync = () => {
+      const off = !navigator.onLine;
+      setOffline(off);
+      if (!off) setAttempt((n) => n + (failed ? 1 : 0)); // back online: try again
+      if (!off) setFailed(false);
+    };
+    sync();
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.url]);
+
   /** Press and hold, as on Instagram: pause and hide every word and button. */
   const [holding, setHolding] = useState(false);
   const hold = (on: boolean) => {
@@ -218,7 +250,9 @@ function Reel({
       {item.kind === 'video' ? (
         <video
           ref={video}
-          src={item.url}
+          key={attempt}
+          src={offline ? undefined : reelMediaUrl(item.url, true, lite())}
+          onError={() => setFailed(true)}
           className="h-full w-full object-cover"
           loop
           playsInline
@@ -226,17 +260,26 @@ function Reel({
           preload="metadata"
           onClick={() => {
             if (justHeld.current) { justHeld.current = false; return; }
+            if (failed) { setFailed(false); setAttempt((n) => n + 1); return; }
             setHeld((h) => !h);
           }}
         />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.url} alt="" className="h-full w-full object-cover" />
+        <img src={reelMediaUrl(item.url, false, lite())} alt="" className="h-full w-full object-cover" />
       )}
 
       <div className={holding ? 'hidden' : ''}>
       {/* The words need a dark floor under them whatever the picture is. */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
+
+      {item.kind === 'video' && (failed || offline) && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-8 text-center">
+          <p className="text-sm leading-snug text-white/75">
+            {offline ? "You're offline. It will load when you're back." : "Couldn't load this reel. Tap to try again."}
+          </p>
+        </div>
+      )}
 
       {item.kind === 'video' && held && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -253,6 +296,9 @@ function Reel({
         <span className="rounded bg-black/55 px-1.5 py-0.5 text-[9px] font-bold text-white">
           Sponsored
         </span>
+        <a href="/" aria-label="Close" className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-black/45 text-lg leading-none text-white hover:bg-black/65">
+          ×
+        </a>
       </div>
 
       {/* ── the controls ─────────────────────────────────────────────── */}
