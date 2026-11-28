@@ -576,6 +576,34 @@ prompt never appears; with no `NEXT_PUBLIC_FIREBASE_VAPID_KEY` the browser half
 cannot ask for permission. `components/PushPrompt.tsx` waits 45 s before it
 offers anything and remembers a no. The guide is `docs/NOTIFICATIONS.md`.
 
+## 6b4. Reports the admin console showed, and what became of each
+
+Nine reports from 21–26 Nov, all on build `1e7682a`, all resolved:
+
+  * **Two "play pressed, nothing happened" (`play:user-no-player`).** Two causes.
+    `loadIframeApi` cached a REJECTED promise for the life of the page, so one
+    failed load of the YouTube script left every later press dead until a
+    reload — a failure is now forgotten (and a script that never answers times
+    out at 15 s). And a song once marked `missing` was never retried by the
+    reconcile loop, so play on it did nothing forever; the press now clears the
+    mark and looks again, and if it is still not found the queue moves on.
+  * **One `removeChild` NotFoundError** that took the whole page to the error
+    boundary. Page translation and extensions move nodes under React, whose
+    commit phase has no catch. `lib/domGuard.ts` makes removing an already-gone
+    node (and inserting before a moved reference) quiet instead of fatal.
+  * **Five "NetworkError when attempting to fetch resource"** from one Firefox
+    on Android, each on page load with an EMPTY stack. Dropped as noise only
+    when the stack is empty (`isNoise`); the same message from our own code
+    has a stack and still reaches the admin. A bare "Failed to fetch" stays
+    logged on purpose.
+  * **One "Loading chunk failed"** — a tab left open across a deploy. The error
+    boundary reloads once per tab (sessionStorage flag, so a genuinely missing
+    chunk cannot loop) and does not report it.
+
+The console also has **Delete all** on Inbox and Reports: it deletes exactly
+what is listed (the hidden toggle and the report filter apply), says how many
+first, and drops only the ids that really went. App and website are the same.
+
 ## 6c. Ads, and the switch that has to leave no trace
 
 `config/ads` in Firestore is the only place ads exist. Nothing about them is in
