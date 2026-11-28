@@ -93,7 +93,11 @@ export default function Reels() {
     );
   }
 
+  const step = (d: number) => scroller.current?.scrollBy({ top: d * h(), behavior: 'smooth' });
+  const arrow = 'hidden h-12 w-12 place-items-center rounded-full bg-white/10 text-xl text-white hover:bg-white/20 md:grid';
+
   return (
+    <>
     <main
       ref={scroller}
       onScroll={onScroll}
@@ -115,6 +119,11 @@ export default function Reels() {
         />
       ))}
     </main>
+    <div className="fixed right-6 top-1/2 z-50 flex -translate-y-1/2 flex-col gap-3">
+      <button type="button" aria-label="Previous" onClick={() => step(-1)} className={arrow}>⌃</button>
+      <button type="button" aria-label="Next" onClick={() => step(1)} className={arrow}>⌄</button>
+    </div>
+    </>
   );
 }
 
@@ -247,6 +256,9 @@ function Reel({
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {/* On a laptop or big screen the reel is a centred phone-shaped column,
+          the way Instagram shows it; on a phone it fills the screen. */}
+      <div className="relative h-full w-full overflow-hidden bg-black md:my-4 md:h-[calc(100%-2rem)] md:w-auto md:rounded-2xl md:aspect-[9/16]">
       {item.kind === 'video' ? (
         <video
           ref={video}
@@ -337,6 +349,7 @@ function Reel({
             {item.cta || 'Learn more'}
           </a>
         )}
+      </div>
       </div>
       </div>
     </div>
