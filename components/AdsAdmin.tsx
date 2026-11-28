@@ -548,13 +548,26 @@ function ItemList({
         type="button"
         disabled={items.length >= MAX_ITEMS}
         onClick={() => {
-          onItems([...items, { ...blank }]);
-          setOpen(items.length);
+          // The newest goes FIRST, so the latest reel is the first one people see.
+          onItems([{ ...blank }, ...items]);
+          setOpen(0);
         }}
         className="mt-3 w-full rounded-xl border border-dashed border-[#8b85ff]/50 py-2.5 text-[13px] font-semibold text-[#8b85ff] disabled:opacity-40"
       >
         {addLabel}
       </button>
+      {items.length > 1 && (
+        <button
+          type="button"
+          onClick={() => {
+            onItems([...items].reverse());
+            setOpen(null);
+          }}
+          className="mt-2 w-full text-[12px] text-cream-400"
+        >
+          Reverse the order (oldest ↔ newest)
+        </button>
+      )}
     </>
   );
 }
