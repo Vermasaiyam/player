@@ -5,6 +5,7 @@ import { usePlayer } from '@/store/player';
 import {
   MAX_MESSAGE,
   deleteFeedback,
+  deleteManyFeedback,
   feedbackText,
   fetchFeedback,
   hideFeedback,
@@ -14,6 +15,7 @@ import {
 } from '@/lib/feedback';
 import {
   deleteError,
+  deleteManyErrors,
   errorText,
   fetchErrors,
   reportGroup,
@@ -317,6 +319,16 @@ function Inbox() {
     toast('Review deleted');
   };
 
+  /** Everything currently listed — respects Show hidden, so what is deleted is
+   *  exactly what is on screen, and the confirmation says how many. */
+  const removeAll = async () => {
+    if (!shown.length) return;
+    if (!window.confirm(`Delete all ${shown.length} reviews listed here, for good?\n\nThere is no undo.`)) return;
+    const gone = new Set(await deleteManyFeedback(shown.map((i) => i.id)));
+    setItems((prev) => (prev ?? []).filter((i) => !gone.has(i.id)));
+    toast(gone.size === shown.length ? `${gone.size} reviews deleted` : `Deleted ${gone.size} of ${shown.length}`, gone.size === shown.length ? undefined : 'bad');
+  };
+
   return (
     <aside aria-labelledby="inbox-heading">
       <div className="flex items-center justify-between gap-3">
@@ -341,6 +353,7 @@ function Inbox() {
               Copy all
             </RowButton>
           )}
+          {shown.length > 0 && <RowButton onClick={() => void removeAll()}>Delete all</RowButton>}
           <button
             type="button"
             onClick={() => void load()}
@@ -440,6 +453,15 @@ function Errors() {
     toast('Report deleted');
   };
 
+  /** Everything in the current filter, with the count in the confirmation. */
+  const removeAll = async () => {
+    if (!shown.length) return;
+    if (!window.confirm(`Delete all ${shown.length} reports listed here, for good?\n\nThere is no undo.`)) return;
+    const gone = new Set(await deleteManyErrors(shown.map((i) => i.id)));
+    setItems((prev) => (prev ?? []).filter((i) => !gone.has(i.id)));
+    toast(gone.size === shown.length ? `${gone.size} reports deleted` : `Deleted ${gone.size} of ${shown.length}`, gone.size === shown.length ? undefined : 'bad');
+  };
+
   return (
     <aside aria-labelledby="errors-heading">
       <div className="flex items-center justify-between gap-3">
@@ -459,6 +481,7 @@ function Errors() {
               Copy all
             </RowButton>
           )}
+          {shown.length > 0 && <RowButton onClick={() => void removeAll()}>Delete all</RowButton>}
           <button
             type="button"
             onClick={() => void load()}

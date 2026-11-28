@@ -221,6 +221,27 @@ export async function deleteFeedback(id: string): Promise<boolean> {
   }
 }
 
+
+/** Delete many reviews for good, in batches (a batch holds at most 500 writes).
+ *  Returns the ids that actually went, so the list can drop exactly those. */
+export async function deleteManyFeedback(ids: string[]): Promise<string[]> {
+  if (!firebaseEnabled || !ids.length) return [];
+  const gone: string[] = [];
+  try {
+    const { mod, db } = await firestore();
+    for (let i = 0; i < ids.length; i += 400) {
+      const chunk = ids.slice(i, i + 400);
+      const batch = mod.writeBatch(db);
+      for (const id of chunk) batch.delete(mod.doc(db, 'feedback', id));
+      await batch.commit();
+      gone.push(...chunk);
+    }
+  } catch {
+    /* whatever already committed is in `gone`; the rest stays on the list */
+  }
+  return gone;
+}
+
 /** One review as plain text, for the clipboard. */
 export function feedbackText(f: Feedback): string {
   return [
