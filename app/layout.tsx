@@ -66,10 +66,10 @@ export const metadata: Metadata = {
   title: {
     default: title,
     // Any future route gets "<page> · Mehfil" without repeating the brand here.
-    template: `%s · ${SITE_NAME}`,
+    template: `%s · ${SITE_SEARCH_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  applicationName: SITE_NAME,
+  applicationName: SITE_SEARCH_NAME,
 
   /**
    * Every share link (`?list=`, `?v=`, `?sp=`) renders this same document with
@@ -123,7 +123,7 @@ export const metadata: Metadata = {
 
   openGraph: {
     type: 'website',
-    siteName: SITE_NAME,
+    siteName: SITE_SEARCH_NAME,
     title,
     description: SITE_DESCRIPTION,
     url: '/',
@@ -185,9 +185,9 @@ const structuredData = {
     {
       '@type': 'WebApplication',
       '@id': absolute('/#app'),
-      name: SITE_NAME,
+      name: SITE_SEARCH_NAME,
       // Every name this one thing is known by, so any of them can match.
-      alternateName: [SITE_SEARCH_NAME, 'महफ़िल'],
+      alternateName: [SITE_NAME, 'महफ़िल'],
       url: absolute('/'),
       description: SITE_DESCRIPTION,
       applicationCategory: 'MultimediaApplication',
@@ -224,11 +224,40 @@ const structuredData = {
       '@type': 'WebSite',
       '@id': absolute('/#website'),
       url: absolute('/'),
-      name: SITE_NAME,
-      alternateName: [SITE_SEARCH_NAME, 'महफ़िल'],
+      name: SITE_SEARCH_NAME,
+      alternateName: [SITE_NAME, 'महफ़िल'],
       description: SITE_DESCRIPTION,
       inLanguage: 'en',
-      publisher: { '@id': absolute('/#app') },
+      publisher: { '@id': absolute('/#org') },
+    },
+    {
+      // The brand itself — who is behind the name, with a logo, so the name
+      // resolves to one entity instead of the many other things called Mehfil.
+      '@type': 'Organization',
+      '@id': absolute('/#org'),
+      name: SITE_SEARCH_NAME,
+      alternateName: [SITE_NAME, 'महफ़िल'],
+      url: absolute('/'),
+      logo: absolute('/icon-512.png'),
+      sameAs: [
+        'https://github.com/Vermasaiyam',
+        'https://www.linkedin.com/in/saiyam05/',
+      ],
+    },
+    {
+      // The Android app, as its own thing, so "Mehfil app" can match it.
+      '@type': 'MobileApplication',
+      '@id': absolute('/#android'),
+      name: `${SITE_SEARCH_NAME} — music player`,
+      alternateName: [SITE_NAME],
+      operatingSystem: 'Android',
+      applicationCategory: 'MusicApplication',
+      downloadUrl: absolute('/download'),
+      url: absolute('/download'),
+      description: SITE_DESCRIPTION,
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+      publisher: { '@id': absolute('/#org') },
     },
   ],
 };

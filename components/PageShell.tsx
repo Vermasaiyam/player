@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { CONTENT_PAGES, findPage } from '@/lib/pages';
-import { SITE_NAME, absolute } from '@/lib/site';
+import { SITE_NAME, SITE_SEARCH_NAME, absolute } from '@/lib/site';
 
 /**
  * The frame every static content page sits in.
@@ -44,7 +44,7 @@ export default function PageShell({
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: SITE_NAME, item: absolute('/') },
+      { '@type': 'ListItem', position: 1, name: SITE_SEARCH_NAME, item: absolute('/') },
       { '@type': 'ListItem', position: 2, name: page.nav, item: absolute(page.slug) },
     ],
   };
