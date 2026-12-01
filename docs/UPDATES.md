@@ -72,3 +72,18 @@ typed will do. Read that rather than trusting the table.
 Leave it as it is. The defaults are 0 / 6 / 12 — forced at once for a big
 release, on the seventh launch for a feature release, on the thirteenth for a
 fix — which is what Mehfil has always done.
+
+## Telling closed apps a new build is out (one-time setup)
+The app notices an update when it is opened, and through a background check that
+some phones kill. A push reaches a closed app. The release workflow calls
+`POST /api/push/release` after a build goes live; it sends "Update available" to
+the app audience only.
+
+Turn it on once, with the same random value in both places (any long random
+string, never committed):
+1. Vercel → Project → Settings → Environment Variables: `RELEASE_PUSH_KEY`, redeploy.
+2. GitHub → `mehfil-app` repo → Settings → Secrets → Actions: `RELEASE_PUSH_KEY`.
+
+Until both are set nothing is sent (the route answers 404 and the workflow step
+says so and carries on). The push goes out about a minute after the upload, so
+the download is ready by the time anyone taps it.
