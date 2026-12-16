@@ -81,11 +81,13 @@ export function AdCreative({
   const [slow, setSlow] = useState(false);
   // Until the clip has frames: a plain dark frame, not the default card, which
   // flashed for a few seconds. A clip still silent after 10 s gets the card.
+  // The small reel too: it used to show the card while it loaded.
   useEffect(() => {
-    if (!withSound || item.kind !== 'video') return;
+    if (item.kind !== 'video') return;
+    setSlow(false);
     const t = setTimeout(() => setSlow(true), 10000);
     return () => clearTimeout(t);
-  }, [withSound, item.url, item.kind]);
+  }, [item.url, item.kind]);
   const playing = usePlayer((s) => s.playing);
   const toggleSong = usePlayer((s) => s.toggle);
   const pausedMusic = useRef(false);
@@ -137,7 +139,7 @@ export function AdCreative({
               back to, so an ad that cannot load still reads as an ad and not
               as an empty coloured box. */}
           <span className="absolute inset-0 bg-neutral-800">
-            {(!withSound || slow) && (
+            {slow && (
               <HouseCard item={item} compact={compact} showCta={showCtaInside} stacked={stacked} />
             )}
           </span>
