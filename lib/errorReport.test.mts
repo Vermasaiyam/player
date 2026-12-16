@@ -149,6 +149,14 @@ test('our own errors are never dropped', () => {
  */
 test('drops the reports nothing can be done about', () => {
   assert.equal(isNoise({ message: 'Script error.', stack: '' }), true);
+  // Brave / Firefox on iOS injecting its reader script, and an IndexedDB
+  // transaction aborted as the page goes away.
+  assert.equal(isNoise({ message: "Can't find variable: __firefox__", stack: 'global code@https://x/:1:12' }), true);
+  assert.equal(isNoise({ message: "undefined is not an object (evaluating 'window.__firefox__.reader')", stack: '' }), true);
+  assert.equal(isNoise({ message: 'The transaction was aborted, so the request cannot be fulfilled.', stack: '' }), true);
+  assert.equal(isNoise({ message: 'AbortError', stack: '' }), true);
+  // ...but an AbortError with one of OUR frames above it still reaches the list.
+  assert.equal(isNoise({ message: 'AbortError', stack: 'at playAt (https://x/_next/app.js:1:1)' }), false);
   assert.equal(
     isNoise({ message: 'Installations: Could not process request. Application offline. (installations/app-offline).', stack: 'at x' }),
     true,

@@ -295,6 +295,18 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
     // reason. It is the SDK shutting down cleanly — measured on two builds,
     // always inside the firebase chunk, never with anything of ours above it.
     doc.message === 'signal is aborted without reason' ||
+    // BRAVE AND FIREFOX ON iOS inject a reader script into every page and it
+    // throws when the page has no reader hooks ("Can't find variable:
+    // __firefox__", "undefined is not an object (evaluating
+    // 'window.__firefox__.reader')"). The stack points at line 1 of OUR html
+    // only because that is where the injected script runs. Measured 11 Dec,
+    // one iPad, two reports in the same second, trace empty.
+    doc.message.includes('__firefox__') ||
+    // A browser closing an IndexedDB transaction under the Firestore SDK as
+    // the page goes away: stackless, trace empty, measured 8 Dec on Edge.
+    (doc.stack === '' &&
+      (doc.message === 'The transaction was aborted, so the request cannot be fulfilled.' ||
+        doc.message === 'AbortError')) ||
     // A WRONG PASSWORD IS NOT A CRASH. `signInWithEmail` already catches this
     // and says so in a toast; it reaches the error list only as the rejection
     // the Firebase SDK raises on the way, and the SDK's own follow-on — it
