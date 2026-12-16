@@ -421,3 +421,12 @@ test('there is no limit on how many reels the feed can hold', () => {
   assert.equal(cfg.reels.items.length, 150);
   assert.equal(creativesFor(cfg, 'reels').length, 150);
 });
+
+test('a Drive share link in a media field becomes a direct download', async () => {
+  const { safeMediaLink } = await import('./adsConfig.ts');
+  const d = 'https://drive.google.com/uc?export=download&id=AbC_123-x';
+  assert.equal(safeMediaLink('https://drive.google.com/file/d/AbC_123-x/view?usp=sharing'), d);
+  assert.equal(safeMediaLink('https://drive.google.com/open?id=AbC_123-x'), d);
+  assert.equal(safeMediaLink('https://res.cloudinary.com/x/a.mp4'), 'https://res.cloudinary.com/x/a.mp4');
+  assert.equal(safeMediaLink('http://drive.google.com/file/d/A/view'), '');
+});

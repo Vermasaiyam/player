@@ -394,6 +394,24 @@ export function safeLink(raw: unknown): string {
 }
 
 /**
+ * A media field (`url`, `clipUrl`): safeLink, plus a Google Drive share link
+ * (drive.google.com/file/d/ID/view, /open?id=ID, /uc?id=ID) is turned into its
+ * direct-download form. Works for public files; big videos can hit Drive's
+ * virus-scan page or quota, so Cloudinary stays the better home for those.
+ * Twin of the app's `safeMediaLink`.
+ */
+export function safeMediaLink(raw: unknown): string {
+  const s = safeLink(raw);
+  if (!s) return '';
+  const u = new URL(s);
+  if (u.host !== 'drive.google.com') return s;
+  const id = /^\/file\/d\/([\w-]+)/.exec(u.pathname)?.[1] ?? u.searchParams.get('id');
+  return id && /^[\w-]+$/.test(id)
+    ? `https://drive.google.com/uc?export=download&id=${id}`
+    : s;
+}
+
+/**
  * THE SPOTS BETWEEN SONGS, in the order they rotate.
  *
  * The bundled NirmaanAI clip comes first whenever it is kept, so there is
@@ -432,7 +450,7 @@ export function parseAdItem(raw: unknown): AdItem | null {
     kindRaw === 'image' || kindRaw === 'video' || kindRaw === 'builtin'
       ? (kindRaw as AdKind)
       : 'builtin';
-  const url = kind === 'builtin' ? '' : safeLink(o.url);
+  const url = kind === 'builtin' ? '' : safeMediaLink(o.url);
   // An image or video with no usable URL has nothing to show.
   if (kind !== 'builtin' && !url) return null;
   return {
@@ -446,7 +464,7 @@ export function parseAdItem(raw: unknown): AdItem | null {
     overlay: o.overlay !== false,
     ...(o.active === false ? { active: false } : {}),
     showCta: o.showCta !== false,
-    ...(safeLink(o.clipUrl) ? { clipUrl: safeLink(o.clipUrl) } : {}),
+    ...(safeMediaLink(o.clipUrl) ? { clipUrl: safeMediaLink(o.clipUrl) } : {}),
   };
 }
 
@@ -568,7 +586,7 @@ export function parseAdsConfig(raw: unknown): AdsConfig {
       maxPerDay: num(audio.maxPerDay, 8, 0, 100),
       notBeforeSongs: num(audio.notBeforeSongs, 2, 0, 20),
       skipAfterSeconds: num(audio.skipAfterSeconds, 5, 0, 30),
-      clipUrl: safeLink(audio.clipUrl),
+      clipUrl: safeMediaLink(audio.clipUrl),
       useBuiltin: audio.useBuiltin !== false,
       items: parseItems(audio.items),
       maxSeconds: num(audio.maxSeconds, 30, 5, 30),
