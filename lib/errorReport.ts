@@ -302,6 +302,10 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
     // only because that is where the injected script runs. Measured 11 Dec,
     // one iPad, two reports in the same second, trace empty.
     doc.message.includes('__firefox__') ||
+    // A script chunk that timed out or went missing: the visitor's network, or
+    // a tab left open across a deploy. The error page reloads once for it;
+    // nothing of ours is wrong. Measured 17 Dec, two reports, Chrome/Windows.
+    /^Loading (CSS )?chunk \d+ failed/.test(doc.message) ||
     // A browser closing an IndexedDB transaction under the Firestore SDK as
     // the page goes away: stackless, trace empty, measured 8 Dec on Edge.
     (doc.stack === '' &&

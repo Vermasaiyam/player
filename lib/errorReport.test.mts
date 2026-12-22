@@ -148,6 +148,8 @@ test('our own errors are never dropped', () => {
  * to be stackless, or to mention one of these words, still gets through.
  */
 test('drops the reports nothing can be done about', () => {
+  assert.equal(isNoise({ message: 'Loading chunk 3532 failed.\n(timeout: https://x/_next/a.js)', stack: 'ChunkLoadError\n at b' }), true);
+  assert.equal(isNoise({ message: 'Loading CSS chunk 7 failed.', stack: '' }), true);
   assert.equal(isNoise({ message: 'Script error.', stack: '' }), true);
   // Brave / Firefox on iOS injecting its reader script, and an IndexedDB
   // transaction aborted as the page goes away.

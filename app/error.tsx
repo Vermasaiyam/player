@@ -23,8 +23,11 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
     // it is the deploy, not a defect.
     try {
       if (/Loading chunk|ChunkLoadError|Loading CSS chunk/i.test(`${error.name} ${error.message}`)) {
-        if (!sessionStorage.getItem('mehfil.chunkReload')) {
-          sessionStorage.setItem('mehfil.chunkReload', '1');
+        // Once a minute, not once per tab: a flag that never cleared let the
+        // second timeout of a long-open tab through to the error page.
+        const last = Number(sessionStorage.getItem('mehfil.chunkReload')) || 0;
+        if (Date.now() - last > 60_000) {
+          sessionStorage.setItem('mehfil.chunkReload', String(Date.now()));
           window.location.reload();
           return;
         }

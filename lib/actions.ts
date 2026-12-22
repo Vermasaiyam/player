@@ -90,6 +90,18 @@ import { SAFE_MODE } from '@/lib/safeMode';
 const embedOnly = new Set<string>();
 
 /** Whether this track has been handed to the embed, which cannot play hidden. */
+/** Puts the fresh mount div where the embed's iframe was. The iframe can
+ *  already have been moved or removed (the browser's translate, an extension,
+ *  React re-rendering the host), and replaceWith then throws NotFoundError —
+ *  reported 17 Dec. Nothing is left to swap in that case. */
+function swapMount(old: Element, fresh: Element): void {
+  try {
+    old.replaceWith(fresh);
+  } catch {
+    /* already detached */
+  }
+}
+
 export function foregroundOnly(id: string | undefined): boolean {
   return !!id && embedOnly.has(id);
 }
@@ -906,7 +918,7 @@ export function syncEngineToMode(
   if (mount && mount.tagName === 'IFRAME') {
     const fresh = document.createElement('div');
     fresh.id = MOUNT_ID;
-    mount.replaceWith(fresh);
+    swapMount(mount, fresh);
   }
   creating = null;
   lastAttempt = Date.now();
@@ -998,7 +1010,7 @@ export function ensurePlayer(): void {
   if (mount && mount.tagName === 'IFRAME') {
     const fresh = document.createElement('div');
     fresh.id = MOUNT_ID;
-    mount.replaceWith(fresh);
+    swapMount(mount, fresh);
   }
 
   // Let a hung attempt go, and start again from where the listener was.
@@ -1573,7 +1585,7 @@ function onError(code: number): void {
     if (mount && mount.tagName === 'IFRAME') {
       const fresh = document.createElement('div');
       fresh.id = MOUNT_ID;
-      mount.replaceWith(fresh);
+      swapMount(mount, fresh);
     }
     creating = null;
     lastAttempt = Date.now();
