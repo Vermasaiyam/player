@@ -306,6 +306,12 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
     // a tab left open across a deploy. The error page reloads once for it;
     // nothing of ours is wrong. Measured 17 Dec, two reports, Chrome/Windows.
     /^Loading (CSS )?chunk \d+ failed/.test(doc.message) ||
+    // FIREFOX: React reads a property (correspondingUseElement, __reactFiber$…)
+    // off an event target that is inside the cross-origin YouTube embed, and
+    // Firefox refuses. The whole stack is React's own chunk, nothing of ours;
+    // the player kept working in the trace. Measured 22 Dec, two reports in
+    // the same second.
+    doc.message.startsWith('Permission denied to access property') ||
     // A browser closing an IndexedDB transaction under the Firestore SDK as
     // the page goes away: stackless, trace empty, measured 8 Dec on Edge.
     (doc.stack === '' &&
