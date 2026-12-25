@@ -394,21 +394,51 @@ export function safeLink(raw: unknown): string {
 }
 
 /**
- * A media field (`url`, `clipUrl`): safeLink, plus a Google Drive share link
- * (drive.google.com/file/d/ID/view, /open?id=ID, /uc?id=ID) is turned into its
- * direct-download form. Works for public files; big videos can hit Drive's
- * virus-scan page or quota, so Cloudinary stays the better home for those.
- * Twin of the app's `safeMediaLink`.
+ * A media field (`url`, `clipUrl`): safeLink, plus the share link of a public
+ * cloud file turned into the address of the file itself. Twin of the app's
+ * `safeMediaLink` (same cases, same tests).
+ *
+ *   Google Drive  /file/d/ID/view, /open?id=ID, /uc?id=ID
+ *                 → drive.usercontent.google.com/download (confirm=t skips the
+ *                   "can't scan this file for viruses" page on big files)
+ *   Dropbox       www.dropbox.com/s/…?dl=0 → the same link with raw=1
+ *   OneDrive      1drv.ms/… and onedrive.live.com/… → the shares API's
+ *                 /root/content, which redirects to the file
+ *   GitHub        github.com/o/r/blob/ref/path → raw.githubusercontent.com
+ *
+ * Anything else (Cloudinary, Firebase Storage, any https file URL) passes
+ * through untouched. Only PUBLIC files work; a folder, or a file that asks the
+ * visitor to sign in, stays unplayable. Big videos from a consumer drive can
+ * still hit the host's bandwidth quota, so Cloudinary remains the better home.
  */
 export function safeMediaLink(raw: unknown): string {
   const s = safeLink(raw);
   if (!s) return '';
   const u = new URL(s);
-  if (u.host !== 'drive.google.com') return s;
-  const id = /^\/file\/d\/([\w-]+)/.exec(u.pathname)?.[1] ?? u.searchParams.get('id');
-  return id && /^[\w-]+$/.test(id)
-    ? `https://drive.google.com/uc?export=download&id=${id}`
-    : s;
+  const host = u.hostname.toLowerCase();
+
+  if (host === 'drive.google.com' || host === 'docs.google.com') {
+    const id = /^\/file\/d\/([\w-]+)/.exec(u.pathname)?.[1] ?? u.searchParams.get('id');
+    return id && /^[\w-]+$/.test(id)
+      ? `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`
+      : s;
+  }
+  if (host === 'dropbox.com' || host === 'www.dropbox.com') {
+    u.searchParams.delete('dl');
+    u.searchParams.set('raw', '1');
+    return u.toString();
+  }
+  if (host === '1drv.ms' || host === 'onedrive.live.com') {
+    // base64url of the share link, "u!" in front: the documented way to open
+    // any public OneDrive share link as a file.
+    const token = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return `https://api.onedrive.com/v1.0/shares/u!${token}/root/content`;
+  }
+  if (host === 'github.com') {
+    const m = /^\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/.exec(u.pathname);
+    return m ? `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}/${m[4]}` : s;
+  }
+  return s;
 }
 
 /**

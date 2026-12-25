@@ -422,11 +422,34 @@ test('there is no limit on how many reels the feed can hold', () => {
   assert.equal(creativesFor(cfg, 'reels').length, 150);
 });
 
-test('a Drive share link in a media field becomes a direct download', async () => {
+test('a public cloud share link in a media field becomes the file itself', async () => {
   const { safeMediaLink } = await import('./adsConfig.ts');
-  const d = 'https://drive.google.com/uc?export=download&id=AbC_123-x';
+  const d = 'https://drive.usercontent.google.com/download?id=AbC_123-x&export=download&confirm=t';
+  // Google Drive: every shape of share link, and the docs.google.com twin
   assert.equal(safeMediaLink('https://drive.google.com/file/d/AbC_123-x/view?usp=sharing'), d);
   assert.equal(safeMediaLink('https://drive.google.com/open?id=AbC_123-x'), d);
+  assert.equal(safeMediaLink('https://drive.google.com/uc?export=download&id=AbC_123-x'), d);
+  assert.equal(safeMediaLink('https://docs.google.com/uc?id=AbC_123-x'), d);
+  assert.equal(safeMediaLink('https://drive.google.com/drive/folders/AbC_123-x'), 'https://drive.google.com/drive/folders/AbC_123-x'); // a folder is not a file
+  // Dropbox: dl=0 off, raw=1 on, the key kept
+  assert.equal(
+    safeMediaLink('https://www.dropbox.com/scl/fi/abc/clip.mp4?rlkey=xyz&dl=0'),
+    'https://www.dropbox.com/scl/fi/abc/clip.mp4?rlkey=xyz&raw=1',
+  );
+  assert.equal(safeMediaLink('https://www.dropbox.com/s/abc/p.png'), 'https://www.dropbox.com/s/abc/p.png?raw=1');
+  // OneDrive: the shares API, token = base64url of the link without padding
+  for (const link of ['https://1drv.ms/v/s!AbCdEf?e=x', 'https://onedrive.live.com/redir?resid=A!1&authkey=!B']) {
+    const tok = Buffer.from(new URL(link).toString()).toString('base64url');
+    assert.equal(safeMediaLink(link), `https://api.onedrive.com/v1.0/shares/u!${tok}/root/content`);
+  }
+  // GitHub blob → raw
+  assert.equal(
+    safeMediaLink('https://github.com/o/r/blob/main/ads/a b.png'),
+    'https://raw.githubusercontent.com/o/r/main/ads/a%20b.png',
+  );
+  assert.equal(safeMediaLink('https://github.com/o/r'), 'https://github.com/o/r');
+  // everything else is untouched; http and junk are dropped
   assert.equal(safeMediaLink('https://res.cloudinary.com/x/a.mp4'), 'https://res.cloudinary.com/x/a.mp4');
   assert.equal(safeMediaLink('http://drive.google.com/file/d/A/view'), '');
+  assert.equal(safeMediaLink('not a url'), '');
 });
