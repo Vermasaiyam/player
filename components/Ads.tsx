@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from 'next/navigation';
 import { tourMayStart } from '@/lib/firstRun';
 import { usePlayer } from '@/store/player';
+import { useBackgroundVideoSuspended } from '@/lib/backgroundVideo';
 import { skipAudioAd } from '@/lib/actions';
 import {
   adLink, creativesFor, emptyAdsConfig, hasWords, mediaCandidates, placementMatches, popupAllowed,
@@ -456,6 +457,15 @@ function AdModal({
 
   useEffect(() => {
     trackAd('promo_impression', format);
+  }, [format]);
+
+  // Corner's modal has its OWN sound and is opened on top of pages that can
+  // already have one playing without touching the song — Spotlight's reel.
+  // Suspend it for as long as this modal is up; Reels.tsx reads the same flag.
+  useEffect(() => {
+    if (format !== 'corner') return;
+    useBackgroundVideoSuspended.getState().setSuspended(true);
+    return () => useBackgroundVideoSuspended.getState().setSuspended(false);
   }, [format]);
 
   useEffect(() => {

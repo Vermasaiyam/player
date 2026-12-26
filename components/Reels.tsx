@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAds } from '@/components/Ads';
 import { trackAd } from '@/lib/ads';
 import { adLink, creativesFor, mediaCandidates, reelMediaUrl, type AdItem } from '@/lib/adsConfig';
+import { useBackgroundVideoSuspended } from '@/lib/backgroundVideo';
 import { usePlayer } from '@/store/player';
 
 /**
@@ -191,11 +192,16 @@ function Reel({
   // Make the element agree with what the page is doing. play() rejects when
   // the browser refuses (no gesture yet, sound on) — that is a refusal, not an
   // error, so it is swallowed rather than logged as a failure.
+  // An overlay with its own sound (the corner ad's fullscreen modal) suspends
+  // the on-screen reel for as long as it's open — otherwise its video keeps
+  // making sound underneath, in parallel with whatever the overlay is playing.
+  const suspended = useBackgroundVideoSuspended((s) => s.suspended);
+
   useEffect(() => {
     const v = video.current;
     if (!v) return;
     v.muted = muted;
-    if (active && !held) {
+    if (active && !held && !suspended) {
       // Browsers refuse sound before a gesture; like Instagram's web feed,
       // fall back to playing muted rather than not playing.
       void v.play().catch(() => {
@@ -207,7 +213,7 @@ function Reel({
       v.pause();
       if (!active) v.currentTime = 0; // coming back starts it over
     }
-  }, [active, held, muted]);
+  }, [active, held, muted, suspended]);
 
   // A reel scrolled away from is no longer paused by the visitor, and one
   // brought on screen counts as one impression.
