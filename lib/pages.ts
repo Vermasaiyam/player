@@ -85,6 +85,13 @@ export const CONTENT_PAGES: ContentPage[] = [
     description:
       'What you can expect from Mehfil and what it expects from you: free personal use, no guarantees, and where the music it plays actually comes from.',
   },
+  {
+    slug: '/alternatives',
+    nav: 'Alternatives',
+    title: 'A free alternative to Spotify and YouTube Music',
+    description:
+      'Looking for a free way to listen without Premium, ads between songs or a locked shuffle? Paste any playlist into Mehfil and it just plays, start to finish.',
+  },
 ];
 
 /** The page at `slug`, or undefined. */
