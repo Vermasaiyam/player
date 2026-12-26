@@ -73,6 +73,41 @@ Google's rule, and it is why `components/FaqSchema.tsx` is rendered by `/` and
 `/faq` rather than sitting in the root layout's graph, where it applied to
 every route.
 
+## 1c. The SEO pilot — 50 song pages + 20 artist pages
+
+`/song/<slug>` and `/artist/<slug>` are a small, **curated pilot**, not full
+catalogue coverage — the one gap an SEO audit found in an otherwise
+deliberately one-page site (§1b above explains why `?list=` URLs are not
+indexed; these are genuinely separate documents with real per-page metadata,
+which is why they are allowed to exist where `?list=` is not).
+
+- **Data**: `lib/catalogData.ts` is a GENERATED, checked-in snapshot — trending
+  JioSaavn songs across a few languages (~50, deduped) and each curated
+  artist's top songs (~12 each, 20 artists). Regenerate it with
+  `node --import ./tools/alias.mjs tools/catalog/build.ts` and commit the
+  result; there is no database, and JioSaavn's own cache (`lib/saavn.ts`) is
+  only 6h/24h ISR, so a build-time file is the correct persistence layer here.
+  A scheduled refresh of this script is out of scope for the pilot.
+- **Registry**: `lib/catalog.ts` mirrors `lib/pages.ts` — `findSong`/`findArtist`,
+  `songMeta`/`artistMeta` (real per-item title/description, canonical
+  `/song/<slug>` or `/artist/<slug>`). `app/sitemap.ts` reads it, at a lower
+  priority and `monthly` changeFrequency than the content pages.
+- **Routes**: `app/song/[slug]/page.tsx` and `app/artist/[slug]/page.tsx`,
+  `generateStaticParams` + `dynamicParams = false` (same convention as
+  `app/[go]/page.tsx`), JSON-LD (`MusicRecording` / `MusicGroup`). They share
+  `app/_catalog/CatalogShell.tsx` — visually like `PageShell` but without its
+  `CONTENT_PAGES` footer cross-links, since these 70 pages are not that set.
+- **Playback handoff**: a song page's "Play" link and an artist page's "Play
+  all" / per-track links are `/?play=<song-slug>` and
+  `/?playArtist=<artist-slug>[&playIndex=<n>]`. `app/page.tsx` reads them once
+  on mount, looks the slug up in `lib/catalog.ts`, and calls `playTasteTracks`
+  — then strips the param, mirroring the `?open=` handoff in
+  `components/PlayerHost.tsx`. Deliberately NOT the existing `?artist=<name>`
+  / `?song=<title>&by=<artist>` params (`lib/actions.ts`'s `restoreSession`):
+  those already mean something else (opening the live artist search view, and
+  playing an arbitrary shared song by name), and reusing them for a slug would
+  have broken both features.
+
 ## 2. The two queue modes — the single most important concept
 
 `store/player.ts` has `mode: 'yt' | 'virtual'`.

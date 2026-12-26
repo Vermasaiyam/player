@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePlayer } from '@/store/player';
+import { usePlayer, type Track } from '@/store/player';
+import { playTasteTracks } from '@/lib/actions';
+import { findArtist, findSong, type CatalogTrack } from '@/lib/catalog';
 import Backdrop from '@/components/Backdrop';
 import PlayerHost from '@/components/PlayerHost';
 import TopBar from '@/components/TopBar';
@@ -89,6 +91,39 @@ export default function Page() {
    * download. Runs once; see components/panels.ts for why idle and not a timer.
    */
   useEffect(warmPanels, []);
+
+  /**
+   * `/song/<slug>` and `/artist/<slug>` (the SEO pilot, lib/catalog.ts) hand
+   * off playback here rather than owning an embed of their own — mirrors the
+   * `?open=` handoff in components/PlayerHost.tsx: read once, act, strip the
+   * param so a refresh/back does not replay it.
+   */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const playSlug = params.get('play');
+    const artistSlug = params.get('playArtist');
+    if (!playSlug && !artistSlug) return;
+
+    if (playSlug) {
+      const song = findSong(playSlug);
+      if (song) playTasteTracks([catalogToTrack(song)], 0, song.title);
+    } else if (artistSlug) {
+      const artist = findArtist(artistSlug);
+      if (artist?.songs.length) {
+        const requested = Number(params.get('playIndex'));
+        const index = Number.isFinite(requested)
+          ? Math.min(Math.max(0, requested), artist.songs.length - 1)
+          : 0;
+        playTasteTracks(artist.songs.map(catalogToTrack), index, artist.name);
+      }
+    }
+
+    const u = new URL(window.location.href);
+    u.searchParams.delete('play');
+    u.searchParams.delete('playArtist');
+    u.searchParams.delete('playIndex');
+    window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+  }, []);
 
   return (
     <main className="relative flex min-h-[100dvh] flex-col desk:grid desk:grid-cols-[300px_minmax(0,1fr)] desk:grid-rows-[auto_1fr] desk:items-start desk:gap-x-2 desk:px-2 wide:grid-cols-[300px_minmax(0,1fr)_360px] wide2:grid-cols-[330px_minmax(0,1fr)_400px]">
@@ -253,6 +288,19 @@ export default function Page() {
       <DebugLog />
     </main>
   );
+}
+
+/** A catalogue song as a playable query-track — mirrors hitToTrack in
+ *  components/SongSearch.tsx (same saavn-first resolution). */
+function catalogToTrack(song: CatalogTrack): Track {
+  return {
+    title: song.title,
+    artist: song.artist,
+    ...(song.image ? { art: song.image } : {}),
+    ...(song.seconds ? { seconds: song.seconds } : {}),
+    query: song.query,
+    saavn: true,
+  };
 }
 
 /** A quiet hint that there is depth below, and a keyboard-reachable way down. */
