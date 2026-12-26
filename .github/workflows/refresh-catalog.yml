@@ -1,0 +1,55 @@
+# Keeps the SEO pilot's song/artist pages current without anyone remembering to.
+#
+# lib/catalogData.ts is a checked-in SNAPSHOT (see tools/catalog/build.ts) — on
+# purpose, not a live query: song/artist URLs are only good for SEO if they
+# stay put, and JioSaavn's trending chart rotates daily. A WEEKLY rerun, not a
+# live page, is the whole point — it refreshes titles/art/durations/per-artist
+# song lists far more often than it changes WHICH songs make the trending top
+# 50, so indexed song URLs mostly survive a run (artist slugs always do — that
+# list is hardcoded by name, not trending-derived). A song that genuinely drops
+# off the chart for a week does lose its page; that is the cost of using real
+# trending data at all; rerunning daily would only make it worse, not better.
+# Growing or shrinking the curated set is still a manual call (edit
+# tools/catalog/build.ts), not this job's.
+
+name: Refresh catalog pilot data
+
+on:
+  schedule:
+    # Sunday 03:00 UTC — same idea as tag-deploy's timer: infrequent enough not
+    # to spam Actions, frequent enough that trending data doesn't go stale for
+    # more than a week.
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-catalog
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Rebuild the catalogue snapshot
+        run: node --import ./tools/alias.mjs tools/catalog/build.ts
+
+      - name: Commit if the snapshot changed
+        run: |
+          git config user.name 'Saiyam Verma'
+          git config user.email 'vermasaiyam9@gmail.com'
+          if git diff --quiet -- lib/catalogData.ts; then
+            echo "No change — trending data is the same as last week."
+            exit 0
+          fi
+          git add lib/catalogData.ts
+          git commit -m "chore(catalog): refresh pilot snapshot"
+          git push

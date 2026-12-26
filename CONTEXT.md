@@ -87,7 +87,12 @@ which is why they are allowed to exist where `?list=` is not).
   `node --import ./tools/alias.mjs tools/catalog/build.ts` and commit the
   result; there is no database, and JioSaavn's own cache (`lib/saavn.ts`) is
   only 6h/24h ISR, so a build-time file is the correct persistence layer here.
-  A scheduled refresh of this script is out of scope for the pilot.
+  `.github/workflows/refresh-catalog.yml` reruns the script weekly (Sunday
+  03:00 UTC) and auto-commits when the content changed, so titles/art/durations
+  stay current without a manual rerun. Artist slugs are always stable (that
+  list is hardcoded by name); a song that drops out of the trending top 50
+  between runs does lose its page — accepted as the cost of using real
+  trending data, same risk a daily rerun would only make worse.
 - **Registry**: `lib/catalog.ts` mirrors `lib/pages.ts` — `findSong`/`findArtist`,
   `songMeta`/`artistMeta` (real per-item title/description, canonical
   `/song/<slug>` or `/artist/<slug>`). `app/sitemap.ts` reads it, at a lower
