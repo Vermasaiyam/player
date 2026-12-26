@@ -21,6 +21,12 @@ export type AdItem = {
   kind: AdKind;
   /** Image/video URL. Empty for `builtin`. */
   url: string;
+  /** Backup URLs for the SAME picture/clip, tried in order when `url` (then
+   *  each one before it) fails to load — up to `MAX_FALLBACK_URLS`. A second
+   *  host for a creative that must not go dark if one host is slow or down
+   *  (e.g. a Cloudinary original with a Google Drive copy behind it). Empty
+   *  when the admin added none. */
+  fallbackUrls?: string[];
   title: string;
   subtitle: string;
   /** Call-to-action label. Empty falls back to the built-in wording. */
@@ -251,6 +257,8 @@ export type AdsConfig = {
 /** Hard caps, mirrored in firestore.rules so a bad write is refused server-side. */
 export const MAX_ITEMS = 20;
 export const MAX_STRING = 300;
+/** Backup URLs per creative — beyond the primary `url`. Twin of the app's `kMaxFallbackUrls`. */
+export const MAX_FALLBACK_URLS = 5;
 
 /** The built-in creatives, by id. An admin picks which of these to run from
  * the Ads screen — all of them to begin with — so "default" is itself a choice
@@ -483,9 +491,13 @@ export function parseAdItem(raw: unknown): AdItem | null {
   const url = kind === 'builtin' ? '' : safeMediaLink(o.url);
   // An image or video with no usable URL has nothing to show.
   if (kind !== 'builtin' && !url) return null;
+  const fallbackUrls = Array.isArray(o.fallbackUrls)
+    ? o.fallbackUrls.map(safeMediaLink).filter(Boolean).slice(0, MAX_FALLBACK_URLS)
+    : [];
   return {
     kind,
     url,
+    ...(fallbackUrls.length ? { fallbackUrls } : {}),
     title: str(o.title),
     subtitle: str(o.subtitle),
     cta: str(o.cta),
@@ -496,6 +508,12 @@ export function parseAdItem(raw: unknown): AdItem | null {
     showCta: o.showCta !== false,
     ...(safeMediaLink(o.clipUrl) ? { clipUrl: safeMediaLink(o.clipUrl) } : {}),
   };
+}
+
+/** `url`, then each fallback, in the order to try them — the twin of the app's
+ *  `AdItem.mediaCandidates`. Empty entries never make it this far (parsed). */
+export function mediaCandidates(item: AdItem): string[] {
+  return [item.url, ...(item.fallbackUrls ?? [])].filter(Boolean);
 }
 
 function parseItems(raw: unknown): AdItem[] {

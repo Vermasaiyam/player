@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adLink, audioAdDue, audioCreatives, creativesFor, DEFAULT_REELS_LABEL, emptyAdsConfig, hasWords, reelMediaUrl,
-  HOUSE_AD_IDS, HOUSE_ADS,
+  HOUSE_AD_IDS, HOUSE_ADS, MAX_FALLBACK_URLS, mediaCandidates,
   parseAdItem, parseAdsConfig, placementMatches, popupAllowed, safeLink,
 } from './adsConfig.ts';
 
@@ -31,6 +31,26 @@ test('an image with no usable url is dropped, not half-rendered', () => {
   assert.equal(parseAdItem({ kind: 'video', url: '' }), null);
   assert.equal(parseAdItem({ kind: 'builtin' })?.kind, 'builtin');
   assert.equal(parseAdItem('nope'), null);
+});
+
+test('fallback links: https only, capped at 5, in order after the primary', () => {
+  const many = Array.from({ length: 8 }, (_, i) => `https://cdn.example.com/${i}.mp4`);
+  const item = parseAdItem({ kind: 'video', url: 'https://cdn.example.com/0main.mp4', fallbackUrls: many })!;
+  assert.equal(item.fallbackUrls!.length, MAX_FALLBACK_URLS);
+  assert.deepEqual(item.fallbackUrls, many.slice(0, MAX_FALLBACK_URLS));
+  assert.deepEqual(mediaCandidates(item), ['https://cdn.example.com/0main.mp4', ...many.slice(0, MAX_FALLBACK_URLS)]);
+
+  // A bad one among good ones is dropped, not kept as a dead candidate.
+  const mixed = parseAdItem({
+    kind: 'image', url: 'https://cdn.example.com/a.png',
+    fallbackUrls: ['javascript:x', 'https://cdn.example.com/b.png', ''],
+  })!;
+  assert.deepEqual(mixed.fallbackUrls, ['https://cdn.example.com/b.png']);
+
+  // None given: the field is absent, and the primary is the only candidate.
+  const none = parseAdItem({ kind: 'image', url: 'https://cdn.example.com/a.png' })!;
+  assert.equal(none.fallbackUrls, undefined);
+  assert.deepEqual(mediaCandidates(none), ['https://cdn.example.com/a.png']);
 });
 
 test('strings are clamped and lists are not capped', () => {

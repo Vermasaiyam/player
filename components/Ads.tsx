@@ -6,7 +6,7 @@ import { tourMayStart } from '@/lib/firstRun';
 import { usePlayer } from '@/store/player';
 import { skipAudioAd } from '@/lib/actions';
 import {
-  adLink, creativesFor, emptyAdsConfig, hasWords, placementMatches, popupAllowed,
+  adLink, creativesFor, emptyAdsConfig, hasWords, mediaCandidates, placementMatches, popupAllowed,
   type AdItem, type AdsConfig,
 } from '@/lib/adsConfig';
 import {
@@ -88,6 +88,16 @@ export function AdCreative({
     const t = setTimeout(() => setSlow(true), 10000);
     return () => clearTimeout(t);
   }, [item.url, item.kind]);
+
+  // The primary URL, then each fallback in order — one dead host falls through
+  // to the next rather than sitting on a broken image/clip.
+  const candidates = mediaCandidates(item);
+  const [srcIdx, setSrcIdx] = useState(0);
+  useEffect(() => setSrcIdx(0), [item]);
+  const src = candidates[srcIdx] ?? item.url;
+  const onMediaError = () => {
+    if (srcIdx + 1 < candidates.length) setSrcIdx((i) => i + 1);
+  };
   const playing = usePlayer((s) => s.playing);
   const toggleSong = usePlayer((s) => s.toggle);
   const pausedMusic = useRef(false);
@@ -129,7 +139,7 @@ export function AdCreative({
     <div className={`relative overflow-hidden rounded-xl ${heightClass} ${className}`}>
       {item.kind === 'image' && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+        <img key={srcIdx} src={src} alt="" onError={onMediaError} className="h-full w-full object-cover" loading="lazy" />
       )}
       {item.kind === 'video' && (
         <>
@@ -145,7 +155,9 @@ export function AdCreative({
           </span>
           <video
             ref={ref}
-            src={item.url}
+            key={srcIdx}
+            src={src}
+            onError={onMediaError}
             className="relative h-full w-full object-cover"
             muted={!withSound || muted}
             loop

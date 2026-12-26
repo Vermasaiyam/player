@@ -11,7 +11,7 @@ import { cachedAdsConfig, saveAds, watchAds } from '@/lib/ads';
 import { AdCreative, AdsProvider } from '@/components/Ads';
 import {
   DEFAULT_REELS_LABEL, emptyAdsConfig, HOUSE_AD_IDS, HOUSE_ADS_BY_ID,
-  MAX_STRING, parseAdItem,
+  MAX_FALLBACK_URLS, MAX_STRING, parseAdItem,
   type AdItem, type AdsConfig,
 } from '@/lib/adsConfig';
 
@@ -622,6 +622,41 @@ function ItemList({
   );
 }
 
+/** Backup links for the SAME picture/clip above — tried in order if it (then
+ *  each one before it) fails to load, up to MAX_FALLBACK_URLS. */
+function FallbackLinks({ item, onChange }: { item: AdItem; onChange: (next: AdItem) => void }) {
+  const links = item.fallbackUrls ?? [];
+  const set = (next: string[]) => onChange({ ...item, fallbackUrls: next });
+  return (
+    <div className="py-2">
+      <span className="mb-1 block text-[12px] text-cream-500">Backup links (tried in order if the one above fails)</span>
+      {links.map((url, i) => (
+        <div key={i} className="mb-2 flex items-center gap-2">
+          <input
+            value={url}
+            maxLength={MAX_STRING}
+            onChange={(e) => set(links.map((u, j) => (j === i ? e.target.value : u)))}
+            className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-cream-50 outline-none"
+          />
+          <button
+            type="button"
+            aria-label="Remove backup link"
+            onClick={() => set(links.filter((_, j) => j !== i))}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/5 text-[13px] text-red-300"
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      {links.length < MAX_FALLBACK_URLS && (
+        <button type="button" onClick={() => set([...links, ''])} className="text-[12px] text-[#4F46E5]">
+          + Add a backup link ({links.length}/{MAX_FALLBACK_URLS})
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ItemEditor({
   item, onChange, onRemove, audio = false, reel = false, onDropFrom, index, count, open, onToggle, onMove,
 }: {
@@ -713,6 +748,7 @@ function ItemEditor({
           onChange={(v) => onChange({ ...item, url: v })}
         />
       )}
+      {item.kind !== 'builtin' && <FallbackLinks item={item} onChange={onChange} />}
       <Text label="Title" value={item.title} onChange={(v) => onChange({ ...item, title: v })} />
       <Text label="Subtitle" value={item.subtitle} onChange={(v) => onChange({ ...item, subtitle: v })} />
       <Check

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAds } from '@/components/Ads';
 import { trackAd } from '@/lib/ads';
-import { adLink, creativesFor, reelMediaUrl, type AdItem } from '@/lib/adsConfig';
+import { adLink, creativesFor, mediaCandidates, reelMediaUrl, type AdItem } from '@/lib/adsConfig';
 import { usePlayer } from '@/store/player';
 
 /**
@@ -161,6 +161,18 @@ function Reel({
   const [offline, setOffline] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // The primary URL, then each fallback in order — one host going dark never
+  // takes the creative with it. `srcIdx` is which one is on screen now; a
+  // fresh item (a new reel scrolled into view) always starts over at 0.
+  const candidates = mediaCandidates(item);
+  const [srcIdx, setSrcIdx] = useState(0);
+  useEffect(() => setSrcIdx(0), [item]);
+  const src = candidates[srcIdx] ?? '';
+  const onMediaError = () => {
+    if (srcIdx + 1 < candidates.length) setSrcIdx((i) => i + 1);
+    else setFailed(true);
+  };
+
   // Which reel is on screen. Half of it visible is the whole of the decision:
   // snap scrolling never leaves two at 50%.
   useEffect(() => {
@@ -266,9 +278,9 @@ function Reel({
       {item.kind === 'video' ? (
         <video
           ref={video}
-          key={attempt}
-          src={offline ? undefined : reelMediaUrl(item.url, true, lite())}
-          onError={() => setFailed(true)}
+          key={`${attempt}-${srcIdx}`}
+          src={offline ? undefined : reelMediaUrl(src, true, lite())}
+          onError={onMediaError}
           className="h-full w-full object-cover"
           loop
           playsInline
@@ -276,20 +288,30 @@ function Reel({
           preload="metadata"
           onClick={() => {
             if (justHeld.current) { justHeld.current = false; return; }
-            if (failed) { setFailed(false); setAttempt((n) => n + 1); return; }
+            if (failed) { setFailed(false); setSrcIdx(0); setAttempt((n) => n + 1); return; }
             setHeld((h) => !h);
           }}
         />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={reelMediaUrl(item.url, false, lite())} alt="" className="h-full w-full object-cover" />
+        <img
+          key={srcIdx}
+          src={reelMediaUrl(src, false, lite())}
+          alt=""
+          onError={onMediaError}
+          onClick={() => {
+            if (justHeld.current) { justHeld.current = false; return; }
+            if (failed) { setFailed(false); setSrcIdx(0); setAttempt((n) => n + 1); }
+          }}
+          className="h-full w-full object-cover"
+        />
       )}
 
       <div className={holding ? 'hidden' : ''}>
       {/* The words need a dark floor under them whatever the picture is. */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
 
-      {item.kind === 'video' && (failed || offline) && (
+      {(failed || (item.kind === 'video' && offline)) && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-8 text-center">
           <p className="text-sm leading-snug text-white/75">
             {offline ? "You're offline. It will load when you're back." : "Couldn't load this reel. Tap to try again."}
