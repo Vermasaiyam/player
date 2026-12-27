@@ -283,6 +283,18 @@ export function threwInExtension(stack: string): boolean {
  * by any catch of ours. They stay in the log anyway — the stack carries no
  * frame of ours and no name worth matching on, so the only filter that would
  * catch them is the whole class, which is the one thing not worth doing.
+ *
+ * - "Failed to execute 'transaction' on 'IDBDatabase': The database
+ *   connection is closing." IS precise enough to match on its own, unlike the
+ *   two above: it is the exact wording the browser's own `IDBDatabase`
+ *   throws, verbatim, only when `.transaction()` is called on a connection
+ *   already mid-`close()` — this codebase never calls IndexedDB directly, so
+ *   every occurrence is the Installations SDK again, same unreachable catch.
+ *   Measured 27 Dec, two reports four seconds apart from one iPhone Safari
+ *   session, both on a `pageshow` (the tab backgrounding/foregrounding),
+ *   traced into the same two chunks as the "Installations:" case: the
+ *   Installations SDK's own open/transaction helpers (chunk naming `fid`,
+ *   `registrationStatus`), built on the generic `idb` wrapper library.
  */
 export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
   return (
@@ -317,6 +329,10 @@ export function isNoise(doc: Pick<ErrorDoc, 'message' | 'stack'>): boolean {
     (doc.stack === '' &&
       (doc.message === 'The transaction was aborted, so the request cannot be fulfilled.' ||
         doc.message === 'AbortError')) ||
+    // The native wording for the SAME shutdown race, this time WITH a stack —
+    // traced (27 Dec) into the Installations SDK's own open/transaction
+    // helpers, same unreachable catch as the `Installations:` case above.
+    doc.message === "Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing." ||
     // A WRONG PASSWORD IS NOT A CRASH. `signInWithEmail` already catches this
     // and says so in a toast; it reaches the error list only as the rejection
     // the Firebase SDK raises on the way, and the SDK's own follow-on — it

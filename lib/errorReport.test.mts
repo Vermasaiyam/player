@@ -158,6 +158,16 @@ test('drops the reports nothing can be done about', () => {
   assert.equal(isNoise({ message: "undefined is not an object (evaluating 'window.__firefox__.reader')", stack: '' }), true);
   assert.equal(isNoise({ message: 'The transaction was aborted, so the request cannot be fulfilled.', stack: '' }), true);
   assert.equal(isNoise({ message: 'AbortError', stack: '' }), true);
+  // Same shutdown race, the native wording — WITH a real stack this time, into
+  // the Installations SDK (never thrown by this codebase, which never calls
+  // IndexedDB directly), so the message alone is enough to drop it.
+  assert.equal(
+    isNoise({
+      message: "Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.",
+      stack: 'transaction@[native code]\n@https://x/_next/static/chunks/3169.js:1:2946',
+    }),
+    true,
+  );
   // ...but an AbortError with one of OUR frames above it still reaches the list.
   assert.equal(isNoise({ message: 'AbortError', stack: 'at playAt (https://x/_next/app.js:1:1)' }), false);
   assert.equal(
