@@ -3,7 +3,7 @@
  * hand-edit — re-run the script and commit the result instead.
  *
  * A build-time snapshot of a small, curated SEO pilot: 50 trending
- * songs and 20 artists (with their top songs), checked into git
+ * songs and 16 artists (with their top songs), checked into git
  * because this repo has no database and JioSaavn's own cache (lib/saavn.ts) is
  * only 6h/24h ISR, not persistence. See tools/catalog/build.ts.
  */
@@ -27,84 +27,60 @@ export type CatalogArtist = {
 
 export const CATALOG_SONGS: CatalogSong[] = [
     {
-      "slug": "millionaire-yo-yo-honey-singh",
-      "title": "Millionaire",
-      "artist": "Yo Yo Honey Singh",
-      "image": "https://c.saavncdn.com/173/GLORY-Hindi-2024-20250117161048-500x500.jpg",
-      "seconds": 199,
-      "query": "Yo Yo Honey Singh Millionaire"
+      "slug": "kabhi-shaam-dhale-jaani-mohammad-faiz",
+      "title": "Kabhi Shaam Dhale",
+      "artist": "Jaani, Mohammad Faiz",
+      "image": "https://c.saavncdn.com/739/Kabhi-Shaam-Dhale-Hindi-2023-20231105053244-500x500.jpg",
+      "seconds": 230,
+      "query": "Jaani, Mohammad Faiz Kabhi Shaam Dhale"
     },
     {
-      "slug": "vaari-jaavan-shashwat-sachdev-jasmine-sandlas",
-      "title": "Vaari Jaavan",
-      "artist": "Shashwat Sachdev, Jasmine Sandlas",
-      "image": "https://c.saavncdn.com/581/Dhurandhar-The-Revenge-Hindi-2026-20260409161002-500x500.jpg",
-      "seconds": 250,
-      "query": "Shashwat Sachdev, Jasmine Sandlas Vaari Jaavan"
+      "slug": "soulmate-badshah-arijit-singh",
+      "title": "Soulmate",
+      "artist": "Badshah, Arijit Singh",
+      "image": "https://c.saavncdn.com/406/Ek-Tha-Raja-Hindi-2024-20240318125601-500x500.jpg",
+      "seconds": 214,
+      "query": "Badshah, Arijit Singh Soulmate"
     },
     {
-      "slug": "arz-kiya-hai-coke-studio-bharat-anuv-jain",
-      "title": "Arz Kiya Hai | Coke Studio Bharat",
-      "artist": "Anuv Jain",
-      "image": "https://c.saavncdn.com/504/Arz-Kiya-Hai-Coke-Studio-Bharat-Hindi-2025-20250818054005-500x500.jpg",
-      "seconds": 294,
-      "query": "Anuv Jain Arz Kiya Hai | Coke Studio Bharat"
+      "slug": "ram-siya-ram-sachet-tandon",
+      "title": "Ram Siya Ram",
+      "artist": "Sachet Tandon",
+      "image": "https://c.saavncdn.com/215/Ram-Siya-Ram-Hindi-2021-20210222031001-500x500.jpg",
+      "seconds": 265,
+      "query": "Sachet Tandon Ram Siya Ram"
     },
     {
-      "slug": "lutt-le-gaya-shashwat-sachdev-simran-choudhary",
-      "title": "Lutt Le Gaya",
-      "artist": "Shashwat Sachdev, Simran Choudhary",
-      "image": "https://c.saavncdn.com/475/Dhurandhar-Hindi-2025-20260203083204-500x500.jpg",
-      "seconds": 253,
-      "query": "Shashwat Sachdev, Simran Choudhary Lutt Le Gaya"
+      "slug": "to-chaloon-anu-malik-roopkumar-rathod",
+      "title": "To Chaloon",
+      "artist": "Anu Malik, Roopkumar Rathod",
+      "image": "https://c.saavncdn.com/843/Border-Hindi-1999-20210226141923-500x500.jpg",
+      "seconds": 457,
+      "query": "Anu Malik, Roopkumar Rathod To Chaloon"
     },
     {
-      "slug": "nazar-lagi-goldie-sohel-asees-kaur",
-      "title": "Nazar Lagi",
-      "artist": "Goldie Sohel, Asees Kaur",
-      "image": "https://c.saavncdn.com/751/Nazar-Lagi-Hindi-2026-20260813170511-500x500.jpg",
-      "seconds": 207,
-      "query": "Goldie Sohel, Asees Kaur Nazar Lagi"
+      "slug": "raanjhan-sachet-parampara-parampara-tandon",
+      "title": "Raanjhan",
+      "artist": "Sachet-Parampara, Parampara Tandon",
+      "image": "https://c.saavncdn.com/436/Do-Patti-Hindi-2024-20241111121618-500x500.jpg",
+      "seconds": 240,
+      "query": "Sachet-Parampara, Parampara Tandon Raanjhan"
     },
     {
-      "slug": "ehsaas-faheem-abdullah-duha-shah",
-      "title": "Ehsaas",
-      "artist": "Faheem Abdullah, Duha Shah",
-      "image": "https://c.saavncdn.com/893/Ehsaas-Hindi-2025-20250407053539-500x500.jpg",
-      "seconds": 233,
-      "query": "Faheem Abdullah, Duha Shah Ehsaas"
+      "slug": "aaj-bhi-2-vishal-mishra",
+      "title": "Aaj Bhi 2",
+      "artist": "Vishal Mishra",
+      "image": "https://c.saavncdn.com/967/Aaj-Bhi-2-Hindi-2024-20240910053147-500x500.jpg",
+      "seconds": 259,
+      "query": "Vishal Mishra Aaj Bhi 2"
     },
     {
-      "slug": "barbaad-the-rish-jubin-nautiyal",
-      "title": "Barbaad",
-      "artist": "The Rish, Jubin Nautiyal",
-      "image": "https://c.saavncdn.com/598/Saiyaara-Hindi-2025-20250703061754-500x500.jpg",
-      "seconds": 357,
-      "query": "The Rish, Jubin Nautiyal Barbaad"
-    },
-    {
-      "slug": "shararat-shashwat-sachdev-madhubanti-bagchi",
-      "title": "Shararat",
-      "artist": "Shashwat Sachdev, Madhubanti Bagchi",
-      "image": "https://c.saavncdn.com/475/Dhurandhar-Hindi-2025-20260203083204-500x500.jpg",
-      "seconds": 224,
-      "query": "Shashwat Sachdev, Madhubanti Bagchi Shararat"
-    },
-    {
-      "slug": "tere-hawaale-pritam-arijit-singh",
-      "title": "Tere Hawaale",
-      "artist": "Pritam, Arijit Singh",
-      "image": "https://c.saavncdn.com/576/Laal-Singh-Chaddha-Hindi-2022-20220805121002-500x500.jpg",
-      "seconds": 346,
-      "query": "Pritam, Arijit Singh Tere Hawaale"
-    },
-    {
-      "slug": "dilbar-neha-kakkar-dhvani-bhanushali",
-      "title": "Dilbar",
-      "artist": "Neha Kakkar, Dhvani Bhanushali",
-      "image": "https://c.saavncdn.com/333/Satyameva-Jayate-Hindi-2018-20180801-500x500.jpg",
-      "seconds": 184,
-      "query": "Neha Kakkar, Dhvani Bhanushali Dilbar"
+      "slug": "narayan-mil-jayega-payal-dev-jubin-nautiyal",
+      "title": "Narayan Mil Jayega",
+      "artist": "Payal Dev, Jubin Nautiyal",
+      "image": "https://c.saavncdn.com/515/Narayan-Mil-Jayega-Hindi-2023-20231219171003-500x500.jpg",
+      "seconds": 280,
+      "query": "Payal Dev, Jubin Nautiyal Narayan Mil Jayega"
     },
     {
       "slug": "akhiyaan-gulaab-mitraz",
@@ -115,108 +91,172 @@ export const CATALOG_SONGS: CatalogSong[] = [
       "query": "Mitraz Akhiyaan Gulaab"
     },
     {
-      "slug": "sahiba-aditya-rikhari",
+      "slug": "jaan-nisaar-arijit-arijit-singh",
+      "title": "Jaan ‘Nisaar (Arijit)",
+      "artist": "Arijit Singh",
+      "image": "https://c.saavncdn.com/367/Kedarnath-Hindi-2019-20190219-500x500.jpg",
+      "seconds": 238,
+      "query": "Arijit Singh Jaan ‘Nisaar (Arijit)"
+    },
+    {
+      "slug": "zihaal-e-miskin-javed-mohsin-vishal-mishra",
+      "title": "Zihaal e Miskin",
+      "artist": "Javed-Mohsin, Vishal Mishra",
+      "image": "https://c.saavncdn.com/424/Zihaal-e-Miskin-Hindi-2023-20230523053359-500x500.jpg",
+      "seconds": 244,
+      "query": "Javed-Mohsin, Vishal Mishra Zihaal e Miskin"
+    },
+    {
+      "slug": "heeriye-feat-arijit-singh-jasleen-royal-arijit-singh",
+      "title": "Heeriye (feat. Arijit Singh)",
+      "artist": "Jasleen Royal, Arijit Singh",
+      "image": "https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg",
+      "seconds": 194,
+      "query": "Jasleen Royal, Arijit Singh Heeriye (feat. Arijit Singh)"
+    },
+    {
+      "slug": "o-meri-laila-atif-aslam-jyotica-tangri",
+      "title": "O'Meri Laila",
+      "artist": "Atif Aslam, Jyotica Tangri",
+      "image": "https://c.saavncdn.com/334/Laila-Majnu-Hindi-2018-20190506111426-500x500.jpg",
+      "seconds": 281,
+      "query": "Atif Aslam, Jyotica Tangri O'Meri Laila"
+    },
+    {
+      "slug": "baarish-mein-tum-neha-kakkar-rohanpreet-singh",
+      "title": "Baarish Mein Tum",
+      "artist": "Neha Kakkar, Rohanpreet Singh",
+      "image": "https://c.saavncdn.com/493/Baarish-Mein-Tum-Hindi-2022-20220902211010-500x500.jpg",
+      "seconds": 227,
+      "query": "Neha Kakkar, Rohanpreet Singh Baarish Mein Tum"
+    },
+    {
+      "slug": "pal-pal-afusic-alisoomromusic",
+      "title": "Pal Pal",
+      "artist": "Afusic, AliSoomroMusic",
+      "image": "https://c.saavncdn.com/929/Pal-Pal-Hindi-2025-20250217003516-500x500.jpg",
+      "seconds": 147,
+      "query": "Afusic, AliSoomroMusic Pal Pal"
+    },
+    {
+      "slug": "sang-rahiyo-jasleen-royal-ranveer-allahbadia",
+      "title": "Sang Rahiyo",
+      "artist": "Jasleen Royal, Ranveer Allahbadia",
+      "image": "https://c.saavncdn.com/636/Sang-Rahiyo-Hindi-2020-20201008073048-500x500.jpg",
+      "seconds": 213,
+      "query": "Jasleen Royal, Ranveer Allahbadia Sang Rahiyo"
+    },
+    {
+      "slug": "jo-tum-mere-ho-anuv-jain",
+      "title": "Jo Tum Mere Ho",
+      "artist": "Anuv Jain",
+      "image": "https://c.saavncdn.com/401/Jo-Tum-Mere-Ho-Hindi-2024-20240731053953-500x500.jpg",
+      "seconds": 252,
+      "query": "Anuv Jain Jo Tum Mere Ho"
+    },
+    {
+      "slug": "pehle-bhi-main-vishal-mishra-raj-shekhar",
+      "title": "Pehle Bhi Main",
+      "artist": "Vishal Mishra, Raj Shekhar",
+      "image": "https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20231124191036-500x500.jpg",
+      "seconds": 250,
+      "query": "Vishal Mishra, Raj Shekhar Pehle Bhi Main"
+    },
+    {
+      "slug": "tu-hai-kahan-aur",
+      "title": "Tu hai kahan",
+      "artist": "AUR",
+      "image": "https://c.saavncdn.com/397/Tu-hai-kahan-Hindi-2023-20231016122634-500x500.jpg",
+      "seconds": 263,
+      "query": "AUR Tu hai kahan"
+    },
+    {
+      "slug": "rula-ke-gaya-ishq-stebin-ben",
+      "title": "Rula Ke Gaya Ishq",
+      "artist": "Stebin Ben",
+      "image": "https://c.saavncdn.com/744/Rula-Ke-Gaya-Ishq-Hindi-2019-20191121055120-500x500.jpg",
+      "seconds": 247,
+      "query": "Stebin Ben Rula Ke Gaya Ishq"
+    },
+    {
+      "slug": "humnava-mere-jubin-nautiyal",
+      "title": "Humnava Mere",
+      "artist": "Jubin Nautiyal",
+      "image": "https://c.saavncdn.com/259/Humnava-Mere-Hindi-2018-20180522-500x500.jpg",
+      "seconds": 329,
+      "query": "Jubin Nautiyal Humnava Mere"
+    },
+    {
+      "slug": "sahiba-jasleen-royal-stebin-ben",
       "title": "Sahiba",
-      "artist": "Aditya Rikhari",
-      "image": "https://c.saavncdn.com/140/Sahiba-Hindi-2023-20231213191015-500x500.jpg",
-      "seconds": 190,
-      "query": "Aditya Rikhari Sahiba"
+      "artist": "Jasleen Royal, Stebin Ben",
+      "image": "https://c.saavncdn.com/485/Sahiba-Hindi-2024-20241112165036-500x500.jpg",
+      "seconds": 217,
+      "query": "Jasleen Royal, Stebin Ben Sahiba"
     },
     {
-      "slug": "casa-tupka-anthemo-yo-yo-honey-singh",
-      "title": "Casa Tupka Anthemo",
-      "artist": "Yo Yo Honey Singh",
-      "image": "https://c.saavncdn.com/786/Casa-Tupka-Anthemo-Hindi-2026-20260917173352-500x500.jpg",
-      "seconds": 183,
-      "query": "Yo Yo Honey Singh Casa Tupka Anthemo"
-    },
-    {
-      "slug": "o-maahi-pritam-arijit-singh",
-      "title": "O Maahi",
-      "artist": "Pritam, Arijit Singh",
-      "image": "https://c.saavncdn.com/139/Dunki-Hindi-2023-20231220211003-500x500.jpg",
-      "seconds": 233,
-      "query": "Pritam, Arijit Singh O Maahi"
-    },
-    {
-      "slug": "hawayein-pritam-arijit-singh",
-      "title": "Hawayein",
-      "artist": "Pritam, Arijit Singh",
-      "image": "https://c.saavncdn.com/584/Jab-Harry-Met-Sejal-Hindi-2017-20170803161007-500x500.jpg",
-      "seconds": 289,
-      "query": "Pritam, Arijit Singh Hawayein"
-    },
-    {
-      "slug": "daddy-cool-king-version-sachin-jigar-kumaar",
-      "title": "Daddy Cool - KING Version",
-      "artist": "Sachin-Jigar, Kumaar",
-      "image": "https://c.saavncdn.com/105/KING-Hindi-2026-20261223091003-500x500.jpg",
-      "seconds": 200,
-      "query": "Sachin-Jigar, Kumaar Daddy Cool - KING Version"
-    },
-    {
-      "slug": "gehra-hua-shashwat-sachdev-arijit-singh",
-      "title": "Gehra Hua",
-      "artist": "Shashwat Sachdev, Arijit Singh",
-      "image": "https://c.saavncdn.com/475/Dhurandhar-Hindi-2025-20260203083204-500x500.jpg",
-      "seconds": 362,
-      "query": "Shashwat Sachdev, Arijit Singh Gehra Hua"
-    },
-    {
-      "slug": "saiyaara-tanishk-bagchi-faheem-abdullah",
-      "title": "Saiyaara",
-      "artist": "Tanishk Bagchi, Faheem Abdullah",
-      "image": "https://c.saavncdn.com/598/Saiyaara-Hindi-2025-20250703061754-500x500.jpg",
-      "seconds": 370,
-      "query": "Tanishk Bagchi, Faheem Abdullah Saiyaara"
-    },
-    {
-      "slug": "tu-mil-jaaye-ed-sheeran-sachin-jigar",
-      "title": "Tu Mil Jaaye",
-      "artist": "Ed Sheeran, Sachin-Jigar",
-      "image": "https://c.saavncdn.com/105/KING-Hindi-2026-20261223091003-500x500.jpg",
-      "seconds": 315,
-      "query": "Ed Sheeran, Sachin-Jigar Tu Mil Jaaye"
-    },
-    {
-      "slug": "khairiyat-pritam-arijit-singh",
-      "title": "Khairiyat",
-      "artist": "Pritam, Arijit Singh",
-      "image": "https://c.saavncdn.com/937/Chhichhore-Hindi-2019-20190904104023-500x500.jpg",
-      "seconds": 280,
-      "query": "Pritam, Arijit Singh Khairiyat"
-    },
-    {
-      "slug": "aaj-ki-raat-sachin-jigar-madhubanti-bagchi",
-      "title": "Aaj Ki Raat",
-      "artist": "Sachin-Jigar, Madhubanti Bagchi",
-      "image": "https://c.saavncdn.com/373/Stree-2-Hindi-2024-20240828083834-500x500.jpg",
-      "seconds": 228,
-      "query": "Sachin-Jigar, Madhubanti Bagchi Aaj Ki Raat"
-    },
-    {
-      "slug": "apna-bana-le-sachin-jigar-arijit-singh",
-      "title": "Apna Bana Le",
-      "artist": "Sachin-Jigar, Arijit Singh",
+      "slug": "thumkeshwari-sachin-jigar-divya-kumar",
+      "title": "Thumkeshwari",
+      "artist": "Sachin-Jigar, Divya Kumar",
       "image": "https://c.saavncdn.com/815/Bhediya-Hindi-2023-20230927155213-500x500.jpg",
-      "seconds": 261,
-      "query": "Sachin-Jigar, Arijit Singh Apna Bana Le"
+      "seconds": 163,
+      "query": "Sachin-Jigar, Divya Kumar Thumkeshwari"
     },
     {
-      "slug": "dilruba-dilnasheen-rito-riba-siddhant-kaushal",
-      "title": "Dilruba Dilnasheen",
-      "artist": "Rito Riba, Siddhant Kaushal",
-      "image": "https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg",
-      "seconds": 173,
-      "query": "Rito Riba, Siddhant Kaushal Dilruba Dilnasheen"
+      "slug": "finding-her-kushagra-bharath",
+      "title": "Finding Her",
+      "artist": "Kushagra, Bharath",
+      "image": "https://c.saavncdn.com/067/Finding-Her-Hindi-2025-20250104190643-500x500.jpg",
+      "seconds": 207,
+      "query": "Kushagra, Bharath Finding Her"
     },
     {
-      "slug": "chammak-challo-vishal-shekhar-akon",
-      "title": "Chammak Challo",
-      "artist": "Vishal & Shekhar, Akon",
-      "image": "https://c.saavncdn.com/026/Ra-One-Hindi-2011-500x500.jpg",
-      "seconds": 208,
-      "query": "Vishal & Shekhar, Akon Chammak Challo"
+      "slug": "ishq-faheem-abdullah-rauhan-malik",
+      "title": "Ishq",
+      "artist": "Faheem Abdullah, Rauhan Malik",
+      "image": "https://c.saavncdn.com/306/Lost-Found-Hindi-2024-20240517153134-500x500.jpg",
+      "seconds": 224,
+      "query": "Faheem Abdullah, Rauhan Malik Ishq"
+    },
+    {
+      "slug": "espresso-sabrina-carpenter",
+      "title": "Espresso",
+      "artist": "Sabrina Carpenter",
+      "image": "https://c.saavncdn.com/111/Espresso-English-2024-20240412064803-500x500.jpg",
+      "seconds": 175,
+      "query": "Sabrina Carpenter Espresso"
+    },
+    {
+      "slug": "big-dawgs-hanumankind-kalmi",
+      "title": "Big Dawgs",
+      "artist": "Hanumankind, Kalmi",
+      "image": "https://c.saavncdn.com/883/Big-Dawgs-English-2024-20240707053259-500x500.jpg",
+      "seconds": 191,
+      "query": "Hanumankind, Kalmi Big Dawgs"
+    },
+    {
+      "slug": "heat-waves-glass-animals",
+      "title": "Heat Waves",
+      "artist": "Glass Animals",
+      "image": "https://c.saavncdn.com/173/Dreamland-English-2020-20200806000748-500x500.jpg",
+      "seconds": 239,
+      "query": "Glass Animals Heat Waves"
+    },
+    {
+      "slug": "push-2-start-tyla",
+      "title": "PUSH 2 START",
+      "artist": "Tyla",
+      "image": "https://c.saavncdn.com/118/TYLA-English-2024-20241009220526-500x500.jpg",
+      "seconds": 157,
+      "query": "Tyla PUSH 2 START"
+    },
+    {
+      "slug": "girls-like-you-maroon-5",
+      "title": "Girls Like You",
+      "artist": "Maroon 5",
+      "image": "https://c.saavncdn.com/016/Girls-Like-You-English-2018-20180529030200-500x500.jpg",
+      "seconds": 236,
+      "query": "Maroon 5 Girls Like You"
     },
     {
       "slug": "all-the-stars-kendrick-lamar-sza",
@@ -227,20 +267,20 @@ export const CATALOG_SONGS: CatalogSong[] = [
       "query": "Kendrick Lamar, SZA All The Stars"
     },
     {
-      "slug": "people-libianca-kenzonkinboum-fonji-libianca",
-      "title": "People",
-      "artist": "Libianca Kenzonkinboum Fonji, Libianca",
-      "image": "https://c.saavncdn.com/607/People-English-2022-20221207081653-500x500.jpg",
-      "seconds": 184,
-      "query": "Libianca Kenzonkinboum Fonji, Libianca People"
+      "slug": "harleys-in-hawaii-katy-perry",
+      "title": "Harleys In Hawaii",
+      "artist": "Katy Perry",
+      "image": "https://c.saavncdn.com/289/Harleys-In-Hawaii-English-2019-20191015230756-500x500.jpg",
+      "seconds": 186,
+      "query": "Katy Perry Harleys In Hawaii"
     },
     {
-      "slug": "go-down-deh-feat-sean-paul-shaggy-spice",
-      "title": "Go Down Deh (feat. Sean Paul & Shaggy)",
-      "artist": "Spice",
-      "image": "https://c.saavncdn.com/467/Go-Down-Deh-feat-Sean-Paul-Shaggy-English-2021-20240516225110-500x500.jpg",
-      "seconds": 154,
-      "query": "Spice Go Down Deh (feat. Sean Paul & Shaggy)"
+      "slug": "let-me-down-slowly-alec-benjamin",
+      "title": "Let Me Down Slowly",
+      "artist": "Alec Benjamin",
+      "image": "https://c.saavncdn.com/681/Let-Me-Down-Slowly-English-2018-20190607042218-500x500.jpg",
+      "seconds": 169,
+      "query": "Alec Benjamin Let Me Down Slowly"
     },
     {
       "slug": "baby-shark-mini-stars-pinkfong",
@@ -251,12 +291,20 @@ export const CATALOG_SONGS: CatalogSong[] = [
       "query": "Mini Stars, Pinkfong Baby Shark"
     },
     {
-      "slug": "harleys-in-hawaii-katy-perry",
-      "title": "Harleys In Hawaii",
-      "artist": "Katy Perry",
-      "image": "https://c.saavncdn.com/289/Harleys-In-Hawaii-English-2019-20191015230756-500x500.jpg",
-      "seconds": 186,
-      "query": "Katy Perry Harleys In Hawaii"
+      "slug": "die-with-a-smile-bruno-mars-lady-gaga",
+      "title": "Die With A Smile",
+      "artist": "Bruno Mars, Lady Gaga",
+      "image": "https://c.saavncdn.com/060/Die-With-A-Smile-English-2024-20240816103634-500x500.jpg",
+      "seconds": 250,
+      "query": "Bruno Mars, Lady Gaga Die With A Smile"
+    },
+    {
+      "slug": "stay-justin-bieber-the-kid-laroi",
+      "title": "STAY",
+      "artist": "Justin Bieber, The Kid Laroi",
+      "image": "https://c.saavncdn.com/895/Stay-English-2021-20210706223809-500x500.jpg",
+      "seconds": 140,
+      "query": "Justin Bieber, The Kid Laroi STAY"
     },
     {
       "slug": "under-the-influence-chris-brown",
@@ -267,14 +315,6 @@ export const CATALOG_SONGS: CatalogSong[] = [
       "query": "Chris Brown Under The Influence"
     },
     {
-      "slug": "blinding-lights-the-weeknd",
-      "title": "Blinding Lights",
-      "artist": "The Weeknd",
-      "image": "https://c.saavncdn.com/077/After-Hours-English-2020-20240207070330-500x500.jpg",
-      "seconds": 204,
-      "query": "The Weeknd Blinding Lights"
-    },
-    {
       "slug": "calm-down-rema-selena-gomez",
       "title": "Calm Down",
       "artist": "Rema, Selena Gomez",
@@ -283,12 +323,76 @@ export const CATALOG_SONGS: CatalogSong[] = [
       "query": "Rema, Selena Gomez Calm Down"
     },
     {
+      "slug": "blue-yung-kai",
+      "title": "blue",
+      "artist": "Yung Kai",
+      "image": "https://c.saavncdn.com/419/blue-English-2024-20241029054606-500x500.jpg",
+      "seconds": 214,
+      "query": "Yung Kai blue"
+    },
+    {
+      "slug": "i-think-they-call-this-love-cover-matthew-ifield",
+      "title": "I Think They Call This Love (Cover)",
+      "artist": "Matthew Ifield",
+      "image": "https://c.saavncdn.com/864/I-ll-Be-Home-For-Christmas-I-Think-They-Call-This-Love-Cover-English-2024-20241127183502-500x500.jpg",
+      "seconds": 196,
+      "query": "Matthew Ifield I Think They Call This Love (Cover)"
+    },
+    {
+      "slug": "believer-imagine-dragons",
+      "title": "Believer",
+      "artist": "Imagine Dragons",
+      "image": "https://c.saavncdn.com/248/Evolve-English-2017-20180716230950-500x500.jpg",
+      "seconds": 202,
+      "query": "Imagine Dragons Believer"
+    },
+    {
+      "slug": "blinding-lights-the-weeknd",
+      "title": "Blinding Lights",
+      "artist": "The Weeknd",
+      "image": "https://c.saavncdn.com/077/After-Hours-English-2020-20240207070330-500x500.jpg",
+      "seconds": 204,
+      "query": "The Weeknd Blinding Lights"
+    },
+    {
+      "slug": "people-libianca-kenzonkinboum-fonji-libianca",
+      "title": "People",
+      "artist": "Libianca Kenzonkinboum Fonji, Libianca",
+      "image": "https://c.saavncdn.com/607/People-English-2022-20221207081653-500x500.jpg",
+      "seconds": 184,
+      "query": "Libianca Kenzonkinboum Fonji, Libianca People"
+    },
+    {
+      "slug": "favorite-isabel-larosa",
+      "title": "Favorite",
+      "artist": "Isabel LaRosa",
+      "image": "https://c.saavncdn.com/069/favorite-English-2024-20240319062315-500x500.jpg",
+      "seconds": 133,
+      "query": "Isabel LaRosa Favorite"
+    },
+    {
+      "slug": "senorita-shawn-mendes-camila-cabello",
+      "title": "Señorita",
+      "artist": "Shawn Mendes, Camila Cabello",
+      "image": "https://c.saavncdn.com/624/Se-orita-English-2019-20190822022326-500x500.jpg",
+      "seconds": 191,
+      "query": "Shawn Mendes, Camila Cabello Señorita"
+    },
+    {
       "slug": "apt-rose-bruno-mars",
       "title": "APT.",
       "artist": "Rosé, Bruno Mars",
       "image": "https://c.saavncdn.com/138/APT-English-2024-20241204043232-500x500.jpg",
       "seconds": 169,
       "query": "Rosé, Bruno Mars APT."
+    },
+    {
+      "slug": "go-down-deh-feat-sean-paul-shaggy-spice",
+      "title": "Go Down Deh (feat. Sean Paul & Shaggy)",
+      "artist": "Spice",
+      "image": "https://c.saavncdn.com/467/Go-Down-Deh-feat-Sean-Paul-Shaggy-English-2021-20240516225110-500x500.jpg",
+      "seconds": 154,
+      "query": "Spice Go Down Deh (feat. Sean Paul & Shaggy)"
     },
     {
       "slug": "levitating-dua-lipa",
@@ -307,124 +411,20 @@ export const CATALOG_SONGS: CatalogSong[] = [
       "query": "Tesher Jalebi Baby"
     },
     {
-      "slug": "espresso-sabrina-carpenter",
-      "title": "Espresso",
-      "artist": "Sabrina Carpenter",
-      "image": "https://c.saavncdn.com/111/Espresso-English-2024-20240412064803-500x500.jpg",
-      "seconds": 175,
-      "query": "Sabrina Carpenter Espresso"
-    },
-    {
-      "slug": "senorita-shawn-mendes-camila-cabello",
-      "title": "Señorita",
-      "artist": "Shawn Mendes, Camila Cabello",
-      "image": "https://c.saavncdn.com/624/Se-orita-English-2019-20190822022326-500x500.jpg",
+      "slug": "afsos-anuv-jain-ap-dhillon",
+      "title": "Afsos",
+      "artist": "Anuv Jain, AP Dhillon",
+      "image": "https://c.saavncdn.com/773/Afsos-Punjabi-2025-20250129053900-500x500.jpg",
       "seconds": 191,
-      "query": "Shawn Mendes, Camila Cabello Señorita"
+      "query": "Anuv Jain, AP Dhillon Afsos"
     },
     {
-      "slug": "blue-yung-kai",
-      "title": "blue",
-      "artist": "Yung Kai",
-      "image": "https://c.saavncdn.com/419/blue-English-2024-20241029054606-500x500.jpg",
-      "seconds": 214,
-      "query": "Yung Kai blue"
-    },
-    {
-      "slug": "believer-imagine-dragons",
-      "title": "Believer",
-      "artist": "Imagine Dragons",
-      "image": "https://c.saavncdn.com/248/Evolve-English-2017-20180716230950-500x500.jpg",
-      "seconds": 202,
-      "query": "Imagine Dragons Believer"
-    },
-    {
-      "slug": "heat-waves-glass-animals",
-      "title": "Heat Waves",
-      "artist": "Glass Animals",
-      "image": "https://c.saavncdn.com/173/Dreamland-English-2020-20200806000748-500x500.jpg",
-      "seconds": 239,
-      "query": "Glass Animals Heat Waves"
-    },
-    {
-      "slug": "big-dawgs-hanumankind-kalmi",
-      "title": "Big Dawgs",
-      "artist": "Hanumankind, Kalmi",
-      "image": "https://c.saavncdn.com/883/Big-Dawgs-English-2024-20240707053259-500x500.jpg",
-      "seconds": 191,
-      "query": "Hanumankind, Kalmi Big Dawgs"
-    },
-    {
-      "slug": "favorite-isabel-larosa",
-      "title": "Favorite",
-      "artist": "Isabel LaRosa",
-      "image": "https://c.saavncdn.com/069/favorite-English-2024-20240319062315-500x500.jpg",
-      "seconds": 133,
-      "query": "Isabel LaRosa Favorite"
-    },
-    {
-      "slug": "die-with-a-smile-bruno-mars-lady-gaga",
-      "title": "Die With A Smile",
-      "artist": "Bruno Mars, Lady Gaga",
-      "image": "https://c.saavncdn.com/060/Die-With-A-Smile-English-2024-20240816103634-500x500.jpg",
-      "seconds": 250,
-      "query": "Bruno Mars, Lady Gaga Die With A Smile"
-    },
-    {
-      "slug": "let-me-down-slowly-alec-benjamin",
-      "title": "Let Me Down Slowly",
-      "artist": "Alec Benjamin",
-      "image": "https://c.saavncdn.com/681/Let-Me-Down-Slowly-English-2018-20190607042218-500x500.jpg",
-      "seconds": 169,
-      "query": "Alec Benjamin Let Me Down Slowly"
-    },
-    {
-      "slug": "girls-like-you-maroon-5",
-      "title": "Girls Like You",
-      "artist": "Maroon 5",
-      "image": "https://c.saavncdn.com/016/Girls-Like-You-English-2018-20180529030200-500x500.jpg",
-      "seconds": 236,
-      "query": "Maroon 5 Girls Like You"
-    },
-    {
-      "slug": "push-2-start-tyla",
-      "title": "PUSH 2 START",
-      "artist": "Tyla",
-      "image": "https://c.saavncdn.com/118/TYLA-English-2024-20241009220526-500x500.jpg",
-      "seconds": 157,
-      "query": "Tyla PUSH 2 START"
-    },
-    {
-      "slug": "i-think-they-call-this-love-cover-matthew-ifield",
-      "title": "I Think They Call This Love (Cover)",
-      "artist": "Matthew Ifield",
-      "image": "https://c.saavncdn.com/864/I-ll-Be-Home-For-Christmas-I-Think-They-Call-This-Love-Cover-English-2024-20241127183502-500x500.jpg",
-      "seconds": 196,
-      "query": "Matthew Ifield I Think They Call This Love (Cover)"
-    },
-    {
-      "slug": "stay-justin-bieber-the-kid-laroi",
-      "title": "STAY",
-      "artist": "Justin Bieber, The Kid Laroi",
-      "image": "https://c.saavncdn.com/895/Stay-English-2021-20210706223809-500x500.jpg",
-      "seconds": 140,
-      "query": "Justin Bieber, The Kid Laroi STAY"
-    },
-    {
-      "slug": "daku-feat-inderpal-moga-chani-nattan",
-      "title": "Daku (feat. Inderpal Moga)",
-      "artist": "Chani Nattan",
-      "image": "https://c.saavncdn.com/533/Daku-feat-Inderpal-Moga-English-2021-20230309091928-500x500.jpg",
-      "seconds": 131,
-      "query": "Chani Nattan Daku (feat. Inderpal Moga)"
-    },
-    {
-      "slug": "qatal-guru-randhawa-gill-machhrai",
-      "title": "Qatal",
-      "artist": "Guru Randhawa, Gill Machhrai",
-      "image": "https://c.saavncdn.com/444/WITHOUT-PREJUDICE-Punjabi-2025-20250404134345-500x500.jpg",
-      "seconds": 171,
-      "query": "Guru Randhawa, Gill Machhrai Qatal"
+      "slug": "nede-nede-slowed-reverb-akash-das",
+      "title": "Nede Nede (Slowed Reverb)",
+      "artist": "Akash Das",
+      "image": "https://c.saavncdn.com/142/Nede-Nede-Slowed-Reverb-English-2022-20221210215252-500x500.jpg",
+      "seconds": 253,
+      "query": "Akash Das Nede Nede (Slowed Reverb)"
     }
   ];
 
@@ -463,18 +463,18 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Mithoon, Arijit Singh Tum Hi Ho"
         },
         {
-          "title": "Apna Bana Le",
-          "artist": "Sachin-Jigar, Arijit Singh",
-          "image": "https://c.saavncdn.com/815/Bhediya-Hindi-2023-20230927155213-500x500.jpg",
-          "seconds": 261,
-          "query": "Sachin-Jigar, Arijit Singh Apna Bana Le"
-        },
-        {
           "title": "Mangal Rang (From \"Ramayana\")",
           "artist": "A.R. Rahman, Arijit Singh",
           "image": "https://c.saavncdn.com/316/Mangal-Rang-From-Ramayana-Hindi-2026-20261024141033-500x500.jpg",
           "seconds": 277,
           "query": "A.R. Rahman, Arijit Singh Mangal Rang (From \"Ramayana\")"
+        },
+        {
+          "title": "Apna Bana Le",
+          "artist": "Sachin-Jigar, Arijit Singh",
+          "image": "https://c.saavncdn.com/815/Bhediya-Hindi-2023-20230927155213-500x500.jpg",
+          "seconds": 261,
+          "query": "Sachin-Jigar, Arijit Singh Apna Bana Le"
         },
         {
           "title": "Chaleya",
@@ -491,20 +491,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Pritam, Arijit Singh O Maahi"
         },
         {
-          "title": "Soch Na Sake",
-          "artist": "Arijit Singh, Tulsi Kumar",
-          "image": "https://c.saavncdn.com/451/Airlift-Hindi-2015-500x500.jpg",
-          "seconds": 287,
-          "query": "Arijit Singh, Tulsi Kumar Soch Na Sake"
-        },
-        {
-          "title": "Chahun Main Ya Naa",
-          "artist": "Arijit Singh, Palak Muchhal",
-          "image": "https://c.saavncdn.com/430/Aashiqui-2-Hindi-2013-500x500.jpg",
-          "seconds": 304,
-          "query": "Arijit Singh, Palak Muchhal Chahun Main Ya Naa"
-        },
-        {
           "title": "Mast Magan",
           "artist": "Shankar-Ehsaan-Loy, Arijit Singh",
           "image": "https://c.saavncdn.com/930/2-States-2014-500x500.jpg",
@@ -514,9 +500,23 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
         {
           "title": "Zaalima",
           "artist": "Arijit Singh, Harshdeep Kaur",
-          "image": "https://c.saavncdn.com/334/Raees-Hindi-2016-20200430093124-500x500.jpg",
+          "image": "https://c.saavncdn.com/481/Viral-Songs-2026-Hindi-2026-20261210180049-500x500.jpg",
           "seconds": 299,
           "query": "Arijit Singh, Harshdeep Kaur Zaalima"
+        },
+        {
+          "title": "Soch Na Sake (Male)",
+          "artist": "Arijit Singh",
+          "image": "https://c.saavncdn.com/451/Airlift-Hindi-2015-500x500.jpg",
+          "seconds": 281,
+          "query": "Arijit Singh Soch Na Sake (Male)"
+        },
+        {
+          "title": "Sanam Re",
+          "artist": "Mithoon, Arijit Singh",
+          "image": "https://c.saavncdn.com/829/Sanam-Re-Hindi-2015-500x500.jpg",
+          "seconds": 308,
+          "query": "Mithoon, Arijit Singh Sanam Re"
         }
       ]
     },
@@ -568,13 +568,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Badshah, Shreya Ghoshal Mahiya"
         },
         {
-          "title": "Vaaroon Forever (From “Mirzapur The Movie”)",
-          "artist": "Anand Bhaskar, Romy",
-          "image": "https://c.saavncdn.com/381/Vaaroon-Forever-From-Mirzapur-The-Movie-Hindi-2026-20260817160523-500x500.jpg",
-          "seconds": 252,
-          "query": "Anand Bhaskar, Romy Vaaroon Forever (From “Mirzapur The Movie”)"
-        },
-        {
           "title": "Jai Jai Ram (From \"Ramayana\")",
           "artist": "A.R. Rahman, Shreya Ghoshal",
           "image": "https://c.saavncdn.com/816/Jai-Jai-Ram-From-Ramayana-Hindi-2026-20260914170135-500x500.jpg",
@@ -582,11 +575,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "A.R. Rahman, Shreya Ghoshal Jai Jai Ram (From \"Ramayana\")"
         },
         {
-          "title": "Tum Kya Mile - Pritam' s Version (From \"Rocky Aur Rani Kii Prem Kahaani\")",
-          "artist": "Amitabh Bhattacharya, Pritam",
-          "image": "https://c.saavncdn.com/001/Rocky-Aur-Rani-Kii-Prem-Kahaani-Hindi-2023-20250130073112-500x500.jpg",
-          "seconds": 192,
-          "query": "Amitabh Bhattacharya, Pritam Tum Kya Mile - Pritam' s Version (From \"Rocky Aur Rani Kii Prem Kahaani\")"
+          "title": "Vaaroon Forever (From “Mirzapur The Movie”)",
+          "artist": "Anand Bhaskar, Romy",
+          "image": "https://c.saavncdn.com/381/Vaaroon-Forever-From-Mirzapur-The-Movie-Hindi-2026-20260817160523-500x500.jpg",
+          "seconds": 252,
+          "query": "Anand Bhaskar, Romy Vaaroon Forever (From “Mirzapur The Movie”)"
         },
         {
           "title": "Main Agar Kahoon",
@@ -596,11 +589,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Vishal & Shekhar, Sonu Nigam Main Agar Kahoon"
         },
         {
-          "title": "Tu Thodi Der Aur Thehar Ja (From \"Half Girlfriend\")",
-          "artist": "Shreya Ghoshal, Kumaar",
-          "image": "https://c.saavncdn.com/454/Tu-Thodi-Der-Aur-Thehar-Ja-From-Half-Girlfriend-Hindi-2026-20260702013743-500x500.jpg",
-          "seconds": 296,
-          "query": "Shreya Ghoshal, Kumaar Tu Thodi Der Aur Thehar Ja (From \"Half Girlfriend\")"
+          "title": "Tum Kya Mile - Pritam' s Version (From \"Rocky Aur Rani Kii Prem Kahaani\")",
+          "artist": "Amitabh Bhattacharya, Pritam",
+          "image": "https://c.saavncdn.com/001/Rocky-Aur-Rani-Kii-Prem-Kahaani-Hindi-2023-20250130073112-500x500.jpg",
+          "seconds": 192,
+          "query": "Amitabh Bhattacharya, Pritam Tum Kya Mile - Pritam' s Version (From \"Rocky Aur Rani Kii Prem Kahaani\")"
         },
         {
           "title": "Bhoochadae",
@@ -608,6 +601,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/483/Race-Gurram-Telugu-2014-20231017181522-500x500.jpg",
           "seconds": 261,
           "query": "Rahul Nambiar, Navin Madhav Bhoochadae"
+        },
+        {
+          "title": "Tu Thodi Der Aur Thehar Ja (From \"Half Girlfriend\")",
+          "artist": "Shreya Ghoshal, Kumaar",
+          "image": "https://c.saavncdn.com/454/Tu-Thodi-Der-Aur-Thehar-Ja-From-Half-Girlfriend-Hindi-2026-20260702013743-500x500.jpg",
+          "seconds": 296,
+          "query": "Shreya Ghoshal, Kumaar Tu Thodi Der Aur Thehar Ja (From \"Half Girlfriend\")"
         }
       ]
     },
@@ -624,25 +624,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Mithoon, Arijit Singh Darkhaast"
         },
         {
-          "title": "Lae Dooba by Sunidhi Chauhan",
-          "artist": "Rochak Kohli, Manoj Muntashir",
-          "image": "https://c.saavncdn.com/832/Aiyaary-Hindi-2018-20220928120141-500x500.jpg",
-          "seconds": 229,
-          "query": "Rochak Kohli, Manoj Muntashir Lae Dooba by Sunidhi Chauhan"
-        },
-        {
           "title": "Crazy Kiya Re",
           "artist": "Pritam, Sunidhi Chauhan",
           "image": "https://c.saavncdn.com/465/Dhoom-2-Back-In-Action-Hindi-2006-20190329180922-500x500.jpg",
           "seconds": 294,
           "query": "Pritam, Sunidhi Chauhan Crazy Kiya Re"
-        },
-        {
-          "title": "Hey Shona",
-          "artist": "Vishal & Shekhar, Sunidhi Chauhan",
-          "image": "https://c.saavncdn.com/719/Ta-Ra-Rum-Pum-Hindi-2007-20190329183150-500x500.jpg",
-          "seconds": 319,
-          "query": "Vishal & Shekhar, Sunidhi Chauhan Hey Shona"
         },
         {
           "title": "Parda",
@@ -652,6 +638,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Pritam, Sunidhi Chauhan Parda"
         },
         {
+          "title": "Hey Shona",
+          "artist": "Vishal & Shekhar, Sunidhi Chauhan",
+          "image": "https://c.saavncdn.com/719/Ta-Ra-Rum-Pum-Hindi-2007-20190329183150-500x500.jpg",
+          "seconds": 319,
+          "query": "Vishal & Shekhar, Sunidhi Chauhan Hey Shona"
+        },
+        {
           "title": "Sajde",
           "artist": "Pritam, KK",
           "image": "https://c.saavncdn.com/413/Khatta-Meetha-Hindi-2010-20241223141524-500x500.jpg",
@@ -659,18 +652,18 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Pritam, KK Sajde"
         },
         {
-          "title": "Tujhko (From “Cocktail 2”)",
-          "artist": "Pritam, Arijit Singh",
-          "image": "https://c.saavncdn.com/324/Barish-VIbes-Hindi-2026-20260716230015-500x500.jpg",
-          "seconds": 342,
-          "query": "Pritam, Arijit Singh Tujhko (From “Cocktail 2”)"
+          "title": "Lae Dooba by Sunidhi Chauhan",
+          "artist": "Rochak Kohli, Manoj Muntashir",
+          "image": "https://c.saavncdn.com/832/Aiyaary-Hindi-2018-20220928120141-500x500.jpg",
+          "seconds": 229,
+          "query": "Rochak Kohli, Manoj Muntashir Lae Dooba by Sunidhi Chauhan"
         },
         {
-          "title": "Sheila Ki Jawani",
-          "artist": "Vishal & Shekhar, Sunidhi Chauhan",
-          "image": "https://c.saavncdn.com/041/Tees-Maar-Khan-Hindi-2010-20241205131010-500x500.jpg",
-          "seconds": 281,
-          "query": "Vishal & Shekhar, Sunidhi Chauhan Sheila Ki Jawani"
+          "title": "Tujhko (From “Cocktail 2”)",
+          "artist": "Arijit Singh, Sunidhi Chauhan",
+          "image": "https://c.saavncdn.com/689/Cocktail-2-Hindi-2026-20260629161048-500x500.jpg",
+          "seconds": 342,
+          "query": "Arijit Singh, Sunidhi Chauhan Tujhko (From “Cocktail 2”)"
         },
         {
           "title": "Babu Rambabu",
@@ -678,6 +671,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/541/Kevvu-Keka-2013-500x500.jpg",
           "seconds": 222,
           "query": "Bheems, Sunidhi Chauhan Babu Rambabu"
+        },
+        {
+          "title": "Sheila Ki Jawani",
+          "artist": "Vishal & Shekhar, Sunidhi Chauhan",
+          "image": "https://c.saavncdn.com/041/Tees-Maar-Khan-Hindi-2010-20241205131010-500x500.jpg",
+          "seconds": 281,
+          "query": "Vishal & Shekhar, Sunidhi Chauhan Sheila Ki Jawani"
         },
         {
           "title": "Maria Maria",
@@ -694,11 +694,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Sonu Nigam, Udit Narayan Mujhse Shaadi Karogi"
         },
         {
-          "title": "Te Amo (Duet)",
-          "artist": "Pritam, Ash King",
+          "title": "Te Amo",
+          "artist": "Pritam, Sunidhi Chauhan",
           "image": "https://c.saavncdn.com/599/Dum-Maaro-Dum-Hindi-2011-20260414181240-500x500.jpg",
-          "seconds": 284,
-          "query": "Pritam, Ash King Te Amo (Duet)"
+          "seconds": 286,
+          "query": "Pritam, Sunidhi Chauhan Te Amo"
         }
       ]
     },
@@ -722,6 +722,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Amar Arshi, Badshah Kala Chashma"
         },
         {
+          "title": "Taaron Ke Shehar",
+          "artist": "Neha Kakkar, Jubin Nautiyal",
+          "image": "https://c.saavncdn.com/439/Taaron-Ke-Shehar-Hindi-2020-20200920035507-500x500.jpg",
+          "seconds": 230,
+          "query": "Neha Kakkar, Jubin Nautiyal Taaron Ke Shehar"
+        },
+        {
           "title": "Main Tera Boyfriend",
           "artist": "Arijit Singh, Neha Kakkar",
           "image": "https://c.saavncdn.com/023/Raabta-Hindi-2017-500x500.jpg",
@@ -734,13 +741,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/111/Hate-Story-IV-Hindi-2018-20180223-500x500.jpg",
           "seconds": 222,
           "query": "Himesh Reshammiya, Neha Kakkar Aashiq Banaya Aapne"
-        },
-        {
-          "title": "Taaron Ke Shehar",
-          "artist": "Neha Kakkar, Jubin Nautiyal",
-          "image": "https://c.saavncdn.com/439/Taaron-Ke-Shehar-Hindi-2020-20200920035507-500x500.jpg",
-          "seconds": 230,
-          "query": "Neha Kakkar, Jubin Nautiyal Taaron Ke Shehar"
         },
         {
           "title": "Aa To Sahii",
@@ -820,6 +820,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Armaan Malik, Shraddha Kapoor Sab Tera"
         },
         {
+          "title": "Maaraani (From \"SYG - Sambarala Yeti Gattu\")",
+          "artist": "Armaan Malik, Chinmayi Sripada",
+          "image": "https://c.saavncdn.com/401/Maaraani-From-SYG-Sambarala-Yeti-Gattu-Telugu-2026-20261224180153-500x500.jpg",
+          "seconds": 267,
+          "query": "Armaan Malik, Chinmayi Sripada Maaraani (From \"SYG - Sambarala Yeti Gattu\")"
+        },
+        {
           "title": "Hua Hain Aaj Pehli Baar",
           "artist": "Amaal Mallik, Armaan Malik",
           "image": "https://c.saavncdn.com/829/Sanam-Re-Hindi-2015-500x500.jpg",
@@ -834,25 +841,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Armaan Malik, Amaal Mallik Chale Aana"
         },
         {
-          "title": "Maaraani (From \"SYG - Sambarala Yeti Gattu\")",
-          "artist": "Armaan Malik, Chinmayi Sripada",
-          "image": "https://c.saavncdn.com/401/Maaraani-From-SYG-Sambarala-Yeti-Gattu-Telugu-2026-20261224180153-500x500.jpg",
-          "seconds": 267,
-          "query": "Armaan Malik, Chinmayi Sripada Maaraani (From \"SYG - Sambarala Yeti Gattu\")"
-        },
-        {
           "title": "Mujhko Barsaat Bana Lo",
           "artist": "Armaan Malik, Jeet Gannguli",
           "image": "https://c.saavncdn.com/432/Junooniyat-2-Hindi-2016-500x500.jpg",
           "seconds": 263,
           "query": "Armaan Malik, Jeet Gannguli Mujhko Barsaat Bana Lo"
-        },
-        {
-          "title": "Kuch To Hai",
-          "artist": "Armaan Malik",
-          "image": "https://c.saavncdn.com/677/Do-Lafzon-Ki-Kahani-Hindi-2016-500x500.jpg",
-          "seconds": 248,
-          "query": "Armaan Malik Kuch To Hai"
         },
         {
           "title": "Main Rahoon Ya Na Rahoon",
@@ -862,11 +855,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Armaan Malik Main Rahoon Ya Na Rahoon"
         },
         {
-          "title": "Vibe Undi (From \"Mirai\") [Telugu]",
-          "artist": "GowraHari, Armaan Malik",
-          "image": "https://c.saavncdn.com/551/Vibe-Undi-From-Mirai-Telugu-Telugu-2025-20261029163628-500x500.jpg",
-          "seconds": 202,
-          "query": "GowraHari, Armaan Malik Vibe Undi (From \"Mirai\") [Telugu]"
+          "title": "Kuch To Hai",
+          "artist": "Armaan Malik",
+          "image": "https://c.saavncdn.com/677/Do-Lafzon-Ki-Kahani-Hindi-2016-500x500.jpg",
+          "seconds": 248,
+          "query": "Armaan Malik Kuch To Hai"
         },
         {
           "title": "Padi Padi Leche",
@@ -881,6 +874,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/597/Hate-Story-3-Hindi-2015-500x500.jpg",
           "seconds": 357,
           "query": "Armaan Malik Wajah Tum Ho"
+        },
+        {
+          "title": "Koppamga Koppamga (From \"Mr. Majnu\")",
+          "artist": "Thaman S, Armaan Malik",
+          "image": "https://c.saavncdn.com/866/Mr-Majnu-Telugu-2019-20190114050535-500x500.jpg",
+          "seconds": 274,
+          "query": "Thaman S, Armaan Malik Koppamga Koppamga (From \"Mr. Majnu\")"
         }
       ]
     },
@@ -946,13 +946,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Jubin Nautiyal, Payal Dev Meri Maa Ke Barabar Koi Nahi"
         },
         {
-          "title": "Shri Krishna Govind Hare Murari",
-          "artist": "Jubin Nautiyal",
-          "image": "https://c.saavncdn.com/021/Shri-Krishna-Govind-Hare-Murari-Hindi-2020-20200806224005-500x500.jpg",
-          "seconds": 153,
-          "query": "Jubin Nautiyal Shri Krishna Govind Hare Murari"
-        },
-        {
           "title": "Bewafa Tera Masoom Chehra",
           "artist": "Jubin Nautiyal, Rochak Kohli",
           "image": "https://c.saavncdn.com/383/Bewafa-Tera-Masoom-Chehra-Hindi-2020-20201116051001-500x500.jpg",
@@ -960,11 +953,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Jubin Nautiyal, Rochak Kohli Bewafa Tera Masoom Chehra"
         },
         {
-          "title": "Mere Ghar Ram Aaye Hain",
+          "title": "Shri Krishna Govind Hare Murari",
           "artist": "Jubin Nautiyal",
-          "image": "https://c.saavncdn.com/946/Mere-Ghar-Ram-Aaye-Hain-Hindi-2022-20221019191009-500x500.jpg",
-          "seconds": 234,
-          "query": "Jubin Nautiyal Mere Ghar Ram Aaye Hain"
+          "image": "https://c.saavncdn.com/021/Shri-Krishna-Govind-Hare-Murari-Hindi-2020-20200806224005-500x500.jpg",
+          "seconds": 153,
+          "query": "Jubin Nautiyal Shri Krishna Govind Hare Murari"
         },
         {
           "title": "Main Jis Din Bhulaa Du",
@@ -972,6 +965,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/947/Main-Jis-Din-Bhulaa-Du-Hindi-2021-20210210191001-500x500.jpg",
           "seconds": 300,
           "query": "Jubin Nautiyal, Tulsi Kumar Main Jis Din Bhulaa Du"
+        },
+        {
+          "title": "Dil Lauta Do",
+          "artist": "Jubin Nautiyal, Payal Dev",
+          "image": "https://c.saavncdn.com/778/Dil-Lauta-Do-Hindi-2021-20210726174230-500x500.jpg",
+          "seconds": 302,
+          "query": "Jubin Nautiyal, Payal Dev Dil Lauta Do"
         }
       ]
     },
@@ -1002,25 +1002,18 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Aastha Gill Buzz"
         },
         {
-          "title": "Garmi (feat. Varun Dhawan)",
-          "artist": "Badshah, Neha Kakkar",
-          "image": "https://c.saavncdn.com/088/Street-Dancer-3D-Hindi-2020-20241223191058-500x500.jpg",
-          "seconds": 182,
-          "query": "Badshah, Neha Kakkar Garmi (feat. Varun Dhawan)"
+          "title": "Banger",
+          "artist": "Badshah, Hiten",
+          "image": "https://c.saavncdn.com/984/Banger-Hindi-2026-20260808053559-500x500.jpg",
+          "seconds": 158,
+          "query": "Badshah, Hiten Banger"
         },
         {
           "title": "Dariya",
           "artist": "Arko",
-          "image": "https://c.saavncdn.com/809/Wedding-Love-Songs-Hindi-2026-20251230172703-500x500.jpg",
+          "image": "https://c.saavncdn.com/905/Valentines-Special-Hindi-2026-20260122144848-500x500.jpg",
           "seconds": 217,
           "query": "Arko Dariya"
-        },
-        {
-          "title": "Abhi Toh Party Shuru Hui Hai",
-          "artist": "Badshah, Aastha",
-          "image": "https://c.saavncdn.com/282/Khoobsurat-Hindi-2014-20250510165659-500x500.jpg",
-          "seconds": 180,
-          "query": "Badshah, Aastha Abhi Toh Party Shuru Hui Hai"
         },
         {
           "title": "Proper Patola",
@@ -1030,25 +1023,32 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Badshah, Diljit Dosanjh Proper Patola"
         },
         {
-          "title": "Banger",
-          "artist": "Badshah, Hiten",
-          "image": "https://c.saavncdn.com/984/Banger-Hindi-2026-20260808053559-500x500.jpg",
-          "seconds": 158,
-          "query": "Badshah, Hiten Banger"
-        },
-        {
-          "title": "She Move It Like",
-          "artist": "Badshah",
-          "image": "https://c.saavncdn.com/500/She-Move-It-Like-Hindi-2018-20260223123734-500x500.jpg",
-          "seconds": 181,
-          "query": "Badshah She Move It Like"
-        },
-        {
           "title": "Akh Lad Jaave",
           "artist": "Badshah, Jubin Nautiyal",
           "image": "https://c.saavncdn.com/401/Loveyatri-A-Journey-Of-Love-Hindi-2018-20181003-500x500.jpg",
           "seconds": 180,
           "query": "Badshah, Jubin Nautiyal Akh Lad Jaave"
+        },
+        {
+          "title": "Abhi Toh Party Shuru Hui Hai",
+          "artist": "Badshah, Aastha",
+          "image": "https://c.saavncdn.com/282/Khoobsurat-Hindi-2014-20250510165659-500x500.jpg",
+          "seconds": 180,
+          "query": "Badshah, Aastha Abhi Toh Party Shuru Hui Hai"
+        },
+        {
+          "title": "She Move It Like",
+          "artist": "Badshah",
+          "image": "https://c.saavncdn.com/155/ONE-Original-Never-Ends-Hindi-2018-20181210071544-500x500.jpg",
+          "seconds": 182,
+          "query": "Badshah She Move It Like"
+        },
+        {
+          "title": "Garmi (feat. Varun Dhawan)",
+          "artist": "Badshah, Neha Kakkar",
+          "image": "https://c.saavncdn.com/088/Street-Dancer-3D-Hindi-2020-20241223191058-500x500.jpg",
+          "seconds": 182,
+          "query": "Badshah, Neha Kakkar Garmi (feat. Varun Dhawan)"
         },
         {
           "title": "Inaam",
@@ -1069,22 +1069,8 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
     {
       "slug": "diljit-dosanjh",
       "name": "Diljit Dosanjh",
-      "image": "https://c.saavncdn.com/245/Hass-Hass-English-2023-20231026170517-500x500.jpg",
+      "image": "https://c.saavncdn.com/105/KING-Hindi-2026-20261223091003-500x500.jpg",
       "songs": [
-        {
-          "title": "Hass Hass",
-          "artist": "Diljit Dosanjh, Sia",
-          "image": "https://c.saavncdn.com/245/Hass-Hass-English-2023-20231026170517-500x500.jpg",
-          "seconds": 153,
-          "query": "Diljit Dosanjh, Sia Hass Hass"
-        },
-        {
-          "title": "POKITO",
-          "artist": "Daddy Yankee, Diljit Dosanjh",
-          "image": "https://c.saavncdn.com/153/LA-POSTAL-Spanish-2026-20261105073450-500x500.jpg",
-          "seconds": 181,
-          "query": "Daddy Yankee, Diljit Dosanjh POKITO"
-        },
         {
           "title": "Karo Swagat",
           "artist": "Sachin-Jigar, Diljit Dosanjh",
@@ -1100,11 +1086,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Diljit Dosanjh Born to Shine"
         },
         {
-          "title": "Ez-Ez (From \"Dhurandhar\")",
-          "artist": "Hanumankind, Shashwat Sachdev",
-          "image": "https://c.saavncdn.com/525/Ez-Ez-From-Dhurandhar-Hindi-2025-20251217164219-500x500.jpg",
-          "seconds": 182,
-          "query": "Hanumankind, Shashwat Sachdev Ez-Ez (From \"Dhurandhar\")"
+          "title": "They Call Him King",
+          "artist": "Anirudh Ravichander, Diljit Dosanjh",
+          "image": "https://c.saavncdn.com/105/KING-Hindi-2026-20261223091003-500x500.jpg",
+          "seconds": 248,
+          "query": "Anirudh Ravichander, Diljit Dosanjh They Call Him King"
         },
         {
           "title": "Ez-Ez Eclipsa Audio",
@@ -1114,11 +1100,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Shashwat Sachdev, Diljit Dosanjh Ez-Ez Eclipsa Audio"
         },
         {
-          "title": "They Call Him King",
-          "artist": "Anirudh Ravichander, Diljit Dosanjh",
-          "image": "https://c.saavncdn.com/105/KING-Hindi-2026-20261223091003-500x500.jpg",
-          "seconds": 248,
-          "query": "Anirudh Ravichander, Diljit Dosanjh They Call Him King"
+          "title": "Ez-Ez (From \"Dhurandhar\")",
+          "artist": "Hanumankind, Shashwat Sachdev",
+          "image": "https://c.saavncdn.com/525/Ez-Ez-From-Dhurandhar-Hindi-2025-20251217164219-500x500.jpg",
+          "seconds": 182,
+          "query": "Hanumankind, Shashwat Sachdev Ez-Ez (From \"Dhurandhar\")"
         },
         {
           "title": "G.O.A.T.",
@@ -1154,6 +1140,20 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/036/Namaste-England-Hindi-2018-20260120201449-500x500.jpg",
           "seconds": 178,
           "query": "Badshah, Diljit Dosanjh Proper Patola"
+        },
+        {
+          "title": "Lalkara",
+          "artist": "Diljit Dosanjh, Intense",
+          "image": "https://c.saavncdn.com/276/Ghost-English-2023-20231028142825-500x500.jpg",
+          "seconds": 161,
+          "query": "Diljit Dosanjh, Intense Lalkara"
+        },
+        {
+          "title": "Raat Di Gedi",
+          "artist": "Diljit Dosanjh",
+          "image": "https://c.saavncdn.com/698/Raat-Di-Gedi-Punjabi-2018-20180323-500x500.jpg",
+          "seconds": 198,
+          "query": "Diljit Dosanjh Raat Di Gedi"
         }
       ]
     },
@@ -1191,18 +1191,18 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Javed Ali Guzarish"
         },
         {
-          "title": "Cuckoo (From \"Inji Vellam\")",
-          "artist": "A.R. Rahman, Isai",
-          "image": "https://c.saavncdn.com/041/Cuckoo-From-Inji-Vellam-Tamil-2026-20261223122607-500x500.jpg",
-          "seconds": 255,
-          "query": "A.R. Rahman, Isai Cuckoo (From \"Inji Vellam\")"
-        },
-        {
           "title": "Agar Tum Saath Ho",
           "artist": "Alka Yagnik, Arijit Singh",
           "image": "https://c.saavncdn.com/994/Tamasha-Hindi-2015-500x500.jpg",
           "seconds": 341,
           "query": "Alka Yagnik, Arijit Singh Agar Tum Saath Ho"
+        },
+        {
+          "title": "Cuckoo (From \"Inji Vellam\")",
+          "artist": "A.R. Rahman, Isai",
+          "image": "https://c.saavncdn.com/041/Cuckoo-From-Inji-Vellam-Tamil-2026-20261223122607-500x500.jpg",
+          "seconds": 255,
+          "query": "A.R. Rahman, Isai Cuckoo (From \"Inji Vellam\")"
         },
         {
           "title": "Chaiyya Chaiyya",
@@ -1219,13 +1219,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "A.R. Rahman, Shreya Ghoshal Preminche Premava"
         },
         {
-          "title": "Aawaara Angaara",
-          "artist": "A.R. Rahman, Faheem Abdullah",
-          "image": "https://c.saavncdn.com/733/Tere-Ishk-Mein-Hindi-2025-20251203141038-500x500.jpg",
-          "seconds": 311,
-          "query": "A.R. Rahman, Faheem Abdullah Aawaara Angaara"
-        },
-        {
           "title": "Vastha Nee Venuka",
           "artist": "A.R. Rahman, Harini",
           "image": "https://c.saavncdn.com/470/Nani-2004-500x500.jpg",
@@ -1233,18 +1226,25 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "A.R. Rahman, Harini Vastha Nee Venuka"
         },
         {
-          "title": "Prema Swaramulalo",
-          "artist": "Chandra Bose, A.R. Rahman",
-          "image": "https://c.saavncdn.com/853/24-Telugu-Telugu-2025-20250930143554-500x500.jpg",
-          "seconds": 289,
-          "query": "Chandra Bose, A.R. Rahman Prema Swaramulalo"
+          "title": "Aawaara Angaara",
+          "artist": "A.R. Rahman, Faheem Abdullah",
+          "image": "https://c.saavncdn.com/733/Tere-Ishk-Mein-Hindi-2025-20251203141038-500x500.jpg",
+          "seconds": 311,
+          "query": "A.R. Rahman, Faheem Abdullah Aawaara Angaara"
         },
         {
-          "title": "Deewaana Deewaana",
-          "artist": "A.R. Rahman, Irshad Kamil",
-          "image": "https://c.saavncdn.com/733/Tere-Ishk-Mein-Hindi-2025-20251203141038-500x500.jpg",
-          "seconds": 337,
-          "query": "A.R. Rahman, Irshad Kamil Deewaana Deewaana"
+          "title": "Kabhi Kabhi Aditi",
+          "artist": "Rashid Ali",
+          "image": "https://c.saavncdn.com/033/Jaane-Tu-Ya-Jaane-Na-Hindi-2008-20221128173303-500x500.jpg",
+          "seconds": 218,
+          "query": "Rashid Ali Kabhi Kabhi Aditi"
+        },
+        {
+          "title": "Tere Bina",
+          "artist": "A.R. Rahman, Chinmayi",
+          "image": "https://c.saavncdn.com/020/Guru-Hindi-2006-20190516131307-500x500.jpg",
+          "seconds": 309,
+          "query": "A.R. Rahman, Chinmayi Tere Bina"
         }
       ]
     },
@@ -1261,13 +1261,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Sachin-Jigar, Sonu Nigam Tere Bina Piya"
         },
         {
-          "title": "Aisa Deewana",
-          "artist": "Sonu Nigam, Alka Yagnik",
-          "image": "https://c.saavncdn.com/406/Dil-Maange-More-Hindi-2004-20221124142445-500x500.jpg",
-          "seconds": 313,
-          "query": "Sonu Nigam, Alka Yagnik Aisa Deewana"
-        },
-        {
           "title": "Main Agar Kahoon",
           "artist": "Vishal & Shekhar, Sonu Nigam",
           "image": "https://c.saavncdn.com/179/Om-Shanti-Om-Hindi-2007-20241205141724-500x500.jpg",
@@ -1275,11 +1268,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Vishal & Shekhar, Sonu Nigam Main Agar Kahoon"
         },
         {
-          "title": "Allah Maaf Kare",
-          "artist": "Pritam, Sonu Nigam",
-          "image": "https://c.saavncdn.com/743/Desi-Boyz-Hindi-2011-20241223142123-500x500.jpg",
-          "seconds": 230,
-          "query": "Pritam, Sonu Nigam Allah Maaf Kare"
+          "title": "Aisa Deewana",
+          "artist": "Sonu Nigam, Alka Yagnik",
+          "image": "https://c.saavncdn.com/406/Dil-Maange-More-Hindi-2004-20221124142445-500x500.jpg",
+          "seconds": 313,
+          "query": "Sonu Nigam, Alka Yagnik Aisa Deewana"
         },
         {
           "title": "Paravashanadenu",
@@ -1287,6 +1280,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/815/Paramathma-Kannada-2019-20191031125126-500x500.jpg",
           "seconds": 236,
           "query": "Sonu Nigam Paravashanadenu"
+        },
+        {
+          "title": "Allah Maaf Kare",
+          "artist": "Pritam, Sonu Nigam",
+          "image": "https://c.saavncdn.com/743/Desi-Boyz-Hindi-2011-20241223142123-500x500.jpg",
+          "seconds": 230,
+          "query": "Pritam, Sonu Nigam Allah Maaf Kare"
         },
         {
           "title": "Dil Dooba",
@@ -1310,11 +1310,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Raju Singh, Sonu Nigam Soniyo"
         },
         {
-          "title": "Pyar Dilon Ka Mela Hai",
-          "artist": "Alka Yagnik, Sonu Nigam",
-          "image": "https://c.saavncdn.com/664/Dulhan-Hum-Le-Jayenge-Hindi-2000-20261217141116-500x500.jpg",
-          "seconds": 297,
-          "query": "Alka Yagnik, Sonu Nigam Pyar Dilon Ka Mela Hai"
+          "title": "Ada",
+          "artist": "Sonu Nigam, Pritam",
+          "image": "https://c.saavncdn.com/575/Garam-Masala-Hindi-2005-20210226131435-500x500.jpg",
+          "seconds": 287,
+          "query": "Sonu Nigam, Pritam Ada"
         },
         {
           "title": "Khata Vintawa",
@@ -1324,18 +1324,18 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Sonu Nigam, Shreya Ghoshal Khata Vintawa"
         },
         {
-          "title": "Ada",
-          "artist": "Sonu Nigam, Pritam",
-          "image": "https://c.saavncdn.com/575/Garam-Masala-Hindi-2005-20210226131435-500x500.jpg",
-          "seconds": 287,
-          "query": "Sonu Nigam, Pritam Ada"
-        },
-        {
           "title": "Pardesiya (From \"Param Sundari\")",
           "artist": "Sonu Nigam, Krishnakali Saha",
-          "image": "https://c.saavncdn.com/029/Param-Sundari-Hindi-2025-20250825135103-500x500.jpg",
+          "image": "https://c.saavncdn.com/846/Danger-From-Param-Sundari-Hindi-2025-20250821134046-500x500.jpg",
           "seconds": 232,
           "query": "Sonu Nigam, Krishnakali Saha Pardesiya (From \"Param Sundari\")"
+        },
+        {
+          "title": "Yenendu Hesaridali",
+          "artist": "V. Harikrishna, Jayanth Kaikini",
+          "image": "https://c.saavncdn.com/985/Annabond-Kannada-2012-20250318115401-500x500.jpg",
+          "seconds": 261,
+          "query": "V. Harikrishna, Jayanth Kaikini Yenendu Hesaridali"
         }
       ]
     },
@@ -1359,13 +1359,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Kishore Kumar O Mere Dil Ke Chain"
         },
         {
-          "title": "Bheegi Bheegi Raaton Mein",
-          "artist": "Lata Mangeshkar, Kishore Kumar",
-          "image": "https://c.saavncdn.com/721/Ajanabee-Hindi-1974-20230316093444-500x500.jpg",
-          "seconds": 234,
-          "query": "Lata Mangeshkar, Kishore Kumar Bheegi Bheegi Raaton Mein"
-        },
-        {
           "title": "Mil Jayein Iss Tarah (From \"Yeh Vaada Raha\")",
           "artist": "Kishore Kumar, Asha Bhosle",
           "image": "https://c.saavncdn.com/811/Mil-Jayein-Iss-Tarah-From-Yeh-Vaada-Raha-Hindi-2026-20260711053610-500x500.jpg",
@@ -1373,11 +1366,18 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Kishore Kumar, Asha Bhosle Mil Jayein Iss Tarah (From \"Yeh Vaada Raha\")"
         },
         {
-          "title": "Yeh Vaada Raha (Yeh Vaada Raha / Soundtrack Version)",
-          "artist": "Asha Bhosle, Kishore Kumar",
-          "image": "https://c.saavncdn.com/328/Yeh-Vaada-Raha-Hindi-1982-20200430061849-500x500.jpg",
+          "title": "Bheegi Bheegi Raaton Mein",
+          "artist": "Lata Mangeshkar, Kishore Kumar",
+          "image": "https://c.saavncdn.com/721/Ajanabee-Hindi-1974-20230316093444-500x500.jpg",
+          "seconds": 234,
+          "query": "Lata Mangeshkar, Kishore Kumar Bheegi Bheegi Raaton Mein"
+        },
+        {
+          "title": "Yeh Vaada Raha (Tu Tu Hai Wahi / From “Yeh Vaada Raha”)",
+          "artist": "Kishore Kumar, Asha Bhosle",
+          "image": "https://c.saavncdn.com/132/Best-of-Kishore-Da-Hindi-2026-20260617153038-500x500.jpg",
           "seconds": 409,
-          "query": "Asha Bhosle, Kishore Kumar Yeh Vaada Raha (Yeh Vaada Raha / Soundtrack Version)"
+          "query": "Kishore Kumar, Asha Bhosle Yeh Vaada Raha (Tu Tu Hai Wahi / From “Yeh Vaada Raha”)"
         },
         {
           "title": "Kehdoon Tumhen (From \"Deewaar\")",
@@ -1401,20 +1401,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Kalyanji - Anandji, Kishore Kumar Neele Neele Ambar Par (Male Version)"
         },
         {
-          "title": "Tere Bina Zindagi Se",
-          "artist": "Lata Mangeshkar, Kishore Kumar",
-          "image": "https://c.saavncdn.com/292/Aandhi-Hindi-1975-20200905113925-500x500.jpg",
-          "seconds": 354,
-          "query": "Lata Mangeshkar, Kishore Kumar Tere Bina Zindagi Se"
-        },
-        {
-          "title": "Panna Ki Tamanna Hai",
-          "artist": "Kishore Kumar, Lata Mangeshkar",
-          "image": "https://c.saavncdn.com/176/Heera-Panna-Hindi-1973-20190306204222-500x500.jpg",
-          "seconds": 347,
-          "query": "Kishore Kumar, Lata Mangeshkar Panna Ki Tamanna Hai"
-        },
-        {
           "title": "Kya Yahi Pyar Hai (From \"Rocky\")",
           "artist": "Lata Mangeshkar, Kishore Kumar",
           "image": "https://c.saavncdn.com/665/Rocky-Hindi-2008-20260818193533-500x500.jpg",
@@ -1427,21 +1413,28 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/721/Ajanabee-Hindi-1974-20230316093444-500x500.jpg",
           "seconds": 267,
           "query": "Kishore Kumar Ek Ajnabee Haseena Se"
+        },
+        {
+          "title": "Panna Ki Tamanna Hai",
+          "artist": "Kishore Kumar, Lata Mangeshkar",
+          "image": "https://c.saavncdn.com/176/Heera-Panna-Hindi-1973-20190306204222-500x500.jpg",
+          "seconds": 347,
+          "query": "Kishore Kumar, Lata Mangeshkar Panna Ki Tamanna Hai"
+        },
+        {
+          "title": "Chhu Kar Mere Manko (From \"Yaarana\")",
+          "artist": "Kishore Kumar",
+          "image": "https://c.saavncdn.com/132/Best-of-Kishore-Da-Hindi-2026-20260617153038-500x500.jpg",
+          "seconds": 256,
+          "query": "Kishore Kumar Chhu Kar Mere Manko (From \"Yaarana\")"
         }
       ]
     },
     {
       "slug": "lata-mangeshkar",
       "name": "Lata Mangeshkar",
-      "image": "https://c.saavncdn.com/588/Dilwale-Dulhania-Le-Jayenge-Hindi-1995-20171114-500x500.jpg",
+      "image": "https://c.saavncdn.com/410/Dil-To-Pagal-Hai-Hindi-1997-20190329145756-500x500.jpg",
       "songs": [
-        {
-          "title": "Tujhe Dekha To",
-          "artist": "Lata Mangeshkar, Kumar Sanu",
-          "image": "https://c.saavncdn.com/588/Dilwale-Dulhania-Le-Jayenge-Hindi-1995-20171114-500x500.jpg",
-          "seconds": 303,
-          "query": "Lata Mangeshkar, Kumar Sanu Tujhe Dekha To"
-        },
         {
           "title": "Dil To Pagal Hai",
           "artist": "Uttam Singh, Lata Mangeshkar",
@@ -1485,13 +1478,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Madan Mohan, Lata Mangeshkar Tere Liye"
         },
         {
-          "title": "Tere Bina Zindagi Se",
-          "artist": "Lata Mangeshkar, Kishore Kumar",
-          "image": "https://c.saavncdn.com/292/Aandhi-Hindi-1975-20200905113925-500x500.jpg",
-          "seconds": 354,
-          "query": "Lata Mangeshkar, Kishore Kumar Tere Bina Zindagi Se"
-        },
-        {
           "title": "Aankhein Khuli",
           "artist": "Jatin-Lalit, Lata Mangeshkar",
           "image": "https://c.saavncdn.com/104/Mohabbatein-Hindi-2000-20190329182220-500x500.jpg",
@@ -1518,6 +1504,20 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/176/Heera-Panna-Hindi-1973-20190306204222-500x500.jpg",
           "seconds": 347,
           "query": "Kishore Kumar, Lata Mangeshkar Panna Ki Tamanna Hai"
+        },
+        {
+          "title": "Mere Pyar Ki Umar Ho Itnee Sanam",
+          "artist": "Lata Mangeshkar, Manmohan Singh",
+          "image": "https://c.saavncdn.com/221/Waaris-Hindi-1987-20221210132953-500x500.jpg",
+          "seconds": 378,
+          "query": "Lata Mangeshkar, Manmohan Singh Mere Pyar Ki Umar Ho Itnee Sanam"
+        },
+        {
+          "title": "Itna Na Mujhse Tu Pyar Badha",
+          "artist": "Talat Mahmood, Lata Mangeshkar",
+          "image": "https://c.saavncdn.com/974/Chhaya-Hindi-1937-20230513173530-500x500.jpg",
+          "seconds": 235,
+          "query": "Talat Mahmood, Lata Mangeshkar Itna Na Mujhse Tu Pyar Badha"
         }
       ]
     },
@@ -1557,8 +1557,8 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
         {
           "title": "Ye Dil Tum Bin Lagta Nahin",
           "artist": "Lata Mangeshkar, Mohammed Rafi",
-          "image": "https://c.saavncdn.com/057/Izzat-Hindi-1968-500x500.jpg",
-          "seconds": 351,
+          "image": "https://c.saavncdn.com/083/LP-Classics-Original-LP-Recordings-Vol-5-Hindi-2022-20220824103848-500x500.jpg",
+          "seconds": 353,
           "query": "Lata Mangeshkar, Mohammed Rafi Ye Dil Tum Bin Lagta Nahin"
         },
         {
@@ -1604,11 +1604,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Lata Mangeshkar, Mohammed Rafi Bekhudi Mein Sanam"
         },
         {
-          "title": "Jo Wada Kiya Wo",
-          "artist": "Roshanlal, Lata Mangeshkar",
-          "image": "https://c.saavncdn.com/657/Taj-Mahal-Hindi-1963-20200901153916-500x500.jpg",
-          "seconds": 196,
-          "query": "Roshanlal, Lata Mangeshkar Jo Wada Kiya Wo"
+          "title": "Yeh Reshmi Zulfen",
+          "artist": "Mohammed Rafi",
+          "image": "https://c.saavncdn.com/763/Do-Raaste-Hindi-1969-20191125092444-500x500.jpg",
+          "seconds": 320,
+          "query": "Mohammed Rafi Yeh Reshmi Zulfen"
         }
       ]
     },
@@ -1632,32 +1632,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Tulsi Kumar, Darshan Raval Is Qadar"
         },
         {
-          "title": "Nafrat",
-          "artist": "Darshan Raval",
-          "image": "https://c.saavncdn.com/631/I-Loved-You-Hindi-2025-20251013195634-500x500.jpg",
-          "seconds": 214,
-          "query": "Darshan Raval Nafrat"
-        },
-        {
           "title": "Hawa Banke",
-          "artist": "Darshan Raval",
-          "image": "https://c.saavncdn.com/751/Hawa-Banke-Hindi-2019-20260226174102-500x500.jpg",
-          "seconds": 172,
-          "query": "Darshan Raval Hawa Banke"
-        },
-        {
-          "title": "Sirf Tum",
-          "artist": "Darshan Raval, Youngveer",
-          "image": "https://c.saavncdn.com/838/The-Everafter-Hindi-2026-20261022130240-500x500.jpg",
-          "seconds": 223,
-          "query": "Darshan Raval, Youngveer Sirf Tum"
-        },
-        {
-          "title": "Mahiye Jinna Sohna",
-          "artist": "Darshan Raval",
-          "image": "https://c.saavncdn.com/122/Mahiye-Jinna-Sohna-Hindi-2023-20230801104702-500x500.jpg",
-          "seconds": 181,
-          "query": "Darshan Raval Mahiye Jinna Sohna"
+          "artist": "Darshan Raval, Simran Choudhary",
+          "image": "https://c.saavncdn.com/751/Hawa-Banke-Single-Punjabi-2019-20190710170223-500x500.jpg",
+          "seconds": 171,
+          "query": "Darshan Raval, Simran Choudhary Hawa Banke"
         },
         {
           "title": "Mere Nishan",
@@ -1683,7 +1662,7 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
         {
           "title": "Asal Mein",
           "artist": "Darshan Raval",
-          "image": "https://c.saavncdn.com/534/Asal-Mein-Hindi-2020-20260226174103-500x500.jpg",
+          "image": "https://c.saavncdn.com/534/Asal-Mein-Single-Hindi-2020-20200215121006-500x500.jpg",
           "seconds": 224,
           "query": "Darshan Raval Asal Mein"
         },
@@ -1695,11 +1674,32 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Darshan Raval, Aditi Singh Sharma Bekhudi"
         },
         {
+          "title": "Teri Aankhon Mein",
+          "artist": "Darshan Raval, Neha Kakkar",
+          "image": "https://c.saavncdn.com/099/Teri-Aankhon-Mein-Hindi-2020-20201007061000-500x500.jpg",
+          "seconds": 261,
+          "query": "Darshan Raval, Neha Kakkar Teri Aankhon Mein"
+        },
+        {
           "title": "Preet Re",
-          "artist": "Gurpreet Saini, Darshan Raval",
-          "image": "https://c.saavncdn.com/960/Best-of-2025-Hindi-2025-20251231141050-500x500.jpg",
+          "artist": "Darshan Raval, Rochak Kohli",
+          "image": "https://c.saavncdn.com/047/Dhadak-2-Original-Motion-Picture-Soundtrack-Hindi-2025-20250806174249-500x500.jpg",
           "seconds": 196,
-          "query": "Gurpreet Saini, Darshan Raval Preet Re"
+          "query": "Darshan Raval, Rochak Kohli Preet Re"
+        },
+        {
+          "title": "Chogada",
+          "artist": "Darshan Raval, Asees Kaur",
+          "image": "https://c.saavncdn.com/401/Loveyatri-A-Journey-Of-Love-Hindi-2018-20181003-500x500.jpg",
+          "seconds": 249,
+          "query": "Darshan Raval, Asees Kaur Chogada"
+        },
+        {
+          "title": "Kabhii Tumhhe",
+          "artist": "Rashmi-Virag, Javed-Mohsin",
+          "image": "https://c.saavncdn.com/238/Shershaah-Original-Motion-Picture-Soundtrack--Hindi-2021-20210815181610-500x500.jpg",
+          "seconds": 230,
+          "query": "Rashmi-Virag, Javed-Mohsin Kabhii Tumhhe"
         }
       ]
     },
@@ -1723,6 +1723,13 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Vishal Mishra, Hansika Pareek Tum Ho Toh"
         },
         {
+          "title": "Jaan Hai Tu Meri Title Track (From \"Jaan Hai Tu Meri\")",
+          "artist": "Vishal Mishra, Raj Shekhar",
+          "image": "https://c.saavncdn.com/808/Jaan-Hai-Tu-Meri-Title-Track-From-Jaan-Hai-Tu-Meri-Hindi-2026-20261218104259-500x500.jpg",
+          "seconds": 287,
+          "query": "Vishal Mishra, Raj Shekhar Jaan Hai Tu Meri Title Track (From \"Jaan Hai Tu Meri\")"
+        },
+        {
           "title": "Pehle Bhi Main Lofi Mix(Remix By Moodyboy)",
           "artist": "Vishal Mishra",
           "image": "https://c.saavncdn.com/530/Pehle-Bhi-Main-Lofi-Mix-Hindi-2024-20240709151002-500x500.jpg",
@@ -1744,11 +1751,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Vishal Mishra, Kaushik-Guddu Deewaniyat (From \"Ek Deewane Ki Deewaniyat\") (Original Motion Picture Soundtrack)"
         },
         {
-          "title": "Jaan Hai Tu Meri Title Track (From \"Jaan Hai Tu Meri\")",
-          "artist": "Vishal Mishra, Raj Shekhar",
-          "image": "https://c.saavncdn.com/808/Jaan-Hai-Tu-Meri-Title-Track-From-Jaan-Hai-Tu-Meri-Hindi-2026-20261218104259-500x500.jpg",
-          "seconds": 287,
-          "query": "Vishal Mishra, Raj Shekhar Jaan Hai Tu Meri Title Track (From \"Jaan Hai Tu Meri\")"
+          "title": "Jaan Ban Gaye",
+          "artist": "Mithoon, Vishal Mishra",
+          "image": "https://c.saavncdn.com/086/Khuda-Haafiz-Hindi-2020-20230620104621-500x500.jpg",
+          "seconds": 211,
+          "query": "Mithoon, Vishal Mishra Jaan Ban Gaye"
         },
         {
           "title": "Sahana Sahana (From \"The Rajasaab\")  - Telugu",
@@ -1758,11 +1765,11 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Thaman S, Vishal Mishra Sahana Sahana (From \"The Rajasaab\") - Telugu"
         },
         {
-          "title": "Jaan Ban Gaye",
-          "artist": "Mithoon, Vishal Mishra",
-          "image": "https://c.saavncdn.com/086/Khuda-Haafiz-Hindi-2020-20230620104621-500x500.jpg",
-          "seconds": 211,
-          "query": "Mithoon, Vishal Mishra Jaan Ban Gaye"
+          "title": "Zihaal e Miskin",
+          "artist": "Javed-Mohsin, Vishal Mishra",
+          "image": "https://c.saavncdn.com/424/Zihaal-e-Miskin-Hindi-2023-20230523053359-500x500.jpg",
+          "seconds": 244,
+          "query": "Javed-Mohsin, Vishal Mishra Zihaal e Miskin"
         },
         {
           "title": "Kaise Hua",
@@ -1770,13 +1777,6 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "image": "https://c.saavncdn.com/807/Kabir-Singh-Hindi-2019-20240131131003-500x500.jpg",
           "seconds": 234,
           "query": "Vishal Mishra, Manoj Muntashir Kaise Hua"
-        },
-        {
-          "title": "Zihaal e Miskin",
-          "artist": "Javed-Mohsin, Vishal Mishra",
-          "image": "https://c.saavncdn.com/424/Zihaal-e-Miskin-Hindi-2023-20230523053359-500x500.jpg",
-          "seconds": 244,
-          "query": "Javed-Mohsin, Vishal Mishra Zihaal e Miskin"
         },
         {
           "title": "Janiye (from the Netflix Film \"Chor Nikal Ke Bhaga\")",
@@ -1807,445 +1807,18 @@ export const CATALOG_ARTISTS: CatalogArtist[] = [
           "query": "Sachin-Jigar, Ed Sheeran Tu Mil Jaaye (From \"KING\")"
         },
         {
-          "title": "Shape of You",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/126/Shape-of-You-English-2017-500x500.jpg",
-          "seconds": 233,
-          "query": "Ed Sheeran Shape of You"
+          "title": "A Lonestar (feat. DaBaby) (Dance Remix)",
+          "artist": "ALONESTAR",
+          "image": "https://c.saavncdn.com/445/A-Lonestar-feat-DaBaby-Instrumental-2024-20260316124032-500x500.jpg",
+          "seconds": 139,
+          "query": "ALONESTAR A Lonestar (feat. DaBaby) (Dance Remix)"
         },
         {
-          "title": "Perfect",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/286/WMG_190295851286-English-2017-500x500.jpg",
-          "seconds": 263,
-          "query": "Ed Sheeran Perfect"
-        },
-        {
-          "title": "Sapphire",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/145/Play-Deluxe-English-2025-20251125054236-500x500.jpg",
-          "seconds": 179,
-          "query": "Ed Sheeran Sapphire"
-        },
-        {
-          "title": "Sapphire (feat. Arijit Singh) [Remix]",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/785/Sapphire-feat-Arijit-Singh-Hindi-2025-20250811193138-500x500.jpg",
-          "seconds": 180,
-          "query": "Ed Sheeran Sapphire (feat. Arijit Singh) [Remix]"
-        },
-        {
-          "title": "Bad Habits",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/316/Bad-Habits-English-2021-20211022044755-500x500.jpg",
-          "seconds": 230,
-          "query": "Ed Sheeran Bad Habits"
-        },
-        {
-          "title": "I Don't Care",
-          "artist": "Ed Sheeran, Justin Bieber",
-          "image": "https://c.saavncdn.com/042/I-Don-t-Care-English-2019-20190702110450-500x500.jpg",
-          "seconds": 219,
-          "query": "Ed Sheeran, Justin Bieber I Don't Care"
-        },
-        {
-          "title": "Photograph",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/835/x-English-2014-500x500.jpg",
-          "seconds": 258,
-          "query": "Ed Sheeran Photograph"
-        },
-        {
-          "title": "Merry Christmas",
-          "artist": "Ed Sheeran, Elton John",
-          "image": "https://c.saavncdn.com/870/Merry-Christmas-English-2021-20211202160746-500x500.jpg",
-          "seconds": 208,
-          "query": "Ed Sheeran, Elton John Merry Christmas"
-        },
-        {
-          "title": "Azizam",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/611/Azizam-English-2025-20250424193149-500x500.jpg",
-          "seconds": 162,
-          "query": "Ed Sheeran Azizam"
-        },
-        {
-          "title": "Beautiful People (feat. Khalid)",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/411/No-6-Collaborations-Project-English-2019-20240228142620-500x500.jpg",
-          "seconds": 197,
-          "query": "Ed Sheeran Beautiful People (feat. Khalid)"
-        },
-        {
-          "title": "Thinking out Loud",
-          "artist": "Ed Sheeran",
-          "image": "https://c.saavncdn.com/835/x-English-2014-500x500.jpg",
-          "seconds": 280,
-          "query": "Ed Sheeran Thinking out Loud"
-        }
-      ]
-    },
-    {
-      "slug": "taylor-swift",
-      "name": "Taylor Swift",
-      "image": "https://c.saavncdn.com/126/The-Life-of-a-Showgirl-English-2025-20251003103620-500x500.jpg",
-      "songs": [
-        {
-          "title": "The Fate of Ophelia",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/126/The-Life-of-a-Showgirl-English-2025-20251003103620-500x500.jpg",
-          "seconds": 226,
-          "query": "Taylor Swift The Fate of Ophelia"
-        },
-        {
-          "title": "Lover",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/228/Lover-English-2019-20250731010741-500x500.jpg",
-          "seconds": 221,
-          "query": "Taylor Swift Lover"
-        },
-        {
-          "title": "Blank Space",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/886/1989-English-2014-20240119005634-500x500.jpg",
-          "seconds": 232,
-          "query": "Taylor Swift Blank Space"
-        },
-        {
-          "title": "Cruel Summer",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/228/Lover-English-2019-20250731010741-500x500.jpg",
-          "seconds": 178,
-          "query": "Taylor Swift Cruel Summer"
-        },
-        {
-          "title": "Love Story",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/531/Fearless-Big-Machine-Radio-Release-Special-English-2018-20231130020201-500x500.jpg",
-          "seconds": 233,
-          "query": "Taylor Swift Love Story"
-        },
-        {
-          "title": "Daylight",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/228/Lover-English-2019-20250731010741-500x500.jpg",
-          "seconds": 293,
-          "query": "Taylor Swift Daylight"
-        },
-        {
-          "title": "Delicate",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/140/reputation-English-2017-20171130120722-500x500.jpg",
-          "seconds": 232,
-          "query": "Taylor Swift Delicate"
-        },
-        {
-          "title": "Paper Rings",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/228/Lover-English-2019-20250731010741-500x500.jpg",
-          "seconds": 222,
-          "query": "Taylor Swift Paper Rings"
-        },
-        {
-          "title": "\"Slut!\" (Taylor's Version) (From The Vault)",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/768/1989-Taylor-s-Version-English-2023-20260530050539-500x500.jpg",
-          "seconds": 180,
-          "query": "Taylor Swift \"Slut!\" (Taylor's Version) (From The Vault)"
-        },
-        {
-          "title": "Opalite",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/126/The-Life-of-a-Showgirl-English-2025-20251003103620-500x500.jpg",
-          "seconds": 235,
-          "query": "Taylor Swift Opalite"
-        },
-        {
-          "title": "Wildest Dreams",
-          "artist": "Taylor Swift",
-          "image": "https://c.saavncdn.com/886/1989-English-2014-20240119005634-500x500.jpg",
-          "seconds": 220,
-          "query": "Taylor Swift Wildest Dreams"
-        },
-        {
-          "title": "I Don’t Wanna Live Forever (Fifty Shades Darker)",
-          "artist": "ZAYN, Taylor Swift",
-          "image": "https://c.saavncdn.com/519/Fifty-Shades-Darker-English-2017-500x500.jpg",
-          "seconds": 245,
-          "query": "ZAYN, Taylor Swift I Don’t Wanna Live Forever (Fifty Shades Darker)"
-        }
-      ]
-    },
-    {
-      "slug": "the-weeknd",
-      "name": "The Weeknd",
-      "image": "https://c.saavncdn.com/396/The-Highlights-English-2021-20240207045714-500x500.jpg",
-      "songs": [
-        {
-          "title": "Starboy",
-          "artist": "The Weeknd",
-          "image": "https://c.saavncdn.com/396/The-Highlights-English-2021-20240207045714-500x500.jpg",
-          "seconds": 230,
-          "query": "The Weeknd Starboy"
-        },
-        {
-          "title": "São Paulo",
-          "artist": "The Weeknd, Anitta",
-          "image": "https://c.saavncdn.com/681/S-o-Paulo-English-2025-20250919103533-500x500.jpg",
-          "seconds": 302,
-          "query": "The Weeknd, Anitta São Paulo"
-        },
-        {
-          "title": "Blinding Lights",
-          "artist": "The Weeknd",
-          "image": "https://c.saavncdn.com/077/After-Hours-English-2020-20260804045014-500x500.jpg",
-          "seconds": 200,
-          "query": "The Weeknd Blinding Lights"
-        },
-        {
-          "title": "One Of The Girls",
-          "artist": "The Weeknd, Jennie",
-          "image": "https://c.saavncdn.com/262/The-Idol-Episode-4-Music-from-the-HBO-Original-Series-English-2023-20260801052018-500x500.jpg",
-          "seconds": 244,
-          "query": "The Weeknd, Jennie One Of The Girls"
-        },
-        {
-          "title": "Cry For Me",
-          "artist": "The Weeknd",
-          "image": "https://c.saavncdn.com/627/Hurry-Up-Tomorrow-English-2025-20260430023429-500x500.jpg",
-          "seconds": 224,
-          "query": "The Weeknd Cry For Me"
-        },
-        {
-          "title": "Timeless",
-          "artist": "The Weeknd, Playboi Carti",
-          "image": "https://c.saavncdn.com/627/Hurry-Up-Tomorrow-English-2025-20260430023429-500x500.jpg",
-          "seconds": 256,
-          "query": "The Weeknd, Playboi Carti Timeless"
-        },
-        {
-          "title": "Popular (From The Idol Vol. 1 (Music from the HBO Original Series))",
-          "artist": "The Weeknd, Madonna",
-          "image": "https://c.saavncdn.com/802/Popular-From-The-Idol-Vol-1-Music-from-the-HBO-Original-Series-English-2023-20230610103407-500x500.jpg",
-          "seconds": 215,
-          "query": "The Weeknd, Madonna Popular (From The Idol Vol. 1 (Music from the HBO Original Series))"
-        },
-        {
-          "title": "After Hours",
-          "artist": "The Weeknd",
-          "image": "https://c.saavncdn.com/077/After-Hours-English-2020-20260804045014-500x500.jpg",
-          "seconds": 361,
-          "query": "The Weeknd After Hours"
-        },
-        {
-          "title": "My Only Vice (feat. The Weeknd)",
-          "artist": "The Weeknd, Justice",
-          "image": "https://c.saavncdn.com/326/Grand-Theft-Auto-VI-Original-Score-English-2026-20261210234808-500x500.jpg",
-          "seconds": 299,
-          "query": "The Weeknd, Justice My Only Vice (feat. The Weeknd)"
-        },
-        {
-          "title": "Moth To A Flame",
-          "artist": "Swedish House Mafia, The Weeknd",
-          "image": "https://c.saavncdn.com/120/Dawn-FM-Alternate-World-English-2022-20260801053523-500x500.jpg",
-          "seconds": 234,
-          "query": "Swedish House Mafia, The Weeknd Moth To A Flame"
-        },
-        {
-          "title": "Reminder",
-          "artist": "The Weeknd",
-          "image": "https://c.saavncdn.com/372/Starboy-English-2016-20261007033842-500x500.jpg",
-          "seconds": 219,
-          "query": "The Weeknd Reminder"
-        },
-        {
-          "title": "Pray For Me",
-          "artist": "The Weeknd, Kendrick Lamar",
-          "image": "https://c.saavncdn.com/255/Pray-For-Me-English-2018-20240207070329-500x500.jpg",
-          "seconds": 211,
-          "query": "The Weeknd, Kendrick Lamar Pray For Me"
-        }
-      ]
-    },
-    {
-      "slug": "dua-lipa",
-      "name": "Dua Lipa",
-      "image": "https://c.saavncdn.com/665/Future-Nostalgia-English-2020-20260306223201-500x500.jpg",
-      "songs": [
-        {
-          "title": "Levitating",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/665/Future-Nostalgia-English-2020-20260306223201-500x500.jpg",
-          "seconds": 203,
-          "query": "Dua Lipa Levitating"
-        },
-        {
-          "title": "One Kiss",
-          "artist": "Calvin Harris, Dua Lipa",
-          "image": "https://c.saavncdn.com/360/One-Kiss-English-2018-20180406033301-500x500.jpg",
-          "seconds": 214,
-          "query": "Calvin Harris, Dua Lipa One Kiss"
-        },
-        {
-          "title": "Go Easy (from GTAVI: The Album)",
-          "artist": "Dua Lipa, Grand Theft Auto VI",
-          "image": "https://c.saavncdn.com/415/Go-Easy-from-GTAVI-The-Album-English-2026-20261120225014-500x500.jpg",
-          "seconds": 191,
-          "query": "Dua Lipa, Grand Theft Auto VI Go Easy (from GTAVI: The Album)"
-        },
-        {
-          "title": "Training Season",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/062/Training-Season-English-2024-20240220134756-500x500.jpg",
-          "seconds": 209,
-          "query": "Dua Lipa Training Season"
-        },
-        {
-          "title": "Houdini",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/091/Houdini-English-2023-20231110015054-500x500.jpg",
-          "seconds": 185,
-          "query": "Dua Lipa Houdini"
-        },
-        {
-          "title": "New Rules",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/343/New-Rules-English-2017-20250327204128-500x500.jpg",
-          "seconds": 209,
-          "query": "Dua Lipa New Rules"
-        },
-        {
-          "title": "Love Again",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/665/Future-Nostalgia-English-2020-20260306223201-500x500.jpg",
-          "seconds": 258,
-          "query": "Dua Lipa Love Again"
-        },
-        {
-          "title": "Illusion",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/241/Illusion-English-2024-20240711164757-500x500.jpg",
-          "seconds": 188,
-          "query": "Dua Lipa Illusion"
-        },
-        {
-          "title": "Don't Start Now",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/175/Don-t-Start-Now-English-2019-20231110075133-500x500.jpg",
-          "seconds": 183,
-          "query": "Dua Lipa Don't Start Now"
-        },
-        {
-          "title": "Scared to Be Lonely",
-          "artist": "Martin Garrix, Dua Lipa",
-          "image": "https://c.saavncdn.com/331/Scared-To-Be-Lonely-English-2017-500x500.jpg",
-          "seconds": 223,
-          "query": "Martin Garrix, Dua Lipa Scared to Be Lonely"
-        },
-        {
-          "title": "Dance The Night (From Barbie The Album) (From Barbie The Album)",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/768/Dance-The-Night-From-Barbie-The-Album-English-2023-20230526002150-500x500.jpg",
-          "seconds": 176,
-          "query": "Dua Lipa Dance The Night (From Barbie The Album) (From Barbie The Album)"
-        },
-        {
-          "title": "IDGAF",
-          "artist": "Dua Lipa",
-          "image": "https://c.saavncdn.com/812/Dua-Lipa-English-2017-500x500.jpg",
-          "seconds": 218,
-          "query": "Dua Lipa IDGAF"
-        }
-      ]
-    },
-    {
-      "slug": "justin-bieber",
-      "name": "Justin Bieber",
-      "image": "https://c.saavncdn.com/728/My-World-2-0-English-2010-20250315014144-500x500.jpg",
-      "songs": [
-        {
-          "title": "Baby",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/728/My-World-2-0-English-2010-20250315014144-500x500.jpg",
-          "seconds": 216,
-          "query": "Justin Bieber Baby"
-        },
-        {
-          "title": "STAY",
-          "artist": "The Kid Laroi, Justin Bieber",
-          "image": "https://c.saavncdn.com/895/Stay-English-2021-20210706223809-500x500.jpg",
-          "seconds": 140,
-          "query": "The Kid Laroi, Justin Bieber STAY"
-        },
-        {
-          "title": "Sorry",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/459/Purpose-English-2015-500x500.jpg",
-          "seconds": 201,
-          "query": "Justin Bieber Sorry"
-        },
-        {
-          "title": "Eenie Meenie (Radio Version)",
-          "artist": "Sean Kingston, Justin Bieber",
-          "image": "https://c.saavncdn.com/096/Eenie-Meenie-EP-English-2020-20200220173235-500x500.jpg",
-          "seconds": 203,
-          "query": "Sean Kingston, Justin Bieber Eenie Meenie (Radio Version)"
-        },
-        {
-          "title": "Company",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/459/Purpose-English-2015-500x500.jpg",
-          "seconds": 208,
-          "query": "Justin Bieber Company"
-        },
-        {
-          "title": "Peaches",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/983/Justice-English-2021-20210325102906-500x500.jpg",
-          "seconds": 198,
-          "query": "Justin Bieber Peaches"
-        },
-        {
-          "title": "Intentions",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/294/Intentions-English-2020-20200207033302-500x500.jpg",
-          "seconds": 213,
-          "query": "Justin Bieber Intentions"
-        },
-        {
-          "title": "Love Me",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/142/My-World-English-2009-20250729024024-500x500.jpg",
-          "seconds": 192,
-          "query": "Justin Bieber Love Me"
-        },
-        {
-          "title": "Beauty And A Beat",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/399/Believe-English-2012-20260630001026-500x500.jpg",
-          "seconds": 228,
-          "query": "Justin Bieber Beauty And A Beat"
-        },
-        {
-          "title": "Yummy",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/522/Yummy-English-2020-20200103035142-500x500.jpg",
-          "seconds": 208,
-          "query": "Justin Bieber Yummy"
-        },
-        {
-          "title": "bad guy",
-          "artist": "Billie Eilish, Justin Bieber",
-          "image": "https://c.saavncdn.com/025/bad-guy-with-Justin-Bieber--English-2019-20190712032930-500x500.jpg",
-          "seconds": 194,
-          "query": "Billie Eilish, Justin Bieber bad guy"
-        },
-        {
-          "title": "Mistletoe",
-          "artist": "Justin Bieber",
-          "image": "https://c.saavncdn.com/903/Under-The-Mistletoe-English-2011-20231120184655-500x500.jpg",
-          "seconds": 182,
-          "query": "Justin Bieber Mistletoe"
+          "title": "Im A Star (Dance EDM Remix)",
+          "artist": "Jethro Sheeran",
+          "image": "https://c.saavncdn.com/023/Im-A-Star-Instrumental-2023-20260316124100-500x500.jpg",
+          "seconds": 174,
+          "query": "Jethro Sheeran Im A Star (Dance EDM Remix)"
         }
       ]
     }
