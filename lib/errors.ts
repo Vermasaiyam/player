@@ -37,6 +37,20 @@ async function firestore() {
   return dbPromise;
 }
 
+/**
+ * Fire-and-forget: tells `/api/admin-alert` a report just landed, so the
+ * admin's phone/browser gets pinged. Never awaited by its callers, never
+ * throws — same "must never be a second failure" rule as the rest of this file.
+ */
+function pingAdmin(kind: 'error' | 'review'): void {
+  if (typeof fetch === 'undefined') return;
+  fetch('/api/admin-alert', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ kind }),
+  }).catch(() => {});
+}
+
 /** Files one report. Never throws, never blocks the caller. */
 export function reportError(kind: ErrorKind, error: unknown): void {
   if (!firebaseEnabled || typeof window === 'undefined') return;
@@ -59,6 +73,7 @@ export function reportError(kind: ErrorKind, error: unknown): void {
     void (async () => {
       const { mod, db } = await firestore();
       await mod.addDoc(mod.collection(db, 'errors'), { ...doc, at: mod.serverTimestamp() });
+      pingAdmin('error');
     })().catch(() => {
       /* offline, or rules said no — the report is a bonus */
     });
@@ -113,6 +128,7 @@ export async function reportProblem(input: {
     const { mod, db } = await firestore();
     try {
       await mod.setDoc(mod.doc(db, 'errors', id), { ...doc, at: mod.serverTimestamp() });
+      pingAdmin('review'); // only on a genuine new write, not a refused duplicate
     } catch {
       // `create` denied almost always means the document is already there —
       // the rules forbid `update`, which is exactly the duplicate we wanted

@@ -50,6 +50,10 @@ const LIMITS: Record<string, Limit> = {
   // Sending reaches every listener at once, so the ceiling is deliberately
   // low — an admin sends a handful a week, and a mistake here is loud.
   '/api/push/send': { capacity: 6, refillPerSec: 0.02 },
+  // One call per error/review report, fired from any visitor's browser (no
+  // admin auth — see the route). Capacity covers a full MAX_PER_SESSION burst
+  // from one real session; the slow refill still stops a scripted flood.
+  '/api/admin-alert': { capacity: 10, refillPerSec: 0.1 },
 };
 
 const DEFAULT_LIMIT: Limit = { capacity: 30, refillPerSec: 0.5 };
